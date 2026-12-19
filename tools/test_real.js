@@ -1,0 +1,58 @@
+import { Vehicle } from '../js/car/vehicle.js';
+import { EP3 } from '../js/car/specs.js';
+import { Course } from '../js/world/course.js';
+import fs from 'fs';
+let t0 = Date.now();
+const data = JSON.parse(fs.readFileSync('data/course.json'));
+data.terrain.h = Float32Array.from(data.terrain.h);
+const course = new Course(data);
+const kinds = [0,0,0]; for (const k of course.kind) kinds[k]++;
+console.log('course', course.n, 'len', course.length.toFixed(0), 'build ms', Date.now() - t0, 'kinds(normal,bridge,tunnel)', kinds);
+// 種類の区間
+let cur = -1; const runs = [];
+for (let i = 0; i < course.n; i++) if (course.kind[i] !== cur) { runs.push([course.s[i].toFixed(0), course.kind[i]]); cur = course.kind[i]; }
+console.log('runs', runs.filter(r=>r[1]!==0 || true).map(r=>r.join(':')).join(' '));
+// 立体交差: 下の道で上の道を拾わないか
+const hint = {};
+for (const sAt of [1130, 1506, 5402, 5698]) {
+  const i = Math.round(sAt / 2);
+  hint._ri = i;
+  const r = course.nearestRoad(course.px[i] + 0.3, course.pz[i], hint, course.py[i] + 0.5);
+  const r2 = course.nearestRoad(course.px[i] + 0.3, course.pz[i], null, course.py[i] + 0.5);
+  const g = course.ground(course.px[i], course.pz[i], { _ri: i, _y: course.py[i] + 0.4 });
+  console.log('at s', sAt, 'roadY', course.py[i].toFixed(1), 'hint->', r.s.toFixed(0), 'noHint->', r2.s.toFixed(0), 'groundH', g.h.toFixed(2), 'kind', course.kind[i]);
+}
+// 自動運転で全区間
+const car = new Vehicle(EP3, course);
+const si = course.startIdx - 15;
+car.place(course.px[si], course.pz[si], course.yawAt(si));
+const dt = 1 / 500; let t = 0; const rh = {};
+let maxIdx = 0, minClear = 1e9, resets = 0;
+t0 = Date.now();
+for (let i = 0; i < 500 * 1500; i++) {
+  if (i % 10 === 0) {
+    const r = course.nearestRoad(car.pos.x, car.pos.z, rh, car.pos.y);
+    if (!r) { console.log('lost road at', t.toFixed(1)); break; }
+    maxIdx = Math.max(maxIdx, r.i);
+    const look = Math.min(course.n - 1, r.i + 4 + Math.round(car.speed * 0.3));
+    const tx = course.px[look] - car.pos.x, tz = course.pz[look] - car.pos.z;
+    const yaw = Math.atan2(-tx, -tz);
+    const fx = -2 * (car.quat.x * car.quat.z + car.quat.w * car.quat.y), fz = -(1 - 2 * (car.quat.x ** 2 + car.quat.y ** 2));
+    let dy = yaw - Math.atan2(-fx, -fz); while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+    car.input.steer = Math.max(-1, Math.min(1, -dy * 2.2 - r.lat * 0.05));
+    let target = 25;
+    for (let k = r.i; k < Math.min(course.n - 3, r.i + 40); k++) {
+      const a1 = Math.atan2(course.px[k+1]-course.px[k], course.pz[k+1]-course.pz[k]);
+      const a2 = Math.atan2(course.px[k+3]-course.px[k+1], course.pz[k+3]-course.pz[k+1]);
+      let da = Math.abs(a2 - a1); if (da > Math.PI) da = 2*Math.PI - da;
+      const R = 4 / Math.max(da, 1e-4);
+      target = Math.min(target, Math.sqrt(Math.sqrt(0.55 * 9.81 * R) ** 2 + 2 * 4 * (k - r.i) * 2));
+    }
+    car.input.throttle = car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + 2 ? 0.5 : 0;
+    if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; const j = Math.max(2, r.i - 2); car.place(course.px[j], course.pz[j], course.yawAt(j)); rh._ri = j; }
+    if (r.i >= course.finishIdx) { console.log('FINISHED t', t.toFixed(1), 's'); break; }
+  }
+  car.step(dt); t += dt;
+  if (Number.isNaN(car.pos.x)) { console.log('NaN', t); break; }
+}
+console.log('sim', t.toFixed(0), 's cpu', Date.now() - t0, 'ms maxIdx', maxIdx, '/', course.n, 'resets', resets, 'v', (car.speed*3.6).toFixed(0));

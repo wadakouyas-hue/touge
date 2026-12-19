@@ -1,0 +1,482 @@
+// 車の動きの計算（自作）。
+// 車体 1 つの剛体 + 4 輪（それぞれ上下に動くバネ下・回転）+ タイヤの力 + エンジン・変速・LSD。
+// 座標: Y 上、車の前方 = -Z、右 = +X（three.js と同じ）。単位は m, kg, s, N。
+import * as THREE from 'three';
+
+const G = 9.81;
+const V3 = THREE.Vector3;
+const tmpA = new V3(), tmpB = new V3(), tmpC = new V3(), tmpD = new V3();
+const tmpQ = new THREE.Quaternion();
+
+function interp(table, x) {
+  if (x <= table[0][0]) return table[0][1];
+  for (let i = 1; i < table.length; i++) {
+    if (x <= table[i][0]) {
+      const [x0, y0] = table[i - 1], [x1, y1] = table[i];
+      return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
+  }
+  return table[table.length - 1][1];
+}
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+// タイヤの力の形（Pacejka 形）。s=1 で最大 1.0、それ以上で少し下がる
+function tireCurve(s, C) {
+  const B = Math.tan(Math.PI / (2 * C));
+  return Math.sin(C * Math.atan(B * s));
+}
+
+export class Vehicle {
+  constructor(spec, world) {
+    this.spec = spec;
+    this.world = world;
+    const s = spec;
+    const a = s.wheelbase * (1 - s.frontWeight); // 重心→前軸
+    const b = s.wheelbase * s.frontWeight;       // 重心→後軸
+    this.a = a; this.b = b;
+    this.sprungMass = s.mass - 4 * s.wheelMass; // ばね上の重さ（車輪の重さはタイヤが直接支える）
+
+    this.pos = new V3();
+    this.vel = new V3();
+    this.quat = new THREE.Quaternion();
+    this.angVel = new V3();
+    this.invInertia = new V3(1 / s.inertia.pitch, 1 / s.inertia.yaw, 1 / s.inertia.roll);
+    this.inertiaBody = new V3(s.inertia.pitch, s.inertia.yaw, s.inertia.roll);
+
+    // 車輪 0:左前 1:右前 2:左後 3:右後
+    this.wheels = [];
+    for (let i = 0; i < 4; i++) {
+      const front = i < 2, left = i % 2 === 0;
+      const track = front ? s.trackF : s.trackR;
+      const susp = front ? s.suspF : s.suspR;
+      this.wheels.push({
+        front, left, susp,
+        hp: new V3((left ? -1 : 1) * track / 2, s.hardpointY, front ? -a : b),
+        ext: susp.rest - 0.08,   // 取付点から車輪中心までの長さ
+        extVel: 0,
+        spin: 0,                 // 回転角速度 rad/s
+        rot: 0,                  // 回転角（見た目用）
+        steer: 0,
+        defX: 0, defY: 0,        // タイヤのたわみ（緩和長モデル）
+        contact: false, load: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
+        surface: null, compression: 0, center: new V3(), contactPt: new V3(), normal: new V3(0, 1, 0),
+        slideSpeed: 0,
+      });
+    }
+
+    // 駆動系
+    this.gear = 1;           // 0=R, 1=N, 2..7 = 1..6 速（spec.gears の添字）
+    this.rpm = s.idleRpm;
+    this.engW = this.rpm * Math.PI / 30;
+    this.clutchLocked = false;
+    this.autoShift = true;
+    this.autoClutch = true;
+    this.shiftTimer = 0;
+    this.limiterCut = false;
+
+    // 入力（0..1、ハンドルは -1..1）
+    this.input = { steer: 0, throttle: 0, brake: 0, clutch: 0, handbrake: 0 };
+    this.steerAngle = 0;
+    this.selfAlignTorque = 0;   // ハンドルの手ごたえ（-1..1 程度）
+    this.surfaceRumble = 0;
+
+    // 車体の地面接触用の点（横転したときなど）
+    const hl = s.length / 2, hw = s.width / 2;
+    this.hullPts = [
+      new V3(-hw, -0.15, -hl + 0.1), new V3(hw, -0.15, -hl + 0.1), new V3(-hw, -0.15, hl - 0.1), new V3(hw, -0.15, hl - 0.1),
+      new V3(-hw + 0.1, s.height - 0.55, -0.3), new V3(hw - 0.1, s.height - 0.55, -0.3),
+      new V3(-hw + 0.1, s.height - 0.55, 0.8), new V3(hw - 0.1, s.height - 0.55, 0.8),
+    ];
+
+    this.speed = 0; this.odometer = 0;
+    this.accNG = new V3(0, G, 0); // 重力以外による車体の加速度（バネ下の計算用）
+  }
+
+  // 位置と向き（yaw: 進む方向の角度。0 で -Z 方向）を決めて置く
+  place(x, z, yaw) {
+    const g = this.world.ground(x, z);
+    this.pos.set(x, g.h + 0.48, z);
+    this.quat.setFromAxisAngle(new V3(0, 1, 0), yaw);
+    this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
+    for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - 0.08; }
+    this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30;
+    this.odometer = 0;
+  }
+
+  get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : String(this.gear - 1); }
+
+  shiftUp() { if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = 0.12; } }
+  shiftDown() { if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12; } }
+
+  totalRatio() { return this.spec.gears[this.gear] * this.spec.finalDrive * (this.gear === 0 ? -1 : 1); }
+
+  engineTorque(rpm, thr) {
+    const s = this.spec;
+    if (rpm > s.limiter) this.limiterCut = true;
+    else if (rpm < s.limiter - 250) this.limiterCut = false;
+    if (this.limiterCut) thr = 0;
+    // アイドル保持
+    if (rpm < s.idleRpm + 150) thr = Math.max(thr, clamp((s.idleRpm + 150 - rpm) / 400, 0, 0.35));
+    const full = interp(s.torqueCurve, rpm);
+    const drag = s.engineBrake.base + s.engineBrake.perRpm * rpm;
+    return thr * full - (1 - thr) * drag;
+  }
+
+  step(dt) {
+    const s = this.spec, inp = this.input;
+    const q = this.quat;
+    const up = new V3(0, 1, 0).applyQuaternion(q);
+    const fwdBody = new V3(0, 0, -1).applyQuaternion(q);
+    const rightBody = new V3(1, 0, 0).applyQuaternion(q);
+    const down = up.clone().negate();
+
+    // 速度に応じてハンドルの効きを少し抑える（ゲームパッド時のみ main 側で調整）
+    const steerTarget = inp.steer * s.maxSteer;
+    this.steerAngle = steerTarget;
+    // アッカーマン（内側を少し多く切る）
+    const ack = 0.12;
+    const st = this.steerAngle;
+    this.wheels[0].steer = st * (st > 0 ? 1 - ack : 1 + ack) ;
+    this.wheels[1].steer = st * (st > 0 ? 1 + ack : 1 - ack);
+    // st>0 は右に切る。右旋回では右前（内側）を多く切る
+    this.wheels[2].steer = 0; this.wheels[3].steer = 0;
+
+    const M = this.sprungMass;
+    const force = new V3(0, -M * G, 0);
+    const torque = new V3();
+
+    // スタビライザー用に左右の縮みを先に計算
+    const comp = this.wheels.map(w => w.susp.rest - w.ext);
+    let rumble = 0;
+    let sat = 0;
+    this.selfAlignTorque = 0;
+
+    for (let i = 0; i < 4; i++) {
+      const w = this.wheels[i];
+      const su = w.susp;
+      const hpW = w.hp.clone().applyQuaternion(q).add(this.pos);
+      const r = hpW.clone().sub(this.pos);
+      const vHp = this.vel.clone().add(tmpB.copy(this.angVel).cross(r));
+      // 車輪中心
+      w.center.copy(hpW).addScaledVector(down, w.ext);
+      w._y = w.center.y;
+      const g = this.world.ground(w.center.x, w.center.z, w);
+      w.surface = g.surf;
+      const n = w.normal.set(g.nx, g.ny, g.nz);
+      // 路面の細かい凹凸
+      const bump = g.bump || 0;
+      const groundY = g.h + bump;
+      const dist = (w.center.y - groundY) * n.y; // 法線方向のおおよその距離
+      const pen = s.tireRadius - dist;
+
+      // サスペンション力（体に上向き、車輪に下向き）
+      const compression = su.rest - w.ext;
+      w.compression = compression;
+      const other = comp[i ^ 1];
+      const arbF = su.arb * (compression - other);
+      let fs = su.k * compression + arbF;
+      const damp = w.extVel > 0 ? su.cReb : su.cBump;  // 伸び側/縮み側
+      fs += -damp * w.extVel;
+      // バンプストップ
+      const minExt = su.rest - su.travel;
+      if (w.ext < minExt + 0.02) fs += 300000 * (minExt + 0.02 - w.ext);
+
+      // タイヤの縦の力
+      let fz = 0;
+      if (pen > 0) {
+        // 接地点の速度
+        const cp = w.contactPt.copy(w.center).addScaledVector(n, -(s.tireRadius - pen));
+        const rc = cp.clone().sub(this.pos);
+        const vc = this.vel.clone().add(tmpC.copy(this.angVel).cross(rc));
+        // 車輪中心の速度（車体 + 伸び縮み）
+        const vWheel = vHp.clone().addScaledVector(down, w.extVel);
+        const penRate = -vWheel.dot(n);
+        fz = s.tire.vertStiff * pen + s.tire.vertDamp * penRate;
+        if (fz < 0) fz = 0;
+        w.contact = true;
+        w.load = fz;
+
+        // タイヤの向き
+        const sq = tmpQ.setFromAxisAngle(up, -w.steer);
+        const wf = fwdBody.clone().applyQuaternion(sq);
+        wf.addScaledVector(n, -wf.dot(n)).normalize();
+        const wr = wf.clone().cross(n).normalize();
+        const vx = vc.dot(wf), vy = vc.dot(wr);
+        const surf = g.surf;
+        const T = s.tire;
+        const absVx = Math.abs(vx);
+
+        // 緩和長モデル：たわみ量を積分
+        const slipVelX = w.spin * s.tireRadius - vx;
+        w.defX += (slipVelX - absVx * w.defX / T.relaxX) * dt;
+        w.defY += (vy - absVx * w.defY / T.relaxY) * dt;
+        w.defX = clamp(w.defX, -T.relaxX, T.relaxX);
+        w.defY = clamp(w.defY, -T.relaxY * 2.5, T.relaxY * 2.5);
+        const kappa = w.defX / T.relaxX;
+        const tanA = w.defY / T.relaxY;
+        w.slipRatio = kappa; w.slipAngle = Math.atan(tanA);
+
+        // 摩擦係数（路面・荷重）
+        const fz0 = s.mass * G / 4;
+        const mu = T.mu * surf.mu * (1 - T.loadSens * (fz / fz0 - 1));
+        const sx = kappa / T.peakSlipRatio, sy = tanA / Math.tan(T.peakSlipAngle);
+        const sc = Math.hypot(sx, sy);
+        let fxT = 0, fyT = 0;
+        if (sc > 1e-6) {
+          const f = mu * fz * tireCurve(sc, T.shapeC);
+          fxT = f * sx / sc;
+          fyT = -f * sy / sc;
+        }
+        // 低速での揺れ止め
+        const low = clamp(1 - absVx / 2.5, 0, 1);
+        fxT += low * 1200 * slipVelX * Math.min(1, fz / fz0);
+        fyT += -low * 2500 * vy * Math.min(1, fz / fz0);
+        // 転がり抵抗
+        fxT -= Math.sign(vx) * Math.min(absVx * 5, 1) * (T.rolling + surf.rolling) * fz;
+
+        w.fx = fxT; w.fy = fyT;
+        w.slideSpeed = Math.hypot(slipVelX, vy);
+        if (w.front) {
+          // セルフアライニングトルク（限界を越えると軽くなる）
+          const trail = T.trail * Math.max(0, 1 - sc * 0.8);
+          this.selfAlignTorque += (-fyT * trail);
+          sat += 1;
+        }
+        rumble += surf.rough * Math.min(1, absVx / 10);
+
+        // 接地点に働く力（法線方向はバネ下経由なので、ここでは路面に平行な成分）
+        const ft = wf.clone().multiplyScalar(fxT).addScaledVector(wr, fyT);
+        // サスペンション軸と平行な成分はバネ下へ、それ以外は車体へ
+        const alongAxis = ft.dot(down);
+        const ftBody = ft.clone().addScaledVector(down, -alongAxis);
+        // 法線力の軸に直交する成分も車体へ
+        const fn = n.clone().multiplyScalar(fz);
+        const fnAxis = fn.dot(down);
+        ftBody.addScaledVector(fn, 1).addScaledVector(down, -fnAxis);
+        force.add(ftBody);
+        torque.add(rc.clone().cross(ftBody));
+        // バネ下の上下運動の力（軸方向、下向き正）
+        w._axisF = fnAxis + alongAxis;
+      } else {
+        w.contact = false; w.load = 0; w.fx = 0; w.fy = 0; w.slideSpeed = 0;
+        w.defX *= 0.9; w.defY *= 0.9;
+        w._axisF = 0;
+      }
+
+      // 車体へのサスペンション力（上向き = -down）
+      const fBody = up.clone().multiplyScalar(fs);
+      force.add(fBody);
+      torque.add(r.clone().cross(fBody));
+
+      // バネ下の運動（軸方向、伸びる向き正）。車体から見た相対運動として計算する
+      const accExt = (fs + w._axisF) / s.wheelMass - this.accNG.dot(down);
+      w.extVel += accExt * dt;
+      w.ext += w.extVel * dt;
+      const maxExt = su.rest + 0.02;
+      if (w.ext > maxExt) { w.ext = maxExt; if (w.extVel > 0) w.extVel = 0; }
+      if (w.ext < minExt) { w.ext = minExt; if (w.extVel < 0) w.extVel = 0; }
+    }
+    this.selfAlignTorque = sat ? this.selfAlignTorque / (s.mass * G * 0.5 * s.tire.trail) : 0;
+    this.surfaceRumble = rumble / 4;
+
+    // 車体と地面（ひっくり返ったとき用）
+    const hh = this._hullHint || (this._hullHint = {});
+    for (const hp of this.hullPts) {
+      const pW = hp.clone().applyQuaternion(q).add(this.pos);
+      hh._y = pW.y;
+      // 橋の欄干：横から押し戻す
+      if (this.world.barrier) {
+        const b = this.world.barrier(pW.x, pW.z, hh, pW.y);
+        if (b) {
+          const r = pW.clone().sub(this.pos);
+          const v = this.vel.clone().add(tmpD.copy(this.angVel).cross(r));
+          const n = new V3(b.nx, 0, b.nz);
+          const vn = v.dot(n);
+          const fn = Math.max(0, 250000 * b.pen - 12000 * vn);
+          const vt = v.clone().addScaledVector(n, -vn); vt.y = 0;
+          const vtl = vt.length();
+          const f = n.clone().multiplyScalar(fn);
+          if (vtl > 1e-4) f.addScaledVector(vt, -Math.min(0.4 * fn, 4000 * vtl) / vtl);
+          force.add(f); torque.add(r.cross(f));
+          this.barrierHit = Math.max(this.barrierHit || 0, fn);
+        }
+      }
+      const g = this.world.ground(pW.x, pW.z, hh);
+      const pen = g.h - pW.y;
+      if (pen > 0) {
+        const r = pW.clone().sub(this.pos);
+        const v = this.vel.clone().add(tmpD.copy(this.angVel).cross(r));
+        const n = new V3(g.nx, g.ny, g.nz);
+        const vn = v.dot(n);
+        const fn = Math.max(0, 200000 * pen - 8000 * vn);
+        const vt = v.clone().addScaledVector(n, -vn);
+        const vtl = vt.length();
+        const f = n.clone().multiplyScalar(fn);
+        if (vtl > 1e-4) f.addScaledVector(vt, -Math.min(0.6 * fn, 3000 * vtl) / vtl);
+        force.add(f); torque.add(r.cross(f));
+      }
+    }
+
+    // 空気抵抗
+    const sp = this.vel.length();
+    force.addScaledVector(this.vel, -0.5 * 1.2 * s.cdA * sp);
+
+    // 車体の運動
+    this.accNG.copy(force).divideScalar(M); this.accNG.y += G;
+    this.vel.addScaledVector(force, dt / M);
+    // 角運動（車体座標で計算）
+    const qInv = q.clone().invert();
+    const tB = torque.applyQuaternion(qInv);
+    const wB = this.angVel.clone().applyQuaternion(qInv);
+    const Iw = new V3(wB.x * this.inertiaBody.x, wB.y * this.inertiaBody.y, wB.z * this.inertiaBody.z);
+    const gyro = wB.clone().cross(Iw);
+    tB.sub(gyro);
+    wB.x += tB.x * this.invInertia.x * dt;
+    wB.y += tB.y * this.invInertia.y * dt;
+    wB.z += tB.z * this.invInertia.z * dt;
+    this.angVel.copy(wB.applyQuaternion(q));
+    this.pos.addScaledVector(this.vel, dt);
+    const wl = this.angVel.length();
+    if (wl > 1e-9) {
+      tmpQ.setFromAxisAngle(tmpA.copy(this.angVel).divideScalar(wl), wl * dt);
+      this.quat.premultiply(tmpQ).normalize();
+    }
+
+    this.drivetrain(dt);
+
+    this.speed = sp;
+    this.odometer += sp * dt;
+  }
+
+  drivetrain(dt) {
+    const s = this.spec, inp = this.input;
+    const R = s.tireRadius, Iw = s.wheelInertia;
+    const W = this.wheels;
+    const fwdSpeed = this.vel.dot(new V3(0, 0, -1).applyQuaternion(this.quat));
+
+    // 自動変速
+    if (this.shiftTimer > 0) this.shiftTimer -= dt;
+    if (this.autoShift && this.shiftTimer <= 0) {
+      if (this.gear >= 2) {
+        if (this.rpm > s.redline - 200 && this.gear < s.gears.length - 1) this.shiftUp();
+        else if (this.gear > 2) {
+          const ratioDown = s.gears[this.gear - 1] * s.finalDrive;
+          const wheelW = (W[0].spin + W[1].spin) / 2;
+          const rpmDown = wheelW * ratioDown * 30 / Math.PI;
+          if (rpmDown < s.redline - 1200 && this.rpm < 3800 && inp.throttle > 0.1) this.shiftDown();
+          else if (rpmDown < 4500 && inp.brake > 0.2 && this.rpm < 3200) this.shiftDown();
+        }
+      }
+      // ニュートラルでアクセルを踏んだら1速へ（後ろに転がっている時も）
+      if (this.gear === 1 && inp.throttle > 0.05 && fwdSpeed < 3) this.gear = 2;
+    }
+
+    // エンジントルク
+    const thr = this.shiftTimer > 0 ? 0 : inp.throttle;
+    const ratio = this.totalRatio();
+    const driveWheels = s.drive === 'FF' ? [0, 1] : s.drive === 'FR' ? [2, 3] : [0, 1, 2, 3];
+    const wheelAvg = driveWheels.reduce((acc, i) => acc + W[i].spin, 0) / driveWheels.length;
+
+    // クラッチのつながり具合
+    let engage;
+    if (this.gear === 1 || this.shiftTimer > 0) engage = 0;
+    else if (this.autoClutch) {
+      // 発進時は回転数に応じて半クラッチ
+      const transRpm = Math.abs(wheelAvg * ratio) * 30 / Math.PI;
+      if (transRpm > 1800) engage = 1;
+      else engage = clamp((this.rpm - 1100) / 1800, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
+      if (inp.throttle < 0.05 && transRpm < s.idleRpm + 100) engage = 0;
+    } else engage = 1 - inp.clutch;
+
+    const Te = this.engineTorque(this.rpm, thr);
+    // 変速中：エンジン回転を次のギアの回転へ合わせていく（変速ショックで前輪が空転しないように）
+    if (this.shiftTimer > 0 && this.gear !== 1) {
+      const tW = wheelAvg * this.totalRatio();
+      if (tW > s.idleRpm * Math.PI / 30) this.engW += (tW - this.engW) * Math.min(1, dt / 0.04);
+    }
+
+    // 車輪にかかるトルク（ブレーキ以外）
+    const tq = W.map(w => -w.fx * R);
+    const eff = s.drivetrainEff;
+
+    const transW = wheelAvg * ratio; // エンジン側に換算した角速度
+    const slip = this.engW - transW;
+    const clutchCap = 450 * engage;
+    if (engage > 0.95 && Math.abs(slip) < 8) this.clutchLocked = true;
+    if (engage < 0.9) this.clutchLocked = false;
+
+    let driveTorqueAxle = 0;
+    if (this.clutchLocked) {
+      // エンジンと駆動輪が一体で回る
+      const n = driveWheels.length;
+      const Ieff = n * Iw + s.engineInertia * ratio * ratio;
+      let sumT = 0;
+      for (const i of driveWheels) sumT += tq[i];
+      const dAvg = (Te * ratio * eff + sumT) / Ieff * dt;
+      // 差動（左右差）
+      this.applyDiff(driveWheels, tq, dAvg, Te * ratio, dt);
+      this.engW = (driveWheels.reduce((acc, i) => acc + W[i].spin, 0) / n) * ratio;
+      if (Math.abs(this.engW) * 30 / Math.PI < 500 && Math.abs(ratio) > 0) {
+        // エンスト防止：つながりを切る
+        this.clutchLocked = false;
+      }
+    } else {
+      // 滑っている：クラッチの摩擦トルクだけを伝える
+      // 1 ステップで回転差をなくすのに必要なトルクを、クラッチの容量で頭打ちにする（安定のため）
+      const nW = driveWheels.length;
+      const Ir = ratio === 0 ? s.engineInertia : 1 / (1 / s.engineInertia + ratio * ratio / (nW * Iw));
+      const n = driveWheels.length;
+      let sumT = 0;
+      for (const i of driveWheels) sumT += tq[i];
+      // このステップの終わりに回転差が0になるトルク（エンジンの力と路面の力も考える）
+      const want = ratio === 0 ? 0 : (slip / dt + Te / s.engineInertia - sumT * ratio / (n * Iw)) * Ir;
+      const Tc = clamp(want, -clutchCap, clutchCap);
+      this.engW += (Te - Tc) / s.engineInertia * dt;
+      driveTorqueAxle = Tc * ratio * eff;
+      const dAvg = (driveTorqueAxle + sumT) / (n * Iw) * dt;
+      this.applyDiff(driveWheels, tq, dAvg, Tc * ratio, dt);
+    }
+    // 非駆動輪
+    for (let i = 0; i < 4; i++) if (!driveWheels.includes(i)) W[i].spin += tq[i] / Iw * dt;
+
+    // ブレーキ（回転を止める向きに、行き過ぎないように）
+    const lockedInertiaExtra = this.clutchLocked ? s.engineInertia * ratio * ratio / driveWheels.length : 0;
+    // AT の時は止まっている間ブレーキを保持（坂道で下がらないように）
+    const hold = this.autoShift && Math.abs(fwdSpeed) < 0.8 && inp.throttle < 0.05 ? 0.5 : 0;
+    for (let i = 0; i < 4; i++) {
+      const w = W[i];
+      let Tb = (w.front ? s.brakeF : s.brakeR) * Math.max(inp.brake, hold);
+      if (!w.front) Tb += 2500 * inp.handbrake;
+      if (s.abs && inp.handbrake < 0.1 && w.contact && w.slipRatio < -0.12 && Math.abs(fwdSpeed) > 2) Tb *= 0.35;
+      const I = Iw + (driveWheels.includes(i) ? lockedInertiaExtra : 0);
+      const dw = Tb / I * dt;
+      if (Math.abs(w.spin) <= dw) w.spin = 0; else w.spin -= Math.sign(w.spin) * dw;
+      w.rot += w.spin * dt;
+    }
+    if (this.clutchLocked) this.engW = (driveWheels.reduce((acc, i) => acc + W[i].spin, 0) / driveWheels.length) * ratio;
+
+    const idleW = s.idleRpm * Math.PI / 30 * 0.6;
+    if (this.engW < idleW) this.engW = idleW;
+    this.rpm = this.engW * 30 / Math.PI;
+    this.engineLoad = clamp(Te / interp(s.torqueCurve, this.rpm), -1, 1);
+  }
+
+  applyDiff(idx, tq, dAvg, axleTorque, dt) {
+    const s = this.spec, W = this.wheels, Iw = s.wheelInertia;
+    if (idx.length !== 2) { for (const i of idx) W[i].spin += dAvg; return; }
+    const [l, r] = idx;
+    const avg = (W[l].spin + W[r].spin) / 2 + dAvg;
+    let diff = W[l].spin - W[r].spin;
+    // 開放デフ：左右の差は各輪の路面からのトルク差で決まる
+    diff += (tq[l] - tq[r]) / Iw * dt;
+    // ヘリカルLSD：トルクがかかっている時だけ、回転差を抑える
+    if (s.lsd && s.lsd.type === 'helical') {
+      const maxLock = Math.abs(axleTorque) * (s.lsd.bias - 1) / (s.lsd.bias + 1);
+      const want = diff * Iw / dt / 2; // 差を0にするのに必要なトルク
+      const lock = clamp(want, -maxLock, maxLock);
+      diff -= 2 * lock / Iw * dt;
+    }
+    W[l].spin = avg + diff / 2;
+    W[r].spin = avg - diff / 2;
+  }
+}

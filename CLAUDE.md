@@ -1,0 +1,47 @@
+# 峠タイムアタック（touge）技術メモ
+
+実在の道（国土地理院データ）を走るタイムアタック専用のレースゲーム。オーナー yas 用。プログラマーではないので説明は短く平易に。
+
+## 方針（オーナー決定）
+- 見た目はシンプル（面ごとの単色・ローポリ）。光・影・時刻・天気で風景を変える。
+- 挙動はできる限り実車に近く（タイヤ・サスペンション・路面）。
+- タイムアタックのみ。ライバル・賞金は無し。
+- 遊ぶ環境: Mac の Chrome + Logitech G29（iPad 対応は不要）。PS4 コントローラー・キーボードも可。
+- 視点: 運転席 / ボンネット / 3人称。
+- エンジン音: 直3・直4・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
+- 車は実車の公表値を元に。推定値はコードに [推] と書く。
+
+## 構成（ビルドなし、素の ES モジュール）
+- index.html / css/style.css
+- vendor/three.module.js, three.core.js（three.js r187）
+- js/main.js … 全体のまとめ、視点、メニュー、ループ（物理 500Hz 固定刻み）
+- js/car/specs.js … 車の諸元（EP3 シビックタイプR）
+- js/car/vehicle.js … 車の物理（自作）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS
+- js/car/model.js … 車の簡素な3Dモデル（横からの輪郭を押し出し）
+- js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
+- js/world/testcourse.js … 試験コース（data/course.json が無い時）
+- js/world/sky.js … 太陽の位置（長野の緯度）、空の色、霧、雨・雪
+- js/input.js … G29（割り当て画面で軸とボタンを覚える）、PS4、キーボード
+- js/audio/engine-worklet.js … エンジン音の合成（点火間隔 + 排気の響き）
+- js/audio/sound.js … エンジン・スキール・路面・風・雨の音
+- js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
+- data/course.json … 浅川ループライン（tools/course/ の Python で作る）
+- tools/*.js … node で動く確認用（test_physics, test_real, test_turn, test_audio, shot.mjs）
+
+## 座標
+- three.js と同じ Y 上。車の前 = -Z、右 = +X。
+- コース: x = 東, z = 南（北が -z）, y = 標高 m。原点はスタート地点。
+
+## コースデータの作り方（tools/course/）
+1. fetch.py: 地理院 道路中心線タイル(experimental_rdcl z16)を取得
+2. route3.py: 県道を道路網にして経路を作る（ループ橋は地物を順につなぐ）
+3. dem.py: 地理院 標高タイル dem5a_png z15（欠けは dem_png z14）
+4. build_course.py: 2m 間隔・なめらかに・標高（中央値フィルター + 橋/トンネル/ループは直線補間）・幅員・地形グリッド 12m
+5. far.py: 遠くの山（dem_png z12、60m）
+- 必要な通信先: cyberjapandata.gsi.go.jp（overpass-api.de は接続が切れることが多く未使用）
+- 出典表示: 「標高・道路の形：国土地理院（数値標高モデル 5mメッシュ、道路中心線）を加工して作成」
+
+## 確認方法
+- node tools/test_physics.js（0-100km/h 約6.6秒、100→0 約1G）
+- node tools/test_real.js（自動運転で全区間を完走するか）
+- python3 -m http.server 8123 → node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'

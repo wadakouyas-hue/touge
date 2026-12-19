@@ -1,0 +1,295 @@
+// ゲームのまとめ役：画面・ループ・視点・メニュー
+import * as THREE from 'three';
+import { EP3 } from './car/specs.js';
+import { Vehicle } from './car/vehicle.js';
+import { buildCarModel } from './car/model.js';
+import { Course } from './world/course.js';
+import { makeTestCourse } from './world/testcourse.js';
+import { Sky, WEATHERS } from './world/sky.js';
+import { Input, WheelMapper } from './input.js';
+import { Sound } from './audio/sound.js';
+import { TimeAttack, fmt } from './game/timeattack.js';
+
+export const VERSION = '0.1.0';
+
+const $ = (id) => document.getElementById(id);
+const PHYS_HZ = 500;
+
+const settings = Object.assign({
+  time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
+  engineSound: 'auto', ghost: true, quality: 'normal',
+}, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
+const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify(settings));
+
+// ---------- 準備 ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1.25));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('game').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 32000);
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+async function loadCourseData() {
+  // 実在の道のデータがあればそれを使う。無ければ試験コース
+  try {
+    const r = await fetch('data/course.json', { cache: 'no-cache' });
+    if (r.ok) {
+      const d = await r.json();
+      d.terrain.h = Float32Array.from(d.terrain.h);
+      d.isReal = true;
+      return d;
+    }
+  } catch (e) { /* 試験コースへ */ }
+  return makeTestCourse();
+}
+
+const courseData = await loadCourseData();
+const course = new Course(courseData);
+course.buildMeshes(scene);
+$('credit').textContent = courseData.attribution || '';
+$('courseName').textContent = course.name;
+
+const sky = new Sky(scene, renderer);
+sky.time = settings.time; sky.timeSpeed = settings.timeSpeed; sky.weather = settings.weather;
+course.setWeather(settings.weather);
+
+const spec = EP3;
+const car = new Vehicle(spec, course);
+car.autoShift = settings.autoShift; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
+const model = buildCarModel(spec);
+scene.add(model.root);
+for (const w of model.wheels) scene.add(w.steerG);
+// ヘッドライト
+const headL = new THREE.SpotLight(0xfff2d8, 0, 150, 0.45, 0.5, 1.0);
+headL.position.set(0, 0.2, -1.6); headL.target.position.set(0, -0.6, -20);
+model.root.add(headL, headL.target);
+
+// ゴースト
+const ghost = buildCarModel(spec, 0x9fd0ff);
+ghost.root.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false; } o.castShadow = false; });
+ghost.root.visible = false;
+scene.add(ghost.root);
+
+const input = new Input();
+const sound = new Sound();
+let ta = new TimeAttack(course, spec.id);
+const roadHint = {};
+
+function placeAtStart() {
+  const i = Math.max(2, course.startIdx - 18);
+  car.place(course.px[i], course.pz[i], course.yawAt(i));
+  ta.reset();
+  roadHint._ri = i;
+}
+function placeOnRoad() {
+  const r = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
+  const i = r ? Math.max(2, r.i - 3) : course.startIdx;
+  const keepTime = ta.state === 'running';
+  car.place(course.px[i], course.pz[i], course.yawAt(i));
+  if (!keepTime) ta.reset();
+}
+placeAtStart();
+
+// ---------- 視点 ----------
+const VIEWS = ['cockpit', 'bonnet', 'chase'];
+const VIEW_LABEL = { cockpit: '運転席', bonnet: 'ボンネット', chase: '3人称' };
+let view = settings.view;
+const chasePos = new THREE.Vector3(), chaseLook = new THREE.Vector3();
+let chaseInit = false;
+const headOffset = new THREE.Vector3();
+const lastVel = new THREE.Vector3();
+function updateCamera(dt) {
+  const q = car.quat;
+  model.interior.visible = view === 'cockpit';
+  for (const l of model.lamps) l.visible = view !== 'bonnet';
+  if (view === 'chase') {
+    camera.fov = 62;
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0; fwd.normalize();
+    const target = car.pos.clone().addScaledVector(fwd, -5.6); target.y += 1.9;
+    const look = car.pos.clone().addScaledVector(fwd, 3); look.y += 0.7;
+    if (!chaseInit) { chasePos.copy(target); chaseLook.copy(look); chaseInit = true; }
+    chasePos.lerp(target, 1 - Math.exp(-dt * 6));
+    chaseLook.lerp(look, 1 - Math.exp(-dt * 12));
+    // 地面にもぐらない
+    const gh = course.heightAt(chasePos.x, chasePos.z, null, car.pos.y).h;
+    if (chasePos.y < gh + 0.6) chasePos.y = gh + 0.6;
+    camera.position.copy(chasePos);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(chaseLook);
+  } else {
+    chaseInit = false;
+    camera.fov = view === 'cockpit' ? 58 : 62;
+    // 加速度で頭が少し揺れる（体に感じる G の代わり）
+    const acc = car.vel.clone().sub(lastVel).divideScalar(Math.max(dt, 1e-3));
+    const accB = acc.applyQuaternion(q.clone().invert());
+    const want = new THREE.Vector3(-accB.x * 0.0035, -accB.y * 0.002, -accB.z * 0.004).clampLength(0, 0.06);
+    headOffset.lerp(want, 1 - Math.exp(-dt * 8));
+    const eye = (view === 'cockpit' ? model.eyeCockpit : model.eyeBonnet).clone();
+    if (view === 'cockpit') eye.add(headOffset);
+    camera.position.copy(eye.applyQuaternion(q).add(car.pos));
+    camera.quaternion.copy(q);
+    // 少し下向き
+    camera.rotateX(view === 'cockpit' ? -0.06 : -0.03);
+  }
+  lastVel.copy(car.vel);
+  camera.updateProjectionMatrix();
+}
+
+// ---------- 画面表示 ----------
+const hud = { speed: $('speed'), gear: $('gear'), rpmBar: $('rpmBar'), time: $('time'), best: $('best'), msg: $('msg'), info: $('info'), split: $('split') };
+function updateHud(roadInfo) {
+  hud.speed.textContent = Math.round(car.speed * 3.6);
+  hud.gear.textContent = car.gearLabel;
+  const r = Math.min(1, car.rpm / 9000);
+  hud.rpmBar.style.width = (r * 100).toFixed(1) + '%';
+  hud.rpmBar.className = car.rpm > spec.redline - 400 ? 'red' : car.rpm > 5800 ? 'hi' : '';
+  hud.time.textContent = ta.state === 'ready' ? '--:--.--' : fmt(ta.time);
+  hud.best.textContent = 'ベスト ' + (ta.best ? fmt(ta.best.time) : '--:--.--');
+  hud.msg.textContent = ta.messageT > 0 ? ta.message : '';
+  hud.msg.style.opacity = ta.messageT > 0 ? Math.min(1, ta.messageT) : 0;
+  const prog = roadInfo ? Math.max(0, Math.min(1, (roadInfo.s - ta.sStart) / (ta.sFinish - ta.sStart))) : 0;
+  hud.split.textContent = `${(prog * 100).toFixed(0)}%`;
+  const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
+  hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${WEATHERS[sky.weather].label}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
+}
+
+// ---------- メニュー ----------
+const menu = $('menu');
+function openMenu(open) { menu.classList.toggle('open', open); paused = open; if (open) syncMenu(); }
+function syncMenu() {
+  $('mTime').value = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time);
+  $('mTimeSpeed').value = String(sky.timeSpeed);
+  $('mWeather').value = sky.weather;
+  $('mView').value = view;
+  $('mShift').value = car.autoShift ? 'at' : 'mt';
+  $('mClutch').value = car.autoClutch ? 'auto' : 'pedal';
+  $('mAbs').value = spec.abs ? 'on' : 'off';
+  $('mSound').value = settings.engineSound;
+  $('mVol').value = sound.volume;
+  $('mGhost').value = settings.ghost ? 'on' : 'off';
+  $('mRange').value = String(input.wheelRange);
+  $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
+  $('mVersion').textContent = 'v' + VERSION;
+}
+const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
+$('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time); saveSettings(); };
+$('mTimeSpeed').onchange = (e) => { sky.timeSpeed = Number(e.target.value); settings.timeSpeed = sky.timeSpeed; saveSettings(); };
+$('mWeather').onchange = (e) => { sky.weather = e.target.value; course.setWeather(sky.weather); settings.weather = sky.weather; saveSettings(); };
+$('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
+$('mShift').onchange = (e) => { car.autoShift = e.target.value === 'at'; settings.autoShift = car.autoShift; saveSettings(); };
+$('mClutch').onchange = (e) => { car.autoClutch = e.target.value === 'auto'; settings.autoClutch = car.autoClutch; saveSettings(); };
+$('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
+$('mSound').onchange = (e) => { settings.engineSound = e.target.value; sound.setLayout(engineLayout()); saveSettings(); };
+$('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
+$('mGhost').onchange = (e) => { settings.ghost = e.target.value === 'on'; saveSettings(); };
+$('mRange').onchange = (e) => input.setWheelRange(Number(e.target.value));
+$('mClose').onclick = () => openMenu(false);
+$('mRestart').onclick = () => { placeAtStart(); openMenu(false); };
+$('mClearBest').onclick = () => { if (confirm('このコースのベスト記録とゴーストを消します。よろしいですか？')) { ta.clearBest(); syncMenu(); } };
+$('mMap').onclick = () => startMapping();
+const engineLayout = () => (settings.engineSound === 'auto' ? spec.engineLayout : settings.engineSound);
+
+// ハンコンの割り当て
+let mapper = null;
+function startMapping() {
+  mapper = new WheelMapper(input);
+  $('mapper').classList.add('open');
+  showMapperStep();
+}
+function showMapperStep(err) {
+  if (mapper.done()) {
+    input.saveWheelMap(mapper.map);
+    $('mapText').textContent = '割り当てが終わりました。';
+    $('mapNext').style.display = 'none'; $('mapSkip').style.display = 'none';
+    setTimeout(() => { $('mapper').classList.remove('open'); mapper = null; $('mapNext').style.display = ''; $('mapSkip').style.display = ''; }, 1200);
+    return;
+  }
+  const st = mapper.current();
+  $('mapText').textContent = (err ? err + '\n' : '') + `(${mapper.step + 1}/${WheelMapper.STEPS.length}) ` + st.text;
+  $('mapNext').style.display = st.button ? 'none' : '';
+  $('mapSkip').style.display = st.optional ? '' : 'none';
+}
+$('mapNext').onclick = () => { const e = mapper.next(false); showMapperStep(e); };
+$('mapSkip').onclick = () => { mapper.next(true); showMapperStep(); };
+$('mapCancel').onclick = () => { $('mapper').classList.remove('open'); mapper = null; };
+
+// ---------- 開始画面 ----------
+let started = false, paused = false;
+$('startBtn').onclick = async () => {
+  $('title').style.display = 'none';
+  started = true;
+  try { await sound.start(engineLayout()); } catch (e) { console.warn('音が出せません', e); }
+  if (input.pads().some((p) => input.isWheel(p)) && !input.wheelMap) startMapping();
+};
+$('menuBtn').onclick = () => openMenu(!menu.classList.contains('open'));
+
+// ---------- ループ ----------
+let acc = 0, last = performance.now();
+const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
+const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
+let fpsT = 0, fpsN = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (mapper && !mapper.done()) { if (mapper.pollButton()) showMapperStep(); }
+
+  const inp = input.poll(dt, car.speed, spec.steeringLockDeg);
+  for (const ev of input.events) {
+    if (ev === 'menu') openMenu(!menu.classList.contains('open'));
+    if (paused || mapper) continue;
+    if (ev === 'shiftUp') car.shiftUp();
+    if (ev === 'shiftDown') car.shiftDown();
+    if (ev === 'camera') { view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]; settings.view = view; saveSettings(); }
+    if (ev === 'reset') placeOnRoad();
+    if (ev === 'restart') placeAtStart();
+  }
+
+  if (started && !paused && !mapper) {
+    car.input.steer = inp.steer; car.input.throttle = inp.throttle; car.input.brake = inp.brake;
+    car.input.clutch = inp.clutch; car.input.handbrake = inp.handbrake;
+    acc += dt;
+    const h = 1 / PHYS_HZ;
+    let n = 0;
+    while (acc >= h && n < 40) { car.step(h); acc -= h; n++; }
+    if (n >= 40) acc = 0;
+  }
+  const roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
+  if (started && !paused) ta.update(dt, car, roadInfo);
+
+  // 車の見た目
+  model.root.position.copy(car.pos); model.root.quaternion.copy(car.quat);
+  car.wheels.forEach((w, i) => {
+    const m = model.wheels[i];
+    m.steerG.position.copy(w.center);
+    steerQ.setFromAxisAngle(yAxis, -w.steer);
+    m.steerG.quaternion.copy(car.quat).multiply(steerQ);
+    m.spinG.rotation.x = -w.rot;
+  });
+  model.steeringWheel.rotation.z = -(inp.steerWheelDeg || 0) * Math.PI / 180;
+  headL.intensity = sky.darkness > 0.1 || sky.weather === 'fog' || sky.weather === 'rain' ? 400 : 0;
+
+  // ゴースト
+  ghost.root.visible = false;
+  if (settings.ghost && ta.state === 'running' && ta.ghostAt(ta.time, ghostPos, ghostQuat)) {
+    ghost.root.visible = true;
+    ghost.root.position.copy(ghostPos); ghost.root.quaternion.copy(ghostQuat);
+  }
+
+  updateCamera(dt);
+  if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
+  sky.update(paused ? 0 : dt, car.pos, course);
+  sound.update(car, view, sky.weather);
+  updateHud(roadInfo);
+  renderer.render(scene, camera);
+
+  fpsT += dt; fpsN++;
+  if (fpsT > 1) { $('fps').textContent = `${fpsN} fps`; fpsT = 0; fpsN = 0; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+// 確認用
+window.__game = { car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene };

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>峠タイムアタック</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <div id="tl"><div id="courseName"></div><div id="time">--:--.--</div><div id="best">ベスト --:--.--</div><div id="split"></div></div>
+  <div id="br"><div id="speed">0</div><div class="unit">km/h</div><div id="gear">N</div><div id="rpm"><div id="rpmBar"></div></div></div>
+  <div id="msg"></div>
+  <div id="info"></div>
+  <div id="fps"></div>
+  <div id="credit"></div>
+  <button id="menuBtn" title="メニュー (Esc)">≡</button>
+</div>
+
+<div id="title" class="panel">
+  <h1>峠タイムアタック</h1>
+  <p class="sub">試作 v0.1</p>
+  <button id="startBtn">クリックして はじめる</button>
+  <table class="keys">
+    <tr><th></th><th>G29</th><th>PS4</th><th>キーボード</th></tr>
+    <tr><td>ハンドル</td><td>ハンドル</td><td>左スティック</td><td>← →</td></tr>
+    <tr><td>アクセル / ブレーキ</td><td>ペダル</td><td>R2 / L2</td><td>↑ / ↓</td></tr>
+    <tr><td>シフト上 / 下</td><td>右 / 左パドル</td><td>R1 / L1</td><td>E / Q</td></tr>
+    <tr><td>視点</td><td>割り当て</td><td>△</td><td>C</td></tr>
+    <tr><td>道に戻す</td><td>割り当て</td><td>SHARE</td><td>R</td></tr>
+    <tr><td>スタートからやり直す</td><td>割り当て</td><td>○</td><td>T</td></tr>
+    <tr><td>サイドブレーキ</td><td>-</td><td>×</td><td>スペース</td></tr>
+    <tr><td>メニュー</td><td>割り当て</td><td>OPTIONS</td><td>Esc</td></tr>
+  </table>
+  <p class="note">G29 は Mac の Chrome で使えます。はじめて使う時は、ボタンの割り当て画面が出ます。</p>
+</div>
+
+<div id="menu" class="panel">
+  <h2>メニュー</h2>
+  <div class="row"><label>時刻</label><input id="mTime" type="range" min="0" max="23.99" step="0.05"><span id="mTimeLabel"></span></div>
+  <div class="row"><label>時間の流れ</label><select id="mTimeSpeed"><option value="0">止める</option><option value="1">ゆっくり（1秒で1分）</option><option value="10">はやい（1秒で10分）</option><option value="60">とてもはやい（1秒で1時間）</option></select></div>
+  <div class="row"><label>天気</label><select id="mWeather"><option value="clear">晴れ</option><option value="cloudy">くもり</option><option value="rain">雨</option><option value="fog">霧</option><option value="snow">雪</option></select></div>
+  <div class="row"><label>視点</label><select id="mView"><option value="cockpit">運転席</option><option value="bonnet">ボンネット</option><option value="chase">3人称</option></select></div>
+  <div class="row"><label>変速</label><select id="mShift"><option value="at">自動（AT）</option><option value="mt">手動（パドル）</option></select></div>
+  <div class="row"><label>クラッチ</label><select id="mClutch"><option value="auto">自動</option><option value="pedal">ペダルを使う</option></select></div>
+  <div class="row"><label>ABS</label><select id="mAbs"><option value="on">あり</option><option value="off">なし</option></select></div>
+  <div class="row"><label>エンジン音</label><select id="mSound"><option value="auto">車に合わせる</option><option value="i3">直列3気筒</option><option value="i4">直列4気筒</option><option value="v6">V型6気筒</option><option value="b4">水平対向4気筒</option><option value="v8">V型8気筒</option></select></div>
+  <div class="row"><label>音量</label><input id="mVol" type="range" min="0" max="1.5" step="0.05"></div>
+  <div class="row"><label>ゴースト</label><select id="mGhost"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
+  <div class="row"><label>ハンコンの回転角</label><select id="mRange"><option value="900">900°（G29の標準）</option><option value="540">540°</option><option value="360">360°</option></select></div>
+  <div class="row"><label>ベスト</label><span id="mBest"></span></div>
+  <div class="btns">
+    <button id="mMap">ハンコンの割り当て</button>
+    <button id="mRestart">スタートからやり直す</button>
+    <button id="mClearBest">記録を消す</button>
+    <button id="mClose">閉じる</button>
+  </div>
+  <p class="ver" id="mVersion"></p>
+</div>
+
+<div id="mapper" class="panel">
+  <h2>ハンコンの割り当て</h2>
+  <p id="mapText"></p>
+  <div class="btns"><button id="mapNext">次へ</button><button id="mapSkip">とばす</button><button id="mapCancel">やめる</button></div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

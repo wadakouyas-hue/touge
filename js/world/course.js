@@ -1,0 +1,572 @@
+// コース（道路の中心線 + 地形の高さ）から、走れる地面と見た目を作る。
+// コースデータの形:
+//  { id, name, pts: [[x, z, y, 幅, 印], ...] (約2m間隔の道路中心線。印 1 = 橋・トンネル・ループ橋),
+//    terrain: { x0, z0, cell, nx, nz, h }, startIdx, finishIdx, attribution }
+// 座標: x = 東、z = 南（北が -z）、y = 標高 m
+import * as THREE from 'three';
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+export const SURFACES = {
+  asphalt: { name: '舗装', mu: 1.0, rough: 0.08, rolling: 0.0, bumpAmp: 0.003 },
+  gravel: { name: '砂利', mu: 0.62, rough: 0.6, rolling: 0.03, bumpAmp: 0.012 },
+  grass: { name: '草地', mu: 0.48, rough: 0.8, rolling: 0.06, bumpAmp: 0.025 },
+};
+
+// 天気による路面の滑りやすさ
+export const WEATHER_GRIP = {
+  clear: { asphalt: 1.0, gravel: 1.0, grass: 1.0 },
+  cloudy: { asphalt: 1.0, gravel: 1.0, grass: 1.0 },
+  fog: { asphalt: 0.92, gravel: 0.95, grass: 0.9 },
+  rain: { asphalt: 0.72, gravel: 0.85, grass: 0.7 },
+  snow: { asphalt: 0.35, gravel: 0.4, grass: 0.35 },
+};
+
+// なめらかな疑似乱数ノイズ（路面の細かい凹凸用）
+function hash(i) { i = (i ^ 61) ^ (i >>> 16); i = i + (i << 3); i = i ^ (i >>> 4); i = Math.imul(i, 0x27d4eb2d); i = i ^ (i >>> 15); return (i & 0xffff) / 0xffff; }
+function noise1(x) { const i = Math.floor(x), f = x - i; const u = f * f * (3 - 2 * f); return hash(i) * (1 - u) + hash(i + 1) * u - 0.5; }
+function noise2(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const h = (a, b) => hash(a * 73856093 ^ b * 19349663);
+  const a = h(ix, iy), b = h(ix + 1, iy), c = h(ix, iy + 1), d = h(ix + 1, iy + 1);
+  return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy - 0.5;
+}
+
+const CROWN = 0.06; // 道路中央の盛り上がり m
+
+export class Course {
+  constructor(data) {
+    this.data = data;
+    this.name = data.name;
+    this.shoulder = 1.2;
+    const P = data.pts;
+    const n = this.n = P.length;
+    this.px = new Float32Array(n); this.pz = new Float32Array(n); this.py = new Float32Array(n);
+    this.hw = new Float32Array(n); this.flag = new Uint8Array(n); this.s = new Float32Array(n);
+    const defW = data.width || 6.5;
+    for (let i = 0; i < n; i++) {
+      this.px[i] = P[i][0]; this.pz[i] = P[i][1]; this.py[i] = P[i][2];
+      this.hw[i] = (P[i][3] || defW) / 2; this.flag[i] = P[i][4] || 0;
+      if (i > 0) this.s[i] = this.s[i - 1] + Math.hypot(this.px[i] - this.px[i - 1], this.pz[i] - this.pz[i - 1]);
+    }
+    this.halfW = this.hw.reduce((a, b) => Math.max(a, b), 0); // 最大の半幅（目安）
+    this.length = this.s[n - 1];
+    this.startIdx = data.startIdx ?? 20;
+    this.finishIdx = data.finishIdx ?? n - 20;
+    // 道路の区間の空間インデックス（20m マス）
+    this.cellSize = 20;
+    this.grid = new Map();
+    for (let i = 0; i < n - 1; i++) {
+      for (const j of [i, i + 1]) {
+        const k = this.key(this.px[j], this.pz[j]);
+        if (!this.grid.has(k)) this.grid.set(k, []);
+        const arr = this.grid.get(k);
+        if (arr[arr.length - 1] !== i) arr.push(i);
+      }
+    }
+    this.T = data.terrain;
+    this.T0 = Float32Array.from(this.T.h); // 加工前の地形（橋・トンネルの判定用）
+    this.weather = 'clear';
+    this._out = { h: 0, nx: 0, ny: 1, nz: 0, surf: null, bump: 0, onRoad: false, idx: 0, lat: 0, s: 0 };
+    this._q = { h: 0, surfKey: 'grass', idx: 0, lat: 0, d: 1e9, sAlong: 0, hw: 3 };
+    this.surfCache = {};
+    this.setWeather('clear');
+    this.classify();
+    this.conformTerrain();
+  }
+
+  key(x, z) { return Math.floor(x / this.cellSize) * 100003 + Math.floor(z / this.cellSize); }
+
+  setWeather(w) {
+    this.weather = w;
+    const grip = WEATHER_GRIP[w] || WEATHER_GRIP.clear;
+    for (const k in SURFACES) this.surfCache[k] = { ...SURFACES[k], mu: SURFACES[k].mu * grip[k] };
+  }
+
+  terrainRawFrom(h, x, z) {
+    const T = this.T;
+    let fx = (x - T.x0) / T.cell, fz = (z - T.z0) / T.cell;
+    fx = clamp(fx, 0, T.nx - 1.001); fz = clamp(fz, 0, T.nz - 1.001);
+    const ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz;
+    const nx = T.nx;
+    const a = h[iz * nx + ix], b = h[iz * nx + ix + 1], c = h[(iz + 1) * nx + ix], d = h[(iz + 1) * nx + ix + 1];
+    // 三角形分割と同じ補間（見た目と一致させる）
+    if (tx + tz <= 1) return a + (b - a) * tx + (c - a) * tz;
+    return d + (c - d) * (1 - tx) + (b - d) * (1 - tz);
+  }
+  terrainRaw(x, z) { return this.terrainRawFrom(this.T.h, x, z); }
+
+  // 印のある点を、元の地形との高さの差で「橋」か「トンネル」に分ける
+  classify() {
+    const kind = new Uint8Array(this.n); // 0 普通、1 橋、2 トンネル
+    for (let i = 0; i < this.n; i++) {
+      if (!this.flag[i]) continue;
+      const g = this.terrainRawFrom(this.T0, this.px[i], this.pz[i]);
+      const dy = this.py[i] - g;
+      kind[i] = dy > 2.0 ? 1 : dy < -6 ? 2 : 0;
+    }
+    // 短い切れ端をなくす（前後 6 点の多数決）
+    const k2 = Uint8Array.from(kind);
+    for (let i = 0; i < this.n; i++) {
+      if (!this.flag[i]) continue;
+      const cnt = [0, 0, 0];
+      for (let j = Math.max(0, i - 6); j <= Math.min(this.n - 1, i + 6); j++) cnt[kind[j]]++;
+      k2[i] = cnt.indexOf(Math.max(...cnt));
+    }
+    // 立体交差：上を通る側の前後 40m を橋にする
+    for (let i = 0; i < this.n; i += 2) {
+      for (let j = i + 30; j < this.n; j += 2) {
+        if (Math.abs(this.px[i] - this.px[j]) > 4 || Math.abs(this.pz[i] - this.pz[j]) > 4) continue;
+        const dy = this.py[j] - this.py[i];
+        if (Math.abs(dy) < 4) continue;
+        const up = dy > 0 ? j : i;
+        for (let k = Math.max(0, up - 20); k <= Math.min(this.n - 1, up + 20); k++) k2[k] = 1;
+      }
+    }
+    // 短すぎるトンネル（40m 未満）は切り通しにする
+    for (let i = 0; i < this.n;) {
+      if (k2[i] !== 2) { i++; continue; }
+      let j = i; while (j < this.n && k2[j] === 2) j++;
+      if (this.s[Math.min(j, this.n - 1)] - this.s[i] < 40) for (let k = i; k < j; k++) k2[k] = 0;
+      i = j;
+    }
+    this.kind = k2;
+  }
+
+  // 最寄りの道路区間。yRef があれば高さの合う区間を選ぶ（立体交差のため）
+  nearestRoad(x, z, hint, yRef) {
+    let best = 1e18, bi = -1, bt = 0;
+    const hasY = yRef !== undefined && yRef !== null;
+    const test = (i) => {
+      if (i < 0 || i >= this.n - 1) return;
+      const ax = this.px[i], az = this.pz[i], bx = this.px[i + 1], bz = this.pz[i + 1];
+      const dx = bx - ax, dz = bz - az;
+      const L2 = dx * dx + dz * dz || 1e-9;
+      let t = ((x - ax) * dx + (z - az) * dz) / L2;
+      t = clamp(t, 0, 1);
+      const qx = ax + dx * t - x, qz = az + dz * t - z;
+      let d2 = qx * qx + qz * qz;
+      if (hasY) {
+        const ry = this.py[i] + (this.py[i + 1] - this.py[i]) * t;
+        const dy = ry - yRef;
+        if (dy > 3 || dy < -8) d2 += 1e6; // 高さが合わない区間は使わない
+      }
+      if (d2 < best) { best = d2; bi = i; bt = t; }
+    };
+    let usedHint = false;
+    if (hint && hint._ri !== undefined) {
+      for (let i = hint._ri - 12; i <= hint._ri + 12; i++) test(i);
+      usedHint = !(best > 25 * 25 || bi <= hint._ri - 12 || bi >= hint._ri + 11);
+    }
+    if (!usedHint) {
+      const cx = Math.floor(x / this.cellSize), cz = Math.floor(z / this.cellSize);
+      for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gz = cz - 1; gz <= cz + 1; gz++) {
+        const arr = this.grid.get(gx * 100003 + gz);
+        if (arr) for (const i of arr) test(i);
+      }
+    }
+    if (bi < 0 || best >= 1e6) return null;
+    if (hint) hint._ri = bi;
+    const ax = this.px[bi], az = this.pz[bi], bx = this.px[bi + 1], bz = this.pz[bi + 1];
+    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1e-9;
+    // 右方向 = 進行方向 × 上 = (-dz, dx)/L
+    const rx = -dz / L, rz = dx / L;
+    const lat = (x - (ax + dx * bt)) * rx + (z - (az + dz * bt)) * rz;
+    return {
+      i: bi, t: bt, d: Math.sqrt(best), lat,
+      y: this.py[bi] + (this.py[bi + 1] - this.py[bi]) * bt,
+      hw: this.hw[bi] + (this.hw[bi + 1] - this.hw[bi]) * bt,
+      s: this.s[bi] + L * bt, kind: Math.max(this.kind[bi], this.kind[bi + 1]),
+    };
+  }
+
+  // 高さだけ（法線計算用）
+  heightAt(x, z, hint, yRef) {
+    const r = this.nearestRoad(x, z, hint, yRef);
+    const q = this._q;
+    if (r) {
+      const hw = r.hw, ad = r.d;
+      q.idx = r.i; q.lat = r.lat; q.d = ad; q.sAlong = r.s; q.hw = hw;
+      const bridge = r.kind === 1;
+      if (ad <= hw) {
+        q.h = r.y + CROWN * (1 - (ad / hw) ** 2) - CROWN;
+        q.surfKey = 'asphalt';
+        return q;
+      }
+      if (bridge) {
+        // 橋：欄干の下までは路面、その外は地形（落ちる）
+        if (ad <= hw + 0.5) { q.h = r.y - CROWN; q.surfKey = 'asphalt'; return q; }
+        q.h = this.terrainRaw(x, z); q.surfKey = 'grass'; return q;
+      }
+      const tr = this.terrainRaw(x, z);
+      if (ad <= hw + this.shoulder) {
+        const u = (ad - hw) / this.shoulder;
+        q.h = r.y - CROWN + (tr - (r.y - CROWN)) * u * u * 0.3;
+        q.surfKey = 'gravel';
+        return q;
+      }
+      q.h = tr; q.surfKey = 'grass';
+      return q;
+    }
+    q.h = this.terrainRaw(x, z); q.surfKey = 'grass'; q.d = 1e9; q.hw = 0;
+    return q;
+  }
+
+  ground(x, z, hint) {
+    const o = this._out;
+    const e = 0.25;
+    const yRef = hint && hint._y !== undefined ? hint._y : undefined;
+    const c = this.heightAt(x, z, hint, yRef);
+    const h0 = c.h, sk = c.surfKey, idx = c.idx, lat = c.lat, sAl = c.sAlong, onRoad = c.d <= c.hw;
+    const hx1 = this.heightAt(x + e, z, hint, yRef).h, hx0 = this.heightAt(x - e, z, hint, yRef).h;
+    const hz1 = this.heightAt(x, z + e, hint, yRef).h, hz0 = this.heightAt(x, z - e, hint, yRef).h;
+    let nx = -(hx1 - hx0) / (2 * e), nz = -(hz1 - hz0) / (2 * e), ny = 1;
+    // 橋の端などの段差で法線が寝すぎないように
+    const L = Math.hypot(nx, ny, nz); nx /= L; ny /= L; nz /= L;
+    o.h = h0; o.nx = nx; o.ny = ny; o.nz = nz;
+    o.surf = this.surfCache[sk];
+    o.onRoad = onRoad; o.idx = idx; o.lat = lat; o.s = sAl;
+    // 細かい凹凸：道路は進行方向の位置で、その他は場所で決める
+    const amp = SURFACES[sk].bumpAmp;
+    if (sk === 'asphalt') {
+      o.bump = amp * (noise1(sAl * 0.35) * 1.2 + noise1(sAl * 1.7 + lat * 0.8) * 0.5 + noise2(sAl * 4, lat * 4) * 0.25);
+    } else {
+      o.bump = amp * (noise2(x * 0.9, z * 0.9) + noise2(x * 3.1, z * 3.1) * 0.5);
+    }
+    return o;
+  }
+
+  // 橋の欄干（車が落ちないように押し戻す）。戻り値: 押し戻す向きと量
+  barrier(x, z, hint, yRef) {
+    const r = this.nearestRoad(x, z, hint, yRef);
+    if (!r || r.kind !== 1) return null;
+    const over = r.d - (r.hw + 0.15);
+    if (over <= 0 || over > 1.5) return null;
+    if (yRef !== undefined && yRef > r.y + 0.9) return null; // 欄干より上
+    const i = r.i;
+    const dx = this.px[i + 1] - this.px[i], dz = this.pz[i + 1] - this.pz[i], L = Math.hypot(dx, dz) || 1;
+    const s = r.lat > 0 ? -1 : 1; // 内側へ
+    return { pen: over, nx: s * (-dz / L), nz: s * (dx / L) };
+  }
+
+  // 地形を道路に合わせて切り盛りする。橋の所は盛らずに削るだけ、トンネルの所は地形をそのまま残す
+  conformTerrain() {
+    const T = this.T;
+    const blend = 16;
+    for (let iz = 0; iz < T.nz; iz++) for (let ix = 0; ix < T.nx; ix++) {
+      const x = T.x0 + ix * T.cell, z = T.z0 + iz * T.cell;
+      const k = iz * T.nx + ix;
+      const cx = Math.floor(x / this.cellSize), cz = Math.floor(z / this.cellSize);
+      const h = T.h[k];
+      let bestW = 1, bestH = h, cutTo = Infinity, dTun = Infinity, dNorm = Infinity, tunTop = -Infinity;
+      for (let gx = cx - 2; gx <= cx + 2; gx++) for (let gz = cz - 2; gz <= cz + 2; gz++) {
+        const arr = this.grid.get(gx * 100003 + gz);
+        if (!arr) continue;
+        for (const i of arr) {
+          const ax = this.px[i], az = this.pz[i], bx = this.px[i + 1], bz = this.pz[i + 1];
+          const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+          const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
+          const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+          const ry = this.py[i] + (this.py[i + 1] - this.py[i]) * t - 0.25;
+          const edge = this.hw[i] + this.shoulder;
+          const kind = this.kind[i];
+          if (kind === 2) {
+            dTun = Math.min(dTun, d);
+            if (d < edge + 4) tunTop = Math.max(tunTop, ry + 7.5); // トンネルの上は土をかぶせる
+            continue;
+          }
+          if (kind === 0) dNorm = Math.min(dNorm, d);
+          if (kind === 1) { if (d < edge + 30) cutTo = Math.min(cutTo, ry - 1.5 - Math.max(0, d - edge - 2) * 0.6); continue; }
+          if (d > edge + blend) continue;
+          const u = clamp((d - edge) / blend, 0, 1);
+          const w = u * u * (3 - 2 * u); // 0 = 道路に合わせる、1 = 元の地形
+          if (w < bestW) { bestW = w; bestH = ry; }
+        }
+      }
+      let nh = dTun < dNorm ? h : bestH + (h - bestH) * bestW;
+      if (nh > cutTo) nh = cutTo;
+      if (nh < tunTop) nh = tunTop;
+      T.h[k] = nh;
+    }
+  }
+
+  // ---------- 見た目 ----------
+  buildMeshes(scene) {
+    const group = new THREE.Group();
+    group.add(this.buildTerrainMesh());
+    if (this.data.far) group.add(this.buildFarMesh());
+    group.add(this.buildRoadMesh());
+    group.add(this.buildLines());
+    group.add(this.buildStructures());
+    group.add(this.buildTrees());
+    group.add(this.buildMarkers());
+    scene.add(group);
+    this.group = group;
+    return group;
+  }
+
+  // トンネルの所は地形に穴をあける
+  inTunnel(x, z) {
+    const r = this.nearestRoad(x, z, null);
+    return r && r.kind === 2 && r.d < r.hw + 2;
+  }
+
+  buildTerrainMesh() {
+    const T = this.T;
+    const geo = new THREE.BufferGeometry();
+    const pos = [], col = [];
+    const c1 = new THREE.Color(0x7c9a58), c2 = new THREE.Color(0x4a6a3c), c3 = new THREE.Color(0x8a8064), c = new THREE.Color();
+    let hmin = 1e9, hmax = -1e9;
+    for (const v of T.h) { hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
+    for (let iz = 0; iz < T.nz - 1; iz++) for (let ix = 0; ix < T.nx - 1; ix++) {
+      const x0 = T.x0 + ix * T.cell, z0 = T.z0 + iz * T.cell, x1 = x0 + T.cell, z1 = z0 + T.cell;
+      const a = T.h[iz * T.nx + ix], b = T.h[iz * T.nx + ix + 1], cc = T.h[(iz + 1) * T.nx + ix], d = T.h[(iz + 1) * T.nx + ix + 1];
+      const tri = (p, salt) => {
+        // トンネルの中に入り込む地形は描かない（入口付近）
+        const cxm = (p[0] + p[3] + p[6]) / 3, czm = (p[2] + p[5] + p[8]) / 3, cym = Math.min(p[1], p[4], p[7]);
+        const rt = this.nearestRoad(cxm, czm, null);
+        if (rt && rt.kind === 2 && rt.d < rt.hw + 8 && cym < rt.y + 7) return;
+        // 傾きと高さで色を変える（平らな所は明るい緑、急な所は茶色）
+        const ux = p[3] - p[0], uy = p[4] - p[1], uz = p[5] - p[2], vx = p[6] - p[0], vy = p[7] - p[1], vz = p[8] - p[2];
+        const ny = Math.abs(uz * vx - ux * vz) / Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+        const hh = (p[1] + p[4] + p[7]) / 3;
+        const t = (hh - hmin) / Math.max(1, hmax - hmin);
+        c.copy(c1).lerp(c2, Math.min(1, t * 1.3));
+        if (ny < 0.8) c.lerp(c3, clamp((0.8 - ny) * 3, 0, 1));
+        c.multiplyScalar(0.94 + hash((ix * 7919 + iz * 104729 + salt) | 0) * 0.1);
+        for (let k = 0; k < 9; k++) pos.push(p[k]);
+        for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
+      };
+      tri([x0, a, z0, x0, cc, z1, x1, b, z0], 1);
+      tri([x1, d, z1, x1, b, z0, x0, cc, z1], 2);
+    }
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    const m = new THREE.Mesh(geo, mat);
+    m.receiveShadow = true;
+    this.terrainMat = mat;
+    return m;
+  }
+
+  // 遠くの山（粗い地形）。詳しい地形の範囲は抜く
+  buildFarMesh() {
+    const F = this.data.far, T = this.T;
+    const ix0 = T.x0 + T.cell, ix1 = T.x0 + (T.nx - 2) * T.cell, iz0 = T.z0 + T.cell, iz1 = T.z0 + (T.nz - 2) * T.cell;
+    const pos = [], col = [];
+    const c = new THREE.Color(), cLow = new THREE.Color(0x6d8a52), cMid = new THREE.Color(0x4d6640), cRock = new THREE.Color(0x7d7668), cSnow = new THREE.Color(0xe8ecef);
+    const H = (ix, iz) => F.h[iz * F.nx + ix] - 4;
+    for (let iz = 0; iz < F.nz - 1; iz++) for (let ix = 0; ix < F.nx - 1; ix++) {
+      const x0 = F.x0 + ix * F.cell, z0 = F.z0 + iz * F.cell, x1 = x0 + F.cell, z1 = z0 + F.cell;
+      if (x0 >= ix0 && x1 <= ix1 && z0 >= iz0 && z1 <= iz1) continue;
+      const a = H(ix, iz), b = H(ix + 1, iz), cc = H(ix, iz + 1), d = H(ix + 1, iz + 1);
+      for (const p of [[x0, a, z0, x0, cc, z1, x1, b, z0], [x1, d, z1, x1, b, z0, x0, cc, z1]]) {
+        const hh = (p[1] + p[4] + p[7]) / 3;
+        if (hh < 700) c.copy(cLow); else if (hh < 1500) c.copy(cLow).lerp(cMid, (hh - 700) / 800);
+        else if (hh < 1900) c.copy(cMid).lerp(cRock, (hh - 1500) / 400); else c.copy(cRock).lerp(cSnow, Math.min(1, (hh - 1900) / 250));
+        c.multiplyScalar(0.95 + hash(ix * 31 + iz * 977 + p.length) * 0.08);
+        for (let k = 0; k < 9; k++) pos.push(p[k]);
+        for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    this.farMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    return new THREE.Mesh(geo, this.farMat);
+  }
+
+  // 中心線に沿った帯。offA/offB は (半幅, i) → 横位置、yOff は数値
+  ribbon(offA, offB, yOff, filter) {
+    const pos = [], idx = [];
+    let vi = 0;
+    for (let i = 0; i < this.n; i++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(this.n - 1, i + 1);
+      const dx = this.px[i1] - this.px[i0], dz = this.pz[i1] - this.pz[i0];
+      const L = Math.hypot(dx, dz) || 1;
+      const rightX = -dz / L, rightZ = dx / L; // 右方向
+      const y = this.py[i], hw = this.hw[i];
+      const a = offA(hw, i), b = offB(hw, i);
+      const crown = (o) => CROWN * (1 - Math.min(1, (o / hw) ** 2)) - CROWN;
+      pos.push(this.px[i] + rightX * a, y + crown(a) + yOff, this.pz[i] + rightZ * a);
+      pos.push(this.px[i] + rightX * b, y + crown(b) + yOff, this.pz[i] + rightZ * b);
+      if (i > 0 && (!filter || filter(i))) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
+      vi += 2;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // 中心線に沿った縦の壁（橋の側面、欄干、トンネルの壁）
+  wall(offFn, y0, y1, filter, mat) {
+    const pos = [], idx = [];
+    let vi = 0;
+    for (let i = 0; i < this.n; i++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(this.n - 1, i + 1);
+      const dx = this.px[i1] - this.px[i0], dz = this.pz[i1] - this.pz[i0], L = Math.hypot(dx, dz) || 1;
+      const o = offFn(this.hw[i]);
+      const x = this.px[i] + (-dz / L) * o, z = this.pz[i] + (dx / L) * o, y = this.py[i] - CROWN;
+      pos.push(x, y + y0, z, x, y + y1, z);
+      if (i > 0 && filter(i)) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
+      vi += 2;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+
+  buildRoadMesh() {
+    const g = new THREE.Group();
+    this.roadMat = new THREE.MeshLambertMaterial({ color: 0x55575a, side: THREE.DoubleSide });
+    const road = new THREE.Mesh(this.ribbon((hw) => -hw, (hw) => hw, 0.01), this.roadMat);
+    road.receiveShadow = true;
+    g.add(road);
+    const sh = new THREE.MeshLambertMaterial({ color: 0x8b8272, side: THREE.DoubleSide });
+    this.shoulderMat = sh;
+    const notBridge = (i) => this.kind[i] !== 1 && this.kind[i - 1] !== 1;
+    const l = new THREE.Mesh(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, notBridge), sh);
+    const r = new THREE.Mesh(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, notBridge), sh);
+    l.receiveShadow = r.receiveShadow = true;
+    g.add(l, r);
+    return g;
+  }
+
+  buildLines() {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xeeeeea, side: THREE.DoubleSide });
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(this.ribbon((hw) => -hw + 0.15, (hw) => -hw + 0.30, 0.025), mat));
+    g.add(new THREE.Mesh(this.ribbon((hw) => hw - 0.30, (hw) => hw - 0.15, 0.025), mat));
+    // 中央線（破線）：道幅 5.5m 以上の所だけ
+    const cm = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide });
+    g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75), cm));
+    this.lineMats = [mat, cm];
+    return g;
+  }
+
+  // 橋（側面・欄干・橋脚）とトンネル
+  buildStructures() {
+    const g = new THREE.Group();
+    const concrete = new THREE.MeshLambertMaterial({ color: 0xa9a59c, flatShading: true, side: THREE.DoubleSide });
+    const dark = new THREE.MeshLambertMaterial({ color: 0x3a3a3c, side: THREE.DoubleSide });
+    this.structMats = [concrete];
+    const isB = (i) => this.kind[i] === 1 && this.kind[i - 1] === 1;
+    const isT = (i) => this.kind[i] === 2 && this.kind[i - 1] === 2;
+    for (const sgn of [-1, 1]) {
+      g.add(this.wall((hw) => sgn * (hw + 0.4), -1.2, 0.9, isB, concrete)); // 側面 + 欄干の外側
+      g.add(this.wall((hw) => sgn * (hw + 0.15), 0, 0.9, isB, concrete));   // 欄干の内側
+      g.add(new THREE.Mesh(this.ribbon((hw) => sgn * (hw + 0.15), (hw) => sgn * (hw + 0.4), 0.9 + CROWN, isB), concrete)); // 欄干の上面
+    }
+    g.add(new THREE.Mesh(this.ribbon((hw) => -hw - 0.4, (hw) => hw + 0.4, -1.2, isB), concrete)); // 橋の裏
+    // 橋脚（30m ごと、地面との差が 3m 以上の所）
+    const piers = [];
+    for (let i = 1; i < this.n; i += 15) {
+      if (this.kind[i] !== 1) continue;
+      const gy = this.terrainRaw(this.px[i], this.pz[i]);
+      const top = this.py[i] - 1.2;
+      if (top - gy < 3) continue;
+      piers.push([this.px[i], (top + gy) / 2 - 0.5, this.pz[i], top - gy + 1]);
+    }
+    const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 1, 1.6), concrete, Math.max(1, piers.length));
+    const m4 = new THREE.Matrix4();
+    piers.forEach((p, k) => { m4.makeScale(1, p[3], 1).setPosition(p[0], p[1], p[2]); pm.setMatrixAt(k, m4); });
+    pm.count = piers.length; pm.castShadow = true;
+    g.add(pm);
+    // トンネル（壁と天井）と入口の枠
+    for (const sgn of [-1, 1]) g.add(this.wall((hw) => sgn * (hw + 0.8), -0.2, 5.2, isT, dark));
+    g.add(new THREE.Mesh(this.ribbon((hw) => -hw - 0.8, (hw) => hw + 0.8, 5.2, isT), dark));
+    for (let i = 1; i < this.n; i++) {
+      if ((this.kind[i] === 2) === (this.kind[i - 1] === 2)) continue;
+      const hw = this.hw[i];
+      const portal = new THREE.Group();
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6.5, 1), concrete); pl.position.set(-hw - 1.4, 3.0, 0);
+      const pr = pl.clone(); pr.position.x = hw + 1.4;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 4, 1.5, 1), concrete); top.position.set(0, 5.95, 0);
+      // 入口の上と横の壁（地形の穴をふさぐ）
+      const head = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 26, 9, 0.8), concrete); head.position.set(0, 11.2, 0.3);
+      const wl = new THREE.Mesh(new THREE.BoxGeometry(11, 7, 0.8), concrete); wl.position.set(-hw - 7.5, 3.3, 0.3);
+      const wr = wl.clone(); wr.position.x = hw + 7.5;
+      portal.add(pl, pr, top, head, wl, wr);
+      portal.position.set(this.px[i], this.py[i] - 0.2, this.pz[i]);
+      portal.rotation.y = this.yawAt(i);
+      g.add(portal);
+    }
+    return g;
+  }
+
+  buildTrees() {
+    // 道から離れた所に、とがった木（円すい）を置く
+    const T = this.T;
+    const cone = new THREE.ConeGeometry(1.8, 7, 6);
+    cone.translate(0, 3.5 + 1.2, 0);
+    const trunk = new THREE.CylinderGeometry(0.25, 0.3, 1.4, 5);
+    trunk.translate(0, 0.7, 0);
+    const matL = new THREE.MeshLambertMaterial({ color: 0x3d5e34, flatShading: true });
+    const matT = new THREE.MeshLambertMaterial({ color: 0x5b4636, flatShading: true });
+    this.treeMat = matL;
+    const spots = [];
+    let seed = 12345;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const W = (T.nx - 1) * T.cell, D = (T.nz - 1) * T.cell;
+    const tries = Math.min(70000, Math.floor(W * D / 300));
+    for (let k = 0; k < tries; k++) {
+      const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D;
+      if (noise2(x * 0.008, z * 0.008) < -0.08) continue; // 森のかたまり
+      const r = this.nearestRoad(x, z, null);
+      if (r && r.d < r.hw + 7) continue;
+      spots.push([x, this.terrainRaw(x, z), z, 0.7 + rnd() * 0.7]);
+    }
+    const g = new THREE.Group();
+    const im = new THREE.InstancedMesh(cone, matL, spots.length);
+    const it = new THREE.InstancedMesh(trunk, matT, spots.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    spots.forEach((s, i) => {
+      p.set(s[0], s[1] - 0.2, s[2]); sc.set(s[3], s[3] * (0.9 + 0.3 * hash(i)), s[3]);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(i * 3) * 6.28);
+      m4.compose(p, q, sc); im.setMatrixAt(i, m4); it.setMatrixAt(i, m4);
+    });
+    im.castShadow = true; im.receiveShadow = true; it.castShadow = true;
+    g.add(im, it);
+    return g;
+  }
+
+  buildMarkers() {
+    // スタートとゴールの門
+    const g = new THREE.Group();
+    const mk = (idx, color) => {
+      const hw = this.hw[idx];
+      const gate = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({ color });
+      const postG = new THREE.BoxGeometry(0.25, 4.2, 0.25);
+      const p1 = new THREE.Mesh(postG, mat), p2 = new THREE.Mesh(postG, mat);
+      p1.position.set(-hw - 0.6, 2.1, 0); p2.position.set(hw + 0.6, 2.1, 0);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 1.45, 0.5, 0.2), mat);
+      bar.position.set(0, 4.1, 0);
+      gate.add(p1, p2, bar);
+      for (const m of gate.children) m.castShadow = true;
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      line.rotation.x = -Math.PI / 2; line.position.y = 0.04;
+      gate.add(line);
+      gate.position.set(this.px[idx], this.py[idx], this.pz[idx]);
+      gate.rotation.y = this.yawAt(idx);
+      g.add(gate);
+    };
+    mk(this.startIdx, 0x2c7be5);
+    mk(this.finishIdx, 0xd64545);
+    return g;
+  }
+
+  // 道路上の位置 idx での向き（yaw）
+  yawAt(idx) {
+    const i0 = Math.max(0, idx - 2), i1 = Math.min(this.n - 1, idx + 2);
+    const dx = this.px[i1] - this.px[i0], dz = this.pz[i1] - this.pz[i0];
+    return Math.atan2(-dx, -dz);
+  }
+}
