@@ -26,11 +26,22 @@ function tireCurve(s, C) {
   return Math.sin(C * Math.atan(B * s));
 }
 
+// 駆動方式ごとの前輪荷重比 [推]（切り替え式。車の形はそのままで、エンジンの位置が変わったと考える）
+//   FF 前エンジン前輪駆動、FR 前エンジン後輪駆動、MR 運転席の後ろにエンジン、RR 後輪より後ろにエンジン、AWD 4輪駆動
+export const LAYOUTS = {
+  FF: { frontWeight: null, label: 'FF（前輪駆動）' },   // null = 車の元の値
+  FR: { frontWeight: 0.52, label: 'FR（後輪駆動）' },
+  MR: { frontWeight: 0.43, label: 'MR（ミッドシップ）' },
+  RR: { frontWeight: 0.39, label: 'RR（リアエンジン）' },
+  AWD: { frontWeight: 0.59, label: 'AWD（4輪駆動）', split: 0.40, centerBias: 2.5, frontBias: 1.5 },
+};
+
 export class Vehicle {
   constructor(spec, world) {
     this.spec = spec;
     this.world = world;
     const s = spec;
+    this.baseDrive = s.drive; this.baseFrontWeight = s.frontWeight;
     const a = s.wheelbase * (1 - s.frontWeight); // 重心→前軸
     const b = s.wheelbase * s.frontWeight;       // 重心→後軸
     this.a = a; this.b = b;
@@ -103,6 +114,17 @@ export class Vehicle {
     this.odometer = 0;
   }
 
+  // 駆動方式を切り替える（重さの配分も変わるので車輪の取付位置を計算し直す）
+  setLayout(drive) {
+    const s = this.spec, L = LAYOUTS[drive] || LAYOUTS.FF;
+    s.drive = drive;
+    s.frontWeight = L.frontWeight ?? (drive === this.baseDrive ? this.baseFrontWeight : 0.6);
+    if (drive === 'FF' && this.baseDrive === 'FF') s.frontWeight = this.baseFrontWeight;
+    this.a = s.wheelbase * (1 - s.frontWeight); this.b = s.wheelbase * s.frontWeight;
+    for (const w of this.wheels) w.hp.z = w.front ? -this.a : this.b;
+  }
+  driveWheels() { const d = this.spec.drive; return d === 'FF' ? [0, 1] : d === 'AWD' ? [0, 1, 2, 3] : [2, 3]; }
+
   get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : String(this.gear - 1); }
 
   shiftUp() { if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = 0.12; } }
@@ -148,7 +170,7 @@ export class Vehicle {
     // スタビライザー用に左右の縮みを先に計算
     const comp = this.wheels.map(w => w.susp.rest - w.ext);
     let rumble = 0;
-    let sat = 0;
+    let sat = 0, steerT = 0;
     this.selfAlignTorque = 0;
 
     for (let i = 0; i < 4; i++) {
@@ -236,10 +258,14 @@ export class Vehicle {
 
         w.fx = fxT; w.fy = fyT;
         w.slideSpeed = Math.hypot(slipVelX, vy);
+        w.sc = sc;
         if (w.front) {
           // セルフアライニングトルク（限界を越えると軽くなる）
           const trail = T.trail * Math.max(0, 1 - sc * 0.8);
           this.selfAlignTorque += (-fyT * trail);
+          // ハンドルに伝わる力：ニューマチックトレール（限界で抜ける）+ キャスタートレール（抜けない）
+          // 低速では据え切りの抵抗（タイヤのねじれ）を足す
+          steerT += -fyT * (trail + (s.casterTrail ?? 0.018));
           sat += 1;
         }
         rumble += surf.rough * Math.min(1, absVx / 10);
@@ -258,7 +284,7 @@ export class Vehicle {
         // バネ下の上下運動の力（軸方向、下向き正）
         w._axisF = fnAxis + alongAxis;
       } else {
-        w.contact = false; w.load = 0; w.fx = 0; w.fy = 0; w.slideSpeed = 0;
+        w.contact = false; w.load = 0; w.fx = 0; w.fy = 0; w.slideSpeed = 0; w.sc = 0;
         w.defX *= 0.9; w.defY *= 0.9;
         w._axisF = 0;
       }
@@ -277,6 +303,8 @@ export class Vehicle {
       if (w.ext < minExt) { w.ext = minExt; if (w.extVel < 0) w.extVel = 0; }
     }
     this.selfAlignTorque = sat ? this.selfAlignTorque / (s.mass * G * 0.5 * s.tire.trail) : 0;
+    // ハンドルの手ごたえ用（右へ回す向きを正。おおよそ -1..1 = 前輪荷重×摩擦×トレールで最大）
+    this.steerFeel = sat ? steerT / (s.mass * G * s.frontWeight * s.tire.mu * (s.tire.trail + (s.casterTrail ?? 0.018))) : 0;
     this.surfaceRumble = rumble / 4;
 
     // 車体と地面（ひっくり返ったとき用）
@@ -374,7 +402,7 @@ export class Vehicle {
     // エンジントルク
     const thr = this.shiftTimer > 0 ? 0 : inp.throttle;
     const ratio = this.totalRatio();
-    const driveWheels = s.drive === 'FF' ? [0, 1] : s.drive === 'FR' ? [2, 3] : [0, 1, 2, 3];
+    const driveWheels = this.driveWheels();
     const wheelAvg = driveWheels.reduce((acc, i) => acc + W[i].spin, 0) / driveWheels.length;
 
     // クラッチのつながり具合
@@ -463,20 +491,38 @@ export class Vehicle {
 
   applyDiff(idx, tq, dAvg, axleTorque, dt) {
     const s = this.spec, W = this.wheels, Iw = s.wheelInertia;
-    if (idx.length !== 2) { for (const i of idx) W[i].spin += dAvg; return; }
-    const [l, r] = idx;
-    const avg = (W[l].spin + W[r].spin) / 2 + dAvg;
+    const bias = s.lsd && s.lsd.type === 'helical' ? s.lsd.bias : 1;
+    if (idx.length === 2) {
+      const [l, r] = idx;
+      this.applyPair(l, r, (W[l].spin + W[r].spin) / 2 + dAvg, tq, axleTorque, bias, dt);
+      return;
+    }
+    // 4輪駆動：センターデフ（前 split : 後 1-split に配分、トルク感応で回転差を抑える）
+    const L = LAYOUTS.AWD;
+    const avg = (W[0].spin + W[1].spin + W[2].spin + W[3].spin) / 4 + dAvg;
+    let dFR = (W[0].spin + W[1].spin) / 2 - (W[2].spin + W[3].spin) / 2;
+    // dAvg は4輪均等配分なので、配分の偏りと路面からのトルクの差を足す
+    dFR += (axleTorque * s.drivetrainEff * (2 * L.split - 1) / 2) / Iw * dt;
+    dFR += ((tq[0] + tq[1]) / 2 - (tq[2] + tq[3]) / 2) / Iw * dt;
+    const maxLock = Math.abs(axleTorque) * (L.centerBias - 1) / (L.centerBias + 1) + 60;
+    const want = dFR * Iw / dt;
+    dFR -= clamp(want, -maxLock, maxLock) / Iw * dt;
+    this.applyPair(0, 1, avg + dFR / 2, tq, axleTorque * L.split, L.frontBias, dt);
+    this.applyPair(2, 3, avg - dFR / 2, tq, axleTorque * (1 - L.split), bias, dt);
+  }
+
+  // 左右の差動（開放デフ + ヘリカルLSD）。newAvg = この軸の左右平均の新しい回転
+  applyPair(l, r, newAvg, tq, axleTorque, bias, dt) {
+    const W = this.wheels, Iw = this.spec.wheelInertia;
     let diff = W[l].spin - W[r].spin;
-    // 開放デフ：左右の差は各輪の路面からのトルク差で決まる
     diff += (tq[l] - tq[r]) / Iw * dt;
-    // ヘリカルLSD：トルクがかかっている時だけ、回転差を抑える
-    if (s.lsd && s.lsd.type === 'helical') {
-      const maxLock = Math.abs(axleTorque) * (s.lsd.bias - 1) / (s.lsd.bias + 1);
-      const want = diff * Iw / dt / 2; // 差を0にするのに必要なトルク
+    if (bias > 1) {
+      const maxLock = Math.abs(axleTorque) * (bias - 1) / (bias + 1);
+      const want = diff * Iw / dt / 2;
       const lock = clamp(want, -maxLock, maxLock);
       diff -= 2 * lock / Iw * dt;
     }
-    W[l].spin = avg + diff / 2;
-    W[r].spin = avg - diff / 2;
+    W[l].spin = newAvg + diff / 2;
+    W[r].spin = newAvg - diff / 2;
   }
 }

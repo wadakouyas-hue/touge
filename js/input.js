@@ -59,6 +59,12 @@ export class Input {
         s.throttle = this.axisValue(wheel, m.throttle);
         s.brake = this.axisValue(wheel, m.brake);
         s.clutch = this.axisValue(wheel, m.clutch);
+        // Hパターンのシフター：どのギアのボタンが押されているか（どれも押されていなければニュートラル）
+        s.hGear = undefined;
+        if (m.shifter) {
+          s.hGear = 1; // N
+          for (const [g, b] of Object.entries(m.shifter)) if (b !== null && wheel.buttons[b]?.pressed) s.hGear = g === 'R' ? 0 : Number(g) + 1;
+        }
         for (const [name, ev] of [['up', 'shiftUp'], ['down', 'shiftDown'], ['camera', 'camera'], ['reset', 'reset'], ['menu', 'menu'], ['restart', 'restart']]) {
           const b = m.buttons?.[name];
           if (b !== undefined && b !== null && wheel.buttons[b] && this.edge('w', b, wheel.buttons[b].pressed)) this.events.push(ev);
@@ -138,6 +144,13 @@ export class WheelMapper {
     { id: 'steer', text: 'ハンドルを右へ 90° くらい回したまま「次へ」。' },
     { id: 'up', text: 'シフトアップに使うボタン（右パドル）を押してください。', button: true },
     { id: 'down', text: 'シフトダウンに使うボタン（左パドル）を押してください。', button: true },
+    { id: 'g1', text: 'シフター（Hパターン）を 1速 に入れてください。シフターを使わないなら「とばす」。', button: true, optional: true, gear: '1' },
+    { id: 'g2', text: 'シフターを 2速 に入れてください。', button: true, optional: true, gear: '2' },
+    { id: 'g3', text: 'シフターを 3速 に入れてください。', button: true, optional: true, gear: '3' },
+    { id: 'g4', text: 'シフターを 4速 に入れてください。', button: true, optional: true, gear: '4' },
+    { id: 'g5', text: 'シフターを 5速 に入れてください。', button: true, optional: true, gear: '5' },
+    { id: 'g6', text: 'シフターを 6速 に入れてください。', button: true, optional: true, gear: '6' },
+    { id: 'gR', text: 'シフターを リバース に入れてください（G29 は押し込んで 6速 の位置）。', button: true, optional: true, gear: 'R' },
     { id: 'camera', text: '視点切り替えに使うボタンを押してください。', button: true, optional: true },
     { id: 'reset', text: '「道に戻す」に使うボタンを押してください。', button: true, optional: true },
     { id: 'restart', text: '「スタートからやり直す」に使うボタンを押してください。', button: true, optional: true },
@@ -156,7 +169,13 @@ export class WheelMapper {
       if (st.id === 'steer') this.map.steer = { axis: bi, sign: w.axes[bi] > this.rest[bi] ? 1 : -1 };
       else this.map[st.id] = { axis: bi, rest: this.rest[bi], full: w.axes[bi] };
     }
-    if (skip && st.button) this.map.buttons[st.id] = null;
+    if (skip && st.button) {
+      if (st.gear) {
+        // シフターを使わない：残りのギアの段もとばす
+        if (st.gear === '1') { delete this.map.shifter; while (this.current()?.gear) this.step++; this.pressedAtStart = w.buttons.map((b) => b.pressed); return null; }
+        if (this.map.shifter) this.map.shifter[st.gear] = null;
+      } else this.map.buttons[st.id] = null;
+    }
     this.step++;
     this.pressedAtStart = w.buttons.map((b) => b.pressed);
     return null;
@@ -167,7 +186,8 @@ export class WheelMapper {
     if (!st || !st.button || !w) return false;
     const idx = w.buttons.findIndex((b, i) => b.pressed && !(this.pressedAtStart && this.pressedAtStart[i]));
     if (idx >= 0) {
-      this.map.buttons[st.id] = idx;
+      if (st.gear) (this.map.shifter || (this.map.shifter = {}))[st.gear] = idx;
+      else this.map.buttons[st.id] = idx;
       this.step++;
       this.pressedAtStart = w.buttons.map((b) => b.pressed);
       return true;

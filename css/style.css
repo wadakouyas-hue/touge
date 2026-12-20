@@ -18,7 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #fps { position: absolute; right: 70px; top: 22px; font-size: 11px; opacity: .45; }
 #credit { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; font-size: 10px; opacity: .55; }
 #menuBtn { pointer-events: auto; position: absolute; right: 18px; top: 14px; width: 40px; height: 40px; border-radius: 20px; border: 0; background: #0006; color: #fff; font-size: 20px; cursor: pointer; }
-.panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #101418e8; border: 1px solid #ffffff22; border-radius: 10px; padding: 24px 30px; min-width: 440px; }
+.panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #101418e8; border: 1px solid #ffffff22; border-radius: 10px; padding: 24px 30px; min-width: 440px; max-height: 92vh; overflow-y: auto; }
 #menu, #mapper { display: none; } #menu.open, #mapper.open { display: block; }
 #mapper { z-index: 5; } #mapText { white-space: pre-line; min-height: 3em; }
 h1 { margin: 0; font-weight: 300; font-size: 34px; letter-spacing: .1em; }

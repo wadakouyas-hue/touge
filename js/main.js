@@ -1,7 +1,8 @@
 // ゲームのまとめ役：画面・ループ・視点・メニュー
 import * as THREE from 'three';
 import { EP3 } from './car/specs.js';
-import { Vehicle } from './car/vehicle.js';
+import { Vehicle, LAYOUTS } from './car/vehicle.js';
+import { FFB } from './ffb.js';
 import { buildCarModel } from './car/model.js';
 import { Course } from './world/course.js';
 import { makeTestCourse } from './world/testcourse.js';
@@ -10,14 +11,14 @@ import { Input, WheelMapper } from './input.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 
-export const VERSION = '0.1.2';
+export const VERSION = '0.2.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, quality: 'normal',
+  engineSound: 'auto', ghost: true, quality: 'normal', drive: 'FF', hShifter: false,
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify(settings));
 
@@ -60,6 +61,9 @@ course.setWeather(settings.weather);
 const spec = EP3;
 const car = new Vehicle(spec, course);
 car.autoShift = settings.autoShift; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
+if (!LAYOUTS[settings.drive]) settings.drive = 'FF';
+car.setLayout(settings.drive);
+const ffb = new FFB();
 const model = buildCarModel(spec);
 scene.add(model.root);
 for (const w of model.wheels) scene.add(w.steerG);
@@ -76,7 +80,9 @@ scene.add(ghost.root);
 
 const input = new Input();
 const sound = new Sound();
-let ta = new TimeAttack(course, spec.id);
+// ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
+const taKey = () => spec.id + (settings.drive === 'FF' ? '' : '-' + settings.drive);
+let ta = new TimeAttack(course, taKey());
 const roadHint = {};
 
 function placeAtStart() {
@@ -170,7 +176,10 @@ function syncMenu() {
   $('mTimeSpeed').value = String(sky.timeSpeed);
   $('mWeather').value = sky.weather;
   $('mView').value = view;
-  $('mShift').value = car.autoShift ? 'at' : 'mt';
+  $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
+  $('mDrive').value = settings.drive;
+  $('mFfbStr').value = ffb.strength; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
+  $('mFfbStatus').textContent = ffb.status;
   $('mClutch').value = car.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound;
@@ -185,13 +194,27 @@ $('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time =
 $('mTimeSpeed').onchange = (e) => { sky.timeSpeed = Number(e.target.value); settings.timeSpeed = sky.timeSpeed; saveSettings(); };
 $('mWeather').onchange = (e) => { sky.weather = e.target.value; course.setWeather(sky.weather); settings.weather = sky.weather; saveSettings(); };
 $('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
-$('mShift').onchange = (e) => { car.autoShift = e.target.value === 'at'; settings.autoShift = car.autoShift; saveSettings(); };
+$('mShift').onchange = (e) => {
+  car.autoShift = e.target.value === 'at'; settings.autoShift = car.autoShift;
+  settings.hShifter = e.target.value === 'h'; saveSettings();
+  if (settings.hShifter && !input.wheelMap?.shifter) alert('シフターの位置がまだ覚えられていません。「ハンコンの割り当て」をやり直して、シフターの段で各ギアに入れてください。');
+};
+$('mDrive').onchange = (e) => {
+  settings.drive = e.target.value; saveSettings();
+  car.setLayout(settings.drive);
+  ta = new TimeAttack(course, taKey());
+  placeAtStart(); syncMenu();
+};
+$('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
+$('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
+$('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
+$('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(); if (!ffb.enabled) ffb.setForce(0); };
 $('mClutch').onchange = (e) => { car.autoClutch = e.target.value === 'auto'; settings.autoClutch = car.autoClutch; saveSettings(); };
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; sound.setLayout(engineLayout()); saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
 $('mGhost').onchange = (e) => { settings.ghost = e.target.value === 'on'; saveSettings(); };
-$('mRange').onchange = (e) => input.setWheelRange(Number(e.target.value));
+$('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
 $('mRestart').onclick = () => { placeAtStart(); openMenu(false); };
 $('mClearBest').onclick = () => { if (confirm('このコースのベスト記録とゴーストを消します。よろしいですか？')) { ta.clearBest(); syncMenu(); } };
@@ -229,6 +252,10 @@ $('startBtn').onclick = async () => {
   started = true;
   try { await sound.start(engineLayout()); } catch (e) { console.warn('音が出せません', e); }
   if (input.pads().some((p) => input.isWheel(p)) && !input.wheelMap) startMapping();
+  if (!ffb.dev && ffb.supported && !(await ffb.autoConnect(input.wheelRange)) && input.pads().some((p) => input.isWheel(p))) {
+    // はじめてのとき：ハンコンへの書き込みの許可をもらう（Chrome の選択画面が出る）
+    await ffb.request(input.wheelRange);
+  }
 };
 $('menuBtn').onclick = () => openMenu(!menu.classList.contains('open'));
 
@@ -261,6 +288,10 @@ function frame(now) {
     if (away) { car.input.steer = 0; car.input.throttle = 0; car.input.brake = 0.3; car.input.clutch = 0; car.input.handbrake = 0; }
     else { car.input.steer = inp.steer; car.input.throttle = inp.throttle; car.input.brake = inp.brake;
     car.input.clutch = inp.clutch; car.input.handbrake = inp.handbrake; }
+    // Hシフター：入っているギアをそのまま使う（変わった時だけ変速の時間をとる）
+    if (settings.hShifter && inp.device === 'wheel' && inp.hGear !== undefined && !away && inp.hGear !== car.gear) {
+      car.gear = inp.hGear; car.shiftTimer = inp.hGear === 1 ? 0 : 0.12;
+    }
     acc += dt;
     const h = 1 / PHYS_HZ;
     let n = 0;
@@ -269,6 +300,11 @@ function frame(now) {
   }
   const roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
   if (started && !paused) ta.update(dt, car, roadInfo);
+  // ハンドルの手ごたえ
+  if (ffb.dev && inp.device === 'wheel') {
+    const angle = (inp.steerWheelDeg || 0) / (input.wheelRange / 2);
+    ffb.setForce(ffb.compute(car, angle, dt, !started || paused || away || !!mapper));
+  }
 
   // 車の見た目
   model.root.position.copy(car.pos); model.root.quaternion.copy(car.quat);
