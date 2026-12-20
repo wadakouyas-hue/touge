@@ -75,6 +75,16 @@ export class Sound {
     this.whistleG = ctx.createGain(); this.whistleG.gain.value = 0;
     noise().connect(this.whistleF).connect(this.whistleG).connect(this.master);
     this.gust = 0;
+    // ターボ：タービンの「ヒューン」（回転とともに高くなる）＋吸気の「シュー」、アクセルを戻した時のブローオフ「プシュッ」
+    this.turboOsc = ctx.createOscillator(); this.turboOsc.type = 'sine'; this.turboOsc.frequency.value = 2000;
+    this.turboG = ctx.createGain(); this.turboG.gain.value = 0;
+    this.turboOsc.connect(this.turboG).connect(this.cabin); this.turboOsc.start();
+    this.turboHissF = ctx.createBiquadFilter(); this.turboHissF.type = 'bandpass'; this.turboHissF.frequency.value = 4000; this.turboHissF.Q.value = 1.5;
+    this.turboHissG = ctx.createGain(); this.turboHissG.gain.value = 0;
+    noise().connect(this.turboHissF).connect(this.turboHissG).connect(this.cabin);
+    this.bovF = ctx.createBiquadFilter(); this.bovF.type = 'bandpass'; this.bovF.frequency.value = 2200; this.bovF.Q.value = 0.8;
+    this.bovG = ctx.createGain(); this.bovG.gain.value = 0;
+    noise().connect(this.bovF).connect(this.bovG).connect(this.cabin);
     // 雨音
     this.rainF = ctx.createBiquadFilter(); this.rainF.type = 'highpass'; this.rainF.frequency.value = 2500;
     this.rainG = ctx.createGain(); this.rainG.gain.value = 0;
@@ -93,7 +103,7 @@ export class Sound {
     P.get('rpm').setTargetAtTime(car.rpm, t, 0.01);
     const thr = car.input.throttle;
     P.get('load').setTargetAtTime(car.limiterCut ? 0 : (thr > 0.02 ? thr : -0.5), t, 0.02);
-    P.get('vtec').setTargetAtTime(car.spec.id === 'ep3' && car.rpm > 5800 && thr > 0.5 ? 1 : 0, t, 0.05);
+    P.get('vtec').setTargetAtTime(car.spec.vtecRpm && car.rpm > car.spec.vtecRpm && thr > 0.5 ? 1 : 0, t, 0.05);
     P.get('cut').setTargetAtTime(car.limiterCut ? 1 : 0, t, 0.005);
     const inside = view !== 'chase';
     this.cabin.frequency.setTargetAtTime(inside ? 2600 : 16000, t, 0.05);
@@ -154,6 +164,20 @@ export class Sound {
     this.windG.gain.setTargetAtTime(Math.min(0.45, wv * (inside ? 0.18 : 0.42)), t, 0.1);
     this.whistleF.frequency.setTargetAtTime(1200 + v * 16, t, 0.3);
     this.whistleG.gain.setTargetAtTime(inside ? Math.min(0.05, Math.max(0, v - 22) / 30 * 0.03 * (1 + this.gust * 2)) : 0, t, 0.2);
+    // ターボ
+    if (car.spec.turbo) {
+      const b = car.boost || 0;
+      this.turboOsc.frequency.setTargetAtTime(1500 + b * 4500 + car.rpm * 0.25, t, 0.08);
+      this.turboG.gain.setTargetAtTime(b * b * (inside ? 0.035 : 0.025), t, 0.05);
+      this.turboHissG.gain.setTargetAtTime(b * (inside ? 0.05 : 0.035), t, 0.05);
+      if (car.blowoff > 0) {
+        const a = Math.min(0.35, car.blowoff * 0.35);
+        this.bovG.gain.cancelScheduledValues(t);
+        this.bovG.gain.setValueAtTime(a, t); this.bovG.gain.setTargetAtTime(0, t + 0.03, 0.12);
+        this.bovF.frequency.setValueAtTime(2600, t); this.bovF.frequency.setTargetAtTime(1200, t, 0.2);
+        car.blowoff = 0;
+      }
+    } else { this.turboG.gain.setTargetAtTime(0, t, 0.1); this.turboHissG.gain.setTargetAtTime(0, t, 0.1); }
     this.rainG.gain.setTargetAtTime(weather === 'rain' ? (inside ? 0.12 : 0.08) : 0, t, 0.5);
   }
 }

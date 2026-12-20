@@ -6,7 +6,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #courseName { font-size: 13px; opacity: .8; }
 #time { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 #best, #split { font-size: 14px; opacity: .85; font-variant-numeric: tabular-nums; }
-#br { position: absolute; right: 28px; bottom: 22px; text-align: right; text-shadow: 0 1px 3px #0008; width: 220px; }
+#meter { position: absolute; right: 18px; bottom: 14px; width: 400px; height: 230px; pointer-events: none; }
+#br { display: none; position: absolute; right: 28px; bottom: 22px; text-align: right; text-shadow: 0 1px 3px #0008; width: 220px; }
 #speed { font-size: 56px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
 .unit { font-size: 12px; opacity: .7; margin-bottom: 4px; }
 #gear { position: absolute; left: 0; bottom: 18px; font-size: 44px; font-weight: 500; }
@@ -38,5 +39,5 @@ select { font: inherit; background: #20262c; color: #fff; border: 1px solid #fff
 .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .ver { font-size: 11px; opacity: .4; margin: 10px 0 0; }
 
-#tires { position: absolute; right: 330px; bottom: 22px; display: grid; grid-template-columns: 34px 34px; gap: 3px 10px; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+#tires { position: absolute; right: 430px; bottom: 22px; display: grid; grid-template-columns: 34px 34px; gap: 3px 10px; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
 #tires span { border-radius: 4px; padding: 3px 0; color: #fff; }

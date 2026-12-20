@@ -1,5 +1,6 @@
 import { Vehicle } from '../js/car/vehicle.js';
-import { EP3 } from '../js/car/specs.js';
+import { carById } from '../js/car/cars.js';
+const EP3 = carById(process.argv[2] || 'ep3'); // 車: node tools/test_real.js er34
 import { Course } from '../js/world/course.js';
 import fs from 'fs';
 let t0 = Date.now();

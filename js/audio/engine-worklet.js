@@ -6,6 +6,8 @@ const LAYOUTS = {
   // fire: 720° のうち点火する角度、delay: その気筒の排気が集合部に届くまでの遅れ(ms)、amp: 強さ
   i3: { fire: [0, 240, 480], delay: [0, 0.2, 0.1], amp: [1, 0.97, 1.02], pipeHz: 95, rasp: 820, body: 1.0 },
   i4: { fire: [0, 180, 360, 540], delay: [0, 0.15, 0.05, 0.2], amp: [1, 0.98, 1.01, 0.99], pipeHz: 130, rasp: 1100, body: 0.9 },
+  // 直列6気筒（点火順 1-5-3-6-2-4、120°ごと）：前3気筒・後3気筒で排気が2系統に分かれ、なめらかで澄んだ音
+  i6: { fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], delay: [0, 0.35, 0.1, 0.4, 0.05, 0.3], amp: [1, 0.99, 1.01, 0.98, 1.0, 0.99], pipeHz: 120, rasp: 1500, body: 0.9 },
   // 60°V6：左右バンクが交互。バンクごとの排気管長の差で少しうなる
   v6: { fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], delay: [0, 0.9, 0.05, 0.95, 0.1, 0.85], amp: [1, 0.95, 1.02, 0.96, 1.0, 0.94], pipeHz: 150, rasp: 1300, body: 0.85 },
   // 水平対向4（等長でない排気管）：点火は等間隔だが、届く時間が気筒でばらばら → 「ドロドロ」
@@ -23,6 +25,7 @@ const LAYOUTS = {
 export const EXHAUST_DEFAULTS = {
   i3: { spread: 1, merge: '3-1', pipeLen: 2.5, pipeDia: 48, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
   i4: { spread: 1, merge: '4-2-1', pipeLen: 1.85, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
+  i6: { spread: 1, merge: '6-2-1', pipeLen: 2.0, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
   v6: { spread: 1, merge: 'dual', pipeLen: 1.6, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
   b4: { spread: 1, merge: '4-2-1', pipeLen: 2.2, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
   v8: { spread: 1, merge: 'dual', pipeLen: 2.8, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
@@ -86,7 +89,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     // タイコの量：中間＋リア＋調整つまみ。多いほど高い音が消え、響きが弱まる
     const M = this.M = Math.max(0, Math.min(1.3, X.center * 0.35 + (REAR_MUFFLE[X.rear] ?? 0.65) + (this.tune.muffle || 0) * 0.35));
     this.spread = X.spread; this.split = X.merge === 'dual';
-    this.midGain = X.merge === '4-2-1' ? 0.55 : (X.merge === '4-1' ? 0.15 : 0.3);
+    this.midGain = (X.merge === '4-2-1' || X.merge === '6-2-1') ? 0.55 : (X.merge === '4-1' ? 0.15 : 0.3);
     // 純正相当（M≈0.86）で以前の音と同じになるように、差の分だけ変える
     const dM = 0.86 - M;
     this.raspGain = (X.merge === '4-1' ? 1.25 : 1) * Math.max(0.2, 1 + 1.6 * dM);

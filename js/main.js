@@ -1,6 +1,6 @@
 // ゲームのまとめ役：画面・ループ・視点・メニュー
 import * as THREE from 'three';
-import { EP3 } from './car/specs.js';
+import { CARS, carById } from './car/cars.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { FFB } from './ffb.js';
 import { buildCarModel } from './car/model.js';
@@ -10,16 +10,19 @@ import { Sky, WEATHERS } from './world/sky.js';
 import { Input, WheelMapper } from './input.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
+import { Meter } from './game/meter.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, quality: 'normal', drive: 'FF', hShifter: false, tireType: 'sportRadial', tireWidth: 205, camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
+  engineSound: 'auto', ghost: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
+// v0.8 から：駆動方式とタイヤの幅は「車に合わせる」が初期値
+if (!settings.v8) { settings.drive = 'auto'; settings.tireWidth = 'auto'; settings.v8 = true; }
 const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify(settings));
 
 // ---------- 準備 ----------
@@ -59,12 +62,14 @@ const sky = new Sky(scene, renderer);
 sky.time = settings.time; sky.timeSpeed = settings.timeSpeed; sky.weather = settings.weather;
 course.setWeather(settings.weather);
 
-const spec = EP3;
+const spec = carById(settings.car);
 const car = new Vehicle(spec, course);
-car.autoShift = settings.autoShift; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
-if (!LAYOUTS[settings.drive]) settings.drive = 'FF';
-car.setLayout(settings.drive);
-car.setTire(settings.tireType, settings.tireWidth);
+const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? spec.drive : settings.drive);
+const widthOf = () => (settings.tireWidth === 'auto' ? spec.tireWidth : Number(settings.tireWidth));
+car.autoShift = settings.autoShift || !!spec.automatic; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
+if (spec.automatic) settings.hShifter = false;
+car.setLayout(driveOf());
+car.setTire(settings.tireType, widthOf());
 spec.camberF = settings.camberF; spec.camberR = settings.camberR;
 const ffb = new FFB();
 const model = buildCarModel(spec);
@@ -84,7 +89,7 @@ scene.add(ghost.root);
 const input = new Input();
 const sound = new Sound();
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
-const taKey = () => spec.id + (settings.drive === 'FF' ? '' : '-' + settings.drive);
+const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
 let ta = new TimeAttack(course, taKey());
 const roadHint = {};
 
@@ -154,7 +159,10 @@ function updateCamera(dt) {
 // ---------- 画面表示 ----------
 const tireEls = ['tFL', 'tFR', 'tRL', 'tRR'].map((id) => $(id));
 const hud = { speed: $('speed'), gear: $('gear'), rpmBar: $('rpmBar'), time: $('time'), best: $('best'), msg: $('msg'), info: $('info'), split: $('split') };
+const meter = new Meter($('meter'), spec);
+let meterT = performance.now();
 function updateHud(roadInfo) {
+  { const now = performance.now(); meter.draw(car, Math.min(0.1, (now - meterT) / 1000)); meterT = now; }
   hud.speed.textContent = Math.round(car.speed * 3.6);
   // タイヤの温度（青 = 冷えている、緑 = ちょうど良い、赤 = 熱すぎる）
   for (let i = 0; i < 4; i++) {
@@ -165,7 +173,7 @@ function updateHud(roadInfo) {
   hud.gear.textContent = car.gearLabel;
   const r = Math.min(1, car.rpm / 9000);
   hud.rpmBar.style.width = (r * 100).toFixed(1) + '%';
-  hud.rpmBar.className = car.rpm > spec.redline - 400 ? 'red' : car.rpm > 5800 ? 'hi' : '';
+  hud.rpmBar.className = car.rpm > spec.redline - 400 ? 'red' : car.rpm > spec.redline - 2600 ? 'hi' : '';
   hud.time.textContent = ta.state === 'ready' ? '--:--.--' : fmt(ta.time);
   hud.best.textContent = 'ベスト ' + (ta.best ? fmt(ta.best.time) : '--:--.--');
   if (started && (document.hidden || !document.hasFocus())) {
@@ -190,7 +198,8 @@ function syncMenu() {
   $('mWeather').value = sky.weather;
   $('mView').value = view;
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
-  $('mDrive').value = settings.drive;
+  $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
+  $('mCar').value = spec.id;
   $('mTire').value = settings.tireType; $('mWidth').value = String(settings.tireWidth);
   $('mCamF').value = String(settings.camberF); $('mCamR').value = String(settings.camberR);
   $('mFfbStr').value = ffb.strength; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
@@ -211,19 +220,21 @@ $('mTimeSpeed').onchange = (e) => { sky.timeSpeed = Number(e.target.value); sett
 $('mWeather').onchange = (e) => { sky.weather = e.target.value; course.setWeather(sky.weather); settings.weather = sky.weather; saveSettings(); };
 $('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
 $('mShift').onchange = (e) => {
+  if (spec.automatic && e.target.value === 'h') { e.target.value = 'at'; return; }
   car.autoShift = e.target.value === 'at'; settings.autoShift = car.autoShift;
   settings.hShifter = e.target.value === 'h'; saveSettings();
   if (settings.hShifter && !input.wheelMap?.shifter) alert('シフターの位置がまだ覚えられていません。「ハンコンの割り当て」をやり直して、シフターの段で各ギアに入れてください。');
 };
 $('mDrive').onchange = (e) => {
   settings.drive = e.target.value; saveSettings();
-  car.setLayout(settings.drive);
+  car.setLayout(driveOf());
   ta = new TimeAttack(course, taKey());
   placeAtStart(); syncMenu();
 };
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
-$('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(); car.setTire(settings.tireType, settings.tireWidth); car.resetTireTemps(); };
-$('mWidth').onchange = (e) => { settings.tireWidth = Number(e.target.value); saveSettings(); car.setTire(settings.tireType, settings.tireWidth); car.resetTireTemps(); };
+$('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
+$('mWidth').onchange = (e) => { settings.tireWidth = e.target.value === 'auto' ? 'auto' : Number(e.target.value); saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
+$('mCar').onchange = (e) => { settings.car = e.target.value; saveSettings(); location.reload(); };
 $('mCamF').onchange = (e) => { settings.camberF = Number(e.target.value); spec.camberF = settings.camberF; saveSettings(); };
 $('mCamR').onchange = (e) => { settings.camberR = Number(e.target.value); spec.camberR = settings.camberR; saveSettings(); };
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };

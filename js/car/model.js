@@ -26,9 +26,22 @@ function extrudeProfile(profile, width, frontZ, groundY, bevel = 0.06) {
   return geo;
 }
 
-export function buildCarModel(spec, color = 0xf2f2ee) {
+// 横の輪郭の高さを、前からの距離 d で読む（上側の線）
+function topAt(profile, d) {
+  let best = 0;
+  for (let i = 0; i < profile.length - 1; i++) {
+    const [d0, h0] = profile[i], [d1, h1] = profile[i + 1];
+    if ((d - d0) * (d - d1) <= 0 && d0 !== d1) best = Math.max(best, h0 + (h1 - h0) * (d - d0) / (d1 - d0));
+  }
+  return best;
+}
+
+export function buildCarModel(spec, color) {
+  color = color ?? spec.color ?? 0xf2f2ee;
+  const PROFILE = spec.profile || EP3_PROFILE, GLASS = spec.glass || EP3_GLASS;
+  const L = spec.length;
   const a = spec.wheelbase * (1 - spec.frontWeight);
-  const frontOverhang = 0.86; // [推]
+  const frontOverhang = spec.frontOverhang ?? 0.86; // [推]
   const frontZ = -(a + frontOverhang);
   const groundY = -0.46;      // 重心から地面まで（停車時）
   const root = new THREE.Group();
@@ -42,29 +55,32 @@ export function buildCarModel(spec, color = 0xf2f2ee) {
   const lamps = [];
   const tail = new THREE.MeshBasicMaterial({ color: 0xb01818 });
 
-  const shell = new THREE.Mesh(extrudeProfile(EP3_PROFILE, spec.width, frontZ, groundY), paint);
+  const shell = new THREE.Mesh(extrudeProfile(PROFILE, spec.width, frontZ, groundY), paint);
   shell.castShadow = true; shell.receiveShadow = true;
   body.add(shell);
-  const win = new THREE.Mesh(extrudeProfile(EP3_GLASS, spec.width - 0.04, frontZ, groundY + 0.004, 0.05), glass);
-  win.scale.set(1.012, 1, 1);
+  const win = new THREE.Mesh(extrudeProfile(GLASS, spec.width + 0.014, frontZ, groundY + 0.004, 0.05), glass);  // 横に少しはみ出させて窓を見せる
   body.add(win);
   // 下まわり（黒）
-  const under = new THREE.Mesh(new THREE.BoxGeometry(spec.width - 0.1, 0.18, 3.9), dark);
-  under.position.set(0, groundY + 0.27, frontZ + 2.07);
+  const under = new THREE.Mesh(new THREE.BoxGeometry(spec.width - 0.1, 0.18, L - 0.24), dark);
+  under.position.set(0, groundY + 0.27, frontZ + L / 2);
   body.add(under);
   // ライト
   for (const s of [-1, 1]) {
     const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.05), lamp);
-    hl.position.set(s * 0.55, groundY + 0.72, frontZ + 0.18); hl.rotation.x = -0.6;
+    hl.position.set(s * (spec.width / 2 - 0.30), groundY + topAt(PROFILE, 0.18) + 0.04, frontZ + 0.18); hl.rotation.x = -0.6;
     body.add(hl); lamps.push(hl);
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.05), tail);
-    tl.position.set(s * 0.74, groundY + 1.05, frontZ + 4.08); tl.rotation.x = 0.25;
+    tl.position.set(s * (spec.width / 2 - 0.11), groundY + topAt(PROFILE, L - 0.12) - 0.15, frontZ + L - 0.055); tl.rotation.x = 0.25;
     body.add(tl);
   }
   // リアスポイラー（ルーフ後端）
-  const spo = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.32), paint);
-  spo.position.set(0, groundY + 1.42, frontZ + 3.85); spo.rotation.x = 0.12;
-  body.add(spo);
+  // spec.spoiler = [前からの距離, 高さ, 幅]（無い車は null）
+  const sp = spec.spoiler === undefined ? [3.85, 1.42, 1.2] : spec.spoiler;
+  if (sp) {
+    const spo = new THREE.Mesh(new THREE.BoxGeometry(sp[2], 0.04, 0.32), paint);
+    spo.position.set(0, groundY + sp[1], frontZ + sp[0]); spo.rotation.x = 0.12;
+    body.add(spo);
+  }
   // グリル
   const grille = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.04), dark);
   grille.position.set(0, groundY + 0.52, frontZ + 0.03);
@@ -73,8 +89,11 @@ export function buildCarModel(spec, color = 0xf2f2ee) {
   // 室内（運転席視点用）：ダッシュボード、ハンドル、メーター
   const interior = new THREE.Group();
   const inMat = new THREE.MeshLambertMaterial({ color: 0x2c2e32, emissive: 0x16171a, flatShading: true });
+  // 位置は窓の下端（前窓の根元 g0）と屋根（g1）から決める（EP3: g0 = 1.26,0.97）
+  const [g0d, g0h] = GLASS[0], [g1d, g1h] = GLASS[1];
+  const roofH = topAt(PROFILE, (g1d + GLASS[2][0]) / 2);
   const dash = new THREE.Mesh(new THREE.BoxGeometry(spec.width - 0.2, 0.2, 0.5), inMat);
-  dash.position.set(0, groundY + 0.86, frontZ + 1.58);
+  dash.position.set(0, groundY + g0h - 0.11, frontZ + g0d + 0.32);
   interior.add(dash);
   const wheelGroup = new THREE.Group();
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.018, 6, 20), inMat);
@@ -83,32 +102,34 @@ export function buildCarModel(spec, color = 0xf2f2ee) {
   mark.position.y = 0.18;
   wheelGroup.add(rim, spoke, mark);
   const driverX = 0.37; // 右ハンドル
-  wheelGroup.position.set(driverX, groundY + 0.84, frontZ + 1.93);
+  wheelGroup.position.set(driverX, groundY + g0h - 0.13, frontZ + g0d + 0.67);
   wheelGroup.rotation.x = -0.35;
   interior.add(wheelGroup);
   // シフトノブ
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshLambertMaterial({ color: 0xaaaaaa }));
-  knob.position.set(0.02, groundY + 0.72, frontZ + 2.0);
+  knob.position.set(0.02, groundY + g0h - 0.25, frontZ + g0d + 0.74);
   interior.add(knob);
   // Aピラーとルーフの内側（視界の枠）
   const pillarMat = inMat;
   // Aピラー：窓の下端 (前から1.22m, 高さ0.96m) から屋根 (1.95m, 1.38m) へ
+  const pl = Math.hypot(g1d - g0d, g1h - g0h);
   for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.86, 0.05), pillarMat);
-    p.position.set(s * 0.79, groundY + 1.17, frontZ + 1.585);
-    p.rotation.x = 1.05;
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, pl, 0.05), pillarMat);
+    p.position.set(s * (spec.width / 2 - 0.06), groundY + (g0h + g1h) / 2 + 0.02, frontZ + (g0d + g1d) / 2 - 0.03);
+    p.rotation.x = Math.atan2(g1d - g0d, g1h - g0h);
     interior.add(p);
   }
   const roofIn = new THREE.Mesh(new THREE.BoxGeometry(spec.width - 0.12, 0.03, 1.6), pillarMat);
-  roofIn.position.set(0, groundY + 1.36, frontZ + 2.8);
+  roofIn.position.set(0, groundY + roofH - 0.06, frontZ + g1d + 0.85);
   interior.add(roofIn);
   interior.visible = false;
   root.add(interior);
 
   // 車輪（物理の車輪中心に毎フレーム置く）
-  const tireGeo = new THREE.CylinderGeometry(spec.tireRadius, spec.tireRadius, 0.205, 14);
+  const tw = (spec.tireWidth || 205) / 1000;
+  const tireGeo = new THREE.CylinderGeometry(spec.tireRadius, spec.tireRadius, tw, 14);
   tireGeo.rotateZ(Math.PI / 2);
-  const rimGeo = new THREE.CylinderGeometry(spec.tireRadius * 0.62, spec.tireRadius * 0.62, 0.21, 7);
+  const rimGeo = new THREE.CylinderGeometry(spec.tireRadius * 0.62, spec.tireRadius * 0.62, tw + 0.005, 7);
   rimGeo.rotateZ(Math.PI / 2);
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a, flatShading: true });
   const rimMat = new THREE.MeshLambertMaterial({ color: 0xb8bcc0, flatShading: true });
@@ -126,8 +147,8 @@ export function buildCarModel(spec, color = 0xf2f2ee) {
   return {
     root, body, interior, wheels, steeringWheel: wheelGroup, lamps,
     // 視点の位置（車体座標）
-    eyeCockpit: new THREE.Vector3(driverX, groundY + 1.15, frontZ + 2.42),
-    eyeBonnet: new THREE.Vector3(0, groundY + 1.08, frontZ + 1.05),
+    eyeCockpit: new THREE.Vector3(driverX, groundY + g0h + 0.18, frontZ + g0d + 1.16),
+    eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
     setColor(c) { paint.color.set(c); },
   };
 }

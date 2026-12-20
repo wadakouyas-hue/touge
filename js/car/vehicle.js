@@ -88,6 +88,7 @@ export class Vehicle {
     this.autoClutch = true;
     this.shiftTimer = 0;
     this.limiterCut = false;
+    this.boost = 0; this.blowoff = 0; this.prevThr = 0;  // ターボの過給の割合 0〜1、ブローオフ（音用）
 
     // 入力（0..1、ハンドルは -1..1）
     this.input = { steer: 0, throttle: 0, brake: 0, clutch: 0, handbrake: 0 };
@@ -123,8 +124,7 @@ export class Vehicle {
   setLayout(drive) {
     const s = this.spec, L = LAYOUTS[drive] || LAYOUTS.FF;
     s.drive = drive;
-    s.frontWeight = L.frontWeight ?? (drive === this.baseDrive ? this.baseFrontWeight : 0.6);
-    if (drive === 'FF' && this.baseDrive === 'FF') s.frontWeight = this.baseFrontWeight;
+    s.frontWeight = drive === this.baseDrive ? this.baseFrontWeight : (L.frontWeight ?? 0.62);
     this.a = s.wheelbase * (1 - s.frontWeight); this.b = s.wheelbase * s.frontWeight;
     for (const w of this.wheels) w.hp.z = w.front ? -this.a : this.b;
   }
@@ -139,7 +139,7 @@ export class Vehicle {
 
   get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : String(this.gear - 1); }
 
-  shiftUp() { if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = 0.12; } }
+  shiftUp() { if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.automatic ? 0.06 : 0.12; } }
   shiftDown() { if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12; } }
 
   totalRatio() { return this.spec.gears[this.gear] * this.spec.finalDrive * (this.gear === 0 ? -1 : 1); }
@@ -151,7 +151,9 @@ export class Vehicle {
     if (this.limiterCut) thr = 0;
     // アイドル保持
     if (rpm < s.idleRpm + 150) thr = Math.max(thr, clamp((s.idleRpm + 150 - rpm) / 400, 0, 0.35));
-    const full = interp(s.torqueCurve, rpm);
+    let full = interp(s.torqueCurve, rpm);
+    // ターボ：torqueCurve は過給しきった時の値。過給が足りない分だけ減らす（naFrac = 過給 0 の時の割合）
+    if (s.turbo) full *= s.turbo.naFrac + (1 - s.turbo.naFrac) * this.boost;
     const drag = s.engineBrake.base + s.engineBrake.perRpm * rpm;
     return thr * full - (1 - thr) * drag;
   }
@@ -431,8 +433,16 @@ export class Vehicle {
       if (this.gear === 1 && inp.throttle > 0.05 && fwdSpeed < 3) this.gear = 2;
     }
 
+    // トラクションコントロール（装備車のみ）：駆動輪が12%以上空転したらアクセルを弱める [推]
+    let tcCut = 1;
+    if (s.tcs && this.tcsOn !== false) {
+      const dw = this.driveWheels(); let sp = 0; for (const i of dw) sp += W[i].spin; sp = sp / dw.length * R;
+      const slip = (sp - fwdSpeed) / Math.max(4, Math.abs(fwdSpeed));
+      this.tcs = (this.tcs ?? 1) + ((slip > 0.12 ? Math.max(0.15, 1 - (slip - 0.12) * 4) : 1) - (this.tcs ?? 1)) * Math.min(1, dt / 0.05);
+      tcCut = this.tcs;
+    }
     // エンジントルク
-    const thr = this.shiftTimer > 0 ? 0 : inp.throttle;
+    const thr = this.shiftTimer > 0 ? 0 : inp.throttle * tcCut;
     const ratio = this.totalRatio();
     const driveWheels = this.driveWheels();
     const wheelAvg = driveWheels.reduce((acc, i) => acc + W[i].spin, 0) / driveWheels.length;
@@ -444,10 +454,23 @@ export class Vehicle {
       // 発進時は回転数に応じて半クラッチ
       const transRpm = Math.abs(wheelAvg * ratio) * 30 / Math.PI;
       if (transRpm > 1800) engage = 1;
+      // AT 車はトルクコンバーターの代わりに、発進時の回転を高め（約2500rpm）に保つ [推]
+      else if (s.automatic) engage = clamp((this.rpm - 1700) / 1600, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
       else engage = clamp((this.rpm - 1100) / 1800, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
       if (inp.throttle < 0.05 && transRpm < s.idleRpm + 100) engage = 0;
     } else engage = 1 - inp.clutch;
 
+    if (s.turbo) {
+      // 過給の目標：アクセルと回転数（spoolStart から spoolFull で立ち上がる）。上がる時は遅れ（ターボラグ）
+      const T = s.turbo;
+      // 変速中の一瞬のアクセル抜けでは過給は落ちない（運転者のアクセルで決める）
+      const target = inp.throttle * clamp((this.rpm - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1);
+      const tau = target > this.boost ? T.lag : 0.25;
+      this.boost += (target - this.boost) * Math.min(1, dt / tau);
+      // アクセルを急に戻した時、過給が残っていればブローオフ（音で使う）
+      if (this.prevThr - inp.throttle > 0.4 && this.boost > 0.35) this.blowoff = this.boost;
+      this.prevThr = inp.throttle;
+    }
     const Te = this.engineTorque(this.rpm, thr);
     // 変速中：エンジン回転を次のギアの回転へ合わせていく（変速ショックで前輪が空転しないように）
     if (this.shiftTimer > 0 && this.gear !== 1) {
@@ -523,14 +546,14 @@ export class Vehicle {
 
   applyDiff(idx, tq, dAvg, axleTorque, dt) {
     const s = this.spec, W = this.wheels, Iw = s.wheelInertia;
-    const bias = s.lsd && s.lsd.type === 'helical' ? s.lsd.bias : 1;
+    const bias = s.lsd && s.lsd.type !== 'open' ? s.lsd.bias : 1;
     if (idx.length === 2) {
       const [l, r] = idx;
       this.applyPair(l, r, (W[l].spin + W[r].spin) / 2 + dAvg, tq, axleTorque, bias, dt);
       return;
     }
     // 4輪駆動：センターデフ（前 split : 後 1-split に配分、トルク感応で回転差を抑える）
-    const L = LAYOUTS.AWD;
+    const L = Object.assign({}, LAYOUTS.AWD, this.spec.awd || {});
     const avg = (W[0].spin + W[1].spin + W[2].spin + W[3].spin) / 4 + dAvg;
     let dFR = (W[0].spin + W[1].spin) / 2 - (W[2].spin + W[3].spin) / 2;
     // dAvg は4輪均等配分なので、配分の偏りと路面からのトルクの差を足す
@@ -548,8 +571,10 @@ export class Vehicle {
     const W = this.wheels, Iw = this.spec.wheelInertia;
     let diff = W[l].spin - W[r].spin;
     diff += (tq[l] - tq[r]) / Iw * dt;
-    if (bias > 1) {
-      const maxLock = Math.abs(axleTorque) * (bias - 1) / (bias + 1);
+    const ld = this.spec.lsd || {};
+    if (bias > 1 || ld.preload || ld.visc) {
+      // トルク感応（ヘリカル・トルセン）＋ 機械式の初期トルク（preload Nm）＋ ビスカスの回転差に比例する分（visc Nm/(rad/s)）
+      const maxLock = Math.abs(axleTorque) * (bias - 1) / (bias + 1) + (ld.preload || 0) + (ld.visc || 0) * Math.abs(diff);
       const want = diff * Iw / dt / 2;
       const lock = clamp(want, -maxLock, maxLock);
       diff -= 2 * lock / Iw * dt;

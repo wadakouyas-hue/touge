@@ -10,15 +10,16 @@
 - 視点: 運転席 / ボンネット / 3人称。
 - 遊ぶブラウザは Chrome のみ（Safari は入力が止まる・ハンコン非対応）。
 - 駆動方式はメニューの切り替え式（実車は後で1台ずつ追加）。
-- エンジン音: 直3・直4・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
+- エンジン音: 直3・直4・直6・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
 - 車は実車の公表値を元に。推定値はコードに [推] と書く。
 
 ## 構成（ビルドなし、素の ES モジュール）
 - index.html / css/style.css
 - vendor/three.module.js, three.core.js（three.js r187）
 - js/main.js … 全体のまとめ、視点、メニュー、ループ（物理 500Hz 固定刻み）
-- js/car/specs.js … 車の諸元（EP3 シビックタイプR）
-- js/car/vehicle.js … 車の物理（自作）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS。駆動方式 LAYOUTS（FF/FR/MR/RR/AWD、前輪荷重比も変える。AWD はセンターデフ 40:60）。steerFeel = ハンドルの手ごたえ
+- js/car/specs.js … 車の諸元（EP3 シビックタイプR、公式資料を細かく反映）
+- js/car/cars.js … 車の一覧 CARS（EP3・EK9・SG9・ZN8・ジュリア Ti・ER34）。ほかの5台は yas がほかの AI で集めた表（出典URLなし、yas 了承）＋足りない値を関数で推定（トルク曲線は最大トルクと最高出力から、足回りは揺れの速さ Hz から、慣性・切れ角・ブレーキは EP3 に合わせた式）。車はメニューで選び、ページを読み直す
+- js/car/vehicle.js … 車の物理（自作）。ターボ（spec.turbo: naFrac・spoolStart/Full・lag、boost 0〜1、blowoff）、LSD の種類（helical/torsen/viscous/mechanical/open: bias・preload・visc）、AWD の配分 spec.awd、トラクションコントロール spec.tcs、AT（spec.automatic: 発進回転を高めに・変速 0.06s）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS。駆動方式 LAYOUTS（FF/FR/MR/RR/AWD、前輪荷重比も変える。AWD はセンターデフ 40:60）。steerFeel = ハンドルの手ごたえ
 - js/car/tires.js … タイヤの種類（コンフォート/スポーツラジアル/スポーツ）・幅・温度・キャンバーによるグリップの倍率（すべて [推]）
 - js/car/model.js … 車の簡素な3Dモデル（横からの輪郭を押し出し）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
@@ -29,6 +30,7 @@
 - js/ffb.js … G29 フォースフィードバック（WebHID、lg4ff 方式の7バイト命令。一定の力を毎フレーム送る。実機未確認の部分は [推]）
 - js/audio/engine-worklet.js … エンジン音の合成（点火間隔 + 排気の響き）。排気系 EXHAUST_DEFAULTS（エキマニの長さの差・集合形式・管の長さと太さ・中間/リアのタイコ・マフラー本数と位置）、車ごとは specs.js の exhaust で上書き。純正相当（タイコの量 M≈0.86）で以前と同じ音になるよう差分で効かせる
 - js/audio/sound.js … エンジン（3人称はマフラー位置で左右に振る）・スキール・ロードノイズ（ゴー・こもり・トレッドのシャー・水はね・継ぎ目のゴトン）・風（ゴーッ＋車内の風切り音）・雨の音
+- js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
 - data/course.json … 浅川ループライン（tools/course/ の Python で作る）
 - tools/*.js … node で動く確認用（test_physics, test_real, test_turn, test_audio, shot.mjs）
@@ -52,5 +54,6 @@
 - node tools/test_tires.js（タイヤの種類・幅ごとの限界、温まり方、キャンバー）
 - node tools/test_layouts.js（駆動方式ごとの加速・旋回中にアクセルを踏んだ時の向きの変わり方）
 - node tools/test_exhaust.mjs（排気系の設定ごとの音の大きさ・明るさ・左右の差）
-- node tools/test_real.js（自動運転で全区間を完走するか）
-- python3 -m http.server 8123 → node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'
+- node tools/test_cars.js（全車の沈み・0-100・0-400m・40秒後の速度・100-0・ターボ）
+- node tools/test_real.js [車のid]（自動運転で全区間を完走するか）
+- python3 -m http.server 8123 → CAR=er34 node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'
