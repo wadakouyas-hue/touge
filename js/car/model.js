@@ -1,6 +1,7 @@
 // 車の簡素な3Dモデル（EP3 シビックタイプR の横からの形を元に作る）。
 // 原点 = 重心。前方 = -Z。
 import * as THREE from 'three';
+import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 
 // EP3 の横から見た輪郭 [前端からの距離 m, 地面からの高さ m]（[推] 公式三面図の比率から作った近似）
 const EP3_PROFILE = [
@@ -47,6 +48,8 @@ export function buildCarModel(spec, color) {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
+  const outer = new THREE.Group();   // 外形（glb が読めたら差し替える）
+  body.add(outer);
 
   const paint = new THREE.MeshLambertMaterial({ color, flatShading: true });
   const glass = new THREE.MeshLambertMaterial({ color: 0x1d242c, flatShading: true });
@@ -57,21 +60,21 @@ export function buildCarModel(spec, color) {
 
   const shell = new THREE.Mesh(extrudeProfile(PROFILE, spec.width, frontZ, groundY), paint);
   shell.castShadow = true; shell.receiveShadow = true;
-  body.add(shell);
+  outer.add(shell);
   const win = new THREE.Mesh(extrudeProfile(GLASS, spec.width + 0.014, frontZ, groundY + 0.004, 0.05), glass);  // 横に少しはみ出させて窓を見せる
-  body.add(win);
+  outer.add(win);
   // 下まわり（黒）
   const under = new THREE.Mesh(new THREE.BoxGeometry(spec.width - 0.1, 0.18, L - 0.24), dark);
   under.position.set(0, groundY + 0.27, frontZ + L / 2);
-  body.add(under);
+  outer.add(under);
   // ライト
   for (const s of [-1, 1]) {
     const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.05), lamp);
     hl.position.set(s * (spec.width / 2 - 0.30), groundY + topAt(PROFILE, 0.18) + 0.04, frontZ + 0.18); hl.rotation.x = -0.6;
-    body.add(hl); lamps.push(hl);
+    outer.add(hl); lamps.push(hl);
     const tl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.05), tail);
     tl.position.set(s * (spec.width / 2 - 0.11), groundY + topAt(PROFILE, L - 0.12) - 0.15, frontZ + L - 0.055); tl.rotation.x = 0.25;
-    body.add(tl);
+    outer.add(tl);
   }
   // リアスポイラー（ルーフ後端）
   // spec.spoiler = [前からの距離, 高さ, 幅]（無い車は null）
@@ -79,12 +82,12 @@ export function buildCarModel(spec, color) {
   if (sp) {
     const spo = new THREE.Mesh(new THREE.BoxGeometry(sp[2], 0.04, 0.32), paint);
     spo.position.set(0, groundY + sp[1], frontZ + sp[0]); spo.rotation.x = 0.12;
-    body.add(spo);
+    outer.add(spo);
   }
   // グリル
   const grille = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.04), dark);
   grille.position.set(0, groundY + 0.52, frontZ + 0.03);
-  body.add(grille);
+  outer.add(grille);
 
   // 室内（運転席視点用）：ダッシュボード、ハンドル、メーター
   const interior = new THREE.Group();
@@ -144,11 +147,36 @@ export function buildCarModel(spec, color) {
     wheels.push({ steerG, spinG });
   }
 
-  return {
+  const m = {
     root, body, interior, wheels, steeringWheel: wheelGroup, lamps,
     // 視点の位置（車体座標）
     eyeCockpit: new THREE.Vector3(driverX, groundY + g0h + 0.18, frontZ + g0d + 1.16),
     eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
     setColor(c) { paint.color.set(c); },
   };
+  // 3Dモデル（models/<id>.glb）があれば外形を差し替える。glb の原点 = ホイールベース中央の地面、前 = -Z
+  m.glbReady = new Promise((resolve) => {
+    if (spec.glb === false) return resolve(null);
+    new GLTFLoader().load(`models/${spec.id}.glb`, (gltf) => {
+      const g = gltf.scene;
+      const mats = {
+        body: paint, glass, dark,
+        lamp_front: lamp, lamp_rear: tail,
+      };
+      const newLamps = [];
+      g.traverse((o) => {
+        if (!o.isMesh) return;
+        const name = o.material && o.material.name;
+        o.material = mats[name] || new THREE.MeshLambertMaterial({ color: o.material.color, flatShading: true });
+        o.castShadow = name === 'body' || name === 'dark'; o.receiveShadow = name === 'body';
+        if (name === 'lamp_front') newLamps.push(o);
+      });
+      g.position.set(0, groundY, -a + spec.wheelbase / 2);
+      outer.visible = false;
+      body.add(g);
+      lamps.length = 0; lamps.push(...newLamps);
+      resolve(g);
+    }, undefined, () => resolve(null));  // 無い・読めない時は今までの形のまま
+  });
+  return m;
 }

@@ -12,7 +12,7 @@ import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 import { Meter } from './game/meter.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -82,7 +82,8 @@ model.root.add(headL, headL.target);
 
 // ゴースト
 const ghost = buildCarModel(spec, 0x9fd0ff);
-ghost.root.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false; } o.castShadow = false; });
+const ghostStyle = () => ghost.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false; } o.castShadow = false; });
+ghostStyle(); ghost.glbReady.then(ghostStyle);
 ghost.root.visible = false;
 scene.add(ghost.root);
 

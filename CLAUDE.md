@@ -21,7 +21,8 @@
 - js/car/cars.js … 車の一覧 CARS（EP3・EK9・SG9・ZN8・ジュリア Ti・ER34）。ほかの5台は yas がほかの AI で集めた表（出典URLなし、yas 了承）＋足りない値を関数で推定（トルク曲線は最大トルクと最高出力から、足回りは揺れの速さ Hz から、慣性・切れ角・ブレーキは EP3 に合わせた式）。車はメニューで選び、ページを読み直す
 - js/car/vehicle.js … 車の物理（自作）。ターボ（spec.turbo: naFrac・spoolStart/Full・lag、boost 0〜1、blowoff）、LSD の種類（helical/torsen/viscous/mechanical/open: bias・preload・visc）、AWD の配分 spec.awd、トラクションコントロール spec.tcs、AT（spec.automatic: 発進回転を高めに・変速 0.06s）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS。駆動方式 LAYOUTS（FF/FR/MR/RR/AWD、前輪荷重比も変える。AWD はセンターデフ 40:60）。steerFeel = ハンドルの手ごたえ
 - js/car/tires.js … タイヤの種類（コンフォート/スポーツラジアル/スポーツ）・幅・温度・キャンバーによるグリップの倍率（すべて [推]）
-- js/car/model.js … 車の簡素な3Dモデル（横からの輪郭を押し出し）
+- js/car/model.js … 車の3Dモデル。models/<id>.glb（yas が別のAIで作った6台、原点=ホイールベース中央の地面・前-Z、材質名 body/glass/dark/lamp_front/lamp_rear、タイヤ無し）を読み込んで外形を差し替える。無い時は横からの輪郭を押し出した形。室内（運転席視点）は輪郭の窓の点から作る
+- vendor/addons/ … three.js の GLTFLoader と依存ファイル（r187）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
 - js/world/roadside.js … 道ばたの物（ガードレール・視線誘導標・擁壁・標識・トンネル照明・電柱と電線）の配置と見た目、路面などの模様（canvas で作る）
 - js/world/testcourse.js … 試験コース（data/course.json が無い時）
