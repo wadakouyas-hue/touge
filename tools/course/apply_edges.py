@@ -1,7 +1,8 @@
 # edges.py の結果（左右の道路縁までの距離）から、コースの道幅 pts[3] を作り直す
 # 道路縁の間隔 E には路肩なども入るので、車道の幅 W = E - 路肩分（E が広いほど多く引く）[推]
 import json, sys, numpy as np
-CJ='data/course.json'; d=json.load(open(CJ)); e=json.load(open('/tmp/vt/edges.json'))
+import sys
+CJ=sys.argv[1] if len(sys.argv)>1 else 'data/course.json'; d=json.load(open(CJ)); e=json.load(open('/tmp/vt/edges.json'))
 N=len(d['pts']); old=np.array([p[3] for p in d['pts']])
 L=np.array([x if x else np.nan for x in e['L']]); R=np.array([x if x else np.nan for x in e['R']])
 # 道路縁が長く続けて見つからない所（トンネル・ループの重なりなど、40点=80m 以上）は元の幅のまま

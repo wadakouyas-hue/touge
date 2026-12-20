@@ -4,7 +4,7 @@ const EP3 = carById(process.argv[2] || 'ep3'); // 車: node tools/test_real.js e
 import { Course } from '../js/world/course.js';
 import fs from 'fs';
 let t0 = Date.now();
-const data = JSON.parse(fs.readFileSync('data/course.json'));
+const data = JSON.parse(fs.readFileSync(process.env.COURSE ? 'data/' + process.env.COURSE + '.json' : 'data/course.json'));
 data.terrain.h = Float32Array.from(data.terrain.h);
 const course = new Course(data);
 const kinds = [0,0,0]; for (const k of course.kind) kinds[k]++;

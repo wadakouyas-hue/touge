@@ -33,7 +33,8 @@
 - js/audio/sound.js … エンジン（3人称はマフラー位置で左右に振る）・スキール・ロードノイズ（ゴー・こもり・トレッドのシャー・水はね・継ぎ目のゴトン）・風（ゴーッ＋車内の風切り音）・雨の音
 - js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
-- data/course.json … 浅川ループライン（tools/course/ の Python で作る）
+- data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（大座法師池→奥社入口 12.9km）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
+- course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）
 - tools/*.js … node で動く確認用（test_physics, test_real, test_turn, test_audio, shot.mjs）
 
 ## 座標
@@ -47,8 +48,10 @@
 4. build_course.py: 2m 間隔・なめらかに・標高（中央値フィルター + 橋/トンネル/ループは直線補間）・幅員・地形グリッド 12m
 5. edges.py → apply_edges.py: 地理院ベクトルタイル optimal_bvmap-v1 z16 の道路縁(RdEdg)から左右の道路縁までの距離を測り、道幅 pts[3] を作り直す（車道幅 = 道路縁の間隔 − 路肩分 [推]、80m 以上見つからない所は元の幅）。pip の mapbox-vector-tile が必要
 6. far.py: 遠くの山（dem_png z12、60m）
+7. buildings.py: 同じベクトルタイルの建物(BldA)のうち道から150m以内を入れる。高さは種類と面積から推定 [推]
+- 2つ目以降のコース（作業フォルダで実行）: fetch2.py 経度0 経度1 緯度0 緯度1（道路中心線）→ route_gen.py 始点経度 緯度 終点経度 緯度（県道優先の最短経路、route.png で確認）→ dem.py → build_course.py → far.py → edges.py course.json → apply_edges.py course.json → buildings.py course.json → id・name・attribution を書き換えて data/ へ
 - 必要な通信先: cyberjapandata.gsi.go.jp（overpass-api.de は接続が切れることが多く未使用）
-- 出典表示: 「標高・道路の形：国土地理院（数値標高モデル 5mメッシュ、道路中心線）を加工して作成」
+- 出典表示: 「標高・道路の形・建物：国土地理院（数値標高モデル 5mメッシュ、道路中心線、ベクトルタイル）を加工して作成」
 
 ## 確認方法
 - node tools/test_physics.js（0-100km/h 約6.6秒、100→0 約1G）
@@ -56,5 +59,5 @@
 - node tools/test_layouts.js（駆動方式ごとの加速・旋回中にアクセルを踏んだ時の向きの変わり方）
 - node tools/test_exhaust.mjs（排気系の設定ごとの音の大きさ・明るさ・左右の差）
 - node tools/test_cars.js（全車の沈み・0-100・0-400m・40秒後の速度・100-0・ターボ）
-- node tools/test_real.js [車のid]（自動運転で全区間を完走するか）
-- python3 -m http.server 8123 → CAR=er34 node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'
+- COURSE=togakushi node tools/test_real.js [車のid]（自動運転で全区間を完走するか。COURSE 無しは浅川）
+- python3 -m http.server 8123 → CAR=er34 COURSE=togakushi node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'

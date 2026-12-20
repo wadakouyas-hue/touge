@@ -434,6 +434,7 @@ export class Course {
     group.add(this.buildRoadMesh());
     group.add(this.buildLines());
     group.add(this.buildStructures());
+    if (this.data.bld && this.data.bld.length) group.add(this.buildBuildings());
     group.add(this.buildTrees());
     group.add(this.buildMarkers());
     group.add(buildRoadside(this, this.anisotropy || 8));
@@ -664,6 +665,48 @@ export class Course {
     return g;
   }
 
+  // 建物（地理院の建物の形を上に伸ばした単色の箱。高さは推定）。1つの形にまとめて描く
+  buildBuildings() {
+    const pos = [], col = [];
+    const c = new THREE.Color();
+    const WALL = [0xd9d4c7, 0xcfc9bb, 0xe3ded2, 0xbfb8a8, 0xd4cfc4, 0xa9a397];
+    const ROOF = [0x5a5f66, 0x6b4f3f, 0x4d5866, 0x7a7d80, 0x5e3f36, 0x3f4a52];
+    this.bldCells = new Set();
+    let k = 0;
+    for (const b of this.data.bld) {
+      const h = b[0], code = b[1], pts = [];
+      for (let i = 2; i + 1 < b.length; i += 2) pts.push([b[i], b[i + 1]]);
+      if (pts.length < 3) continue;
+      let lo = Infinity, hi = -Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of pts) {
+        const g = this.terrainRaw(x, z); lo = Math.min(lo, g); hi = Math.max(hi, g);
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      }
+      for (let gx = Math.floor((x0 - 2) / 4); gx <= Math.floor((x1 + 2) / 4); gx++)
+        for (let gz = Math.floor((z0 - 2) / 4); gz <= Math.floor((z1 + 2) / 4); gz++) this.bldCells.add(gx * 100000 + gz);
+      const y0 = lo - 0.6, y1 = hi + h;
+      k++;
+      const wall = c.setHex(code === 3111 ? 0x8a8478 : WALL[k % WALL.length]).toArray();
+      const roof = c.setHex(ROOF[(k * 7) % ROOF.length]).toArray();
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
+        pos.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
+        for (let j = 0; j < 6; j++) col.push(...wall);
+      }
+      const tri = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
+      for (const t of tri) for (const i of t) { pos.push(pts[i][0], y1, pts[i][1]); col.push(...roof); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true;
+    this.bldMat = mat;
+    return m;
+  }
+
   buildTrees() {
     // 道から離れた所に、とがった木（円すい）を置く
     const T = this.T;
@@ -684,6 +727,7 @@ export class Course {
       if (noise2(x * 0.008, z * 0.008) < -0.08) continue; // 森のかたまり
       const r = this.nearestRoad(x, z, null);
       if (r && r.d < r.hw + 7) continue;
+      if (this.bldCells && this.bldCells.has(Math.floor(x / 4) * 100000 + Math.floor(z / 4))) continue;
       spots.push([x, this.terrainRaw(x, z), z, 0.7 + rnd() * 0.7]);
     }
     // 道のすぐ近くの木（流れる景色でスピードを感じやすい）。擁壁・ガードレールの側と橋・トンネルは避ける
@@ -698,6 +742,7 @@ export class Course {
         const x = this.px[i] + (-dz / L) * off + (rnd() - 0.5) * 3, z = this.pz[i] + (dx / L) * off + (rnd() - 0.5) * 3;
         const r = this.nearestRoad(x, z, null);
         if (r && r.d < r.hw + this.shoulder + 1.5) continue;
+        if (this.bldCells && this.bldCells.has(Math.floor(x / 4) * 100000 + Math.floor(z / 4))) continue;
         spots.push([x, this.terrainRaw(x, z), z, 0.6 + rnd() * 0.8]);
       }
     }

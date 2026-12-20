@@ -8,6 +8,7 @@ page.on('pageerror', (e) => logs.push('PAGEERROR: ' + e.message));
 const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
 // 車を選ぶ: CAR=er34 node tools/shot.mjs ...
 if (process.env.CAR) await page.addInitScript((id) => { const s = JSON.parse(localStorage.getItem('touge.settings') || '{}'); s.car = id; s.v8 = true; localStorage.setItem('touge.settings', JSON.stringify(s)); }, process.env.CAR);
+if (process.env.COURSE) await page.addInitScript((id) => { const s = JSON.parse(localStorage.getItem('touge.settings') || '{}'); s.course = id; localStorage.setItem('touge.settings', JSON.stringify(s)); }, process.env.COURSE);
 await page.goto('http://localhost:8123/index.html');
 await page.waitForTimeout(4000);
 await page.screenshot({ path: out + '_title.png' });

@@ -12,7 +12,7 @@ import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 import { Meter } from './game/meter.js';
 
-export const VERSION = '0.9.2';
+export const VERSION = '0.10.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -37,10 +37,16 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 32000);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
+// コースの一覧（メニューで選ぶ。選ぶとページを読み直す）
+const COURSES = [
+  { id: 'asakawa', file: 'data/course.json', name: '浅川ループライン' },
+  { id: 'togakushi', file: 'data/togakushi.json', name: '戸隠（大座法師池 → 奥社入口）' },
+];
 async function loadCourseData() {
   // 実在の道のデータがあればそれを使う。無ければ試験コース
+  const c = COURSES.find((c) => c.id === settings.course) || COURSES[0];
   try {
-    const r = await fetch('data/course.json', { cache: 'no-cache' });
+    const r = await fetch(c.file, { cache: 'no-cache' });
     if (r.ok) {
       const d = await r.json();
       d.terrain.h = Float32Array.from(d.terrain.h);
@@ -235,6 +241,9 @@ $('mDrive').onchange = (e) => {
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
 $('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
 $('mWidth').onchange = (e) => { settings.tireWidth = e.target.value === 'auto' ? 'auto' : Number(e.target.value); saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
+$('mCourse').innerHTML = COURSES.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+$('mCourse').value = (COURSES.find((c) => c.id === settings.course) || COURSES[0]).id;
+$('mCourse').onchange = (e) => { settings.course = e.target.value; saveSettings(); location.reload(); };
 $('mCar').onchange = (e) => { settings.car = e.target.value; saveSettings(); location.reload(); };
 $('mCamF').onchange = (e) => { settings.camberF = Number(e.target.value); spec.camberF = settings.camberF; saveSettings(); };
 $('mCamR').onchange = (e) => { settings.camberR = Number(e.target.value); spec.camberR = settings.camberR; saveSettings(); };
