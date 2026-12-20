@@ -921,7 +921,7 @@ export class Course {
     };
     // 1) 遠くの森（地形の上にばらまく）
     const W = (T.nx - 1) * T.cell, D = (T.nz - 1) * T.cell;
-    const tries = Math.min(90000, Math.floor(W * D / 220));
+    const tries = Math.min(90000, Math.floor(W * D / 220)) * (this.lowDetail ? 0.3 : 1) | 0; // iPhone などは少なく
     const keep = [0.75, 0.9, 0.8, 0.02, 0.15];
     for (let k = 0; k < tries; k++) {
       const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D;
@@ -945,7 +945,7 @@ export class Course {
         const v = this.vegAt(this.px[i] + (-dz / L) * sg * 15, this.pz[i] + (dx / L) * sg * 15);
         let dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? 0.1 : 0.02;
         if (town(this.px[i], this.pz[i])) dens = 0.03;
-        for (let row = 0; row < 6; row++) {
+        for (let row = 0; row < (this.lowDetail ? 3 : 6); row++) {
           if (rnd() > dens * (1 - row * 0.08)) continue;
           const off = sg * (base + row * 4.2 + rnd() * 3);
           const x = this.px[i] + (-dz / L) * off + (rnd() - 0.5) * 3, z = this.pz[i] + (dx / L) * off + (rnd() - 0.5) * 3;

@@ -8,11 +8,12 @@ import { Course } from './world/course.js';
 import { makeTestCourse } from './world/testcourse.js';
 import { Sky, WEATHERS } from './world/sky.js';
 import { Input, WheelMapper } from './input.js';
+import { TouchControls, isTouchDevice } from './touch.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 import { Meter } from './game/meter.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.14.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -26,8 +27,10 @@ if (!settings.v8) { settings.drive = 'auto'; settings.tireWidth = 'auto'; settin
 const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify(settings));
 
 // ---------- 準備 ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1.25));
+// iPhone など画面で操作する端末（試す用）：軽くして、画面の操作を出す。?touch=1 でも試せる
+const TOUCH = isTouchDevice() || /[?&]touch=1/.test(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : settings.quality === 'high' ? 2 : 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -60,12 +63,14 @@ async function loadCourseData() {
 
 const courseData = await loadCourseData();
 const course = new Course(courseData);
+course.lowDetail = TOUCH; // 木を減らす
 course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
 $('credit').textContent = courseData.attribution || '';
 $('courseName').textContent = course.name;
 
 const sky = new Sky(scene, renderer);
+if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
 sky.time = settings.time; sky.timeSpeed = settings.timeSpeed; sky.weather = settings.weather;
 course.setWeather(settings.weather);
 
@@ -73,7 +78,7 @@ const spec = carById(settings.car);
 const car = new Vehicle(spec, course);
 const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? spec.drive : settings.drive);
 const widthOf = () => (settings.tireWidth === 'auto' ? spec.tireWidth : Number(settings.tireWidth));
-car.autoShift = settings.autoShift || !!spec.automatic; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
+car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
 if (spec.automatic) settings.hShifter = false;
 car.setLayout(driveOf());
 car.setTire(settings.tireType, widthOf());
@@ -95,6 +100,8 @@ ghost.root.visible = false;
 scene.add(ghost.root);
 
 const input = new Input();
+const touch = TOUCH ? new TouchControls(settings.touchSteer || 'tilt') : null;
+if (touch) { input.touch = touch; touch.tiltFlip = !!settings.tiltFlip; touch.show(false); document.body.classList.add('touchmode'); }
 const sound = new Sound();
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
@@ -249,6 +256,15 @@ $('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(
 $('mWidth').onchange = (e) => { settings.tireWidth = e.target.value === 'auto' ? 'auto' : Number(e.target.value); saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
 $('mCourse').innerHTML = COURSES.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
 $('mCourse').value = (COURSES.find((c) => c.id === settings.course) || COURSES[0]).id;
+$('mTouchRow').style.display = touch ? '' : 'none';
+if (touch) {
+  $('mTouch').value = (touch.mode) + (touch.tiltFlip ? '-flip' : '');
+  $('mTouch').onchange = (e) => {
+    const v = e.target.value; touch.setMode(v.startsWith('swipe') ? 'swipe' : 'tilt'); touch.tiltFlip = v.endsWith('-flip');
+    settings.touchSteer = touch.mode; settings.tiltFlip = touch.tiltFlip; saveSettings();
+    if (touch.mode === 'tilt') touch.requestTilt();
+  };
+}
 $('mLapsRow').style.display = course.loop ? '' : 'none';
 $('mLaps').value = String(lapsOf());
 $('mLaps').onchange = (e) => { settings.laps = Number(e.target.value); saveSettings(); ta = new TimeAttack(course, taKey(), lapsOf()); placeAtStart(); };
@@ -305,6 +321,7 @@ let started = false, paused = false;
 $('startBtn').onclick = async () => {
   $('title').style.display = 'none';
   started = true;
+  if (touch) { touch.show(true); if (touch.mode === 'tilt') touch.requestTilt(); }
   try { await sound.start(engineLayout()); applyEngineSound(); } catch (e) { console.warn('音が出せません', e); }
   if (input.pads().some((p) => input.isWheel(p)) && !input.wheelMap) startMapping();
   if (!ffb.dev && ffb.supported && !(await ffb.autoConnect(input.wheelRange)) && input.pads().some((p) => input.isWheel(p))) {

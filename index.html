@@ -2,13 +2,15 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>長野最速伝説</title>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
 <body>
 <div id="game"></div>
+<div id="rotate">横向きにしてください</div>
 
 <div id="hud">
   <div id="tl"><div id="courseName"></div><div id="time">--:--.--</div><div id="best">ベスト --:--.--</div><div id="split"></div></div>
@@ -47,6 +49,7 @@
   <div class="row"><label>天気</label><select id="mWeather"><option value="clear">晴れ</option><option value="cloudy">くもり</option><option value="rain">雨</option><option value="fog">霧</option><option value="snow">雪</option></select></div>
   <div class="row"><label>視点</label><select id="mView"><option value="cockpit">運転席</option><option value="bonnet">ボンネット</option><option value="chase">3人称</option></select></div>
   <div class="row"><label>コース</label><select id="mCourse"></select></div>
+  <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指でなぞる</option></select></div>
   <div class="row" id="mLapsRow"><label>周回数</label><select id="mLaps"><option value="1">1周</option><option value="2">2周</option><option value="3">3周</option><option value="5">5周</option><option value="10">10周</option></select></div>
   <div class="row"><label>車</label><select id="mCar"><option value="ep3">Honda シビック タイプR（EP3）</option><option value="ek9">Honda シビック タイプR（EK9）</option><option value="sg9">Subaru フォレスター STi（SG9）</option><option value="zn8">Toyota GR86 RZ（ZN8）</option><option value="giulia">Alfa Romeo ジュリア Ti（8AT）</option><option value="er34">Nissan スカイライン 25GT ターボ（ER34）</option></select></div>
   <div class="row"><label>変速</label><select id="mShift"><option value="at">自動（AT）</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>

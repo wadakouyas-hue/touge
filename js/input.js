@@ -105,6 +105,18 @@ export class Input {
       return s;
     }
 
+    // 画面の操作（iPhone など、試す用）
+    if (this.touch && this.touch.enabled) {
+      const T = this.touch;
+      s.device = 'touch'; s.deviceName = '画面（' + (T.mode === 'tilt' ? '傾き' : 'なぞる') + '）';
+      const lim = 1 / (1 + speed / 25); // 速い時は切れ角を小さく（指や傾きは細かく操作しにくいため）[推]
+      s.steer = T.steerValue(dt) * lim; s.steerWheelDeg = s.steer * steerLockDeg;
+      s.throttle = T.throttle; s.brake = T.brake; s.handbrake = 0; s.clutch = 0;
+      this.pollKeysEvents();
+      this.events.push(...T.events); T.events.length = 0;
+      return s;
+    }
+
     // キーボード
     s.device = 'keyboard'; s.deviceName = 'キーボード';
     const k = this.keys;

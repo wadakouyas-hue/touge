@@ -41,3 +41,30 @@ select { font: inherit; background: #20262c; color: #fff; border: 1px solid #fff
 
 #tires { position: absolute; right: 430px; bottom: 22px; display: grid; grid-template-columns: 34px 34px; gap: 3px 10px; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
 #tires span { border-radius: 4px; padding: 3px 0; color: #fff; }
+
+/* ---------- 画面の操作（iPhone など、試す用） ---------- */
+#touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; display: none; }
+#touch .tped, #touch .tpad, #touch .tbtns button { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
+#touch .tped { position: absolute; bottom: 4vh; width: 15vw; height: 58vh; border-radius: 18px; background: rgba(255,255,255,0.10); border: 2px solid rgba(255,255,255,0.35); overflow: hidden; }
+#touch .tped span, #touch .tpad span { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: rgba(255,255,255,0.8); font-size: 13px; }
+#touch .tfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
+#tAccel .tfill { background: rgba(80,200,120,0.55); }
+#tBrake .tfill { background: rgba(230,80,80,0.55); }
+#touch.tilt #tAccel { right: max(3vw, env(safe-area-inset-right)); }
+#touch.tilt #tBrake { left: max(3vw, env(safe-area-inset-left)); }
+#touch.tilt #tSteer { display: none; }
+#touch.swipe #tAccel { right: max(3vw, env(safe-area-inset-right)); }
+#touch.swipe #tBrake { right: calc(max(3vw, env(safe-area-inset-right)) + 17vw); }
+#touch .tpad { position: absolute; left: max(3vw, env(safe-area-inset-left)); bottom: 4vh; width: 36vw; height: 34vh; border-radius: 18px; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.3); }
+#touch .tknob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,0.6); }
+#touch .tbtns { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+#touch .tbtns button { font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.35); color: #fff; }
+body.touchmode { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+#rotate { display: none; }
+@media (orientation: portrait) { body.touchmode #rotate { display: flex; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; background: #111; color: #fff; font-size: 20px; } }
+/* 画面が小さい時はメーターと表示を小さく */
+body.touchmode #meter { transform: scale(0.5); transform-origin: right top; top: 46px; bottom: auto; right: 8px; }
+body.touchmode #tires { display: none; }
+body.touchmode #info { left: 50%; transform: translateX(-50%); top: 52px; bottom: auto; font-size: 10px; }
+body.touchmode #credit { top: 70px; bottom: auto; font-size: 8px; opacity: .45; }
+body.touchmode #touch .tped { height: 48vh; }

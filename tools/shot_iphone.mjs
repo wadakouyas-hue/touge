@@ -1,0 +1,28 @@
+import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium, devices } = pw;
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext({ ...devices['iPhone 13 landscape'] });
+const page = await ctx.newPage();
+const logs = []; page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); }); page.on('pageerror', (e) => logs.push('PAGEERR ' + e.message));
+await page.addInitScript(() => localStorage.setItem('touge.settings', JSON.stringify({ course: 'zenkoji', touchSteer: 'swipe', v8: true })));
+await page.goto('http://localhost:8123/index.html');
+await page.waitForTimeout(6000);
+await page.screenshot({ path: '/tmp/ip_title.png' });
+await page.tap('#startBtn');
+await page.waitForTimeout(3000);
+// アクセルを押して上に滑らせる
+const r = await page.locator('#tAccel').boundingBox();
+const cdp = await ctx.newCDPSession(page);
+const tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+await tp('touchStart', [{ x: r.x + r.width / 2, y: r.y + r.height * 0.9, id: 1 }]);
+await tp('touchMove', [{ x: r.x + r.width / 2, y: r.y + r.height * 0.4, id: 1 }]);
+await page.waitForTimeout(3000);
+const st = await page.evaluate(() => ({ thr: window.__game.car.input?.throttle, v: window.__game.car.speed, dev: document.getElementById('info')?.textContent }));
+await page.screenshot({ path: '/tmp/ip_drive.png' });
+const q = await page.locator('#tSteer').boundingBox();
+await tp('touchStart', [{ x: r.x + r.width / 2, y: r.y + r.height * 0.4, id: 1 }, { x: q.x + q.width / 2, y: q.y + q.height / 2, id: 2 }]);
+await tp('touchMove', [{ x: r.x + r.width / 2, y: r.y + r.height * 0.4, id: 1 }, { x: q.x + q.width / 2 + 60, y: q.y + q.height / 2, id: 2 }]);
+await page.waitForTimeout(1500);
+console.log('steer', await page.evaluate(() => window.__game.car.input?.steer));
+await tp('touchEnd', []);
+console.log(JSON.stringify(st)); console.log(logs.join('\n'));
+await b.close();
