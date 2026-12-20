@@ -127,16 +127,20 @@ export class FFB {
     const onGround = car.wheels[0].contact || car.wheels[1].contact;
     // タイヤからの戻す力（走っている時の主な手ごたえ）
     let f = onGround ? car.steerFeel * 0.85 : 0;
-    // 中央付近の芯（キャスター角による戻り。速いほどしっかり）。軽すぎてふわふわしないように
-    f += -angle * (0.10 + Math.min(0.25, v * 0.012));
-    // 止まっている・とても遅い時は据え切りの重さ（回す速さに逆らう）
-    const low = Math.max(0, 1 - v / 4);
-    f += -Math.sign(angVel) * Math.min(1, Math.abs(angVel) * 2) * 0.25 * low;
-    // 粘り（揺れ止め）
-    f += -angVel * 0.035;
+    // 中央付近の芯（キャスター角による戻り）。止まっていても少し、速いほどしっかり
+    f += -angle * (0.35 + Math.min(0.25, v * 0.012));
+    // 止まっている・遅い時の据え切りの重さ（タイヤが路面でねじれる抵抗）。回す向きに逆らう
+    //   v=0 で最大、約 36km/h（10m/s）で消える
+    const low = Math.max(0, 1 - v / 10) ** 1.2;
+    f += -Math.tanh(angVel * 12) * 0.42 * low;
+    // 粘り（揺れ止め）。遅いほど強め
+    f += -angVel * (0.05 + 0.08 * low);
     // 路面のざらつき・段差
     f += (Math.random() - 0.5) * car.surfaceRumble * Math.min(1, v / 8) * 0.25;
     // 前輪が浮くと軽くなる
-    return Math.max(-1, Math.min(1, f * this.strength));
+    f *= this.strength;
+    // G29 は弱い力（約5%以下）をほとんど感じないので、その分を足す [推]
+    if (Math.abs(f) > 0.005) f = Math.sign(f) * (0.05 + Math.abs(f) * 0.95);
+    return Math.max(-1, Math.min(1, f));
   }
 }
