@@ -11,7 +11,7 @@ import { Input, WheelMapper } from './input.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -179,7 +179,7 @@ function syncMenu() {
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive;
   $('mFfbStr').value = ffb.strength; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
-  $('mFfbStatus').textContent = ffb.status;
+  $('mFfbStatus').textContent = ffb.describe();
   $('mClutch').value = car.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound;
@@ -205,6 +205,7 @@ $('mDrive').onchange = (e) => {
   ta = new TimeAttack(course, taKey());
   placeAtStart(); syncMenu();
 };
+$('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
 $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };

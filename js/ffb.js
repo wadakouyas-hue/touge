@@ -62,7 +62,36 @@ export class FFB {
 
   async send(bytes) {
     if (!this.dev) return;
-    await this.dev.sendReport(this.reportId, new Uint8Array(bytes));
+    // 送り終わらないまま止まることがあるので、0.5秒で打ち切る
+    const p = this.dev.sendReport(this.reportId, new Uint8Array(bytes));
+    let to; const timeout = new Promise((_, rej) => { to = setTimeout(() => rej(new Error('応答なし')), 500); });
+    try { await Promise.race([p, timeout]); this.sent = (this.sent || 0) + 1; }
+    catch (e) { this.errors = (this.errors || 0) + 1; this.lastError = e.message; throw e; }
+    finally { clearTimeout(to); }
+  }
+  // 原因を調べるための情報（報告の番号と長さ）
+  describe() {
+    if (!this.dev) return this.status;
+    const outs = this.dev.collections.flatMap((c) => (c.outputReports || []).map((r) => `出力#${r.reportId}:${(r.items || []).reduce((a, it) => a + (it.reportSize || 0) * (it.reportCount || 0), 0) / 8}B`));
+    return `${this.status}｜${outs.join(' ') || '出力なし'}｜送信 ${this.sent || 0} 回・失敗 ${this.errors || 0} 回${this.lastError ? '（' + this.lastError + '）' : ''}｜最後の値 ${this.last}`;
+  }
+  // テスト：ハンドルを左→右→ばね（ハンコン内蔵）→止める。どの段で動いたかで原因が分かる
+  async test(log) {
+    if (!this.dev) { log('ハンコンにつながっていません'); return; }
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    this.testing = true;
+    const step = async (name, bytes, ms) => {
+      try { await this.send(bytes); log(name + '：送信OK'); } catch (e) { log(name + '：失敗 ' + e.message); }
+      await wait(ms);
+    };
+    await step('① 左へ引っぱる', [0x11, 0x08, 0x30, 0x80, 0, 0, 0], 1200);
+    await step('② 右へ引っぱる', [0x11, 0x08, 0xd0, 0x80, 0, 0, 0], 1200);
+    await step('③ 力を止める', [0x13, 0, 0, 0, 0, 0, 0], 300);
+    await step('④ 内蔵のばね（中央へ戻る）', [0xfe, 0x0d, 0x0b, 0x0b, 0xc0, 0, 0], 50);
+    await step('④ ばねを入れる', [0x14, 0, 0, 0, 0, 0, 0], 2500);
+    await step('⑤ ばねを切る', [0xf5, 0, 0, 0, 0, 0, 0], 100);
+    this.testing = false; this.last = -1;
+    log('テスト終わり。①②④のどれで動いたか教えてください。\n' + this.describe());
   }
   async setRange(deg) {
     if (!this.dev || !deg) return;
@@ -72,7 +101,7 @@ export class FFB {
 
   // force: -1..1（右へ回す向きが正）
   setForce(force) {
-    if (!this.dev || this.busy) return;
+    if (!this.dev || this.busy || this.testing) return;
     let f = Math.max(-1, Math.min(1, (this.enabled ? force : 0) * (this.invert ? -1 : 1)));
     // G29: 0 = 片側いっぱい、255 = 反対側いっぱい。右へ回す力 = 値を小さく [推]（逆なら設定で反転）
     const v = Math.max(0, Math.min(255, Math.round(128 - f * 127)));
