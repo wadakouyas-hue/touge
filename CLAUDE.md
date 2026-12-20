@@ -35,6 +35,7 @@
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
 - data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（大座法師池→奥社入口 12.9km）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
 - course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）
+- 木（course.js buildTrees）: 針葉樹（2段の円すい、14〜26m）と広葉樹（丸い冠、8〜15m）を InstancedMesh で。森の区間は道の両側に最大6列、区間ごとに密さを変える（noise1）
 - tools/*.js … node で動く確認用（test_physics, test_real, test_turn, test_audio, shot.mjs）
 
 ## 座標
@@ -49,7 +50,8 @@
 5. edges.py → apply_edges.py: 地理院ベクトルタイル optimal_bvmap-v1 z16 の道路縁(RdEdg)から左右の道路縁までの距離を測り、道幅 pts[3] を作り直す（車道幅 = 道路縁の間隔 − 路肩分 [推]、80m 以上見つからない所は元の幅）。pip の mapbox-vector-tile が必要
 6. far.py: 遠くの山（dem_png z12、60m）
 7. buildings.py: 同じベクトルタイルの建物(BldA)のうち道から150m以内を入れる。高さは種類と面積から推定 [推]
-- 2つ目以降のコース（作業フォルダで実行）: fetch2.py 経度0 経度1 緯度0 緯度1（道路中心線）→ route_gen.py 始点経度 緯度 終点経度 緯度（県道優先の最短経路、route.png で確認）→ dem.py → build_course.py → far.py → edges.py course.json → apply_edges.py course.json → buildings.py course.json → id・name・attribution を書き換えて data/ へ
+8. veg.py: 同じベクトルタイルの注記(Anno)から植生の地図記号（6321広葉樹林・6322針葉樹林・6311田・6312畑・6327荒地など）の位置を veg に入れる。course.js vegAt が近くの記号でその場所の植生を決め、木の種類・量と地面の色を変える [推]
+- 2つ目以降のコース（作業フォルダで実行）: fetch2.py 経度0 経度1 緯度0 緯度1（道路中心線）→ route_gen.py 始点経度 緯度 終点経度 緯度（県道優先の最短経路、route.png で確認）→ dem.py → build_course.py → far.py → edges.py course.json → apply_edges.py course.json → buildings.py course.json → veg.py course.json → id・name・attribution を書き換えて data/ へ
 - 必要な通信先: cyberjapandata.gsi.go.jp（overpass-api.de は接続が切れることが多く未使用）
 - 出典表示: 「標高・道路の形・建物：国土地理院（数値標高モデル 5mメッシュ、道路中心線、ベクトルタイル）を加工して作成」
 

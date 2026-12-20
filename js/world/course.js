@@ -34,6 +34,19 @@ function noise2(x, y) {
   return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy - 0.5;
 }
 
+// いくつかの形を1つにまとめる（位置と法線だけ）
+function mergeGeos(list) {
+  const pos = [], nor = [];
+  for (const g0 of list) {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return out;
+}
+
 const CROWN = 0.06; // 道路中央の盛り上がり m
 
 export class Course {
@@ -454,6 +467,7 @@ export class Course {
     const geo = new THREE.BufferGeometry();
     const pos = [], col = [];
     const c1 = new THREE.Color(0x7c9a58), c2 = new THREE.Color(0x4a6a3c), c3 = new THREE.Color(0x8a8064), c = new THREE.Color();
+    const cForest = new THREE.Color(0x34492c), cField = new THREE.Color(0x9aab62);
     let hmin = 1e9, hmax = -1e9;
     for (const v of T.h) { hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
     for (let iz = 0; iz < T.nz - 1; iz++) for (let ix = 0; ix < T.nx - 1; ix++) {
@@ -470,6 +484,9 @@ export class Course {
         const hh = (p[1] + p[4] + p[7]) / 3;
         const t = (hh - hmin) / Math.max(1, hmax - hmin);
         c.copy(c1).lerp(c2, Math.min(1, t * 1.3));
+        const vg = this.vegAt(cxm, czm);
+        if (vg === 1 || vg === 2) c.lerp(cForest, 0.55); // 森の地面は暗く
+        else if (vg === 3) c.lerp(cField, 0.5); // 田畑は明るい黄緑
         if (ny < 0.8) c.lerp(c3, clamp((0.8 - ny) * 3, 0, 1));
         c.multiplyScalar(0.94 + hash((ix * 7919 + iz * 104729 + salt) | 0) * 0.1);
         for (let k = 0; k < 9; k++) pos.push(p[k]);
@@ -707,58 +724,120 @@ export class Course {
     return m;
   }
 
+  // 植生：地理院の地図記号（植生の範囲の中に点で置かれている）の、いちばん近いものをその場所の植生とみなす [推]
+  // 戻り値 0=不明（地図記号が遠い） 1=針葉樹林 2=広葉樹林 3=田・畑・果樹園（木なし） 4=荒地・笹地（まばら）
+  vegAt(x, z) {
+    if (!this._veg) {
+      const G = new Map(), C = 130;
+      for (const [code, vx, vz] of this.data.veg || []) {
+        const t = code === 6322 || code === 6323 ? 1 : code === 6321 || code === 6324 ? 2 : code === 6326 || code === 6327 ? 4 : 3;
+        const k = Math.floor(vx / C) * 100000 + Math.floor(vz / C);
+        if (!G.has(k)) G.set(k, []);
+        G.get(k).push([vx, vz, t]);
+      }
+      this._veg = { G, C };
+    }
+    const { G, C } = this._veg;
+    // 境目を少し揺らして、まっすぐな境界にならないようにする
+    x += noise2(x * 0.02, z * 0.02) * 60; z += noise2(x * 0.02 + 7, z * 0.02) * 60;
+    const cx = Math.floor(x / C), cz = Math.floor(z / C);
+    let best = 0, bd = 260 * 260;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const L = G.get((cx + i) * 100000 + cz + j); if (!L) continue;
+      for (const [vx, vz, t] of L) { const d = (vx - x) ** 2 + (vz - z) ** 2; if (d < bd) { bd = d; best = t; } }
+    }
+    return best;
+  }
+
   buildTrees() {
-    // 道から離れた所に、とがった木（円すい）を置く
+    // 森：針葉樹（杉のような細長い形）と広葉樹（丸い形）。植生の地図記号で種類と量を変える
     const T = this.T;
-    const cone = new THREE.ConeGeometry(1.8, 7, 6);
-    cone.translate(0, 3.5 + 1.2, 0);
-    const trunk = new THREE.CylinderGeometry(0.25, 0.3, 1.4, 5);
-    trunk.translate(0, 0.7, 0);
-    const matL = new THREE.MeshLambertMaterial({ color: 0x3d5e34, flatShading: true });
-    const matT = new THREE.MeshLambertMaterial({ color: 0x5b4636, flatShading: true });
-    this.treeMat = matL;
-    const spots = [];
+    const leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    const matT = new THREE.MeshLambertMaterial({ color: 0x4e3d30, flatShading: true });
+    this.treeMat = leafMat;
+    // 針葉樹：高さ1あたりの形（細い円すいを2段）。広葉樹：丸い冠
+    const cedar = mergeGeos([
+      new THREE.ConeGeometry(0.22, 0.62, 6).translate(0, 0.53, 0),
+      new THREE.ConeGeometry(0.16, 0.42, 6).translate(0, 0.79, 0),
+    ]);
+    const broad = mergeGeos([
+      new THREE.IcosahedronGeometry(0.3, 0).scale(1, 0.8, 1).translate(0, 0.68, 0),
+      new THREE.IcosahedronGeometry(0.2, 0).translate(0.14, 0.52, 0.05),
+    ]);
+    const trunk = new THREE.CylinderGeometry(0.012, 0.02, 0.4, 5).translate(0, 0.2, 0);
+    const spots = [[], []]; // [x, y, z, 高さ, 色の番号]
     let seed = 12345;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const nearBld = (x, z) => this.bldCells && this.bldCells.has(Math.floor(x / 4) * 100000 + Math.floor(z / 4));
+    const kindAt = (v, x, z) => (v === 1 ? 0 : v === 2 ? 1 : noise2(x * 0.004 + 3, z * 0.004) > 0 ? 0 : 1);
+    const add = (x, z, v, near) => {
+      const k = kindAt(v, x, z);
+      const H = k === 0 ? 14 + rnd() * 12 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
+      spots[k].push([x, this.terrainRaw(x, z), z, (v === 4 ? 0.5 : near ? 0.8 + rnd() * 0.25 : 1) * H, rnd()]);
+    };
+    // 1) 遠くの森（地形の上にばらまく）
     const W = (T.nx - 1) * T.cell, D = (T.nz - 1) * T.cell;
-    const tries = Math.min(70000, Math.floor(W * D / 300));
+    const tries = Math.min(90000, Math.floor(W * D / 220));
+    const keep = [0.75, 0.9, 0.8, 0.02, 0.15];
     for (let k = 0; k < tries; k++) {
       const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D;
-      if (noise2(x * 0.008, z * 0.008) < -0.08) continue; // 森のかたまり
+      const v = this.vegAt(x, z);
+      const forest = noise2(x * 0.008, z * 0.008);
+      if (rnd() > keep[v] * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1)) continue;
       const r = this.nearestRoad(x, z, null);
-      if (r && r.d < r.hw + 7) continue;
-      if (this.bldCells && this.bldCells.has(Math.floor(x / 4) * 100000 + Math.floor(z / 4))) continue;
-      spots.push([x, this.terrainRaw(x, z), z, 0.7 + rnd() * 0.7]);
+      if (r && r.d < r.hw + 9) continue;
+      if (nearBld(x, z)) continue;
+      add(x, z, v, false);
     }
-    // 道のすぐ近くの木（流れる景色でスピードを感じやすい）。擁壁・ガードレールの側と橋・トンネルは避ける
-    for (let i = 2; i < this.n - 2; i += 3) {
+    // 2) 道ぞいの森。区間ごとに密度を変え、森の区間は道の両側に何列も並べる（木のトンネル）
+    for (let i = 2; i < this.n - 2; i += 2) {
       if (this.kind[i] !== 0) continue;
       const dx = this.px[i + 1] - this.px[i - 1], dz = this.pz[i + 1] - this.pz[i - 1], L = Math.hypot(dx, dz) || 1;
+      const sect = noise1(i * 0.004 + 11) + 0.5; // 0〜1：区間ごとの密さ
       for (const side of [0, 1]) {
-        if (this.wallH && (this.wallH[side][i] > 0)) continue;
-        const forest = noise2(this.px[i] * 0.01 + side * 9, this.pz[i] * 0.01);
-        if (rnd() > 0.35 + forest * 0.8) continue;
-        const sg = side ? 1 : -1, off = sg * (this.hw[i] + this.shoulder + (this.rail && this.rail[side][i] ? 3.5 : 2.2) + rnd() * 7);
-        const x = this.px[i] + (-dz / L) * off + (rnd() - 0.5) * 3, z = this.pz[i] + (dx / L) * off + (rnd() - 0.5) * 3;
-        const r = this.nearestRoad(x, z, null);
-        if (r && r.d < r.hw + this.shoulder + 1.5) continue;
-        if (this.bldCells && this.bldCells.has(Math.floor(x / 4) * 100000 + Math.floor(z / 4))) continue;
-        spots.push([x, this.terrainRaw(x, z), z, 0.6 + rnd() * 0.8]);
+        if (this.wallH && this.wallH[side][i] > 0) continue;
+        const sg = side ? 1 : -1;
+        const base = this.hw[i] + this.shoulder + (this.rail && this.rail[side][i] ? 3.2 : 2.0);
+        const v = this.vegAt(this.px[i] + (-dz / L) * sg * 15, this.pz[i] + (dx / L) * sg * 15);
+        const dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? 0.1 : 0.02;
+        for (let row = 0; row < 6; row++) {
+          if (rnd() > dens * (1 - row * 0.08)) continue;
+          const off = sg * (base + row * 4.2 + rnd() * 3);
+          const x = this.px[i] + (-dz / L) * off + (rnd() - 0.5) * 3, z = this.pz[i] + (dx / L) * off + (rnd() - 0.5) * 3;
+          const r = this.nearestRoad(x, z, null);
+          if (r && r.d < r.hw + this.shoulder + 1.5) continue;
+          if (nearBld(x, z)) continue;
+          add(x, z, v, true);
+        }
       }
     }
+    // 色：針葉樹は暗い緑、広葉樹は明るめの緑（季節感は後で）
+    const COL = [[0x2f4a2c, 0x34502f, 0x29432a, 0x3a5533], [0x4f7a3a, 0x5d8540, 0x46703a, 0x6a8a45]];
     const g = new THREE.Group();
-    const im = new THREE.InstancedMesh(cone, matL, spots.length);
-    const it = new THREE.InstancedMesh(trunk, matT, spots.length);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
-    spots.forEach((s, i) => {
-      p.set(s[0], s[1] - 0.2, s[2]); sc.set(s[3], s[3] * (0.9 + 0.3 * hash(i)), s[3]);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(i * 3) * 6.28);
-      m4.compose(p, q, sc); im.setMatrixAt(i, m4); it.setMatrixAt(i, m4);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    const up = new THREE.Vector3(0, 1, 0);
+    const allT = spots[0].length + spots[1].length;
+    const it = new THREE.InstancedMesh(trunk, matT, allT);
+    let ti = 0;
+    [cedar, broad].forEach((geo, k) => {
+      const L = spots[k];
+      const im = new THREE.InstancedMesh(geo, leafMat, L.length);
+      L.forEach((s, i) => {
+        const w = k === 0 ? 0.85 + s[4] * 0.3 : 0.9 + s[4] * 0.5; // 幅のばらつき
+        p.set(s[0], s[1] - 0.3, s[2]); sc.set(s[3] * w, s[3], s[3] * w);
+        q.setFromAxisAngle(up, s[4] * 6.28);
+        m4.compose(p, q, sc); im.setMatrixAt(i, m4); it.setMatrixAt(ti++, m4);
+        im.setColorAt(i, c.setHex(COL[k][Math.floor(s[4] * 4) % 4]).multiplyScalar(0.9 + hash(i * 7 + k) * 0.2));
+      });
+      im.castShadow = true; im.receiveShadow = true;
+      g.add(im);
     });
-    im.castShadow = true; im.receiveShadow = true; it.castShadow = true;
-    g.add(im, it);
+    it.castShadow = true;
+    g.add(it);
+    this.treeCount = allT;
     return g;
   }
+
 
   buildMarkers() {
     // スタートとゴールの門
