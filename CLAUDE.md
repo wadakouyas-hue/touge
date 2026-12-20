@@ -49,7 +49,7 @@
 2. route3.py: 県道を道路網にして経路を作る（ループ橋は地物を順につなぐ）
 3. dem.py: 地理院 標高タイル dem5a_png z15（欠けは dem_png z14）
 4. build_course.py: 2m 間隔・なめらかに・標高（中央値フィルター + 橋/トンネル/ループは直線補間）・幅員・地形グリッド 12m
-5. edges.py → apply_edges.py: 地理院ベクトルタイル optimal_bvmap-v1 z16 の道路縁(RdEdg)から左右の道路縁までの距離を測り、道幅 pts[3] を作り直す（車道幅 = 道路縁の間隔 − 路肩分 [推]、80m 以上見つからない所は元の幅）。pip の mapbox-vector-tile が必要
+5. edges.py → apply_edges.py: 地理院ベクトルタイル optimal_bvmap-v1 z16 の道路縁(RdEdg)から左右の道路縁までの距離を測り、道幅 pts[3] を作り直す（車道幅 = 道路縁の間隔 − 路肩分 [推]、80m 以上見つからない所は元の幅。環境変数 SHOULDER=0 で路肩を引かない、MINW で最小幅。戸隠は SHOULDER=0 MINW=5.8：yas「実際は全区間に中央線あり、路肩も舗装」）。pip の mapbox-vector-tile が必要
 6. far.py: 遠くの山（dem_png z12、60m）
 7. buildings.py: 同じベクトルタイルの建物(BldA)のうち道から150m以内を入れる。高さは種類と面積から推定 [推]
 8. veg.py: 同じベクトルタイルの注記(Anno)から植生の地図記号（6321広葉樹林・6322針葉樹林・6311田・6312畑・6327荒地など）の位置を veg に入れる。course.js vegAt が近くの記号でその場所の植生を決め、木の種類・量と地面の色を変える [推]

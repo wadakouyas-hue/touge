@@ -27,8 +27,11 @@ E=rmed(L+R,20)
 # 欠け（トンネル・交差点など）は前後から直線でつなぐ。両端が無ければ元の幅
 ok=~np.isnan(E)
 E=np.interp(np.arange(N),np.where(ok)[0],E[ok]) if ok.any() else old
-W=E-np.clip((E-4.0)*0.35,0,1.6)
-W=np.clip(W,3.6,9.0)
+# 路肩の分を引くか（SHOULDER=0 なら引かない：路肩も舗装されている道。yas 2026-12-20「路肩もアスファルトの幅員かも」）
+import os
+if os.environ.get('SHOULDER','1')=='0': W=E.copy()
+else: W=E-np.clip((E-4.0)*0.35,0,1.6)
+W=np.clip(W,float(os.environ.get('MINW','3.6')),9.0)  # MINW: 実際は中央線のある道なら 5.8 など
 W[keep]=old[keep]
 # なめらかに（σ 8点 = 16m）
 r=24; k=np.exp(-0.5*(np.arange(-r,r+1)/8)**2); k/=k.sum()
