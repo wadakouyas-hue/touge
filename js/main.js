@@ -11,7 +11,7 @@ import { Input, WheelMapper } from './input.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;

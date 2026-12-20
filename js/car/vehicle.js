@@ -196,7 +196,14 @@ export class Vehicle {
       w.compression = compression;
       const other = comp[i ^ 1];
       const arbF = su.arb * (compression - other);
-      let fs = su.k * compression + arbF;
+      // ばね：プログレッシブ（縮むほど硬い）+ 取付時の初期荷重。古い形式（k だけ）にも対応
+      let fs;
+      if (su.kMin !== undefined) {
+        const c = compression;
+        fs = c > 0 ? (su.preload || 0) + su.kMin * c + (su.kMax - su.kMin) * c * c / (2 * su.travel)
+                   : Math.max(0, (su.preload || 0) + su.kMin * c * 10); // 伸びきり付近は急に抜ける
+        fs += arbF;
+      } else fs = su.k * compression + arbF;
       const damp = w.extVel > 0 ? su.cReb : su.cBump;  // 伸び側/縮み側
       fs += -damp * w.extVel;
       // バンプストップ
