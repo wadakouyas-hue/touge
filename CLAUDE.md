@@ -8,6 +8,8 @@
 - タイムアタックのみ。ライバル・賞金は無し。
 - 遊ぶ環境: Mac の Chrome + Logitech G29（iPad 対応は不要）。PS4 コントローラー・キーボードも可。
 - 視点: 運転席 / ボンネット / 3人称。
+- 遊ぶブラウザは Chrome のみ（Safari は入力が止まる・ハンコン非対応）。
+- 駆動方式はメニューの切り替え式（実車は後で1台ずつ追加）。
 - エンジン音: 直3・直4・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
 - 車は実車の公表値を元に。推定値はコードに [推] と書く。
 
@@ -16,12 +18,13 @@
 - vendor/three.module.js, three.core.js（three.js r187）
 - js/main.js … 全体のまとめ、視点、メニュー、ループ（物理 500Hz 固定刻み）
 - js/car/specs.js … 車の諸元（EP3 シビックタイプR）
-- js/car/vehicle.js … 車の物理（自作）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS
+- js/car/vehicle.js … 車の物理（自作）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS。駆動方式 LAYOUTS（FF/FR/MR/RR/AWD、前輪荷重比も変える。AWD はセンターデフ 40:60）。steerFeel = ハンドルの手ごたえ
 - js/car/model.js … 車の簡素な3Dモデル（横からの輪郭を押し出し）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
 - js/world/testcourse.js … 試験コース（data/course.json が無い時）
 - js/world/sky.js … 太陽の位置（長野の緯度）、空の色、霧、雨・雪
-- js/input.js … G29（割り当て画面で軸とボタンを覚える）、PS4、キーボード
+- js/input.js … G29（割り当て画面で軸・ボタン・Hシフターの各ギアを覚える）、PS4、キーボード
+- js/ffb.js … G29 フォースフィードバック（WebHID、lg4ff 方式の7バイト命令。一定の力を毎フレーム送る。実機未確認の部分は [推]）
 - js/audio/engine-worklet.js … エンジン音の合成（点火間隔 + 排気の響き）
 - js/audio/sound.js … エンジン・スキール・路面・風・雨の音
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
@@ -43,5 +46,6 @@
 
 ## 確認方法
 - node tools/test_physics.js（0-100km/h 約6.6秒、100→0 約1G）
+- node tools/test_layouts.js（駆動方式ごとの加速・旋回中にアクセルを踏んだ時の向きの変わり方）
 - node tools/test_real.js（自動運転で全区間を完走するか）
 - python3 -m http.server 8123 → node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'
