@@ -114,7 +114,7 @@ export class Sky {
     const W = WEATHERS[this.weather];
     const d = this.sunDirection(this.time);
     this.sunDir.copy(d);
-    const el = Math.asin(d.y) * 180 / Math.PI;
+    const el = Math.asin(d.y) * 180 / Math.PI; this.sunElev = el;
     // 色を補間
     let k0 = KEYS[0], k1 = KEYS[KEYS.length - 1], t = 0;
     if (el <= KEYS[0].el) { k1 = k0; }

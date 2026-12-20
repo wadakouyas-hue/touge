@@ -11,14 +11,14 @@ import { Input, WheelMapper } from './input.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 
-export const VERSION = '0.3.1';
+export const VERSION = '0.4.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, quality: 'normal', drive: 'FF', hShifter: false,
+  engineSound: 'auto', ghost: true, quality: 'normal', drive: 'FF', hShifter: false, tireType: 'sportRadial', tireWidth: 205, camberF: 0, camberR: -1,
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify(settings));
 
@@ -63,6 +63,8 @@ const car = new Vehicle(spec, course);
 car.autoShift = settings.autoShift; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
 if (!LAYOUTS[settings.drive]) settings.drive = 'FF';
 car.setLayout(settings.drive);
+car.setTire(settings.tireType, settings.tireWidth);
+spec.camberF = settings.camberF; spec.camberR = settings.camberR;
 const ffb = new FFB();
 const model = buildCarModel(spec);
 scene.add(model.root);
@@ -146,9 +148,16 @@ function updateCamera(dt) {
 }
 
 // ---------- 画面表示 ----------
+const tireEls = ['tFL', 'tFR', 'tRL', 'tRR'].map((id) => $(id));
 const hud = { speed: $('speed'), gear: $('gear'), rpmBar: $('rpmBar'), time: $('time'), best: $('best'), msg: $('msg'), info: $('info'), split: $('split') };
 function updateHud(roadInfo) {
   hud.speed.textContent = Math.round(car.speed * 3.6);
+  // タイヤの温度（青 = 冷えている、緑 = ちょうど良い、赤 = 熱すぎる）
+  for (let i = 0; i < 4; i++) {
+    const w = car.wheels[i], d = w.temp - spec.tire.tempOpt;
+    const el = tireEls[i]; el.textContent = Math.round(w.temp);
+    el.style.background = d < -15 ? '#3a6fd8aa' : d > 20 ? '#e0483aaa' : d > 10 ? '#d8a83aaa' : '#3aa860aa';
+  }
   hud.gear.textContent = car.gearLabel;
   const r = Math.min(1, car.rpm / 9000);
   hud.rpmBar.style.width = (r * 100).toFixed(1) + '%';
@@ -178,6 +187,8 @@ function syncMenu() {
   $('mView').value = view;
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive;
+  $('mTire').value = settings.tireType; $('mWidth').value = String(settings.tireWidth);
+  $('mCamF').value = String(settings.camberF); $('mCamR').value = String(settings.camberR);
   $('mFfbStr').value = ffb.strength; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
   $('mClutch').value = car.autoClutch ? 'auto' : 'pedal';
@@ -206,6 +217,10 @@ $('mDrive').onchange = (e) => {
   placeAtStart(); syncMenu();
 };
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
+$('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(); car.setTire(settings.tireType, settings.tireWidth); car.resetTireTemps(); };
+$('mWidth').onchange = (e) => { settings.tireWidth = Number(e.target.value); saveSettings(); car.setTire(settings.tireType, settings.tireWidth); car.resetTireTemps(); };
+$('mCamF').onchange = (e) => { settings.camberF = Number(e.target.value); spec.camberF = settings.camberF; saveSettings(); };
+$('mCamR').onchange = (e) => { settings.camberR = Number(e.target.value); spec.camberR = settings.camberR; saveSettings(); };
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
 $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
@@ -281,6 +296,10 @@ function frame(now) {
     if (ev === 'restart') placeAtStart();
   }
 
+  // 気温（天気と日の高さから）。タイヤの温度に使う
+  { const base = { clear: 14, cloudy: 11, rain: 9, fog: 9, snow: -2 }[sky.weather] ?? 12;
+    car.ambient = base + Math.max(0, Math.min(1, (sky.sunElev || 0) / 40)) * (sky.weather === 'clear' ? 12 : 5);
+    car.wet = sky.weather === 'rain' || sky.weather === 'snow'; }
   // ゲーム画面から操作が外れた時（別のアプリや通知、Mac の PS ボタン＝Launchpad など）は
   // コントローラーの値が届かず止まったままになるので、アクセル等を離した扱いにする
   const away = document.hidden || !document.hasFocus();

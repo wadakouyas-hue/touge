@@ -34,6 +34,12 @@ export const EP3 = {
     rolling: 0.012,
     trail: 0.035,                // ニューマチックトレール m [推]（ハンドルの手ごたえ用）
   },
+  tireWidth: 205,                // mm [公]
+  tireType: 'sportRadial',       // 純正は POTENZA RE040 相当のスポーツラジアル [推]
+  // キャンバー（度、マイナス = タイヤの上が内側へ倒れている）[推] 整備書の値は未入手
+  camberF: 0.0, camberR: -1.0,
+  // 車体が傾いた時にキャンバーが戻る量（度 / 縮み m）[推] ストラットは小さく、ダブルウィッシュボーンは大きい
+  camberGainF: -20, camberGainR: -45,
 
   // サスペンション: 前ストラット / 後ダブルウィッシュボーン [公]
   // 出典: Honda FACT BOOK 2001.10 シャシー頁 https://www.honda.co.jp/factbook/auto/civic-r/200110/05.html

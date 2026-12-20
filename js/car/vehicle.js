@@ -2,6 +2,7 @@
 // 車体 1 つの剛体 + 4 輪（それぞれ上下に動くバネ下・回転）+ タイヤの力 + エンジン・変速・LSD。
 // 座標: Y 上、車の前方 = -Z、右 = +X（three.js と同じ）。単位は m, kg, s, N。
 import * as THREE from 'three';
+import { makeTire, tempGrip, camberGripY, camberGripX } from './tires.js';
 
 const G = 9.81;
 const V3 = THREE.Vector3;
@@ -42,6 +43,9 @@ export class Vehicle {
     this.world = world;
     const s = spec;
     this.baseDrive = s.drive; this.baseFrontWeight = s.frontWeight;
+    this.baseTire = { ...s.tire };
+    this.ambient = 15; this.wet = false;   // 気温 ℃、濡れていると冷えやすい
+    this.setTire(s.tireType || 'sportRadial', s.tireWidth || 205);
     const a = s.wheelbase * (1 - s.frontWeight); // 重心→前軸
     const b = s.wheelbase * s.frontWeight;       // 重心→後軸
     this.a = a; this.b = b;
@@ -71,7 +75,7 @@ export class Vehicle {
         defX: 0, defY: 0,        // タイヤのたわみ（緩和長モデル）
         contact: false, load: 0, slipRatio: 0, slipAngle: 0, fx: 0, fy: 0,
         surface: null, compression: 0, center: new V3(), contactPt: new V3(), normal: new V3(0, 1, 0),
-        slideSpeed: 0,
+        slideSpeed: 0, temp: 25, camber: 0,
       });
     }
 
@@ -112,6 +116,7 @@ export class Vehicle {
     for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - 0.08; }
     this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30;
     this.odometer = 0;
+    this.resetTireTemps();
   }
 
   // 駆動方式を切り替える（重さの配分も変わるので車輪の取付位置を計算し直す）
@@ -123,6 +128,13 @@ export class Vehicle {
     this.a = s.wheelbase * (1 - s.frontWeight); this.b = s.wheelbase * s.frontWeight;
     for (const w of this.wheels) w.hp.z = w.front ? -this.a : this.b;
   }
+  // タイヤの種類と幅を変える
+  setTire(type, width) {
+    const s = this.spec;
+    s.tire = makeTire(this.baseTire, type, width, 205);
+    s.tireType = type; s.tireWidth = width;
+  }
+  resetTireTemps() { for (const w of this.wheels || []) w.temp = this.ambient + 10; }
   driveWheels() { const d = this.spec.drive; return d === 'FF' ? [0, 1] : d === 'AWD' ? [0, 1, 2, 3] : [2, 3]; }
 
   get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : String(this.gear - 1); }
@@ -247,7 +259,11 @@ export class Vehicle {
 
         // 摩擦係数（路面・荷重）
         const fz0 = s.mass * G / 4;
-        const mu = T.mu * surf.mu * (1 - T.loadSens * (fz / fz0 - 1));
+        // キャンバー：取付の角度 + 車体の傾き（左右の縮みの差）- 縮んだ時に戻る量
+        const comp_i = su.rest - w.ext, comp_o = comp[i ^ 1];
+        const track = w.front ? s.trackF : s.trackR;
+        w.camber = (w.front ? s.camberF : s.camberR) + 57.3 * (comp_i - comp_o) / track + (w.front ? s.camberGainF : s.camberGainR) * (comp_i - 0.078);
+        const mu = T.mu * surf.mu * (1 - T.loadSens * (fz / fz0 - 1)) * tempGrip(T, w.temp);
         const sx = kappa / T.peakSlipRatio, sy = tanA / Math.tan(T.peakSlipAngle);
         const sc = Math.hypot(sx, sy);
         let fxT = 0, fyT = 0;
@@ -255,6 +271,10 @@ export class Vehicle {
           const f = mu * fz * tireCurve(sc, T.shapeC);
           fxT = f * sx / sc;
           fyT = -f * sy / sc;
+          // 横の力が車の内側へ向く時は、タイヤの上が内側へ倒れている（マイナスのキャンバー）ほど良い
+          const inward = w.left ? fyT > 0 : fyT < 0;
+          fyT *= camberGripY(inward ? -w.camber : w.camber);
+          fxT *= camberGripX(w.camber);
         }
         // 低速での揺れ止め
         const low = clamp(1 - absVx / 2.5, 0, 1);
@@ -265,6 +285,10 @@ export class Vehicle {
 
         w.fx = fxT; w.fy = fyT;
         w.slideSpeed = Math.hypot(slipVelX, vy);
+        // タイヤの温度：滑りの仕事（約半分がタイヤへ）+ ゴムのたわみで温まり、風で冷える
+        const heat = 0.5 * (Math.abs(fxT * slipVelX) + Math.abs(fyT * vy)) + 0.5 * T.rolling * fz * absVx;
+        const cool = (18 + 3.5 * absVx) * (this.wet ? 1.8 : 1) * (w.temp - this.ambient);
+        w.temp += (heat - cool) / T.heatCap * dt;
         w.sc = sc;
         if (w.front) {
           // セルフアライニングトルク（限界を越えると軽くなる）
@@ -292,6 +316,7 @@ export class Vehicle {
         w._axisF = fnAxis + alongAxis;
       } else {
         w.contact = false; w.load = 0; w.fx = 0; w.fy = 0; w.slideSpeed = 0; w.sc = 0;
+        w.temp -= (18 + 3.5 * this.speed) * (w.temp - this.ambient) / s.tire.heatCap * dt;
         w.defX *= 0.9; w.defY *= 0.9;
         w._axisF = 0;
       }

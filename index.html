@@ -13,6 +13,7 @@
 <div id="hud">
   <div id="tl"><div id="courseName"></div><div id="time">--:--.--</div><div id="best">ベスト --:--.--</div><div id="split"></div></div>
   <div id="br"><div id="speed">0</div><div class="unit">km/h</div><div id="gear">N</div><div id="rpm"><div id="rpmBar"></div></div></div>
+  <div id="tires" title="タイヤの温度 ℃"><span id="tFL"></span><span id="tFR"></span><span id="tRL"></span><span id="tRR"></span></div>
   <div id="msg"></div>
   <div id="info"></div>
   <div id="fps"></div>
@@ -22,7 +23,7 @@
 
 <div id="title" class="panel">
   <h1>峠タイムアタック</h1>
-  <p class="sub">試作 v0.3</p>
+  <p class="sub">試作 v0.4</p>
   <button id="startBtn">クリックして はじめる</button>
   <table class="keys">
     <tr><th></th><th>G29</th><th>PS4</th><th>キーボード</th></tr>
@@ -46,6 +47,9 @@
   <div class="row"><label>視点</label><select id="mView"><option value="cockpit">運転席</option><option value="bonnet">ボンネット</option><option value="chase">3人称</option></select></div>
   <div class="row"><label>変速</label><select id="mShift"><option value="at">自動（AT）</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>
   <div class="row"><label>駆動方式</label><select id="mDrive"><option value="FF">FF（前輪駆動）</option><option value="FR">FR（後輪駆動）</option><option value="MR">MR（ミッドシップ）</option><option value="RR">RR（リアエンジン）</option><option value="AWD">AWD（4輪駆動）</option></select></div>
+  <div class="row"><label>タイヤの種類</label><select id="mTire"><option value="comfort">コンフォート（普通）</option><option value="sportRadial">スポーツラジアル（純正相当）</option><option value="sport">スポーツ（ハイグリップ）</option></select></div>
+  <div class="row"><label>タイヤの幅</label><select id="mWidth"><option value="195">195mm</option><option value="205">205mm（純正）</option><option value="215">215mm</option><option value="225">225mm</option></select></div>
+  <div class="row"><label>キャンバー 前 / 後</label><select id="mCamF"><option value="0">0°</option><option value="-0.5">-0.5°</option><option value="-1">-1°</option><option value="-1.5">-1.5°</option><option value="-2">-2°</option><option value="-2.5">-2.5°</option><option value="-3">-3°</option><option value="-3.5">-3.5°</option></select><select id="mCamR"><option value="0">0°</option><option value="-0.5">-0.5°</option><option value="-1">-1°</option><option value="-1.5">-1.5°</option><option value="-2">-2°</option><option value="-2.5">-2.5°</option><option value="-3">-3°</option><option value="-3.5">-3.5°</option></select></div>
   <div class="row"><label>クラッチ</label><select id="mClutch"><option value="auto">自動</option><option value="pedal">ペダルを使う</option></select></div>
   <div class="row"><label>ABS</label><select id="mAbs"><option value="on">あり</option><option value="off">なし</option></select></div>
   <div class="row"><label>エンジン音</label><select id="mSound"><option value="auto">車に合わせる</option><option value="i3">直列3気筒</option><option value="i4">直列4気筒</option><option value="v6">V型6気筒</option><option value="b4">水平対向4気筒</option><option value="v8">V型8気筒</option></select></div>

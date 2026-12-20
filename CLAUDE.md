@@ -19,6 +19,7 @@
 - js/main.js … 全体のまとめ、視点、メニュー、ループ（物理 500Hz 固定刻み）
 - js/car/specs.js … 車の諸元（EP3 シビックタイプR）
 - js/car/vehicle.js … 車の物理（自作）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS。駆動方式 LAYOUTS（FF/FR/MR/RR/AWD、前輪荷重比も変える。AWD はセンターデフ 40:60）。steerFeel = ハンドルの手ごたえ
+- js/car/tires.js … タイヤの種類（コンフォート/スポーツラジアル/スポーツ）・幅・温度・キャンバーによるグリップの倍率（すべて [推]）
 - js/car/model.js … 車の簡素な3Dモデル（横からの輪郭を押し出し）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
 - js/world/testcourse.js … 試験コース（data/course.json が無い時）
@@ -46,6 +47,7 @@
 
 ## 確認方法
 - node tools/test_physics.js（0-100km/h 約6.6秒、100→0 約1G）
+- node tools/test_tires.js（タイヤの種類・幅ごとの限界、温まり方、キャンバー）
 - node tools/test_layouts.js（駆動方式ごとの加速・旋回中にアクセルを踏んだ時の向きの変わり方）
 - node tools/test_real.js（自動運転で全区間を完走するか）
 - python3 -m http.server 8123 → node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'
