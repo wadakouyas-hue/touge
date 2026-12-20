@@ -11,7 +11,7 @@ import { Input, WheelMapper } from './input.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -50,6 +50,7 @@ async function loadCourseData() {
 
 const courseData = await loadCourseData();
 const course = new Course(courseData);
+course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
 $('credit').textContent = courseData.attribution || '';
 $('courseName').textContent = course.name;
@@ -110,12 +111,15 @@ const chasePos = new THREE.Vector3(), chaseLook = new THREE.Vector3();
 let chaseInit = false;
 const headOffset = new THREE.Vector3();
 const lastVel = new THREE.Vector3();
+// 速いほど視野を少し広げる（200km/h で +7°）。景色が外へ流れて速さを感じやすくなる
+let fovAdd = 0;
+const speedFov = () => (fovAdd += (Math.min(1, car.speed / 55) * 7 - fovAdd) * 0.05);
 function updateCamera(dt) {
   const q = car.quat;
   model.interior.visible = view === 'cockpit';
   for (const l of model.lamps) l.visible = view !== 'bonnet';
   if (view === 'chase') {
-    camera.fov = 62;
+    camera.fov = 62 + speedFov();
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0; fwd.normalize();
     const target = car.pos.clone().addScaledVector(fwd, -5.6); target.y += 1.9;
     const look = car.pos.clone().addScaledVector(fwd, 3); look.y += 0.7;
@@ -130,7 +134,7 @@ function updateCamera(dt) {
     camera.lookAt(chaseLook);
   } else {
     chaseInit = false;
-    camera.fov = view === 'cockpit' ? 58 : 62;
+    camera.fov = (view === 'cockpit' ? 58 : 62) + speedFov();
     // 加速度で頭が少し揺れる（体に感じる G の代わり）
     const acc = car.vel.clone().sub(lastVel).divideScalar(Math.max(dt, 1e-3));
     const accB = acc.applyQuaternion(q.clone().invert());

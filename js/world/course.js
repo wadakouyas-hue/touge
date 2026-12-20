@@ -4,6 +4,7 @@
 //    terrain: { x0, z0, cell, nx, nz, h }, startIdx, finishIdx, attribution }
 // 座標: x = 東、z = 南（北が -z）、y = 標高 m
 import * as THREE from 'three';
+import { planRoadside, buildRoadside, asphaltTexture, gravelTexture } from './roadside.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -74,6 +75,7 @@ export class Course {
     this.setWeather('clear');
     this.classify();
     this.buildProfile();
+    planRoadside(this);
     this.conformTerrain();
   }
 
@@ -91,10 +93,12 @@ export class Course {
       k[i] = Math.asin(Math.max(-1, Math.min(1, c))) / ((la + lb) / 2); // 1/R
     }
     this.bank = new Float32Array(n);
+    this.curv = new Float32Array(n); // なめらかにした曲率 1/R（右カーブが正）
     const W = 8;
     for (let i = 0; i < n; i++) {
       let sum = 0, cnt = 0;
       for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) { sum += k[j]; cnt++; }
+      this.curv[i] = sum / cnt;
       let e = Math.max(-0.06, Math.min(0.06, 1.8 * sum / cnt)); // R=30m で 6%
       if (this.kind[i] === 1) e = 0;
       e *= Math.min(1, i / 30, (n - 1 - i) / 30); // コースの始まりと終わり（交差点）は平ら
@@ -346,7 +350,23 @@ export class Course {
   // 橋の欄干（車が落ちないように押し戻す）。戻り値: 押し戻す向きと量
   barrier(x, z, hint, yRef) {
     const r = this.nearestRoad(x, z, hint, yRef);
-    if (!r || r.kind !== 1) return null;
+    if (!r) return null;
+    if (r.kind === 0 && this.rail) {
+      // ガードレールと擁壁
+      const side = r.lat > 0 ? 1 : 0;
+      let lim = null, top = 0;
+      if (this.rail[side][r.i]) { lim = r.hw + 0.5; top = 1.0; }
+      else if (this.wallH[side][r.i] > 0) { lim = r.hw + this.shoulder; top = this.wallH[side][r.i]; }
+      if (lim === null) return null;
+      const over = r.d - lim;
+      if (over <= 0 || over > 1.5) return null;
+      if (yRef !== undefined && yRef > r.y + top) return null;
+      const i = r.i;
+      const dx = this.px[i + 1] - this.px[i], dz = this.pz[i + 1] - this.pz[i], L = Math.hypot(dx, dz) || 1;
+      const s = r.lat > 0 ? -1 : 1;
+      return { pen: over, nx: s * (-dz / L), nz: s * (dx / L) };
+    }
+    if (r.kind !== 1) return null;
     const over = r.d - (r.hw + 0.15);
     if (over <= 0 || over > 1.5) return null;
     if (yRef !== undefined && yRef > r.y + 0.9) return null; // 欄干より上
@@ -416,6 +436,7 @@ export class Course {
     group.add(this.buildStructures());
     group.add(this.buildTrees());
     group.add(this.buildMarkers());
+    group.add(buildRoadside(this, this.anisotropy || 8));
     scene.add(group);
     this.group = group;
     return group;
@@ -496,7 +517,7 @@ export class Course {
 
   // 中心線に沿った帯。offA/offB は (半幅, i) → 横位置、yOff は数値
   ribbon(offA, offB, yOff, filter) {
-    const pos = [], idx = [];
+    const pos = [], idx = [], uv = [];
     let vi = 0;
     for (let i = 0; i < this.n; i++) {
       const i0 = Math.max(0, i - 1), i1 = Math.min(this.n - 1, i + 1);
@@ -509,11 +530,13 @@ export class Course {
       const crown = (o) => this.crossProfile(Math.max(-hw, Math.min(hw, o)), hw, bank) - (Math.abs(o) > hw ? (Math.abs(o) - hw) * 0.02 : 0);
       pos.push(this.px[i] + rightX * a, y + crown(a) + yOff, this.pz[i] + rightZ * a);
       pos.push(this.px[i] + rightX * b, y + crown(b) + yOff, this.pz[i] + rightZ * b);
+      uv.push(a / 3, this.s[i] / 3, b / 3, this.s[i] / 3); // 模様は 3m ごとにくり返す
       if (i > 0 && (!filter || filter(i))) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
       vi += 2;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
     return geo;
@@ -542,11 +565,12 @@ export class Course {
 
   buildRoadMesh() {
     const g = new THREE.Group();
-    this.roadMat = new THREE.MeshLambertMaterial({ color: 0x55575a, side: THREE.DoubleSide });
+    const anis = this.anisotropy || 8;
+    this.roadMat = new THREE.MeshLambertMaterial({ color: 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide });
     const road = new THREE.Mesh(this.ribbon((hw) => -hw, (hw) => hw, 0.01), this.roadMat);
     road.receiveShadow = true;
     g.add(road);
-    const sh = new THREE.MeshLambertMaterial({ color: 0x8b8272, side: THREE.DoubleSide });
+    const sh = new THREE.MeshLambertMaterial({ color: 0x8b8272, map: gravelTexture(anis), side: THREE.DoubleSide });
     this.shoulderMat = sh;
     const notBridge = (i) => this.kind[i] !== 1 && this.kind[i - 1] !== 1;
     const l = new THREE.Mesh(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, notBridge), sh);
@@ -661,6 +685,21 @@ export class Course {
       const r = this.nearestRoad(x, z, null);
       if (r && r.d < r.hw + 7) continue;
       spots.push([x, this.terrainRaw(x, z), z, 0.7 + rnd() * 0.7]);
+    }
+    // 道のすぐ近くの木（流れる景色でスピードを感じやすい）。擁壁・ガードレールの側と橋・トンネルは避ける
+    for (let i = 2; i < this.n - 2; i += 3) {
+      if (this.kind[i] !== 0) continue;
+      const dx = this.px[i + 1] - this.px[i - 1], dz = this.pz[i + 1] - this.pz[i - 1], L = Math.hypot(dx, dz) || 1;
+      for (const side of [0, 1]) {
+        if (this.wallH && (this.wallH[side][i] > 0)) continue;
+        const forest = noise2(this.px[i] * 0.01 + side * 9, this.pz[i] * 0.01);
+        if (rnd() > 0.35 + forest * 0.8) continue;
+        const sg = side ? 1 : -1, off = sg * (this.hw[i] + this.shoulder + (this.rail && this.rail[side][i] ? 3.5 : 2.2) + rnd() * 7);
+        const x = this.px[i] + (-dz / L) * off + (rnd() - 0.5) * 3, z = this.pz[i] + (dx / L) * off + (rnd() - 0.5) * 3;
+        const r = this.nearestRoad(x, z, null);
+        if (r && r.d < r.hw + this.shoulder + 1.5) continue;
+        spots.push([x, this.terrainRaw(x, z), z, 0.6 + rnd() * 0.8]);
+      }
     }
     const g = new THREE.Group();
     const im = new THREE.InstancedMesh(cone, matL, spots.length);

@@ -173,7 +173,7 @@ export class Sky {
     if (course) {
       // 路面の濡れ、雪の積もり
       if (course.roadMat) {
-        const base = new THREE.Color(0x55575a);
+        const base = new THREE.Color(0x6a6d71);
         if (W.wet) base.multiplyScalar(1 - 0.35 * W.wet);
         if (W.snow) base.lerp(new THREE.Color(0xd8dde2), 0.55);
         course.roadMat.color.copy(base);

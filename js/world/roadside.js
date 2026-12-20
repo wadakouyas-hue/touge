@@ -1,0 +1,281 @@
+// 道ばたの物：ガードレール、視線誘導標、標識、トンネル照明、擁壁、電柱と電線、路面の模様
+// スピード感を出すための見た目。物理（車の動き）は変えない。ただしガードレールと擁壁には当たる（course.barrier）。
+// 置き方はすべてコースの形と元の地形から自動で決める（同じコースなら毎回同じ）。
+import * as THREE from 'three';
+
+const LEFT = 0, RIGHT = 1;
+function h32(i) { i = (i ^ 61) ^ (i >>> 16); i = i + (i << 3); i = i ^ (i >>> 4); i = Math.imul(i, 0x27d4eb2d); i = i ^ (i >>> 15); return (i >>> 0) / 4294967295; }
+
+// ---------- どこに何を置くか ----------
+export function planRoadside(c) {
+  const n = c.n;
+  c.rail = [new Uint8Array(n), new Uint8Array(n)];
+  c.wallH = [new Float32Array(n), new Float32Array(n)];
+  const rawRail = [new Uint8Array(n), new Uint8Array(n)], rawWall = [new Float32Array(n), new Float32Array(n)];
+  for (let i = 1; i < n - 1; i++) {
+    if (c.kind[i] !== 0) continue;
+    const dx = c.px[i + 1] - c.px[i - 1], dz = c.pz[i + 1] - c.pz[i - 1], L = Math.hypot(dx, dz) || 1;
+    const rx = -dz / L, rz = dx / L;
+    const k = c.curv ? c.curv[i] : 0, R = 1 / Math.max(1e-4, Math.abs(k));
+    for (const side of [LEFT, RIGHT]) {
+      const sg = side === LEFT ? -1 : 1;
+      const e = c.hw[i] + c.shoulder;
+      const h3 = c.terrainRawFrom(c.T0, c.px[i] + rx * sg * (e + 3), c.pz[i] + rz * sg * (e + 3));
+      const h8 = c.terrainRawFrom(c.T0, c.px[i] + rx * sg * (e + 8), c.pz[i] + rz * sg * (e + 8));
+      const rise = Math.max(h3, h8) - c.py[i], drop = c.py[i] - Math.min(h3, h8);
+      const outside = (k > 0 && side === LEFT) || (k < 0 && side === RIGHT);
+      if (drop > 2.2 || (outside && R < 90 && drop > 0.3)) rawRail[side][i] = 1;
+      else if (rise > 2.5) rawWall[side][i] = Math.max(1.2, Math.min(5, rise * 0.6));
+    }
+  }
+  // 短い切れ端をなくす（20m 未満は消し、12m 未満のすき間は埋める）
+  for (const side of [LEFT, RIGHT]) {
+    const r = rawRail[side];
+    cleanRuns(r, 10, 6);
+    c.rail[side].set(r);
+    const w = new Uint8Array(n); for (let i = 0; i < n; i++) w[i] = rawWall[side][i] > 0 ? 1 : 0;
+    cleanRuns(w, 10, 6);
+    // 高さはなめらかに
+    for (let i = 0; i < n; i++) {
+      if (!w[i] || c.rail[side][i]) continue;
+      let s = 0, m = 0;
+      for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) { s += rawWall[side][j] || 1.2; m++; }
+      c.wallH[side][i] = s / m;
+    }
+  }
+}
+function cleanRuns(a, minRun, maxGap) {
+  const n = a.length;
+  // すき間を埋める
+  for (let i = 0; i < n;) {
+    if (a[i]) { i++; continue; }
+    let j = i; while (j < n && !a[j]) j++;
+    if (i > 0 && j < n && j - i < maxGap) for (let k = i; k < j; k++) a[k] = 1;
+    i = j;
+  }
+  // 短いものを消す
+  for (let i = 0; i < n;) {
+    if (!a[i]) { i++; continue; }
+    let j = i; while (j < n && a[j]) j++;
+    if (j - i < minRun) for (let k = i; k < j; k++) a[k] = 0;
+    i = j;
+  }
+}
+
+// ---------- 模様（画像を作る）----------
+function canvasTex(w, h, draw, repeat = true) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+// アスファルト：細かい骨材の粒と、うっすらしたむら
+export function asphaltTexture(anis) {
+  const t = canvasTex(256, 256, (g, w, h) => {
+    const img = g.createImageData(w, h);
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < w * h; i++) {
+      const x = i % w, y = (i / w) | 0;
+      const blot = 0.5 + 0.5 * Math.sin(x * 0.05 + Math.sin(y * 0.03) * 2) * Math.sin(y * 0.045 + 1.3);
+      let v = 205 + (rnd() - 0.5) * 70 + blot * 18;
+      if (rnd() < 0.05) v += 45; // 白っぽい石
+      if (rnd() < 0.04) v -= 60; // 黒いすき間
+      v = Math.max(90, Math.min(255, v));
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  });
+  t.anisotropy = anis; return t;
+}
+export function gravelTexture(anis) {
+  const t = canvasTex(128, 128, (g, w, h) => {
+    const img = g.createImageData(w, h); let seed = 11;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < w * h; i++) { const v = Math.max(80, Math.min(255, 200 + (rnd() - 0.5) * 110)); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
+    g.putImageData(img, 0, 0);
+  });
+  t.anisotropy = anis; return t;
+}
+// 間知（けんち）ブロック積み：ひし形に並んだブロック
+function blockTexture(anis) {
+  const t = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#9d9a92'; g.fillRect(0, 0, w, h);
+    let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const s = 64;
+    for (let y = -s; y < h + s; y += s / 2) for (let x = -s; x < w + s; x += s) {
+      const ox = ((y / (s / 2)) % 2) * (s / 2);
+      const v = 150 + rnd() * 30 | 0;
+      g.fillStyle = `rgb(${v},${v - 2},${v - 8})`;
+      g.beginPath(); g.moveTo(x + ox, y - s / 2 + 3); g.lineTo(x + ox + s / 2 - 3, y); g.lineTo(x + ox, y + s / 2 - 3); g.lineTo(x + ox - s / 2 + 3, y); g.closePath(); g.fill();
+    }
+  });
+  t.anisotropy = anis; return t;
+}
+function signTexture(kind) {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    if (kind === 'limit') {
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill();
+      g.strokeStyle = '#d0202a'; g.lineWidth = 14; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke();
+      g.fillStyle = '#1a3a9a'; g.font = 'bold 58px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('40', 64, 68);
+      return;
+    }
+    // 黄色のひし形の警戒標識（カーブの向きの矢印）
+    g.save(); g.translate(64, 64); g.rotate(Math.PI / 4);
+    g.fillStyle = '#f2c21a'; g.fillRect(-42, -42, 84, 84);
+    g.strokeStyle = '#111'; g.lineWidth = 5; g.strokeRect(-38, -38, 76, 76);
+    g.restore();
+    g.strokeStyle = '#111'; g.lineWidth = 9; g.lineCap = 'round';
+    const d = kind === 'right' ? 1 : -1;
+    g.beginPath(); g.moveTo(64 - d * 8, 96); g.lineTo(64 - d * 8, 62); g.quadraticCurveTo(64 - d * 8, 40, 64 + d * 18, 40); g.stroke();
+    g.fillStyle = '#111'; g.beginPath(); g.moveTo(64 + d * 30, 40); g.lineTo(64 + d * 14, 28); g.lineTo(64 + d * 14, 52); g.closePath(); g.fill();
+  }, false);
+}
+
+// ---------- 見た目を作る ----------
+export function buildRoadside(c, anis) {
+  const g = new THREE.Group();
+  const n = c.n;
+  const frame = (i) => {
+    const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
+    const dx = c.px[i1] - c.px[i0], dz = c.pz[i1] - c.pz[i0], L = Math.hypot(dx, dz) || 1;
+    return { rx: -dz / L, rz: dx / L, yaw: Math.atan2(-dx, -dz) };
+  };
+  const edgeY = (i, sg) => c.py[i] + c.crossProfile(sg * c.hw[i], c.hw[i], c.bank[i]);
+  const at = (i, off) => { const f = frame(i); return [c.px[i] + f.rx * off, c.pz[i] + f.rz * off]; };
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const inst = (geo, mat, list, shadow = true) => {
+    const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
+    list.forEach((t, k) => { p.set(t[0], t[1], t[2]); q.setFromAxisAngle(Y, t[3] || 0); sc.set(1, t[4] || 1, 1); m4.compose(p, q, sc); im.setMatrixAt(k, m4); });
+    im.count = list.length; im.castShadow = shadow; im.receiveShadow = true;
+    g.add(im); return im;
+  };
+
+  // ガードレール（白い鋼板の帯 + 4m ごとの支柱、3本に1本の支柱に反射板）
+  const railMat = new THREE.MeshLambertMaterial({ color: 0xe9e9e4, side: THREE.DoubleSide });
+  const posts = [], refl = [];
+  for (const side of [LEFT, RIGHT]) {
+    const sg = side === LEFT ? -1 : 1;
+    const on = (i) => c.rail[side][i] && c.rail[side][i - 1];
+    g.add(c.wall((hw) => sg * (hw + 0.55), 0.5, 0.82, on, railMat));
+    let cnt = 0;
+    for (let i = 0; i < n; i += 2) {
+      if (!c.rail[side][i]) continue;
+      const [x, z] = at(i, sg * (c.hw[i] + 0.62)), y = edgeY(i, sg);
+      posts.push([x, y + 0.4, z, 0]);
+      if (cnt++ % 3 === 0) refl.push([x, y + 0.86, z, frame(i).yaw]);
+    }
+  }
+  inst(new THREE.BoxGeometry(0.1, 0.8, 0.1), railMat, posts);
+  const reflMat = new THREE.MeshBasicMaterial({ color: 0xffa630 });
+  inst(new THREE.BoxGeometry(0.1, 0.08, 0.02), reflMat, refl, false);
+
+  // 視線誘導標（カーブの外側、ガードレールの無い所に白いポール）
+  const delin = [], delinTop = [];
+  for (let i = 0; i < n; i += 5) {
+    if (c.kind[i] !== 0) continue;
+    const k = c.curv[i]; if (Math.abs(k) < 1 / 160) continue;
+    const side = k > 0 ? LEFT : RIGHT, sg = side === LEFT ? -1 : 1;
+    if (c.rail[side][i] || c.wallH[side][i] > 0) continue;
+    const [x, z] = at(i, sg * (c.hw[i] + c.shoulder - 0.15)), y = edgeY(i, sg);
+    delin.push([x, y + 0.55, z, 0]); delinTop.push([x, y + 1.0, z, frame(i).yaw]);
+  }
+  const white = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 });
+  inst(new THREE.CylinderGeometry(0.045, 0.05, 1.1, 6), white, delin);
+  inst(new THREE.BoxGeometry(0.09, 0.09, 0.03), reflMat, delinTop, false);
+
+  // 擁壁（ブロック積み）。高さは場所ごと
+  const blockMat = new THREE.MeshLambertMaterial({ map: blockTexture(anis), color: 0xffffff, side: THREE.DoubleSide });
+  for (const side of [LEFT, RIGHT]) {
+    const sg = side === LEFT ? -1 : 1;
+    const pos = [], uv = [], idx = []; let vi = 0, prev = false;
+    for (let i = 0; i < n; i++) {
+      const h = c.wallH[side][i];
+      const on = h > 0;
+      const off = sg * (c.hw[i] + c.shoulder + 0.05);
+      const [x, z] = at(i, off), y = edgeY(i, sg) - 0.3;
+      pos.push(x, y, z, x - frame(i).rx * sg * 0.25 * h * 0.0, y + (on ? h + 0.3 : 0), z); // ほぼ垂直
+      uv.push(c.s[i] / 1.5, 0, c.s[i] / 1.5, (on ? h + 0.3 : 0) / 1.5);
+      if (i > 0 && on && prev) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
+      prev = on; vi += 2;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, blockMat); m.receiveShadow = true; m.castShadow = true; g.add(m);
+    // 擁壁の上の笠（コンクリート）
+  }
+
+  // トンネルの照明（両側の壁の上、8m ごと。オレンジのナトリウム灯）
+  const lamps = [];
+  for (let i = 0; i < n; i += 4) {
+    if (c.kind[i] !== 2) continue;
+    for (const sg of [-1, 1]) { const [x, z] = at(i, sg * (c.hw[i] + 0.72)); lamps.push([x, c.py[i] + 4.3, z, frame(i).yaw]); }
+  }
+  inst(new THREE.BoxGeometry(0.18, 0.14, 1.1), new THREE.MeshBasicMaterial({ color: 0xffb35a }), lamps, false);
+
+  // 標識：急なカーブの約 60m 手前（左側）に警戒標識、2km ごとに速度制限
+  const signL = [], signR = [], limit = [], signPole = [];
+  for (let i = 30; i < n - 30; i++) {
+    const k = c.curv[i];
+    if (Math.abs(k) < 1 / 55 || Math.abs(c.curv[i - 1]) >= 1 / 55) continue; // 急なカーブの始まり
+    const j = i - 30; if (j < 5 || c.kind[j] !== 0) continue;
+    const [x, z] = at(j, -(c.hw[j] + c.shoulder + 0.3)), y = edgeY(j, -1);
+    (k > 0 ? signR : signL).push([x, y + 2.0, z, frame(j).yaw]); signPole.push([x, y + 1.0, z, 0]);
+    i += 40;
+  }
+  for (let s0 = 150; s0 < c.length - 100; s0 += 2000) {
+    const j = c.idxAtS(s0); if (c.kind[j] !== 0) continue;
+    const [x, z] = at(j, -(c.hw[j] + c.shoulder + 0.3)), y = edgeY(j, -1);
+    limit.push([x, y + 2.0, z, frame(j).yaw]); signPole.push([x, y + 1.0, z, 0]);
+  }
+  const board = new THREE.PlaneGeometry(0.85, 0.85);
+  const signMat = (k) => new THREE.MeshLambertMaterial({ map: signTexture(k), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+  inst(board, signMat('left'), signL); inst(board, signMat('right'), signR); inst(board, signMat('limit'), limit);
+  const grey = new THREE.MeshLambertMaterial({ color: 0x9a9a9a });
+  inst(new THREE.CylinderGeometry(0.035, 0.035, 2.0, 6), grey, signPole);
+
+  // 電柱と電線（400m ごとに、谷側でない方を選ぶ。36m 間隔）
+  const poles = [], arms = [], wire = [];
+  let last = null;
+  for (let i = 10; i < n - 10; i += 18) {
+    const block = Math.floor(c.s[i] / 400);
+    let side = h32(block * 9 + 1) < 0.5 ? LEFT : RIGHT;
+    if (c.rail[side][i]) side = 1 - side;
+    if (c.kind[i] !== 0 || c.kind[Math.min(n - 1, i + 15)] !== 0 || c.kind[Math.max(0, i - 15)] !== 0 || c.rail[side][i]) { last = null; continue; }
+    const sg = side === LEFT ? -1 : 1;
+    const off = sg * (c.hw[i] + c.shoulder + (c.wallH[side][i] > 0 ? -0.35 : 0.7));
+    const [x, z] = at(i, off);
+    const base = c.wallH[side][i] > 0 ? edgeY(i, sg) : c.terrainRaw(x, z);
+    const yaw = frame(i).yaw;
+    poles.push([x, base + 5.5, z, 0]);
+    arms.push([x, base + 10.2, z, yaw]);
+    // 電線の取付点：腕木の両端と柱の頂上
+    const f = frame(i);
+    const tops = [[x + f.rx * 0.75, base + 10.25, z + f.rz * 0.75], [x - f.rx * 0.75, base + 10.25, z - f.rz * 0.75], [x, base + 11.0, z]];
+    if (last && last.side === side && i - last.i <= 18) {
+      for (let w = 0; w < 3; w++) {
+        const A = last.tops[w], B = tops[w];
+        const span = Math.hypot(B[0] - A[0], B[2] - A[2]), sag = 0.012 * span;
+        let pa = A;
+        for (let k = 1; k <= 6; k++) {
+          const t = k / 6, pb = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - sag * 4 * t * (1 - t), A[2] + (B[2] - A[2]) * t];
+          wire.push(...pa, ...pb); pa = pb;
+        }
+      }
+    }
+    last = { i, side, tops };
+  }
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0xa8a49a });
+  inst(new THREE.CylinderGeometry(0.11, 0.15, 11, 7), poleMat, poles);
+  inst(new THREE.BoxGeometry(0.1, 0.1, 1.7).rotateY(Math.PI / 2), poleMat, arms);
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
+  g.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2a2a2a })));
+
+  c.roadsideCounts = { rail: posts.length, delineator: delin.length, signs: signL.length + signR.length + limit.length, tunnelLamps: lamps.length, poles: poles.length };
+  return g;
+}
