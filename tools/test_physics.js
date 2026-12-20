@@ -3,6 +3,7 @@ import { EP3 } from '../js/car/specs.js';
 const surf = { mu: 1, rough: 0, rolling: 0 };
 const world = { ground: (x, z) => ({ h: 0, nx: 0, ny: 1, nz: 0, surf, bump: 0 }) };
 const car = new Vehicle(EP3, world);
+car.ambient = 50; // タイヤを温まった状態（約60℃）で測る
 car.place(0, 0, 0);
 const dt = 1 / 500;
 let t = 0;
