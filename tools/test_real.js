@@ -15,7 +15,7 @@ for (let i = 0; i < course.n; i++) if (course.kind[i] !== cur) { runs.push([cour
 console.log('runs', runs.filter(r=>r[1]!==0 || true).map(r=>r.join(':')).join(' '));
 // 立体交差: 下の道で上の道を拾わないか
 const hint = {};
-for (const sAt of [1130, 1506, 5402, 5698]) {
+for (const sAt of [1130, 1506, 5402, 5698].filter((v) => v / 2 < course.n - 2)) {
   const i = Math.round(sAt / 2);
   hint._ri = i;
   const r = course.nearestRoad(course.px[i] + 0.3, course.pz[i], hint, course.py[i] + 0.5);
@@ -28,7 +28,7 @@ const car = new Vehicle(EP3, course);
 const si = course.startIdx - 15;
 car.place(course.px[si], course.pz[si], course.yawAt(si));
 const dt = 1 / 500; let t = 0; const rh = {};
-let maxIdx = 0, minClear = 1e9, resets = 0;
+let maxIdx = 0, minClear = 1e9, resets = 0, wraps = 0, lastS = null, lapT = 0;
 t0 = Date.now();
 for (let i = 0; i < 500 * 1500; i++) {
   if (i % 10 === 0) {
@@ -51,7 +51,11 @@ for (let i = 0; i < 500 * 1500; i++) {
     }
     car.input.throttle = car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + 2 ? 0.5 : 0;
     if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; const j = Math.max(2, r.i - 2); car.place(course.px[j], course.pz[j], course.yawAt(j)); rh._ri = j; }
-    if (r.i >= course.finishIdx) { console.log('FINISHED t', t.toFixed(1), 's'); break; }
+    if (course.loop) { // 周回：2周したら終わり
+      if (lastS !== null && r.s - lastS < -course.lapLen / 2) { wraps++; console.log('lap', wraps, (t - lapT).toFixed(1), 's'); lapT = t; }
+      lastS = r.s;
+      if (wraps >= 2) { console.log('FINISHED 2 laps t', t.toFixed(1), 's'); break; }
+    } else if (r.i >= course.finishIdx) { console.log('FINISHED t', t.toFixed(1), 's'); break; }
   }
   car.step(dt); t += dt;
   if (Number.isNaN(car.pos.x)) { console.log('NaN', t); break; }

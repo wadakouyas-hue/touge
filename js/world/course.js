@@ -54,7 +54,14 @@ export class Course {
     this.data = data;
     this.name = data.name;
     this.shoulder = 1.2;
-    const P = data.pts;
+    // 周回コース：1周の点の後ろに、最初の点を 300m 分つけ足す（つなぎ目を普通の道として扱うため）。
+    // 見た目と道ばたの物は 1周分（lapN+1 点）だけ作り、つけ足した所は当たり判定と位置の計算だけに使う
+    let P = data.pts;
+    this.loop = !!data.loop;
+    if (this.loop) {
+      this.lapN = P.length;
+      P = P.concat(P.slice(0, 151));
+    }
     const n = this.n = P.length;
     this.px = new Float32Array(n); this.pz = new Float32Array(n); this.py = new Float32Array(n);
     this.hw = new Float32Array(n); this.flag = new Uint8Array(n); this.s = new Float32Array(n);
@@ -66,6 +73,7 @@ export class Course {
     }
     this.halfW = this.hw.reduce((a, b) => Math.max(a, b), 0); // 最大の半幅（目安）
     this.length = this.s[n - 1];
+    if (this.loop) this.lapLen = this.s[this.lapN];
     this.startIdx = data.startIdx ?? 20;
     this.finishIdx = data.finishIdx ?? n - 20;
     // 道路の区間の空間インデックス（20m マス）
@@ -88,7 +96,12 @@ export class Course {
     this.setWeather('clear');
     this.classify();
     this.buildProfile();
-    planRoadside(this);
+    this.withLap(() => planRoadside(this));
+    if (this.loop) for (const side of [0, 1]) {
+      const r = new Uint8Array(n), w = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const j = i < this.lapN ? i : i - this.lapN; r[i] = this.rail[side][j]; w[i] = this.wallH[side][j]; }
+      this.rail[side] = r; this.wallH[side] = w;
+    }
     this.conformTerrain();
   }
 
@@ -114,8 +127,12 @@ export class Course {
       this.curv[i] = sum / cnt;
       let e = Math.max(-0.06, Math.min(0.06, 1.8 * sum / cnt)); // R=30m で 6%
       if (this.kind[i] === 1) e = 0;
-      e *= Math.min(1, i / 30, (n - 1 - i) / 30); // コースの始まりと終わり（交差点）は平ら
+      if (!this.loop) e *= Math.min(1, i / 30, (n - 1 - i) / 30); // コースの始まりと終わり（交差点）は平ら
       this.bank[i] = e;
+    }
+    if (this.loop) for (let i = 0; i < 20; i++) { // 周回のつなぎ目：前後がそろった側の値を使う
+      this.bank[i] = this.bank[i + this.lapN]; this.curv[i] = this.curv[i + this.lapN];
+      const j = n - 1 - i; this.bank[j] = this.bank[j - this.lapN]; this.curv[j] = this.curv[j - this.lapN];
     }
     // 橋の前後はなめらかに 0 へ
     for (let i = 0; i < n; i++) if (this.kind[i] === 1) for (let d = 1; d <= 10; d++) {
@@ -123,7 +140,7 @@ export class Course {
     }
     // マンホール（90m ごとの区切りに 55% の確率で 1 つ）
     this.manholes = new Map();
-    const cells = Math.floor(this.length / 90);
+    const cells = Math.floor((this.loop ? this.lapLen - 20 : this.length) / 90);
     for (let c = 0; c < cells; c++) {
       if (hash(c * 31 + 7) > 0.55) continue;
       const sm = c * 90 + 10 + hash(c * 31 + 11) * 70;
@@ -149,6 +166,7 @@ export class Course {
   }
   // 舗装の細かい凹凸（m）。sAl = 道に沿った位置、lat = 横の位置
   roadDetail(sAl, lat, hw) {
+    if (this.loop && sAl >= this.lapLen) sAl -= this.lapLen; // 周回のつけ足し部分は1周目と同じ凹凸
     // 長い波のうねり（舗装の継ぎ目や地盤の動き）
     let d = 0.010 * noise1(sAl / 23) + 0.006 * noise1(sAl / 9.3 + 17.1) + 0.004 * noise1(sAl / 4.1 + lat * 0.25 + 5.3);
     // ところどころの沈下（長さ 6〜16m、深さ 2〜5cm、片側に寄ることがある）
@@ -254,8 +272,16 @@ export class Course {
     this.kind = k2;
   }
 
+  // 周回コースでは、見た目を作る間だけ点の数を1周分にする
+  withLap(fn) {
+    if (!this.loop) return fn();
+    const n = this.n; this.n = this.lapN + 1;
+    try { return fn(); } finally { this.n = n; }
+  }
+
   // 最寄りの道路区間。yRef があれば高さの合う区間を選ぶ（立体交差のため）
   nearestRoad(x, z, hint, yRef) {
+    if (this.loop && hint && hint._ri >= this.lapN) hint._ri -= this.lapN; // つけ足した所を過ぎたら1周目の番号に戻す
     let best = 1e18, bi = -1, bt = 0;
     const hasY = yRef !== undefined && yRef !== null;
     const test = (i) => {
@@ -440,7 +466,8 @@ export class Course {
   }
 
   // ---------- 見た目 ----------
-  buildMeshes(scene) {
+  buildMeshes(scene) { return this.withLap(() => this._buildMeshes(scene)); }
+  _buildMeshes(scene) {
     const group = new THREE.Group();
     group.add(this.buildTerrainMesh());
     if (this.data.far) group.add(this.buildFarMesh());
@@ -448,6 +475,7 @@ export class Course {
     group.add(this.buildLines());
     group.add(this.buildStructures());
     if (this.data.bld && this.data.bld.length) group.add(this.buildBuildings());
+    if (this.data.side && this.data.side.length) group.add(this.buildSideRoads());
     group.add(this.buildTrees());
     group.add(this.buildMarkers());
     group.add(buildRoadside(this, this.anisotropy || 8));
@@ -467,7 +495,7 @@ export class Course {
     const geo = new THREE.BufferGeometry();
     const pos = [], col = [];
     const c1 = new THREE.Color(0x7c9a58), c2 = new THREE.Color(0x4a6a3c), c3 = new THREE.Color(0x8a8064), c = new THREE.Color();
-    const cForest = new THREE.Color(0x34492c), cField = new THREE.Color(0x9aab62);
+    const cForest = new THREE.Color(0x34492c), cField = new THREE.Color(0x9aab62), cTown = new THREE.Color(0x8e8b84);
     let hmin = 1e9, hmax = -1e9;
     for (const v of T.h) { hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
     for (let iz = 0; iz < T.nz - 1; iz++) for (let ix = 0; ix < T.nx - 1; ix++) {
@@ -487,6 +515,8 @@ export class Course {
         const vg = this.vegAt(cxm, czm);
         if (vg === 1 || vg === 2) c.lerp(cForest, 0.55); // 森の地面は暗く
         else if (vg === 3) c.lerp(cField, 0.5); // 田畑は明るい黄緑
+        const tn = this.townAt(cxm, czm);
+        if (tn >= 12) c.lerp(cTown, Math.min(0.75, (tn - 12) / 30 + 0.4)); // 街の地面は灰色（舗装・砂利）
         if (ny < 0.8) c.lerp(c3, clamp((0.8 - ny) * 3, 0, 1));
         c.multiplyScalar(0.94 + hash((ix * 7919 + iz * 104729 + salt) | 0) * 0.1);
         for (let k = 0; k < 9; k++) pos.push(p[k]);
@@ -682,6 +712,31 @@ export class Course {
     return g;
   }
 
+  // 横道（交差点の先の道）。見た目だけで、走れる路面ではない
+  buildSideRoads() {
+    const pos = [], uv = [];
+    for (const r of this.data.side) {
+      const w = r[0] / 2, P = [];
+      for (let i = 1; i + 1 < r.length; i += 2) P.push([r[i], r[i + 1]]);
+      let along = 0;
+      for (let i = 0; i < P.length - 1; i++) {
+        const [ax, az] = P[i], [bx, bz] = P[i + 1];
+        const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, nx = -dz / L * w, nz = dx / L * w;
+        const ya = this.terrainRaw(ax, az) + 0.08, yb = this.terrainRaw(bx, bz) + 0.08;
+        const q = [[ax - nx, ya, az - nz], [ax + nx, ya, az + nz], [bx + nx, yb, bz + nz], [bx - nx, yb, bz - nz]];
+        const u0 = along / 6, u1 = (along + L) / 6; along += L;
+        for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...q[k]); uv.push(k === 1 || k === 2 ? 1 : 0, k < 2 ? u0 : u1); }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ color: 0x5c5e61, map: this.roadMat ? this.roadMat.map : null, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true;
+    return m;
+  }
+
   // 建物（地理院の建物の形を上に伸ばした単色の箱。高さは推定）。1つの形にまとめて描く
   buildBuildings() {
     const pos = [], col = [];
@@ -722,6 +777,17 @@ export class Course {
     const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true;
     this.bldMat = mat;
     return m;
+  }
+
+  // 建物の多さ：60m マスとまわり8マスの建物の数（12 以上を街とみなす）
+  townAt(x, z) {
+    if (!this._bc) {
+      this._bc = new Map();
+      for (const b of this.data.bld || []) { const k = Math.floor(b[2] / 60) * 100000 + Math.floor(b[3] / 60); this._bc.set(k, (this._bc.get(k) || 0) + 1); }
+    }
+    const cx = Math.floor(x / 60), cz = Math.floor(z / 60); let c = 0;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) c += this._bc.get((cx + i) * 100000 + cz + j) || 0;
+    return c;
   }
 
   // 植生：地理院の地図記号（植生の範囲の中に点で置かれている）の、いちばん近いものをその場所の植生とみなす [推]
@@ -769,6 +835,7 @@ export class Course {
     let seed = 12345;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const nearBld = (x, z) => this.bldCells && this.bldCells.has(Math.floor(x / 4) * 100000 + Math.floor(z / 4));
+    const town = (x, z) => this.townAt(x, z) >= 12; // 街（建物が多い所）は木を少なく
     const kindAt = (v, x, z) => (v === 1 ? 0 : v === 2 ? 1 : noise2(x * 0.004 + 3, z * 0.004) > 0 ? 0 : 1);
     const add = (x, z, v, near) => {
       const k = kindAt(v, x, z);
@@ -783,7 +850,7 @@ export class Course {
       const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D;
       const v = this.vegAt(x, z);
       const forest = noise2(x * 0.008, z * 0.008);
-      if (rnd() > keep[v] * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1)) continue;
+      if (rnd() > keep[v] * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1) * (town(x, z) ? 0.04 : 1)) continue;
       const r = this.nearestRoad(x, z, null);
       if (r && r.d < r.hw + 9) continue;
       if (nearBld(x, z)) continue;
@@ -799,7 +866,8 @@ export class Course {
         const sg = side ? 1 : -1;
         const base = this.hw[i] + this.shoulder + (this.rail && this.rail[side][i] ? 3.2 : 2.0);
         const v = this.vegAt(this.px[i] + (-dz / L) * sg * 15, this.pz[i] + (dx / L) * sg * 15);
-        const dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? 0.1 : 0.02;
+        let dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? 0.1 : 0.02;
+        if (town(this.px[i], this.pz[i])) dens = 0.03;
         for (let row = 0; row < 6; row++) {
           if (rnd() > dens * (1 - row * 0.08)) continue;
           const off = sg * (base + row * 4.2 + rnd() * 3);

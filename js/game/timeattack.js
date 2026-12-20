@@ -1,12 +1,22 @@
 // タイムアタック：スタート〜ゴールの計測、区間タイム、ベスト記録、ゴースト（自分のベスト走行）
 export class TimeAttack {
-  constructor(course, carId) {
+  constructor(course, carId, laps = 3) {
     this.course = course;
-    this.key = `touge.best.${course.data.id || course.name}.${carId}`;
+    this.loop = !!course.loop;
+    this.laps = this.loop ? laps : 1;
+    // 周回コースは周回数ごとに記録を分ける
+    this.key = `touge.best.${course.data.id || course.name}.${carId}` + (this.loop ? `.${laps}laps` : '');
     this.sStart = course.s[course.startIdx];
-    this.sFinish = course.s[course.finishIdx];
-    const L = this.sFinish - this.sStart;
-    this.splitS = [0.25, 0.5, 0.75].map((f) => this.sStart + L * f);
+    if (this.loop) {
+      // 周回：1周ごとに区切り、決めた周回数でゴール
+      this.lapLen = course.lapLen;
+      this.sFinish = this.sStart + this.lapLen * this.laps;
+      this.splitS = []; for (let k = 1; k < this.laps; k++) this.splitS.push(this.sStart + this.lapLen * k);
+    } else {
+      this.sFinish = course.s[course.finishIdx];
+      const L = this.sFinish - this.sStart;
+      this.splitS = [0.25, 0.5, 0.75].map((f) => this.sStart + L * f);
+    }
     this.best = JSON.parse(localStorage.getItem(this.key) || 'null'); // { time, splits, ghost: [..] }
     this.reset();
   }
@@ -16,6 +26,7 @@ export class TimeAttack {
     this.time = 0;
     this.splits = [];
     this.lastS = null;
+    this.wraps = 0; this.rawS = null;
     this.rec = [];
     this.recT = 0;
     this.message = 'スタートラインを越えると計測が始まります';
@@ -24,9 +35,20 @@ export class TimeAttack {
   }
 
   update(dt, car, roadInfo) {
-    const s = roadInfo ? roadInfo.s : null;
+    let s = roadInfo ? roadInfo.s : null;
     if (this.messageT > 0) this.messageT -= dt;
     if (s === null) return;
+    if (this.loop) {
+      // 周回：つなぎ目で s が 1周分とぶので、通った周の分を足して連続にする
+      if (this.rawS !== null) {
+        if (s - this.rawS < -this.lapLen / 2) this.wraps++;
+        else if (s - this.rawS > this.lapLen / 2) this.wraps--;
+      }
+      this.rawS = s;
+      s += this.wraps * this.lapLen;
+      if (this.state === 'ready' && s > this.sStart + this.lapLen / 2) { this.wraps--; s -= this.lapLen; } // 計測前は1周目の手前として扱う
+    }
+    this.curS = s;
     const prev = this.lastS ?? s;
     this.lastS = s;
     // 道路から大きく外れている時は判定しない
@@ -52,8 +74,8 @@ export class TimeAttack {
         this.splits.push(this.time);
         if (this.best && this.best.splits[k] !== undefined) {
           this.lastSplitDiff = this.time - this.best.splits[k];
-          this.say(`区間${k + 1}  ${fmt(this.time)}  (${sign(this.lastSplitDiff)})`, 3);
-        } else this.say(`区間${k + 1}  ${fmt(this.time)}`, 3);
+          this.say(`${this.loop ? (k + 1) + '周目' : '区間' + (k + 1)}  ${fmt(this.time)}  (${sign(this.lastSplitDiff)})`, 3);
+        } else this.say(`${this.loop ? (k + 1) + '周目' : '区間' + (k + 1)}  ${fmt(this.time)}`, 3);
       }
       if (prev < this.sFinish && s >= this.sFinish && Math.abs(s - prev) < 20) {
         this.state = 'finished';

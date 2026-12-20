@@ -1,5 +1,5 @@
 import json, math, numpy as np
-R=json.load(open('route.json')); P=R['lonlat']; LV=R['lv']; BR=R['bridge']
+R=json.load(open('route.json')); P=R['lonlat']; LV=R['lv']; BR=R['bridge']; LOOP=bool(R.get('loop'))  # 周回コースは最初と最後がつながる
 D=np.load('dem.npz')
 M5,X5,Y5,M10,X10,Y10=D['M5'],int(D['X5']),int(D['Y5']),D['M10'],int(D['X10']),int(D['Y10'])
 def txy(lat,lon,z):
@@ -22,19 +22,23 @@ dense=[];attr=[]
 for i in range(len(xz)-1):
     a,b=xz[i],xz[i+1]; L=np.linalg.norm(b-a); n=max(1,int(L))
     for k in range(n): dense.append(a+(b-a)*k/n); attr.append((LV[i] or LV[i+1], BR[i] and BR[i+1] if i+1<len(BR) else BR[i]))
-dense.append(xz[-1]); attr.append(attr[-1]); dense=np.array(dense)
+if not LOOP: dense.append(xz[-1]); attr.append(attr[-1])
+dense=np.array(dense)
+MODE='wrap' if LOOP else 'edge'
 # 2) 角をなめらかに（ガウス sigma 5m、端は固定）
 def gsmooth(arr,sig):
     r=int(sig*3); w=np.exp(-0.5*(np.arange(-r,r+1)/sig)**2); w/=w.sum()
-    pad=np.pad(arr,((r,r),)+((0,0),)*(arr.ndim-1),mode='edge')
+    pad=np.pad(arr,((r,r),)+((0,0),)*(arr.ndim-1),mode=MODE)
     if arr.ndim==1: return np.convolve(pad,w,'valid')
     return np.stack([np.convolve(pad[:,k],w,'valid') for k in range(arr.shape[1])],1)
 sm=gsmooth(dense,4.0)
 # 3) 2m 間隔で取り直し
+if LOOP: sm=np.vstack([sm,sm[:1]])  # 1周を閉じる
 seg=np.linalg.norm(np.diff(sm,axis=0),axis=1); cum=np.concatenate([[0],np.cumsum(seg)])
-S=np.arange(0,cum[-1],2.0)
+S=np.arange(0,cum[-1],2.0) if not LOOP else np.arange(int(round(cum[-1]/2.0)))*(cum[-1]/int(round(cum[-1]/2.0)))
 X=np.interp(S,cum,sm[:,0]); Z=np.interp(S,cum,sm[:,1])
-dcum=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(dense,axis=0),axis=1))])
+dd=np.vstack([dense,dense[:1]]) if LOOP else dense
+dcum=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(dd,axis=0),axis=1))])
 # 属性を最寄り（距離比で対応）
 ratio=dcum[-1]/cum[-1]
 ai=np.clip(np.searchsorted(dcum,S*ratio),0,len(attr)-1)
@@ -50,7 +54,8 @@ import collections
 grid=collections.defaultdict(list)
 for f in F:
     p=f['properties']
-    if p['rdCtg']!='都道府県道': continue
+    if p['rdCtg']!='都道府県道' and not LOOP: continue
+    if p.get('type')!='通常部': continue
     g=f['geometry']; lines=[g['coordinates']] if g['type']=='LineString' else g['coordinates']
     for Lc in lines:
         for a,b in zip(Lc[:-1],Lc[1:]):
@@ -79,13 +84,13 @@ if len(idx):
     spans.append((st,pv))
 # 道路の端の切土・盛土を拾った飛び値を取る（中央値フィルター 30m）
 from scipy.ndimage import median_filter
-Ys=median_filter(Y,size=15,mode='nearest')
+Ys=median_filter(Y,size=15,mode='wrap' if LOOP else 'nearest')
 Ys=gsmooth(Ys,4.0)
 # ループ橋の全体（入口〜出口）は一定の勾配にする
 def nearestS(lon,lat):
     x,z=toXZ(lon,lat); return int(np.argmin((X-x)**2+(Z-z)**2))
 la=nearestS(138.19596,36.68373); lb=nearestS(138.19452,36.6882)
-spans=spans+[(la,lb)]
+if min(np.hypot(X-toXZ(138.19596,36.68373)[0],Z-toXZ(138.19596,36.68373)[1]))<50: spans=spans+[(la,lb)]  # 浅川のループ橋だけ
 spans.sort()
 # 重なったら一つにまとめる
 mg2=[]
@@ -105,6 +110,7 @@ cross=[]
 for i in range(0,len(X)-1):
     for j in range(i+25,len(X)-1):
         if abs(X[i]-X[j])>4 or abs(Z[i]-Z[j])>4: continue
+        if LOOP and j-i>len(X)-30: continue  # 周回の継ぎ目は交差ではない
         cross.append((i,j,abs(Ys[i]-Ys[j])))
 # 上を通る側を、前後 50m の地面の高さで直線につなぐ（橋の下の地面を拾わないように）
 done=set()
@@ -138,7 +144,7 @@ print('terrain',nx,nz,'nan',np.isnan(T).sum(),'h',np.nanmin(T),np.nanmax(T))
 T=np.nan_to_num(T,nan=float(np.nanmean(T)))
 flags=spec.astype(int)
 pts=[[round(float(x),2),round(float(z),2),round(float(y),2),round(float(w),2),int(f)] for x,z,y,w,f in zip(X,Z,Ys,W,flags)]
-course={'id':'asakawa-loop','name':'浅川ループライン（県道506号）','pts':pts,'startIdx':25,'finishIdx':len(pts)-12,
+course={'id':'asakawa-loop','name':'浅川ループライン（県道506号）','pts':pts,'startIdx':25,'finishIdx':len(pts)-12,'loop':LOOP,
  'origin':{'lon':lon0,'lat':lat0},'terrain':{'x0':x0,'z0':z0,'cell':cell,'nx':nx,'nz':nz,'h':[round(float(v),1) for v in T.ravel()]},
  'attribution':'標高・道路の形：国土地理院（数値標高モデル 5mメッシュ、道路中心線）を加工して作成'}
 json.dump(course,open('course.json','w'),ensure_ascii=False,separators=(',',':'))

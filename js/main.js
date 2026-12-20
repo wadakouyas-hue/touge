@@ -12,7 +12,7 @@ import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 import { Meter } from './game/meter.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -41,6 +41,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 const COURSES = [
   { id: 'asakawa', file: 'data/course.json', name: '浅川ループライン' },
   { id: 'togakushi', file: 'data/togakushi.json', name: '戸隠（大座法師池 → 奥社入口）' },
+  { id: 'zenkoji', file: 'data/zenkoji.json', name: '善光寺周回（1周 1.9km）' },
 ];
 async function loadCourseData() {
   // 実在の道のデータがあればそれを使う。無ければ試験コース
@@ -97,7 +98,8 @@ const input = new Input();
 const sound = new Sound();
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
-let ta = new TimeAttack(course, taKey());
+const lapsOf = () => settings.laps || 3;
+let ta = new TimeAttack(course, taKey(), lapsOf());
 const roadHint = {};
 
 function placeAtStart() {
@@ -190,8 +192,12 @@ function updateHud(roadInfo) {
     hud.msg.textContent = ta.messageT > 0 ? ta.message : '';
     hud.msg.style.opacity = ta.messageT > 0 ? Math.min(1, ta.messageT) : 0;
   }
-  const prog = roadInfo ? Math.max(0, Math.min(1, (roadInfo.s - ta.sStart) / (ta.sFinish - ta.sStart))) : 0;
-  hud.split.textContent = `${(prog * 100).toFixed(0)}%`;
+  const curS = ta.curS ?? (roadInfo ? roadInfo.s : null);
+  const prog = curS !== null ? Math.max(0, Math.min(1, (curS - ta.sStart) / (ta.sFinish - ta.sStart))) : 0;
+  if (ta.loop) {
+    const lap = Math.min(ta.laps, Math.floor(prog * ta.laps) + 1);
+    hud.split.textContent = ta.state === 'ready' ? `${ta.laps}周` : `${lap}/${ta.laps}周  ${((prog * ta.laps - lap + 1) * 100).toFixed(0)}%`;
+  } else hud.split.textContent = `${(prog * 100).toFixed(0)}%`;
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
   hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${WEATHERS[sky.weather].label}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
 }
@@ -235,7 +241,7 @@ $('mShift').onchange = (e) => {
 $('mDrive').onchange = (e) => {
   settings.drive = e.target.value; saveSettings();
   car.setLayout(driveOf());
-  ta = new TimeAttack(course, taKey());
+  ta = new TimeAttack(course, taKey(), lapsOf());
   placeAtStart(); syncMenu();
 };
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
@@ -243,6 +249,9 @@ $('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(
 $('mWidth').onchange = (e) => { settings.tireWidth = e.target.value === 'auto' ? 'auto' : Number(e.target.value); saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
 $('mCourse').innerHTML = COURSES.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
 $('mCourse').value = (COURSES.find((c) => c.id === settings.course) || COURSES[0]).id;
+$('mLapsRow').style.display = course.loop ? '' : 'none';
+$('mLaps').value = String(lapsOf());
+$('mLaps').onchange = (e) => { settings.laps = Number(e.target.value); saveSettings(); ta = new TimeAttack(course, taKey(), lapsOf()); placeAtStart(); };
 $('mCourse').onchange = (e) => { settings.course = e.target.value; saveSettings(); location.reload(); };
 $('mCar').onchange = (e) => { settings.car = e.target.value; saveSettings(); location.reload(); };
 $('mCamF').onchange = (e) => { settings.camberF = Number(e.target.value); spec.camberF = settings.camberF; saveSettings(); };
