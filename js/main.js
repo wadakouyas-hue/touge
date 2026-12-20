@@ -12,7 +12,7 @@ import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 import { Meter } from './game/meter.js';
 
-export const VERSION = '0.9.1';
+export const VERSION = '0.9.2';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
