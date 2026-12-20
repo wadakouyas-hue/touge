@@ -124,6 +124,18 @@ export class Course {
         for (let k = Math.max(0, up - 20); k <= Math.min(this.n - 1, up + 20); k++) k2[k] = 1;
       }
     }
+    // トンネルの途中の切れ目（データの地物の継ぎ目、80m 未満）で、山の下にある所はトンネルにつなぐ
+    for (let i = 0; i < this.n;) {
+      if (k2[i] !== 2) { i++; continue; }
+      let j = i; while (j < this.n && k2[j] === 2) j++;
+      let e = j; while (e < this.n && k2[e] !== 2) e++;
+      if (e < this.n && this.s[e] - this.s[j] < 80) {
+        let deep = true;
+        for (let k = j; k < e; k++) if (this.py[k] - this.terrainRawFrom(this.T0, this.px[k], this.pz[k]) > -6) { deep = false; break; }
+        if (deep) for (let k = j; k < e; k++) k2[k] = 2;
+      }
+      i = j;
+    }
     // 短すぎるトンネル（40m 未満）は切り通しにする
     for (let i = 0; i < this.n;) {
       if (k2[i] !== 2) { i++; continue; }
@@ -254,19 +266,21 @@ export class Course {
   conformTerrain() {
     const T = this.T;
     const blend = 16;
+    const pad = 9; // 地形のマス目（12m）の三角形が路面にかぶらないよう、道の外 9m までは道の高さにそろえる
     for (let iz = 0; iz < T.nz; iz++) for (let ix = 0; ix < T.nx; ix++) {
       const x = T.x0 + ix * T.cell, z = T.z0 + iz * T.cell;
       const k = iz * T.nx + ix;
       const cx = Math.floor(x / this.cellSize), cz = Math.floor(z / this.cellSize);
       const h = T.h[k];
-      let bestW = 1, bestH = h, cutTo = Infinity, dTun = Infinity, dNorm = Infinity, tunTop = -Infinity;
+      let bestW = 1, bestH = h, cutTo = Infinity, dTun = Infinity, dNorm = Infinity, tunTop = -Infinity, nearRoad = Infinity, nearD = Infinity, nearY = 0, bestD = Infinity;
+      const cand = [];
       for (let gx = cx - 2; gx <= cx + 2; gx++) for (let gz = cz - 2; gz <= cz + 2; gz++) {
         const arr = this.grid.get(gx * 100003 + gz);
         if (!arr) continue;
         for (const i of arr) {
           const ax = this.px[i], az = this.pz[i], bx = this.px[i + 1], bz = this.pz[i + 1];
           const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
-          const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
+          const tRaw = ((x - ax) * dx + (z - az) * dz) / L2, t = clamp(tRaw, 0, 1);
           const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
           const ry = this.py[i] + (this.py[i + 1] - this.py[i]) * t - 0.25;
           const edge = this.hw[i] + this.shoulder;
@@ -276,17 +290,24 @@ export class Course {
             if (d < edge + 4) tunTop = Math.max(tunTop, ry + 7.5); // トンネルの上は土をかぶせる
             continue;
           }
-          if (kind === 0) dNorm = Math.min(dNorm, d);
+          if (kind === 0) { dNorm = Math.min(dNorm, d); nearRoad = Math.min(nearRoad, d - edge); }
           if (kind === 1) { if (d < edge + 30) cutTo = Math.min(cutTo, ry - 1.5 - Math.max(0, d - edge - 2) * 0.6); continue; }
-          if (d > edge + blend) continue;
-          const u = clamp((d - edge) / blend, 0, 1);
+          if (d < edge + pad && tRaw >= 0 && tRaw <= 1) cand.push(ry); // 真横に当たる区間だけ（坂の後ろ側の低い点は数えない）
+          if (d < nearD) { nearD = d; nearY = ry; }
+          if (d > edge + pad + blend) continue;
+          const u = clamp((d - edge - pad) / blend, 0, 1);
           const w = u * u * (3 - 2 * u); // 0 = 道路に合わせる、1 = 元の地形
-          if (w < bestW) { bestW = w; bestH = ry; }
+          if (w < bestW || (w === bestW && d < bestD)) { bestW = w; bestH = ry; bestD = d; } // 同じなら近い方の道
         }
       }
-      let nh = dTun < dNorm ? h : bestH + (h - bestH) * bestW;
+      const onRoad = nearRoad < pad; // 普通の道のすぐ脇（トンネルの口の外など）は道を優先する
+      let nh = (dTun < dNorm && !onRoad) ? h : bestH + (h - bestH) * bestW;
+      // 近くの道（ヘアピンの別の脚など高さの違う道は除く）の一番低い所より少し下げる
+      let lowH = Infinity;
+      for (const y of cand) if (y > nearY - 1.5 && y < lowH) lowH = y;
+      if (nh > lowH - 0.35) nh = lowH - 0.35; // 坂やカーブで三角形が路面より上に出ないよう少し下げる
       if (nh > cutTo) nh = cutTo;
-      if (nh < tunTop) nh = tunTop;
+      if (nh < tunTop && !onRoad) nh = tunTop;
       T.h[k] = nh;
     }
   }
@@ -436,6 +457,9 @@ export class Course {
     const r = new THREE.Mesh(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, notBridge), sh);
     l.receiveShadow = r.receiveShadow = true;
     g.add(l, r);
+    // 路肩の外側に下向きの土手（地形を少し下げた所のすき間をふさぐ）
+    const normal = (i) => this.kind[i] === 0 && this.kind[i - 1] === 0;
+    g.add(this.wall((hw) => -hw - this.shoulder, -1.2, -0.02, normal, sh), this.wall((hw) => hw + this.shoulder, -1.2, -0.02, normal, sh));
     return g;
   }
 
