@@ -73,7 +73,98 @@ export class Course {
     this.surfCache = {};
     this.setWeather('clear');
     this.classify();
+    this.buildProfile();
     this.conformTerrain();
+  }
+
+  // ---------- 路面の細かい形（実際の道のような、わずかなうねり）----------
+  // 地図データには無いので、コース上の位置から決まった乱数で作る（毎回同じ形になる）。
+  buildProfile() {
+    const n = this.n;
+    // カーブの片勾配（内側が低い）。曲率から決め、前後 ±16m でならす。橋の上は 0（構造物の形に合わせるため）
+    const k = new Float32Array(n);
+    for (let i = 3; i < n - 3; i++) {
+      const ax = this.px[i] - this.px[i - 3], az = this.pz[i] - this.pz[i - 3];
+      const bx = this.px[i + 3] - this.px[i], bz = this.pz[i + 3] - this.pz[i];
+      const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1;
+      const c = (ax * bz - az * bx) / (la * lb); // 右カーブで正
+      k[i] = Math.asin(Math.max(-1, Math.min(1, c))) / ((la + lb) / 2); // 1/R
+    }
+    this.bank = new Float32Array(n);
+    const W = 8;
+    for (let i = 0; i < n; i++) {
+      let sum = 0, cnt = 0;
+      for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) { sum += k[j]; cnt++; }
+      let e = Math.max(-0.06, Math.min(0.06, 1.8 * sum / cnt)); // R=30m で 6%
+      if (this.kind[i] === 1) e = 0;
+      e *= Math.min(1, i / 30, (n - 1 - i) / 30); // コースの始まりと終わり（交差点）は平ら
+      this.bank[i] = e;
+    }
+    // 橋の前後はなめらかに 0 へ
+    for (let i = 0; i < n; i++) if (this.kind[i] === 1) for (let d = 1; d <= 10; d++) {
+      for (const j of [i - d, i + d]) if (j >= 0 && j < n && this.kind[j] !== 1) this.bank[j] *= Math.min(1, d / 10);
+    }
+    // マンホール（90m ごとの区切りに 55% の確率で 1 つ）
+    this.manholes = new Map();
+    const cells = Math.floor(this.length / 90);
+    for (let c = 0; c < cells; c++) {
+      if (hash(c * 31 + 7) > 0.55) continue;
+      const sm = c * 90 + 10 + hash(c * 31 + 11) * 70;
+      const i = this.idxAtS(sm);
+      if (this.kind[i] !== 0) continue;
+      const side = hash(c * 31 + 13);
+      const lat = side < 0.4 ? 0 : (side < 0.7 ? -1 : 1) * this.hw[i] * 0.5; // 中央線の上か、車線の中央
+      this.manholes.set(c, { s: sm, lat, i });
+    }
+    // 橋の継ぎ目（伸縮装置）と、その手前の道路の沈下
+    this.joints = [];
+    for (let i = 1; i < n; i++) if ((this.kind[i] === 1) !== (this.kind[i - 1] === 1)) this.joints.push({ s: this.s[i], bridgeAhead: this.kind[i] === 1 });
+  }
+  idxAtS(sv) {
+    let lo = 0, hi = this.n - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.s[m] < sv) lo = m; else hi = m; }
+    return lo;
+  }
+  // 路面の横の形（中央の盛り上がり + 片勾配）。o = 中心からの横の位置
+  crossProfile(o, hw, bank) {
+    const crown = CROWN * (1 - Math.min(1, (o / hw) ** 2)) - CROWN;
+    return crown * (1 - Math.min(1, Math.abs(bank) / 0.03)) - o * bank;
+  }
+  // 舗装の細かい凹凸（m）。sAl = 道に沿った位置、lat = 横の位置
+  roadDetail(sAl, lat, hw) {
+    // 長い波のうねり（舗装の継ぎ目や地盤の動き）
+    let d = 0.010 * noise1(sAl / 23) + 0.006 * noise1(sAl / 9.3 + 17.1) + 0.004 * noise1(sAl / 4.1 + lat * 0.25 + 5.3);
+    // ところどころの沈下（長さ 6〜16m、深さ 2〜5cm、片側に寄ることがある）
+    const c = Math.floor(sAl / 120);
+    for (const cc of [c - 1, c, c + 1]) {
+      if (hash(cc * 17 + 3) > 0.45) continue;
+      const cs = cc * 120 + hash(cc * 17 + 5) * 120, len = 6 + hash(cc * 17 + 7) * 10;
+      const u = Math.abs(sAl - cs) / (len / 2);
+      if (u < 1) {
+        const tilt = (hash(cc * 17 + 9) - 0.5) * 1.2; // 横の偏り
+        d -= (0.02 + 0.03 * hash(cc * 17 + 11)) * 0.5 * (1 + Math.cos(Math.PI * u)) * Math.max(0.2, 1 + tilt * lat / hw);
+      }
+    }
+    // わだち（車輪がよく通る所がわずかに低い）
+    const lane = Math.abs(lat) - hw * 0.5;
+    const g = (x) => Math.exp(-(x * x) / 0.08);
+    d -= 0.005 * (g(lane - 0.75) + g(lane + 0.75));
+    // マンホール（ふたは 1.2cm 沈み、まわりの補修跡が少し盛り上がる）
+    const m = this.manholes.get(Math.floor((sAl - 10) / 90)) || this.manholes.get(Math.floor(sAl / 90));
+    if (m) {
+      const r = Math.hypot(sAl - m.s, lat - m.lat);
+      if (r < 0.32) d -= 0.012 * Math.min(1, (0.32 - r) / 0.03);
+      else if (r < 0.9) d += 0.004 * Math.sin(Math.PI * (r - 0.32) / 0.58);
+    }
+    // 橋の継ぎ目（鉄の継ぎ目の段差）と手前 12m の沈下
+    for (const j of this.joints) {
+      const ds = sAl - j.s;
+      if (Math.abs(ds) > 14) continue;
+      if (Math.abs(ds) < 0.25) d += 0.012 * Math.cos(Math.PI * ds / 0.5);
+      const off = j.bridgeAhead ? -ds : ds; // 道路側の距離
+      if (off > 0.25 && off < 12) d -= 0.03 * (1 - off / 12) ** 2;
+    }
+    return d;
   }
 
   key(x, z) { return Math.floor(x / this.cellSize) * 100003 + Math.floor(z / this.cellSize); }
@@ -201,8 +292,9 @@ export class Course {
       const hw = r.hw, ad = r.d;
       q.idx = r.i; q.lat = r.lat; q.d = ad; q.sAlong = r.s; q.hw = hw;
       const bridge = r.kind === 1;
+      const bank = this.bank ? this.bank[r.i] : 0;
       if (ad <= hw) {
-        q.h = r.y + CROWN * (1 - (ad / hw) ** 2) - CROWN;
+        q.h = r.y + this.crossProfile(r.lat, hw, bank);
         q.surfKey = 'asphalt';
         return q;
       }
@@ -214,7 +306,8 @@ export class Course {
       const tr = this.terrainRaw(x, z);
       if (ad <= hw + this.shoulder) {
         const u = (ad - hw) / this.shoulder;
-        q.h = r.y - CROWN + (tr - (r.y - CROWN)) * u * u * 0.3;
+        const edgeY = r.y + this.crossProfile(Math.sign(r.lat) * hw, hw, bank);
+        q.h = edgeY + (tr - edgeY) * u * u * 0.3;
         q.surfKey = 'gravel';
         return q;
       }
@@ -243,6 +336,7 @@ export class Course {
     const amp = SURFACES[sk].bumpAmp;
     if (sk === 'asphalt') {
       o.bump = amp * (noise1(sAl * 0.35) * 1.2 + noise1(sAl * 1.7 + lat * 0.8) * 0.5 + noise2(sAl * 4, lat * 4) * 0.25);
+      if (onRoad) o.bump += this.roadDetail(sAl, lat, c.hw);
     } else {
       o.bump = amp * (noise2(x * 0.9, z * 0.9) + noise2(x * 3.1, z * 3.1) * 0.5);
     }
@@ -411,7 +505,8 @@ export class Course {
       const rightX = -dz / L, rightZ = dx / L; // 右方向
       const y = this.py[i], hw = this.hw[i];
       const a = offA(hw, i), b = offB(hw, i);
-      const crown = (o) => CROWN * (1 - Math.min(1, (o / hw) ** 2)) - CROWN;
+      const bank = this.bank ? this.bank[i] : 0;
+      const crown = (o) => this.crossProfile(Math.max(-hw, Math.min(hw, o)), hw, bank) - (Math.abs(o) > hw ? (Math.abs(o) - hw) * 0.02 : 0);
       pos.push(this.px[i] + rightX * a, y + crown(a) + yOff, this.pz[i] + rightZ * a);
       pos.push(this.px[i] + rightX * b, y + crown(b) + yOff, this.pz[i] + rightZ * b);
       if (i > 0 && (!filter || filter(i))) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
@@ -432,7 +527,8 @@ export class Course {
       const i0 = Math.max(0, i - 1), i1 = Math.min(this.n - 1, i + 1);
       const dx = this.px[i1] - this.px[i0], dz = this.pz[i1] - this.pz[i0], L = Math.hypot(dx, dz) || 1;
       const o = offFn(this.hw[i]);
-      const x = this.px[i] + (-dz / L) * o, z = this.pz[i] + (dx / L) * o, y = this.py[i] - CROWN;
+      const hw = this.hw[i], bank = this.bank ? this.bank[i] : 0;
+      const x = this.px[i] + (-dz / L) * o, z = this.pz[i] + (dx / L) * o, y = this.py[i] + this.crossProfile(Math.max(-hw, Math.min(hw, o)), hw, bank);
       pos.push(x, y + y0, z, x, y + y1, z);
       if (i > 0 && filter(i)) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
       vi += 2;
@@ -457,6 +553,25 @@ export class Course {
     const r = new THREE.Mesh(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, notBridge), sh);
     l.receiveShadow = r.receiveShadow = true;
     g.add(l, r);
+    // マンホールのふた（見た目）
+    if (this.manholes.size) {
+      const mh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 14).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x27282a }), this.manholes.size);
+      const patch = new THREE.InstancedMesh(new THREE.CircleGeometry(0.85, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x66676a }), this.manholes.size); // まわりの補修跡
+      const m4 = new THREE.Matrix4(); let k = 0;
+      for (const m of this.manholes.values()) {
+        const i = m.i, i1 = Math.min(this.n - 1, i + 1);
+        const t = Math.max(0, Math.min(1, (m.s - this.s[i]) / Math.max(1e-3, this.s[i1] - this.s[i])));
+        const x0 = this.px[i] + (this.px[i1] - this.px[i]) * t, z0 = this.pz[i] + (this.pz[i1] - this.pz[i]) * t, y0 = this.py[i] + (this.py[i1] - this.py[i]) * t;
+        const dx = this.px[i1] - this.px[i], dz = this.pz[i1] - this.pz[i], L = Math.hypot(dx, dz) || 1;
+        const x = x0 + (-dz / L) * m.lat, z = z0 + (dx / L) * m.lat;
+        m4.makeTranslation(x, y0 + this.crossProfile(m.lat, this.hw[i], this.bank[i]) + 0.016, z);
+        mh.setMatrixAt(k, m4);
+        m4.makeTranslation(x, y0 + this.crossProfile(m.lat, this.hw[i], this.bank[i]) + 0.013, z);
+        patch.setMatrixAt(k++, m4);
+      }
+      mh.receiveShadow = patch.receiveShadow = true;
+      g.add(patch, mh);
+    }
     // 路肩の外側に下向きの土手（地形を少し下げた所のすき間をふさぐ）
     const normal = (i) => this.kind[i] === 0 && this.kind[i - 1] === 0;
     g.add(this.wall((hw) => -hw - this.shoulder, -1.2, -0.02, normal, sh), this.wall((hw) => hw + this.shoulder, -1.2, -0.02, normal, sh));

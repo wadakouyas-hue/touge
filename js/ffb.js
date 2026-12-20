@@ -120,27 +120,39 @@ export class FFB {
   //   car.steerFeel: タイヤから戻ろうとする力（右へ回す向きが正、-1..1）
   //   angle: ハンコンの角度（-1..1 = 回転角の端から端）、dt: 秒
   compute(car, angle, dt, paused) {
-    if (paused) return 0;
+    if (paused) { this.fOut = 0; return 0; }
     const v = car.speed;
-    const angVel = (angle - this.prevAngle) / Math.max(dt, 1e-3);
+    // ハンドルの回す速さ（毎フレームの差は細かく揺れるので、なめらかにしてから使う）
+    const rawVel = (angle - this.prevAngle) / Math.max(dt, 1e-3);
     this.prevAngle = angle;
+    this.angVel = (this.angVel || 0) + (rawVel - (this.angVel || 0)) * Math.min(1, dt / 0.04);
+    const angVel = this.angVel;
     const onGround = car.wheels[0].contact || car.wheels[1].contact;
-    // タイヤからの戻す力（走っている時の主な手ごたえ）
-    let f = onGround ? car.steerFeel * 0.85 : 0;
+    // タイヤからの戻す力（走っている時の主な手ごたえ）。極低速ではタイヤの計算が細かく揺れるので弱める
+    let f = onGround ? car.steerFeel * 0.85 * Math.min(1, v / 4) : 0;
     // 中央付近の芯（キャスター角による戻り）。止まっていても少し、速いほどしっかり
     f += -angle * (0.35 + Math.min(0.25, v * 0.012));
     // 止まっている・遅い時の据え切りの重さ（タイヤが路面でねじれる抵抗）。回す向きに逆らう
     //   v=0 で最大、約 36km/h（10m/s）で消える
     const low = Math.max(0, 1 - v / 10) ** 1.2;
-    f += -Math.tanh(angVel * 12) * 0.42 * low;
+    //   ごく小さな動き（手の震え・計算の揺れ）には反応しない。反応するとモーターと押し合ってガクガクする
+    const mv = Math.sign(angVel) * Math.max(0, Math.abs(angVel) - 0.04);
+    f += -Math.tanh(mv * 5) * 0.42 * low;
     // 粘り（揺れ止め）。遅いほど強め
-    f += -angVel * (0.05 + 0.08 * low);
-    // 路面のざらつき・段差
-    f += (Math.random() - 0.5) * car.surfaceRumble * Math.min(1, v / 8) * 0.25;
-    // 前輪が浮くと軽くなる
+    f += -mv * (0.05 + 0.06 * low);
+    // 路面からの突き上げ：左右の前輪の荷重の差が急に変わった分（段差・マンホール・うねり）
+    const dl = onGround ? (car.wheels[0].load - car.wheels[1].load) : 0;
+    const kick = dl - (this.dlSlow ?? dl);
+    this.dlSlow = (this.dlSlow ?? dl) + (dl - (this.dlSlow ?? dl)) * Math.min(1, dt / 0.08);
+    f += Math.max(-0.35, Math.min(0.35, kick / 2500)) * Math.min(1, v / 5);
+    // 路面のざらつき（砂利・草）
+    f += (Math.random() - 0.5) * car.surfaceRumble * Math.min(1, Math.max(0, v - 1) / 8) * 0.25;
     f *= this.strength;
-    // G29 は弱い力（約5%以下）をほとんど感じないので、その分を足す [推]
-    if (Math.abs(f) > 0.005) f = Math.sign(f) * (0.05 + Math.abs(f) * 0.95);
-    return Math.max(-1, Math.min(1, f));
+    // G29 は弱い力（約5%以下）をほとんど感じないので、その分を足す [推]。0 の前後で急に向きが変わらないよう、なめらかに足す
+    f += 0.05 * Math.tanh(f / 0.04);
+    // 最後に少しなめらかにする（ガクガクした揺れを防ぐ）
+    this.fOut = (this.fOut || 0) + (f - (this.fOut || 0)) * Math.min(1, dt / 0.025);
+    return Math.max(-1, Math.min(1, this.fOut));
   }
+
 }
