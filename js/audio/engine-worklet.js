@@ -7,12 +7,27 @@ const LAYOUTS = {
   i3: { fire: [0, 240, 480], delay: [0, 0.2, 0.1], amp: [1, 0.97, 1.02], pipeHz: 95, rasp: 820, body: 1.0 },
   i4: { fire: [0, 180, 360, 540], delay: [0, 0.15, 0.05, 0.2], amp: [1, 0.98, 1.01, 0.99], pipeHz: 130, rasp: 1100, body: 0.9 },
   // 60°V6：左右バンクが交互。バンクごとの排気管長の差で少しうなる
-  v6: { fire: [0, 120, 240, 360, 480, 600], delay: [0, 0.9, 0.05, 0.95, 0.1, 0.85], amp: [1, 0.95, 1.02, 0.96, 1.0, 0.94], pipeHz: 150, rasp: 1300, body: 0.85 },
+  v6: { fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], delay: [0, 0.9, 0.05, 0.95, 0.1, 0.85], amp: [1, 0.95, 1.02, 0.96, 1.0, 0.94], pipeHz: 150, rasp: 1300, body: 0.85 },
   // 水平対向4（等長でない排気管）：点火は等間隔だが、届く時間が気筒でばらばら → 「ドロドロ」
-  b4: { fire: [0, 180, 360, 540], delay: [0, 4.2, 0.6, 5.0], amp: [1.12, 0.82, 1.04, 0.9], pipeHz: 110, rasp: 900, body: 1.15 },
+  b4: { fire: [0, 180, 360, 540], bank: [0, 1, 0, 1], delay: [0, 4.2, 0.6, 5.0], amp: [1.12, 0.82, 1.04, 0.9], pipeHz: 110, rasp: 900, body: 1.15 },
   // クロスプレーンV8：全体は90°等間隔、バンクで見ると不等間隔 → 低いうなり
   v8: { fire: [0, 90, 180, 270, 360, 450, 540, 630], bank: [0, 1, 1, 0, 1, 0, 0, 1], delay: [0, 1.4, 1.5, 0.1, 1.3, 0.05, 0.15, 1.45], amp: [1.1, 0.92, 0.96, 1.05, 0.9, 1.08, 1.02, 0.94], pipeHz: 85, rasp: 700, body: 1.3 },
 };
+
+// 排気系の初期値（エンジン形式ごと）。車ごとの値は specs.js の exhaust で上書きする。すべて [推]
+//  spread: エキマニの各気筒の長さの差の倍率（等長 0.3〜不等長 1.0 以上）
+//  merge: 集合のしかた '4-1' | '4-2-1' | '3-1' | 'dual'（左右バンク別々）
+//  pipeLen: 排気管の長さ m（響きの高さ）、pipeDia: 太さ mm
+//  center: 中間のタイコ 0（無し）〜1（大）、rear: リアのタイコ 'chamber'（純正の部屋式）| 'straight'（ストレート）| 'none'
+//  tips: マフラー本数、side: 'center' | 'left' | 'right' | 'both'
+export const EXHAUST_DEFAULTS = {
+  i3: { spread: 1, merge: '3-1', pipeLen: 2.5, pipeDia: 48, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
+  i4: { spread: 1, merge: '4-2-1', pipeLen: 1.85, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
+  v6: { spread: 1, merge: 'dual', pipeLen: 1.6, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
+  b4: { spread: 1, merge: '4-2-1', pipeLen: 2.2, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
+  v8: { spread: 1, merge: 'dual', pipeLen: 2.8, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
+};
+const REAR_MUFFLE = { chamber: 0.65, straight: 0.3, none: 0 };
 
 class Biquad {
   constructor() { this.b0 = 1; this.b1 = 0; this.b2 = 0; this.a1 = 0; this.a2 = 0; this.x1 = 0; this.x2 = 0; this.y1 = 0; this.y2 = 0; }
@@ -34,7 +49,13 @@ class EngineProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.setLayout('i4');
-    this.port.onmessage = (e) => { if (e.data.layout) this.setLayout(e.data.layout); };
+    this.ex = null; this.tune = { muffle: 0, pitch: 1 };
+    this.port.onmessage = (e) => {
+      if (e.data.layout) this.setLayout(e.data.layout);
+      if (e.data.exhaust !== undefined) this.ex = e.data.exhaust;
+      if (e.data.tune) this.tune = e.data.tune;
+    };
+    this.bpMid = new Biquad(); this.diffLP = new Biquad(); this.mufLP = new Biquad();
     this.angle = 0;
     this.pulses = [];
     this.bp1 = new Biquad(); this.bp2 = new Biquad(); this.lp = new Biquad(); this.hp = new Biquad(); this.ind = new Biquad(); this.lowBody = new Biquad();
@@ -58,12 +79,30 @@ class EngineProcessor extends AudioWorkletProcessor {
     const load = this.smLoad += (loadT - this.smLoad) * 0.2;
     const pos = Math.max(0, load);
     const fireHz = rpm / 60 / 2 * L.fire.length;
-    this.bp1.bandpass(L.pipeHz * (0.9 + rpm / 9000 * 0.5), 1.4, sr);
+    // 排気系：管の長さ → 響きの高さ（高温の排気の中の音速 約480m/s、両端開きの管の基本の響き c/2L）
+    const X = Object.assign({}, EXHAUST_DEFAULTS[this.layoutName] || EXHAUST_DEFAULTS.i4, this.ex || {});
+    const pipeHz = 480 / (2 * X.pipeLen) * (this.tune.pitch || 1);
+    const dia = X.pipeDia / 55;
+    // タイコの量：中間＋リア＋調整つまみ。多いほど高い音が消え、響きが弱まる
+    const M = this.M = Math.max(0, Math.min(1.3, X.center * 0.35 + (REAR_MUFFLE[X.rear] ?? 0.65) + (this.tune.muffle || 0) * 0.35));
+    this.spread = X.spread; this.split = X.merge === 'dual';
+    this.midGain = X.merge === '4-2-1' ? 0.55 : (X.merge === '4-1' ? 0.15 : 0.3);
+    // 純正相当（M≈0.86）で以前の音と同じになるように、差の分だけ変える
+    const dM = 0.86 - M;
+    this.raspGain = (X.merge === '4-1' ? 1.25 : 1) * Math.max(0.2, 1 + 1.6 * dM);
+    this.combFb = Math.max(0.3, Math.min(0.8, 0.55 + 0.3 * dM));
+    this.bodyGain = Math.sqrt(dia) * (1 + 0.3 * dM);
+    this.bp1.bandpass(pipeHz * (0.9 + rpm / 9000 * 0.5), 1.4, sr);
+    this.bpMid.bandpass(pipeHz * 2.7 * (0.9 + rpm / 9000 * 0.3), 3.0, sr);
     this.bp2.bandpass(L.rasp * (0.85 + rpm / 8000 * 0.4), 2.2, sr);
-    this.lp.lowpass(700 + 2600 * pos + rpm * 0.35 + vtec * 1500, 0.8, sr);
+    this.lp.lowpass((700 + 2600 * pos + rpm * 0.35 + vtec * 1500) * Math.max(0.5, 1 + 0.8 * dM) * dia ** 0.3, 0.8, sr);
+    this.diffLP.lowpass(600, 0.7, sr);
+    // タイコの最後の効き：純正で約3.5kHz から上を削る。タイコが無いほど高い音が残り、少し大きくなる
+    this.mufLP.lowpass(Math.min(sr * 0.45, 3500 * 2 ** (dM * 4)), 0.7, sr);
+    this.outGain = Math.min(1.1, 0.9 + 0.3 * dM) / 0.9;
     this.ind.bandpass(1700 + rpm * 0.15, 3.0, sr);
     this.lowBody.lowpass(Math.max(60, fireHz * 1.5), 0.9, sr);
-    const combLen = Math.max(16, Math.min(4000, Math.round(sr / (L.pipeHz * 2.1))));
+    const combLen = Math.max(16, Math.min(4000, Math.round(sr / (pipeHz * 2.1))));
     const degPerSample = rpm / 60 * 360 / sr;
     const n = ch0.length;
     for (let i = 0; i < n; i++) {
@@ -77,18 +116,22 @@ class EngineProcessor extends AudioWorkletProcessor {
           // 燃料カット中は弱い「ポッ」だけ。アクセルを抜くと小さく、踏むと大きく
           const strength = cut > 0.5 ? 0.12 : (0.22 + 0.78 * pos) * (load < 0 ? 0.55 : 1);
           const jitter = 1 + this.rnd() * (0.04 + 0.05 * (1 - pos));
-          this.pulses.push({ t: -L.delay[k] * sr / 1000, a: strength * L.amp[k] * jitter, bank: L.bank ? L.bank[k] : 0 });
+          this.pulses.push({ t: -L.delay[k] * this.spread * sr / 1000, a: strength * L.amp[k] * jitter, bank: L.bank ? L.bank[k] : 0 });
         }
       }
+      // アクセルを戻した時の「パラパラ」：燃え残りが排気管で弾ける。タイコが少ないほど出やすい
+      if (load < 0 && rpm > 3000 && this.M < 0.75 && Math.random() < (0.75 - this.M) * 0.00025 * (rpm / 7000)) {
+        this.pulses.push({ t: -Math.random() * sr * 0.004, a: 0.25 + Math.random() * 0.55, bank: Math.random() < 0.5 ? 0 : 1 });
+      }
       // 圧力の波の和
-      let x = 0, noiseEnv = 0;
+      let x = 0, noiseEnv = 0, xd = 0;
       for (let p = this.pulses.length - 1; p >= 0; p--) {
         const pu = this.pulses[p];
         pu.t++;
         if (pu.t < 0) continue;
         const tm = pu.t / sr;
         const env = Math.exp(-tm / 0.0016) - Math.exp(-tm / 0.0003);
-        x += pu.a * env;
+        x += pu.a * env; xd += (pu.bank ? -1 : 1) * pu.a * env;
         noiseEnv += pu.a * Math.exp(-tm / 0.0012);
         if (tm > 0.02) this.pulses.splice(p, 1);
       }
@@ -97,16 +140,21 @@ class EngineProcessor extends AudioWorkletProcessor {
       // 排気管の響き（くし形フィルター）
       const ci = this.ci;
       const delayed = this.comb[(ci - combLen + 4096) % 4096];
-      const y0 = ex + delayed * 0.55;
+      const y0 = ex + delayed * this.combFb;
       this.comb[ci] = y0; this.ci = (ci + 1) % 4096;
-      let y = this.bp1.run(y0) * (1.6 * L.body) + this.bp2.run(y0) * (0.35 + 0.5 * pos + 0.4 * vtec) + this.lowBody.run(ex) * 1.2 * L.body;
+      let y = (this.bp1.run(y0) * (1.6 * L.body) + this.lowBody.run(ex) * 1.2 * L.body) * this.bodyGain
+        + this.bp2.run(y0) * (0.35 + 0.5 * pos + 0.4 * vtec) * this.raspGain
+        + this.bpMid.run(y0) * this.midGain * (0.4 + 0.6 * pos);
       // 吸気音（アクセルを踏んでいる時の「シュー」とVTEC域の伸び）
       y += this.ind.run(noise * noiseEnv) * (0.1 + 0.6 * pos * (0.4 + vtec));
       y = this.lp.run(y);
       y = this.hp.run(y);
       // やわらかく頭打ち
       y = Math.tanh(y * 1.8) * 0.6;
-      ch0[i] = y; if (ch1 !== ch0) ch1[i] = y;
+      y = this.mufLP.run(y) * this.outGain;
+      // 左右バンクが別々のマフラー（dual）なら、バンクの違いを左右に少し振る
+      const d = this.split ? Math.tanh(this.diffLP.run(xd) * 1.5) * 0.18 : 0;
+      ch0[i] = y + d; if (ch1 !== ch0) ch1[i] = y - d;
     }
     return true;
   }

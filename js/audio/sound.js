@@ -1,4 +1,4 @@
-// 音のまとめ役：エンジン（AudioWorklet）、タイヤのスキール音、路面の音、風の音
+// 音のまとめ役：エンジン（AudioWorklet）、タイヤのスキール音、路面の音（ロードノイズ・継ぎ目のゴトン）、風の音
 export class Sound {
   constructor() { this.ready = false; this.volume = Number(localStorage.getItem('touge.volume') || 0.8); }
 
@@ -16,7 +16,9 @@ export class Sound {
     this.engine = new AudioWorkletNode(ctx, 'engine-processor', { outputChannelCount: [2] });
     this.setLayout(layout);
     this.engGain = ctx.createGain(); this.engGain.gain.value = 0.5;
-    this.engine.connect(this.engGain).connect(this.cabin);
+    // マフラーの位置：3人称では出口の側から少し聞こえる
+    this.engPan = ctx.createStereoPanner(); this.engPan.pan.value = 0;
+    this.engine.connect(this.engGain).connect(this.engPan).connect(this.cabin);
 
     // 雑音のもと
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -45,14 +47,34 @@ export class Sound {
     this.gravelG = ctx.createGain(); this.gravelG.gain.value = 0;
     noise().connect(this.gravelF).connect(this.gravelG).connect(this.cabin);
     this.squealWarble = 0;
-    // 路面のゴー音
-    this.roadF = ctx.createBiquadFilter(); this.roadF.type = 'lowpass'; this.roadF.frequency.value = 300;
+    // ロードノイズ：①タイヤが路面を転がる低い「ゴー」（舗装のざらつき・速度で高さが上がる）
+    //               ②トレッドの溝が空気を押し出す「シャー」（タイヤの種類で変わる）
+    //               ③ぬれた路面の水はね（雨・雪）
+    this.roadF = ctx.createBiquadFilter(); this.roadF.type = 'lowpass'; this.roadF.frequency.value = 300; this.roadF.Q.value = 0.9;
     this.roadG = ctx.createGain(); this.roadG.gain.value = 0;
     noise().connect(this.roadF).connect(this.roadG).connect(this.cabin);
-    // 風
+    this.roadBoom = ctx.createBiquadFilter(); this.roadBoom.type = 'bandpass'; this.roadBoom.frequency.value = 90; this.roadBoom.Q.value = 2.0;
+    this.roadBoomG = ctx.createGain(); this.roadBoomG.gain.value = 0;
+    noise().connect(this.roadBoom).connect(this.roadBoomG).connect(this.cabin);
+    this.treadF = ctx.createBiquadFilter(); this.treadF.type = 'bandpass'; this.treadF.frequency.value = 900; this.treadF.Q.value = 1.4;
+    this.treadG = ctx.createGain(); this.treadG.gain.value = 0;
+    noise().connect(this.treadF).connect(this.treadG).connect(this.cabin);
+    this.splashF = ctx.createBiquadFilter(); this.splashF.type = 'highpass'; this.splashF.frequency.value = 1800;
+    this.splashG = ctx.createGain(); this.splashG.gain.value = 0;
+    noise().connect(this.splashF).connect(this.splashG).connect(this.cabin);
+    // 継ぎ目・マンホールの「ゴトン」：足が急に縮んだ時に短く鳴らす
+    this.thumpF = ctx.createBiquadFilter(); this.thumpF.type = 'lowpass'; this.thumpF.frequency.value = 160; this.thumpF.Q.value = 1.5;
+    this.thumpG = ctx.createGain(); this.thumpG.gain.value = 0;
+    noise().connect(this.thumpF).connect(this.thumpG).connect(this.cabin);
+    this.prevComp = null; this.thumpWait = 0;
+    // 風：速度の2乗で大きくなる。①広い帯域の「ゴーッ」②車内ではピラーやミラーの「ヒュー」という風切り音
     this.windF = ctx.createBiquadFilter(); this.windF.type = 'bandpass'; this.windF.frequency.value = 500; this.windF.Q.value = 0.6;
     this.windG = ctx.createGain(); this.windG.gain.value = 0;
     noise().connect(this.windF).connect(this.windG).connect(this.cabin);
+    this.whistleF = ctx.createBiquadFilter(); this.whistleF.type = 'bandpass'; this.whistleF.frequency.value = 1800; this.whistleF.Q.value = 9;
+    this.whistleG = ctx.createGain(); this.whistleG.gain.value = 0;
+    noise().connect(this.whistleF).connect(this.whistleG).connect(this.master);
+    this.gust = 0;
     // 雨音
     this.rainF = ctx.createBiquadFilter(); this.rainF.type = 'highpass'; this.rainF.frequency.value = 2500;
     this.rainG = ctx.createGain(); this.rainG.gain.value = 0;
@@ -60,7 +82,9 @@ export class Sound {
     this.ready = true;
   }
 
-  setLayout(layout) { if (this.engine) this.engine.port.postMessage({ layout }); }
+  // exhaust: 車の排気系の設定（null ならエンジン形式ごとの初期値）
+  setLayout(layout, exhaust = null) { this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
+  setTune(tune) { if (this.engine) this.engine.port.postMessage({ tune }); }
   setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master) this.master.gain.value = v; }
 
   update(car, view, weather) {
@@ -93,9 +117,43 @@ export class Sound {
     this.squealG.gain.setTargetAtTime(Math.min(0.32, sq * 0.11) * flutter, t, 0.025);
     this.scrubG.gain.setTargetAtTime(Math.min(0.12, sq * 0.04), t, 0.03);
     this.gravelG.gain.setTargetAtTime(Math.min(0.35, gravel * 0.12 * spd), t, 0.05);
-    this.roadG.gain.setTargetAtTime(Math.min(0.5, v / 40 * (0.15 + car.surfaceRumble * 0.8)), t, 0.05);
-    this.roadF.frequency.setTargetAtTime(200 + car.surfaceRumble * 900, t, 0.1);
-    this.windG.gain.setTargetAtTime(Math.min(0.4, (v / 50) ** 2 * (inside ? 0.25 : 0.4)), t, 0.1);
+    // マフラーの位置（3人称だけ）
+    const side = this.exhaust ? this.exhaust.side : 'center';
+    this.engPan.pan.setTargetAtTime(inside ? 0 : (side === 'right' ? 0.25 : side === 'left' ? -0.25 : 0), t, 0.1);
+    // ロードノイズ
+    const tireLoud = { comfort: 0.75, sportRadial: 1.0, sport: 1.3 }[car.spec.tireType] || 1;
+    const wetRoad = weather === 'rain' || weather === 'snow';
+    const onPave = car.wheels.some((w) => w.contact && w.surface && w.surface.rough < 0.3);
+    const rr = car.surfaceRumble || 0;
+    const kv = Math.min(1.4, v / 30);
+    const cab = inside ? 1.0 : 0.6;   // 車内は床から響く分、ゴー音が大きい
+    this.roadG.gain.setTargetAtTime(Math.min(0.55, kv * (0.16 + rr * 0.8) * cab), t, 0.05);
+    this.roadF.frequency.setTargetAtTime(180 + v * 4 + rr * 900, t, 0.1);
+    this.roadBoom.frequency.setTargetAtTime(70 + v * 0.8, t, 0.2);
+    this.roadBoomG.gain.setTargetAtTime(onPave ? Math.min(0.25, kv * 0.12 * cab) : 0, t, 0.1);
+    this.treadF.frequency.setTargetAtTime(500 + v * 14, t, 0.1);
+    this.treadG.gain.setTargetAtTime(onPave ? Math.min(0.12, (v / 40) ** 1.5 * 0.05 * tireLoud * (inside ? 0.6 : 1)) : 0, t, 0.1);
+    this.splashG.gain.setTargetAtTime(wetRoad && v > 1 ? Math.min(0.22, (v / 30) * 0.09 * (inside ? 0.7 : 1)) : 0, t, 0.1);
+    // ゴトン：どれかの車輪の縮みが一瞬で 6mm 以上変わったら
+    const comp = car.wheels.map((w) => w.compression || 0);
+    if (this.prevComp && v > 2) {
+      let jump = 0; for (let k = 0; k < 4; k++) jump = Math.max(jump, Math.abs(comp[k] - this.prevComp[k]));
+      this.thumpWait -= 1;
+      if (jump > 0.006 && this.thumpWait <= 0) {
+        const a = Math.min(0.6, jump * 25) * (inside ? 1 : 0.6);
+        this.thumpG.gain.cancelScheduledValues(t);
+        this.thumpG.gain.setValueAtTime(a, t); this.thumpG.gain.setTargetAtTime(0, t + 0.01, 0.04);
+        this.thumpWait = 6;
+      }
+    }
+    this.prevComp = comp;
+    // 風：速度の2乗。ゆっくり強弱（突風）をつける
+    this.gust += ((Math.random() - 0.5) * 0.08 - this.gust * 0.02);
+    const wv = (v / 50) ** 2 * (1 + this.gust);
+    this.windF.frequency.setTargetAtTime(300 + v * 9, t, 0.2);
+    this.windG.gain.setTargetAtTime(Math.min(0.45, wv * (inside ? 0.18 : 0.42)), t, 0.1);
+    this.whistleF.frequency.setTargetAtTime(1200 + v * 16, t, 0.3);
+    this.whistleG.gain.setTargetAtTime(inside ? Math.min(0.05, Math.max(0, v - 22) / 30 * 0.03 * (1 + this.gust * 2)) : 0, t, 0.2);
     this.rainG.gain.setTargetAtTime(weather === 'rain' ? (inside ? 0.12 : 0.08) : 0, t, 0.5);
   }
 }

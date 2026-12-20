@@ -11,14 +11,14 @@ import { Input, WheelMapper } from './input.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, quality: 'normal', drive: 'FF', hShifter: false, tireType: 'sportRadial', tireWidth: 205, camberF: 0, camberR: -1,
+  engineSound: 'auto', ghost: true, quality: 'normal', drive: 'FF', hShifter: false, tireType: 'sportRadial', tireWidth: 205, camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify(settings));
 
@@ -199,6 +199,7 @@ function syncMenu() {
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound;
   $('mVol').value = sound.volume;
+  $('mMuffle').value = settings.muffle; $('mPitch').value = settings.exPitch; showTune();
   $('mGhost').value = settings.ghost ? 'on' : 'off';
   $('mRange').value = String(input.wheelRange);
   $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
@@ -231,8 +232,12 @@ $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(
 $('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(); if (!ffb.enabled) ffb.setForce(0); };
 $('mClutch').onchange = (e) => { car.autoClutch = e.target.value === 'auto'; settings.autoClutch = car.autoClutch; saveSettings(); };
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
-$('mSound').onchange = (e) => { settings.engineSound = e.target.value; sound.setLayout(engineLayout()); saveSettings(); };
+$('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
+const showTune = () => { $('mMuffleV').textContent = (settings.muffle > 0 ? '+' : '') + Number(settings.muffle).toFixed(1); $('mPitchV').textContent = '×' + Number(settings.exPitch).toFixed(2); };
+const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffle: Number(settings.muffle), pitch: Number(settings.exPitch) }); };
+$('mMuffle').oninput = (e) => { settings.muffle = Number(e.target.value); showTune(); applyEngineSound(); saveSettings(); };
+$('mPitch').oninput = (e) => { settings.exPitch = Number(e.target.value); showTune(); applyEngineSound(); saveSettings(); };
 $('mGhost').onchange = (e) => { settings.ghost = e.target.value === 'on'; saveSettings(); };
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
@@ -270,7 +275,7 @@ let started = false, paused = false;
 $('startBtn').onclick = async () => {
   $('title').style.display = 'none';
   started = true;
-  try { await sound.start(engineLayout()); } catch (e) { console.warn('音が出せません', e); }
+  try { await sound.start(engineLayout()); applyEngineSound(); } catch (e) { console.warn('音が出せません', e); }
   if (input.pads().some((p) => input.isWheel(p)) && !input.wheelMap) startMapping();
   if (!ffb.dev && ffb.supported && !(await ffb.autoConnect(input.wheelRange)) && input.pads().some((p) => input.isWheel(p))) {
     // はじめてのとき：ハンコンへの書き込みの許可をもらう（Chrome の選択画面が出る）
@@ -362,4 +367,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene };
+window.__game = { car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };

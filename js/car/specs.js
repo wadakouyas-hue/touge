@@ -7,6 +7,9 @@ export const EP3 = {
   id: 'ep3',
   name: 'Honda Civic Type R (EP3, 2001)',
   engineLayout: 'i4',            // エンジン音の種類
+  // 排気系（音の合成用）。エキマニはデュアルエキゾーストマニホールド（2気筒ずつ集合 → 4-2-1）[公: Honda FACT BOOK 2001.10]
+  // 管の長さ・太さ、タイコの大きさ、マフラーの本数と位置は [推]
+  exhaust: { spread: 0.4, merge: '4-2-1', pipeLen: 1.85, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 1, side: 'center' },
 
   // 寸法 [公]
   length: 4.135, width: 1.695, height: 1.430,

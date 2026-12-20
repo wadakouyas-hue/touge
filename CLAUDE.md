@@ -27,8 +27,8 @@
 - js/world/sky.js … 太陽の位置（長野の緯度）、空の色、霧、雨・雪
 - js/input.js … G29（割り当て画面で軸・ボタン・Hシフターの各ギアを覚える）、PS4、キーボード
 - js/ffb.js … G29 フォースフィードバック（WebHID、lg4ff 方式の7バイト命令。一定の力を毎フレーム送る。実機未確認の部分は [推]）
-- js/audio/engine-worklet.js … エンジン音の合成（点火間隔 + 排気の響き）
-- js/audio/sound.js … エンジン・スキール・路面・風・雨の音
+- js/audio/engine-worklet.js … エンジン音の合成（点火間隔 + 排気の響き）。排気系 EXHAUST_DEFAULTS（エキマニの長さの差・集合形式・管の長さと太さ・中間/リアのタイコ・マフラー本数と位置）、車ごとは specs.js の exhaust で上書き。純正相当（タイコの量 M≈0.86）で以前と同じ音になるよう差分で効かせる
+- js/audio/sound.js … エンジン（3人称はマフラー位置で左右に振る）・スキール・ロードノイズ（ゴー・こもり・トレッドのシャー・水はね・継ぎ目のゴトン）・風（ゴーッ＋車内の風切り音）・雨の音
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
 - data/course.json … 浅川ループライン（tools/course/ の Python で作る）
 - tools/*.js … node で動く確認用（test_physics, test_real, test_turn, test_audio, shot.mjs）
@@ -51,5 +51,6 @@
 - node tools/test_physics.js（0-100km/h 約6.6秒、100→0 約1G）
 - node tools/test_tires.js（タイヤの種類・幅ごとの限界、温まり方、キャンバー）
 - node tools/test_layouts.js（駆動方式ごとの加速・旋回中にアクセルを踏んだ時の向きの変わり方）
+- node tools/test_exhaust.mjs（排気系の設定ごとの音の大きさ・明るさ・左右の差）
 - node tools/test_real.js（自動運転で全区間を完走するか）
 - python3 -m http.server 8123 → node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'
