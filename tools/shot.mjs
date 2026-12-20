@@ -5,6 +5,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const logs = [];
 page.on('console', (m) => logs.push(m.type() + ': ' + m.text()));
 page.on('pageerror', (e) => logs.push('PAGEERROR: ' + e.message));
+const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
 await page.goto('http://localhost:8123/index.html');
 await page.waitForTimeout(4000);
 await page.screenshot({ path: out + '_title.png' });

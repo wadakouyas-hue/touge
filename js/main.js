@@ -10,7 +10,7 @@ import { Input, WheelMapper } from './input.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.1.2';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -149,8 +149,13 @@ function updateHud(roadInfo) {
   hud.rpmBar.className = car.rpm > spec.redline - 400 ? 'red' : car.rpm > 5800 ? 'hi' : '';
   hud.time.textContent = ta.state === 'ready' ? '--:--.--' : fmt(ta.time);
   hud.best.textContent = 'ベスト ' + (ta.best ? fmt(ta.best.time) : '--:--.--');
-  hud.msg.textContent = ta.messageT > 0 ? ta.message : '';
-  hud.msg.style.opacity = ta.messageT > 0 ? Math.min(1, ta.messageT) : 0;
+  if (started && (document.hidden || !document.hasFocus())) {
+    hud.msg.textContent = '操作が画面から外れています。ゲーム画面をクリックすると戻ります';
+    hud.msg.style.opacity = 1;
+  } else {
+    hud.msg.textContent = ta.messageT > 0 ? ta.message : '';
+    hud.msg.style.opacity = ta.messageT > 0 ? Math.min(1, ta.messageT) : 0;
+  }
   const prog = roadInfo ? Math.max(0, Math.min(1, (roadInfo.s - ta.sStart) / (ta.sFinish - ta.sStart))) : 0;
   hud.split.textContent = `${(prog * 100).toFixed(0)}%`;
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
@@ -231,7 +236,7 @@ $('menuBtn').onclick = () => openMenu(!menu.classList.contains('open'));
 let acc = 0, last = performance.now();
 const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
-let fpsT = 0, fpsN = 0;
+let fpsT = 0, fpsN = 0, wasAway = false;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -248,9 +253,14 @@ function frame(now) {
     if (ev === 'restart') placeAtStart();
   }
 
+  // ゲーム画面から操作が外れた時（別のアプリや通知、Mac の PS ボタン＝Launchpad など）は
+  // コントローラーの値が届かず止まったままになるので、アクセル等を離した扱いにする
+  const away = document.hidden || !document.hasFocus();
+  wasAway = away;
   if (started && !paused && !mapper) {
-    car.input.steer = inp.steer; car.input.throttle = inp.throttle; car.input.brake = inp.brake;
-    car.input.clutch = inp.clutch; car.input.handbrake = inp.handbrake;
+    if (away) { car.input.steer = 0; car.input.throttle = 0; car.input.brake = 0.3; car.input.clutch = 0; car.input.handbrake = 0; }
+    else { car.input.steer = inp.steer; car.input.throttle = inp.throttle; car.input.brake = inp.brake;
+    car.input.clutch = inp.clutch; car.input.handbrake = inp.handbrake; }
     acc += dt;
     const h = 1 / PHYS_HZ;
     let n = 0;

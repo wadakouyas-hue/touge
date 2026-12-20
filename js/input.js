@@ -8,6 +8,8 @@ export class Input {
     this.keys = new Set();
     addEventListener('keydown', (e) => { this.keys.add(e.code); this.onKey && this.onKey(e.code, true); });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
+    // 画面の外に操作が移ると、離したキーやトリガーが届かず「押しっぱなし」になるので消す
+    addEventListener('blur', () => this.keys.clear());
     this.wheelMap = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
     this.wheelRange = Number(localStorage.getItem('touge.wheelRange') || 900);
     this.prevButtons = {};
@@ -19,7 +21,8 @@ export class Input {
   saveWheelMap(m) { this.wheelMap = m; localStorage.setItem(LS_KEY, JSON.stringify(m)); }
   setWheelRange(v) { this.wheelRange = v; localStorage.setItem('touge.wheelRange', String(v)); }
 
-  pads() { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); }
+  // つながっているものだけ（切れた後に残る古い記録は、値が止まったままなので使わない）
+  pads() { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected); }
   isWheel(p) { return /G29|G920|G923|Driving Force|Wheel|046d.*c24f|046d.*c260|046d.*c266|046d.*c267/i.test(p.id); }
 
   edge(padIdx, btnIdx, pressed) {
@@ -40,7 +43,8 @@ export class Input {
     const s = this.state;
     const pads = this.pads();
     const wheel = pads.find((p) => this.isWheel(p));
-    const pad = pads.find((p) => !this.isWheel(p) && p.mapping === 'standard');
+    // コントローラーが2つ見える時（Bluetooth のつなぎ直しなど）は、一番新しく値が届いた方を使う
+    const pad = pads.filter((p) => !this.isWheel(p) && p.mapping === 'standard').sort((a, b) => b.timestamp - a.timestamp)[0];
     this.events.length = 0;
 
     if (wheel) {
@@ -88,7 +92,8 @@ export class Input {
       s.brake = pad.buttons[6]?.value || 0;
       s.handbrake = pad.buttons[0]?.pressed ? 1 : 0; // ×
       s.clutch = 0;
-      const map = [[5, 'shiftUp'], [4, 'shiftDown'], [3, 'camera'], [8, 'reset'], [9, 'menu'], [1, 'restart']];
+      // 道に戻す: R3（右スティック押し込み）。SHARE も使えるが Mac ではスクリーンショットに取られることがある
+      const map = [[5, 'shiftUp'], [4, 'shiftDown'], [3, 'camera'], [11, 'reset'], [8, 'reset'], [9, 'menu'], [1, 'restart']];
       for (const [b, ev] of map) if (pad.buttons[b] && this.edge('p', b, pad.buttons[b].pressed)) this.events.push(ev);
       this.pollKeysEvents();
       return s;
