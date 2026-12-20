@@ -34,7 +34,7 @@
 - js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
 - data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（大座法師池→奥社入口 12.9km）、data/zenkoji.json … 善光寺周回（1周 1.9km、loop:true）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
-- course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）
+- course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）。家・店（450m²未満で四角に近い形）は切妻屋根（棟は外接長方形の長い向き）、大きな建物・堅ろう建物・複雑な形は平ら。種類 9001〜9003 は寺（本堂・2階建ての門・堂）で入母屋の大屋根（tools/course/zenkoji_temple.py で善光寺の5棟に付ける）。data.sacred = 境内の円 [x,z,半径]（大木と石敷きの地面）
 - 周回コース（data.loop）: Course は1周の点の後ろに最初の151点（300m）をつけ足す（lapN=1周の点数、lapLen=1周の長さ）。見た目と道ばたの物は withLap() で1周分だけ作る。nearestRoad はつけ足し部分を過ぎたら番号を1周目に戻す。TimeAttack は s のとびを周回として数え、周回数（メニュー、settings.laps、初期3）ごとに記録を分ける
 - course.json の side … 横道 [幅, x1,z1,...]（見た目だけ、走れる路面ではない）。townAt = 60m マスの建物の数（12以上は街：木を減らし地面を灰色に）
 - 木（course.js buildTrees）: 針葉樹（2段の円すい、14〜26m）と広葉樹（丸い冠、8〜15m）を InstancedMesh で。森の区間は道の両側に最大6列、区間ごとに密さを変える（noise1）
@@ -53,7 +53,7 @@
 6. far.py: 遠くの山（dem_png z12、60m）
 7. buildings.py: 同じベクトルタイルの建物(BldA)のうち道から150m以内を入れる。高さは種類と面積から推定 [推]
 8. veg.py: 同じベクトルタイルの注記(Anno)から植生の地図記号（6321広葉樹林・6322針葉樹林・6311田・6312畑・6327荒地など）の位置を veg に入れる。course.js vegAt が近くの記号でその場所の植生を決め、木の種類・量と地面の色を変える [推]
-- 2つ目以降のコース（作業フォルダで実行）: fetch2.py 経度0 緯度0 経度1 緯度1（道路中心線）→ route_gen.py 始点経度 緯度 終点経度 緯度（県道優先の最短経路、route.png で確認）→ dem.py → build_course.py → far.py → edges.py course.json → apply_edges.py course.json → buildings.py course.json → veg.py course.json → sideroads.py course.json（横道）→ id・name・attribution を書き換えて data/ へ
+- 2つ目以降のコース（作業フォルダで実行）: fetch2.py 経度0 緯度0 経度1 緯度1（道路中心線）→ route_gen.py 始点経度 緯度 終点経度 緯度（県道優先の最短経路、route.png で確認）→ dem.py → build_course.py → far.py → edges.py course.json → apply_edges.py course.json → buildings.py course.json → veg.py course.json → sideroads.py course.json（横道）→（善光寺は zenkoji_temple.py）→ id・name・attribution を書き換えて data/ へ
 - 周回コース: route_gen.py の代わりに route_loop.py "経度,緯度 経度,緯度 ..."（経由点を順にたどって最初に戻る。道の種類は区別しない）。build_course.py は route.json の loop を見て、なめらかにする処理を1周つながった形で行う。data には startIdx=finishIdx（スタート=ゴール）と loop:true を入れる
 - 必要な通信先: cyberjapandata.gsi.go.jp（overpass-api.de は接続が切れることが多く未使用）
 - 出典表示: 「標高・道路の形・建物：国土地理院（数値標高モデル 5mメッシュ、道路中心線、ベクトルタイル）を加工して作成」

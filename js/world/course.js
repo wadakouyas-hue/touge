@@ -495,7 +495,7 @@ export class Course {
     const geo = new THREE.BufferGeometry();
     const pos = [], col = [];
     const c1 = new THREE.Color(0x7c9a58), c2 = new THREE.Color(0x4a6a3c), c3 = new THREE.Color(0x8a8064), c = new THREE.Color();
-    const cForest = new THREE.Color(0x34492c), cField = new THREE.Color(0x9aab62), cTown = new THREE.Color(0x8e8b84);
+    const cForest = new THREE.Color(0x34492c), cField = new THREE.Color(0x9aab62), cTown = new THREE.Color(0x8e8b84), cStone = new THREE.Color(0xb3ab9a);
     let hmin = 1e9, hmax = -1e9;
     for (const v of T.h) { hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
     for (let iz = 0; iz < T.nz - 1; iz++) for (let ix = 0; ix < T.nx - 1; ix++) {
@@ -515,6 +515,7 @@ export class Course {
         const vg = this.vegAt(cxm, czm);
         if (vg === 1 || vg === 2) c.lerp(cForest, 0.55); // 森の地面は暗く
         else if (vg === 3) c.lerp(cField, 0.5); // 田畑は明るい黄緑
+        for (const [sx, sz, sr] of this.data.sacred || []) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) c.lerp(cStone, 0.7); // 境内は石敷き・砂利
         const tn = this.townAt(cxm, czm);
         if (tn >= 12) c.lerp(cTown, Math.min(0.75, (tn - 12) / 30 + 0.4)); // 街の地面は灰色（舗装・砂利）
         if (ny < 0.8) c.lerp(c3, clamp((0.8 - ny) * 3, 0, 1));
@@ -739,10 +740,51 @@ export class Course {
 
   // 建物（地理院の建物の形を上に伸ばした単色の箱。高さは推定）。1つの形にまとめて描く
   buildBuildings() {
+    // 家・店：壁＋切妻屋根（いぶし銀・黒・こげ茶の瓦色）。大きな建物・形が四角でない建物は平らな屋根。
+    // 寺（善光寺の本堂・門・堂、種類 9001〜9003）：濃い木の壁＋入母屋の大屋根（門は2段）[推]
     const pos = [], col = [];
     const c = new THREE.Color();
-    const WALL = [0xd9d4c7, 0xcfc9bb, 0xe3ded2, 0xbfb8a8, 0xd4cfc4, 0xa9a397];
-    const ROOF = [0x5a5f66, 0x6b4f3f, 0x4d5866, 0x7a7d80, 0x5e3f36, 0x3f4a52];
+    const WALL = [0xd9d4c7, 0xcfc9bb, 0xe3ded2, 0xbfb8a8, 0xd4cfc4, 0xa9a397, 0xc8bfae, 0x9c958a];
+    const FLAT = [0x5a5f66, 0x6b6f73, 0x4d5866, 0x7a7d80];
+    const TILE = [0x3d4248, 0x45494e, 0x2f3236, 0x4f4a45, 0x3a3f47, 0x553f33];
+    const tri3 = (a, b, d, cl) => { pos.push(...a, ...b, ...d); col.push(...cl, ...cl, ...cl); };
+    const quad = (a, b, d, e, cl) => { tri3(a, b, d, cl); tri3(a, d, e, cl); };
+    // 一番小さい外接長方形（中心、長い向き u、短い向き v、半分の長さ A・B）
+    const obb = (pts) => {
+      let best = null;
+      for (let i = 0; i < pts.length; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+        const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
+        const ux = (bx - ax) / L, uz = (bz - az) / L;
+        let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+        for (const [x, z] of pts) { const u = x * ux + z * uz, v = -x * uz + z * ux; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+        const area = (u1 - u0) * (v1 - v0);
+        if (!best || area < best.area) best = { area, ux, uz, u0, u1, v0, v1 };
+      }
+      let { ux, uz, u0, u1, v0, v1 } = best;
+      if (u1 - u0 < v1 - v0) { [ux, uz] = [-uz, ux]; [u0, u1, v0, v1] = [v0, v1, -u1, -u0]; } // u を長い向きに
+      const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+      return { area: best.area, ux, uz, A: (u1 - u0) / 2, B: (v1 - v0) / 2, cx: cu * ux - cv * uz, cz: cu * uz + cv * ux };
+    };
+    // 長方形の中の点 (u, v) と高さ y → 世界の座標
+    const P = (o, u, v, y) => [o.cx + u * o.ux - v * o.uz, y, o.cz + u * o.uz + v * o.ux];
+    // 入母屋の屋根：軒 (A,B,eaveY) から、途中までは四方に下る屋根、上は切妻（妻は縦の三角）
+    const irimoya = (o, A, B, eaveY, ridgeY, cl, clGable) => {
+      const k = (ridgeY - eaveY) / B, midY = eaveY + (ridgeY - eaveY) * 0.5, d = (midY - eaveY) / k;
+      const a2 = A - d, b2 = B - d;
+      const e = [P(o, -A, -B, eaveY), P(o, A, -B, eaveY), P(o, A, B, eaveY), P(o, -A, B, eaveY)];
+      const m = [P(o, -a2, -b2, midY), P(o, a2, -b2, midY), P(o, a2, b2, midY), P(o, -a2, b2, midY)];
+      for (let i = 0; i < 4; i++) quad(e[i], e[(i + 1) % 4], m[(i + 1) % 4], m[i], cl);
+      const r0 = P(o, -a2, 0, ridgeY), r1 = P(o, a2, 0, ridgeY);
+      quad(m[0], m[1], r1, r0, cl); quad(m[2], m[3], r0, r1, cl);
+      tri3(m[3], m[0], r0, clGable); tri3(m[1], m[2], r1, clGable);
+    };
+    const walls = (pts, y0, y1, cl) => {
+      for (let i = 0; i < pts.length; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+        quad([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], cl);
+      }
+    };
     this.bldCells = new Set();
     let k = 0;
     for (const b of this.data.bld) {
@@ -756,16 +798,51 @@ export class Course {
       }
       for (let gx = Math.floor((x0 - 2) / 4); gx <= Math.floor((x1 + 2) / 4); gx++)
         for (let gz = Math.floor((z0 - 2) / 4); gz <= Math.floor((z1 + 2) / 4); gz++) this.bldCells.add(gx * 100000 + gz);
-      const y0 = lo - 0.6, y1 = hi + h;
+      const y0 = lo - 0.6;
       k++;
-      const wall = c.setHex(code === 3111 ? 0x8a8478 : WALL[k % WALL.length]).toArray();
-      const roof = c.setHex(ROOF[(k * 7) % ROOF.length]).toArray();
-      const n = pts.length;
-      for (let i = 0; i < n; i++) {
-        const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
-        pos.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
-        for (let j = 0; j < 6; j++) col.push(...wall);
+      let fArea = 0;
+      for (let i = 0; i < pts.length; i++) { const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length]; fArea += ax * bz - bx * az; }
+      fArea = Math.abs(fArea) / 2;
+      if (code >= 9001 && code <= 9003) {
+        // 寺：壁は濃い木の色、屋根は檜皮（こげ茶）[推]
+        const o = obb(pts);
+        const wood = c.setHex(0x5e4330).toArray(), roof = c.setHex(code === 9001 ? 0x3e3029 : 0x433329).toArray(), gable = c.setHex(0x4a3628).toArray();
+        const top = hi + h;
+        if (code === 9002) { // 門（2階建て）：下に裳階の屋根、上に入母屋
+          const e1 = hi + h * 0.28, e2 = hi + h * 0.58;
+          walls(pts, y0, e1, wood);
+          irimoya({ ...o }, o.A + 1.6, o.B + 1.6, e1, e1 + (o.B + 1.6) * 0.35, roof, gable);
+          const o2 = { ...o }; const s2 = 0.82;
+          walls(pts.map(([x, z]) => [o.cx + (x - o.cx) * s2, o.cz + (z - o.cz) * s2]), e1, e2, wood);
+          irimoya(o2, o.A * 0.95 + 1.8, o.B * 0.95 + 1.8, e2, top, roof, gable);
+        } else {
+          const eave = hi + h * (code === 9001 ? 0.36 : 0.42);
+          walls(pts, y0, eave, wood);
+          irimoya(o, o.A + (code === 9001 ? 3.0 : 1.5), o.B + (code === 9001 ? 3.0 : 1.5), eave, top, roof, gable);
+        }
+        continue;
       }
+      const wall = c.setHex(code === 3111 ? 0x8a8478 : WALL[k % WALL.length]).toArray();
+      const o = obb(pts);
+      const boxy = fArea / o.area > 0.72;
+      if (code !== 3102 && fArea < 450 && boxy && o.B > 1.5) {
+        // 切妻屋根：棟は長い向き。軒の出 0.45m、勾配は約 4.5寸 [推]
+        const tile = c.setHex(TILE[(k * 7) % TILE.length]).toArray();
+        const ov = 0.45, rh = Math.min(3.2, (o.B + ov) * 0.45);
+        const eave = hi + Math.max(2.4, h - rh * 0.6);
+        walls(pts, y0, eave, wall);
+        const A = o.A + ov, B = o.B + ov;
+        const e = [P(o, -A, -B, eave), P(o, A, -B, eave), P(o, A, B, eave), P(o, -A, B, eave)];
+        const r0 = P(o, -A, 0, eave + rh), r1 = P(o, A, 0, eave + rh);
+        quad(e[0], e[1], r1, r0, tile); quad(e[2], e[3], r0, r1, tile);
+        const g0 = P(o, -o.A, -o.B, eave), g1 = P(o, -o.A, o.B, eave), g2 = P(o, o.A, o.B, eave), g3 = P(o, o.A, -o.B, eave);
+        tri3(g0, g1, P(o, -o.A, 0, eave + rh * (o.B / B)), wall); tri3(g2, g3, P(o, o.A, 0, eave + rh * (o.B / B)), wall);
+        continue;
+      }
+      // 平らな屋根（ビル・大きな建物・形が複雑な建物）
+      const y1 = hi + h;
+      const roof = c.setHex(FLAT[(k * 7) % FLAT.length]).toArray();
+      walls(pts, y0, y1, wall);
       const tri = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
       for (const t of tri) for (const i of t) { pos.push(pts[i][0], y1, pts[i][1]); col.push(...roof); }
     }
@@ -877,6 +954,20 @@ export class Course {
           if (nearBld(x, z)) continue;
           add(x, z, v, true);
         }
+      }
+    }
+    // 3) 境内（data.sacred の円）：太く背の高い杉とケヤキ（20〜32m）[推]
+    for (const [sx, sz, sr] of this.data.sacred || []) {
+      const tries = Math.floor(Math.PI * sr * sr / 160);
+      for (let t = 0; t < tries; t++) {
+        const a = rnd() * 6.283, r = Math.sqrt(rnd()) * sr, x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r;
+        if (nearBld(x, z)) continue;
+        const rr = this.nearestRoad(x, z, null);
+        if (rr && rr.d < rr.hw + this.shoulder + 7) continue;
+        if (Math.abs(x - sx) < 28) continue; // 本堂の前後（参道と広場）は空ける
+        if (this.bldCells && [[-8, 0], [8, 0], [0, -8], [0, 8]].some(([dx, dz]) => nearBld(x + dx, z + dz))) continue; // 建物のすぐそばは避ける
+        const kk = rnd() < 0.6 ? 0 : 1;
+        spots[kk].push([x, this.terrainRaw(x, z), z, kk === 0 ? 20 + rnd() * 8 : 15 + rnd() * 6, rnd()]);
       }
     }
     // 色：針葉樹は暗い緑、広葉樹は明るめの緑（季節感は後で）
