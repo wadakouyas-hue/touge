@@ -14,17 +14,19 @@ import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
+import { MiniMap } from './game/minimap.js';
+import { AutoReturn } from './game/autoreturn.js';
 import { Meter } from './game/meter.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.20.1';
+export const VERSION = '0.21.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
+  engineSound: 'auto', ghost: true, map: 'both', autoReturn: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式とタイヤの幅は「車に合わせる」が初期値
 if (!settings.v8) { settings.drive = 'auto'; settings.tireWidth = 'auto'; settings.v8 = true; }
@@ -118,12 +120,14 @@ const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
 const lapsOf = () => settings.laps || 3;
 let ta = new TimeAttack(course, taKey(), lapsOf());
 const roadHint = {};
+const autoRet = new AutoReturn(course);
 
 function placeAtStart() {
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
   ta.reset();
   roadHint._ri = i;
+  autoRet.reset(i);
 }
 function placeOnRoad() {
   const r = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
@@ -131,6 +135,15 @@ function placeOnRoad() {
   const keepTime = ta.state === 'running';
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
   if (!keepTime) ta.reset();
+  roadHint._ri = i; autoRet.reset(i);
+}
+// 大きく外れた時の自動復帰。最後に道にいた所の少し手前へ戻す（計測は止めない）
+function autoReturn(idx) {
+  const i = Math.max(2, Math.min(course.n - 3, idx + (course.reverse ? 4 : -3)));
+  car.place(course.px[i], course.pz[i], course.runYawAt(i));
+  if (Math.abs(car.pos.y - course.py[i]) > 2) car.pos.y = course.py[i] + 0.48; // 道が上下に重なる所
+  roadHint._ri = i; autoRet.reset(i); chaseInit = false;
+  if (ta.state !== 'finished') ta.say('コースに戻しました', 2);
 }
 placeAtStart();
 
@@ -184,6 +197,7 @@ function updateCamera(dt) {
 
 // ---------- 画面表示 ----------
 const gpanel = new GPanel($('gpanel'), spec);
+const minimap = new MiniMap($('minimap'), course, settings.map, TOUCH);
 const hud = { speed: $('speed'), gear: $('gear'), rpmBar: $('rpmBar'), time: $('time'), best: $('best'), msg: $('msg'), info: $('info'), split: $('split') };
 const meter = new Meter($('meter'), spec);
 let meterT = performance.now();
@@ -192,6 +206,7 @@ function updateHud(roadInfo) {
   meter.draw(car, Math.min(0.1, hudDt));
   hud.speed.textContent = Math.round(car.speed * 3.6);
   gpanel.draw(car, Math.min(0.1, hudDt));
+  minimap.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
   hud.gear.textContent = car.gearLabel;
   const r = Math.min(1, car.rpm / 9000);
   hud.rpmBar.style.width = (r * 100).toFixed(1) + '%';
@@ -234,6 +249,7 @@ function syncMenu() {
   $('mSound').value = settings.engineSound;
   $('mVol').value = sound.volume;
   $('mMuffle').value = settings.muffle; $('mPitch').value = settings.exPitch; showTune();
+  $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
   $('mGhost').value = settings.ghost ? 'on' : 'off';
   $('mRange').value = String(input.wheelRange);
   $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
@@ -241,6 +257,8 @@ function syncMenu() {
 }
 const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
 $('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time); saveSettings(); };
+$('mMiniMap').onchange = (e) => { settings.map = e.target.value; minimap.setMode(settings.map); saveSettings(); };
+$('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
 $('mTimeSpeed').onchange = (e) => { sky.timeSpeed = Number(e.target.value); settings.timeSpeed = sky.timeSpeed; saveSettings(); };
 $('mWeather').onchange = (e) => { sky.weather = e.target.value; course.setWeather(sky.weather); settings.weather = sky.weather; saveSettings(); };
 $('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
@@ -474,7 +492,11 @@ function frame(now) {
     while (acc >= h && n < 40) { car.step(h); acc -= h; n++; }
     if (n >= 40) acc = 0;
   }
-  const roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
+  let roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
+  if (started && !paused && !player && !mapper && settings.autoReturn) {
+    const back = autoRet.update(dt, car, roadInfo);
+    if (back !== null) { autoReturn(back); roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y); }
+  }
   if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }
   $('replayBtn').style.display = !player && ta.state === 'finished' && !recorder.on && lastRep ? 'block' : 'none';
   // ハンドルの手ごたえ

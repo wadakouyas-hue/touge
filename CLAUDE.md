@@ -37,6 +37,8 @@
 - js/audio/sound.js … エンジン（3人称はマフラー位置で左右に振る）・スキール・ロードノイズ（ゴー・こもり・トレッドのシャー・水はね・継ぎ目のゴトン）・風（ゴーッ＋車内の風切り音）・雨の音
 - js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
 - js/game/gpanel.js … 左下の表示：G センサー（accNG を車の向きに直す、1.25G で円の端）とタイヤ4本（棒 = グリップの使い具合 w.sc、枠の色 = 温度、太さ = 荷重）
+- js/game/minimap.js … 走行中のマップ。全体（北が上）と車のまわり 320m（進む向きが上）。settings.map = both/all/near/off。iPhone は横並びで小さく
+- js/game/autoreturn.js … 大きく外れた時の自動復帰（settings.autoReturn）。道の端から10m以上が1秒続く／25m以上／2m間隔の番号で60以上とんだ所（近道・下の道へ落下）が1秒／裏返しで2秒 → 最後に道にいた所の少し手前へ。計測は止めない。値は Claude が決めた。確認は `node tools/test_autoreturn.mjs`（全コース・両向き）
 - js/game/replay.js … リプレイ。Recorder（計測中＋ゴール後3秒、1秒30回、Float32 で車の状態・車輪・メーター用の値、並びはファイル先頭）、Player（記録を補間して car に書き込む。物理は止める）、TrackCams（道ばたのカメラ、90〜140m ごと左右交互、遠いほど望遠）、IndexedDB 'touge'/'replays' に ta.key + '.last' / '.best' で保存。main.js: recordStep・startReplay・endReplay、上の #replayBar、ゴール後の #replayBtn、メニューの「リプレイ（直前／ベスト）」
 - js/ui/picker.js … 車とコースの選択画面（開始画面の #tCar・#tCourse、メニューの #mCar・#mCourse から開く）。車の表示名・注意書きは js/car/info.js、性能は spec.info（make.js が作る）、絵は img/cars/<id>.png。**車を足したら** cars に追加 → info.js に名前 → `node tools/make_thumbs.mjs`（要 http.server 8123）。**コースを足したら** main.js の COURSES（area・name・text）→ `python3 tools/course_info.py`（data/courses_info.json）。どちらも最後に `node tools/test_picker.mjs`（実際に押して選べるか。v0.18 は一覧に足しただけでメニューに出ていなかった）
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）

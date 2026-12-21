@@ -119,3 +119,7 @@ body.touchmode #replayBar input[type=range] { width: 140px; }
 .pkDir { display: flex; gap: 8px; margin: 8px 0; }
 .pkDir button { flex: 1; padding: 8px; }
 .pkDir button.on { background: #4a9cf52e; border-color: #4a9cf5; box-shadow: 0 0 0 1px #4a9cf5; }
+/* 走行中のマップ */
+#minimap { position: absolute; right: 18px; top: 66px; pointer-events: none; }
+@media (max-height: 620px) { #minimap { transform: scale(0.75); transform-origin: right top; } }
+body.touchmode #minimap { top: 163px; right: 8px; transform: scale(0.44); transform-origin: right top; opacity: 0.85; }

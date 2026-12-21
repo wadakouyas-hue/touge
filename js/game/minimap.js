@@ -1,0 +1,78 @@
+// 走行中のマップ：コース全体（北が上）と、車のまわりの拡大（進む向きが上）
+const SZ = 150, PAD = 14, SPAN = 320; // 1枚の大きさ px、余白、拡大の方に入る範囲 m
+export class MiniMap {
+  // mode: both / all / near / off、row = 横に並べる（iPhone）
+  constructor(canvas, course, mode = 'both', row = false) {
+    this.cv = canvas; this.ctx = canvas.getContext('2d'); this.course = course; this.row = row;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    const n = this.n = course.loop ? course.lapN + 1 : course.n;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < n; i++) { x0 = Math.min(x0, course.px[i]); x1 = Math.max(x1, course.px[i]); z0 = Math.min(z0, course.pz[i]); z1 = Math.max(z1, course.pz[i]); }
+    const k = (SZ - PAD * 2) / Math.max(x1 - x0, z1 - z0);
+    this.toMap = (x, z) => [SZ / 2 + (x - (x0 + x1) / 2) * k, SZ / 2 + (z - (z0 + z1) / 2) * k];
+    // 全体図は変わらないので1回だけ描いておく
+    this.bg = document.createElement('canvas'); this.bg.width = this.bg.height = SZ * this.dpr;
+    const c = this.bg.getContext('2d'); c.scale(this.dpr, this.dpr);
+    c.lineJoin = c.lineCap = 'round';
+    for (const [w, col] of [[4.5, 'rgba(0,0,0,0.55)'], [2.2, '#fff']]) {
+      c.lineWidth = w; c.strokeStyle = col; c.beginPath();
+      for (let i = 0; i < n; i += 3) { const [x, y] = this.toMap(course.px[i], course.pz[i]); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      const [ex, ey] = this.toMap(course.px[n - 1], course.pz[n - 1]); c.lineTo(ex, ey); c.stroke();
+    }
+    if (!course.loop) this.dot(c, ...this.toMap(course.px[course.lineFinish], course.pz[course.lineFinish]), 3.5, '#e8443a');
+    this.dot(c, ...this.toMap(course.px[course.lineStart], course.pz[course.lineStart]), 3.5, '#4a9cf5');
+    c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '9px sans-serif'; c.fillText('北↑', 6, 13);
+    this.setMode(mode);
+  }
+  setMode(mode) {
+    this.mode = mode; this.parts = mode === 'both' ? ['all', 'near'] : mode === 'off' ? [] : [mode];
+    const m = Math.max(1, this.parts.length), long = SZ * m + 8 * (m - 1);
+    const w = this.row ? long : SZ, h = this.row ? SZ : long;
+    this.cv.width = w * this.dpr; this.cv.height = h * this.dpr;
+    this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px';
+    this.cv.style.display = this.parts.length ? 'block' : 'none';
+  }
+  dot(c, x, y, r, col) { c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke(); }
+  // 車の印（ang = 0 で上向き、時計回り）
+  arrow(c, x, y, ang) {
+    c.save(); c.translate(x, y); c.rotate(ang);
+    c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 5.5); c.lineTo(0, 2.5); c.lineTo(-5, 5.5); c.closePath();
+    c.fillStyle = '#ffc850'; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.lineWidth = 1; c.fill(); c.stroke(); c.restore();
+  }
+  // idx = 車のいる所の道の番号、ghost = ゴーストの位置（無ければ null）
+  draw(car, idx, ghost) {
+    if (!this.parts.length) return;
+    if (idx !== null && idx !== undefined) this.idx = idx;
+    const c = this.ctx, q = car.quat;
+    const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y));
+    if (Math.hypot(fx, fz) > 0.2) this.head = Math.atan2(fx, -fz); // 北 = 0、時計回り
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
+    this.parts.forEach((p, i) => {
+      c.save(); if (i) c.translate(this.row ? (SZ + 8) * i : 0, this.row ? 0 : (SZ + 8) * i);
+      c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.roundRect(0, 0, SZ, SZ, 10); c.fill(); c.clip();
+      if (p === 'all') this.drawAll(c, car, ghost); else this.drawNear(c, car, ghost);
+      c.restore();
+    });
+  }
+  drawAll(c, car, ghost) {
+    c.drawImage(this.bg, 0, 0, SZ, SZ);
+    if (ghost) this.dot(c, ...this.toMap(ghost.x, ghost.z), 3, '#9fd0ff');
+    this.arrow(c, ...this.toMap(car.pos.x, car.pos.z), this.head || 0);
+  }
+  drawNear(c, car, ghost) {
+    const C = this.course, k = SZ / SPAN, h = this.head || 0, cs = Math.cos(h), sn = Math.sin(h), ox = SZ / 2, oy = SZ * 0.72;
+    const to = (x, z) => { const dx = (x - car.pos.x) * k, dz = (z - car.pos.z) * k; return [ox + dx * cs + dz * sn, oy - dx * sn + dz * cs]; };
+    const at = (i) => (C.loop ? ((i % C.lapN) + C.lapN) % C.lapN : i);
+    const mid = this.idx || 0, a = C.loop ? mid - 300 : Math.max(0, mid - 300), b = C.loop ? mid + 300 : Math.min(C.n - 1, mid + 300);
+    c.lineJoin = c.lineCap = 'round';
+    for (const [w, col] of [[8, 'rgba(0,0,0,0.55)'], [5, '#fff']]) {
+      c.lineWidth = w; c.strokeStyle = col; c.beginPath();
+      for (let i = a; i <= b; i += 2) { const j = at(i), [x, y] = to(C.px[j], C.pz[j]); i === a ? c.moveTo(x, y) : c.lineTo(x, y); }
+      c.stroke();
+    }
+    // スタートとゴールの線
+    for (const [i, col] of [[C.lineFinish, '#e8443a'], [C.lineStart, '#4a9cf5']]) this.dot(c, ...to(C.px[i], C.pz[i]), 4, col);
+    if (ghost) this.dot(c, ...to(ghost.x, ghost.z), 3.5, '#9fd0ff');
+    this.arrow(c, ox, oy, 0);
+  }
+}
