@@ -1,0 +1,5 @@
+群馬サイクルスポーツセンター（gunsai.jp のコース図、yas 2026-12-21）
+作業フォルダで: python3 ../fetch2.py 138.920 36.700 138.960 36.728
+A: OPEN=1 ONLY=庭園路 python3 route_loop.py "138.9394,36.7137 138.9421,36.7118 138.9405,36.7110 138.9372,36.7152 138.9368,36.7175 138.9340,36.7194 138.9335,36.7182 138.9342,36.7163 138.9360,36.7150 138.9393,36.7101"
+B: OPEN=1 ONLY=庭園路 python3 route_loop.py "138.9393,36.7101 138.9428,36.7100 138.9455,36.7123 138.9462,36.7127 138.9444,36.7131 138.9428,36.7135 138.9405,36.7148 138.9378,36.7165 138.9394,36.7137"
+→ dem.py → build_course.py → far.py → edges.py course.json → MINW=6 apply_edges.py course.json（路肩を引いて約8.4m）→ buildings.py → veg.py → sideroads.py → id/name/attribution と circuit:true を入れて data/ へ

@@ -220,7 +220,8 @@ export function buildRoadside(c, anis) {
 
   // 標識：急なカーブの約 60m 手前（左側）に警戒標識、2km ごとに速度制限
   const signL = [], signR = [], limit = [], signPole = [];
-  for (let i = 30; i < n - 30; i++) {
+  const circuit = !!c.data.circuit; // サーキット（施設の中）：標識・電柱・電線は置かない
+  for (let i = 30; i < n - 30 && !circuit; i++) {
     const k = c.curv[i];
     if (Math.abs(k) < 1 / 55 || Math.abs(c.curv[i - 1]) >= 1 / 55) continue; // 急なカーブの始まり
     const j = i - 30; if (j < 5 || c.kind[j] !== 0) continue;
@@ -228,7 +229,7 @@ export function buildRoadside(c, anis) {
     (k > 0 ? signR : signL).push([x, y + 2.0, z, frame(j).yaw]); signPole.push([x, y + 1.0, z, 0]);
     i += 40;
   }
-  for (let s0 = 150; s0 < c.length - 100; s0 += 2000) {
+  for (let s0 = 150; s0 < c.length - 100 && !circuit; s0 += 2000) {
     const j = c.idxAtS(s0); if (c.kind[j] !== 0) continue;
     const [x, z] = at(j, -(c.hw[j] + c.shoulder + 0.3)), y = edgeY(j, -1);
     limit.push([x, y + 2.0, z, frame(j).yaw]); signPole.push([x, y + 1.0, z, 0]);
@@ -242,7 +243,7 @@ export function buildRoadside(c, anis) {
   // 電柱と電線（400m ごとに、谷側でない方を選ぶ。36m 間隔）
   const poles = [], arms = [], wire = [];
   let last = null;
-  for (let i = 10; i < n - 10; i += 18) {
+  for (let i = 10; i < n - 10 && !circuit; i += 18) {
     const block = Math.floor(c.s[i] / 400);
     let side = h32(block * 9 + 1) < 0.5 ? LEFT : RIGHT;
     if (c.rail[side][i]) side = 1 - side;

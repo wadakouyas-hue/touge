@@ -15,7 +15,7 @@ import { GPanel } from './game/gpanel.js';
 import { Meter } from './game/meter.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.17.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -47,6 +47,8 @@ const COURSES = [
   { id: 'asakawa', file: 'data/course.json', name: '浅川ループライン' },
   { id: 'togakushi', file: 'data/togakushi.json', name: '戸隠（大座法師池 → 奥社入口）' },
   { id: 'zenkoji', file: 'data/zenkoji.json', name: '善光寺周回（1周 1.9km）' },
+  { id: 'gunsai_a', file: 'data/gunsai_a.json', name: '群馬サイクルスポーツセンター Aコース（3.4km）' },
+  { id: 'gunsai_b', file: 'data/gunsai_b.json', name: '群馬サイクルスポーツセンター Bコース（2.4km）' },
 ];
 async function loadCourseData() {
   // 実在の道のデータがあればそれを使う。無ければ試験コース

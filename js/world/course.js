@@ -144,7 +144,8 @@ export class Course {
     }
     // マンホール（90m ごとの区切りに 55% の確率で 1 つ）
     this.manholes = new Map();
-    const cells = Math.floor((this.loop ? this.lapLen - 20 : this.length) / 90);
+    this.circuit = !!(this.data && this.data.circuit); // サーキット：マンホール・水路のこぶ無し、荒れは控えめ
+    const cells = this.circuit ? 0 : Math.floor((this.loop ? this.lapLen - 20 : this.length) / 90);
     for (let c = 0; c < cells; c++) {
       if (hash(c * 31 + 7) > 0.55) continue;
       const sm = c * 90 + 10 + hash(c * 31 + 11) * 70;
@@ -161,7 +162,7 @@ export class Course {
     this.patches = new Map();
     const pc = Math.floor((this.loop ? this.lapLen - 20 : this.length) / 70);
     for (let c = 0; c < pc; c++) {
-      const cnt = Math.floor(hash(c * 53 + 1) * 3.4), arr = [];
+      const cnt = Math.floor(hash(c * 53 + 1) * (this.circuit ? 1.6 : 3.4)), arr = [];
       for (let j = 0; j < cnt; j++) {
         const hh = (k) => hash(c * 53 + j * 977 + k);
         const kind = hh(8) < 0.45 ? 0 : hh(8) < 0.85 ? 1 : 2;
@@ -199,7 +200,7 @@ export class Course {
   // 舗装の細かい凹凸（m）。sAl = 道に沿った位置、lat = 横の位置
   roadDetail(sAl, lat, hw) {
     if (this.loop && sAl >= this.lapLen) sAl -= this.lapLen; // 周回のつけ足し部分は1周目と同じ凹凸
-    const R = this.rough, K = R * 1.6; // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
+    const R = this.rough, K = R * 1.6 * (this.circuit ? 0.5 : 1); // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
     // 区間ごとの舗装の古さ（0.5 = 新しい舗装 〜 1.6 = 古くて荒れた舗装）[推]
     const age = 1.05 + 1.1 * noise1(sAl / 260 + 7.7);
     const ra = R * age;
@@ -224,7 +225,7 @@ export class Course {
     // 道を横切る水路・管の上（250m ごとに 40%、長さ 4m の小さなこぶ、または沈み）
     {
       const cc = Math.floor(sAl / 250);
-      if (hash(cc * 71 + 1) < 0.55) {
+      if (!this.circuit && hash(cc * 71 + 1) < 0.55) {
         const cs = cc * 250 + 30 + hash(cc * 71 + 2) * 190, u = (sAl - cs) / 2;
         if (Math.abs(u) < 1) d += (hash(cc * 71 + 3) < 0.6 ? 0.025 : -0.03) * K * 0.5 * (1 + Math.cos(Math.PI * u));
       }
@@ -797,7 +798,7 @@ export class Course {
       }
       // 水路のこぶ：前後に横のひび
       for (let cc = 0; cc * 250 < L; cc++) {
-        if (hash(cc * 71 + 1) >= 0.55) continue;
+        if (this.circuit || hash(cc * 71 + 1) >= 0.55) continue;
         seed = cc * 5 + 9;
         const cs = cc * 250 + 30 + hash(cc * 71 + 2) * 190, hw = this.hw[this.idxAtS(Math.min(L, cs))];
         for (const e of [-2, 2]) if (rnd() < 0.8) line(cs + e, -hw + 0.3 + rnd(), Math.ceil(hw * 1.5 / 0.5), Math.PI / 2, 0.5);

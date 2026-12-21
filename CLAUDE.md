@@ -36,7 +36,7 @@
 - js/game/gpanel.js … 左下の表示：G センサー（accNG を車の向きに直す、1.25G で円の端）とタイヤ4本（棒 = グリップの使い具合 w.sc、枠の色 = 温度、太さ = 荷重）
 - js/game/replay.js … リプレイ。Recorder（計測中＋ゴール後3秒、1秒30回、Float32 で車の状態・車輪・メーター用の値、並びはファイル先頭）、Player（記録を補間して car に書き込む。物理は止める）、TrackCams（道ばたのカメラ、90〜140m ごと左右交互、遠いほど望遠）、IndexedDB 'touge'/'replays' に ta.key + '.last' / '.best' で保存。main.js: recordStep・startReplay・endReplay、上の #replayBar、ゴール後の #replayBtn、メニューの「リプレイ（直前／ベスト）」
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
-- data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（大座法師池→奥社入口 12.9km）、data/zenkoji.json … 善光寺周回（1周 1.9km、loop:true）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
+- data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（大座法師池→奥社入口 12.9km）、data/zenkoji.json … 善光寺周回（1周 1.9km、loop:true）、data/gunsai_a.json / gunsai_b.json … 群馬サイクルスポーツセンター A コース 3.4km・B コース 2.5km（yas「A の終わり・B の終わりで止めて2コースに」、場内の道は地理院の「庭園路」。circuit:true = 標識・電柱・マンホール・水路のこぶ無し、補修跡・沈下は控えめ。作り方の経由点は tools/course/gunsai/README）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
 - course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）。家・店（450m²未満で四角に近い形）は切妻屋根（棟は外接長方形の長い向き）、大きな建物・堅ろう建物・複雑な形は平ら。種類 9001〜9003 は寺（本堂・2階建ての門・堂）で入母屋の大屋根（tools/course/zenkoji_temple.py で善光寺の5棟に付ける）。data.sacred = 境内の円 [x,z,半径]（大木と石敷きの地面）
 - 周回コース（data.loop）: Course は1周の点の後ろに最初の151点（300m）をつけ足す（lapN=1周の点数、lapLen=1周の長さ）。見た目と道ばたの物は withLap() で1周分だけ作る。nearestRoad はつけ足し部分を過ぎたら番号を1周目に戻す。TimeAttack は s のとびを周回として数え、周回数（メニュー、settings.laps、初期3）ごとに記録を分ける
 - 路面（course.js、すべて自動・[推]）: bank に直線の両勾配／片勾配（noise1(s/170)、カーブの片勾配と足す、crown は |bank|/0.02 で消える）。roadDetail = 区間の舗装の古さ age × メニューの「路面の荒れ」course.rough（settings.rough）× [長い波・わだち]、K = rough×1.6（旧「多め」をふつうに）× [沈下（120m に62%）・路肩の沈下（端1.1m）・水路のこぶ（250m に55%）・補修跡]、舗装の打ちかえ段差（180m 区画に1か所、±6mm）、中央の縦の継ぎ目、補修跡 patches（70m ごとに0〜3か所、小=穴埋め0.4〜1.2m／中=片車線2〜7m／大=全幅8〜25m、見た目も描く）、ひび割れ（見た目だけ。沈下・継ぎ目・補修跡のふち・水路・深い路肩沈下・マンホールのまわりに、seed つきの乱数で網目や線を作る）、マンホール、橋の継ぎ目
@@ -58,6 +58,7 @@
 7. buildings.py: 同じベクトルタイルの建物(BldA)のうち道から150m以内を入れる。高さは種類と面積から推定 [推]
 8. veg.py: 同じベクトルタイルの注記(Anno)から植生の地図記号（6321広葉樹林・6322針葉樹林・6311田・6312畑・6327荒地など）の位置を veg に入れる。course.js vegAt が近くの記号でその場所の植生を決め、木の種類・量と地面の色を変える [推]
 - 2つ目以降のコース（作業フォルダで実行）: fetch2.py 経度0 緯度0 経度1 緯度1（道路中心線）→ route_gen.py 始点経度 緯度 終点経度 緯度（県道優先の最短経路、route.png で確認）→ dem.py → build_course.py → far.py → edges.py course.json → apply_edges.py course.json → buildings.py course.json → veg.py course.json → sideroads.py course.json（横道）→（善光寺は zenkoji_temple.py）→ id・name・attribution を書き換えて data/ へ
+- route_loop.py の環境変数: ONLY=庭園路（施設の中の道だけ使う）、OPEN=1（最初に戻らない＝始点→終点）。経由点が行き止まりの枝に乗ると行って戻る道になるので route.png で確認
 - 周回コース: route_gen.py の代わりに route_loop.py "経度,緯度 経度,緯度 ..."（経由点を順にたどって最初に戻る。道の種類は区別しない）。build_course.py は route.json の loop を見て、なめらかにする処理を1周つながった形で行う。data には startIdx=finishIdx（スタート=ゴール）と loop:true を入れる
 - 必要な通信先: cyberjapandata.gsi.go.jp（overpass-api.de は接続が切れることが多く未使用）
 - 出典表示: 「標高・道路の形・建物：国土地理院（数値標高モデル 5mメッシュ、道路中心線、ベクトルタイル）を加工して作成」
