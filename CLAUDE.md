@@ -19,7 +19,7 @@
 - vendor/three.module.js, three.core.js（three.js r187）
 - js/main.js … 全体のまとめ、視点、メニュー、ループ（物理 500Hz 固定刻み）
 - js/car/specs.js … 車の諸元（EP3 シビックタイプR、公式資料を細かく反映）
-- js/car/cars.js … 車の一覧 CARS（EP3・EK9・SG9・ZN8・ジュリア Ti・ER34）。ほかの5台は yas がほかの AI で集めた表（出典URLなし、yas 了承）＋足りない値を関数で推定（トルク曲線は最大トルクと最高出力から、足回りは揺れの速さ Hz から、慣性・切れ角・ブレーキは EP3 に合わせた式）。車はメニューで選び、ページを読み直す
+- js/car/cars.js … 車の一覧 CARS（EP3・EK9・SG9・ZN8・ジュリア Ti・ER34 ＋ cars12.js の12台）。推定の関数は js/car/make.js（make）。js/car/cars12.js … 2026-12-21 追加の12台（NSX NA1・GR スープラ・ロードスター NC・A45 S・スイフトスポーツ ZC31S・CX-5 KF ディーゼル・ヴェゼル e:HEV・プロボックス・ミラトコット・アルファード 40・サンバートラック TT2・キャンター ダンプ）。主な値は公表値（出典は /mnt/project-files/レースゲーム/車両諸元_12台_v0.18.csv、多くは記憶による値で要確認）、CVT・ハイブリッドは段のある自動変速で近似 [推]。profile/glass は glb から取り出した（glass[0]=前窓の根元、glass[1]=前窓の上端）。ほかの5台は yas がほかの AI で集めた表（出典URLなし、yas 了承）＋足りない値を関数で推定（トルク曲線は最大トルクと最高出力から、足回りは揺れの速さ Hz から、慣性・切れ角・ブレーキは EP3 に合わせた式）。車はメニューで選び、ページを読み直す
 - js/car/vehicle.js … 車の物理（自作）。ターボ（spec.turbo: naFrac・spoolStart/Full・lag、boost 0〜1、blowoff）、LSD の種類（helical/torsen/viscous/mechanical/open: bias・preload・visc）、AWD の配分 spec.awd、トラクションコントロール spec.tcs、AT（spec.automatic: 発進回転を高めに・変速 0.06s）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS。駆動方式 LAYOUTS（FF/FR/MR/RR/AWD、前輪荷重比も変える。AWD はセンターデフ 40:60）。steerFeel = ハンドルの手ごたえ
 - js/car/tires.js … タイヤの種類（コンフォート/スポーツラジアル/スポーツ）・幅・温度・キャンバーによるグリップの倍率（すべて [推]）
 - js/car/model.js … 車の3Dモデル。models/<id>.glb（yas が別のAIで作った6台、原点=ホイールベース中央の地面・前-Z、材質名 body/glass/dark/lamp_front/lamp_rear、タイヤ無し）を読み込んで外形を差し替える。無い時は横からの輪郭を押し出した形。室内（運転席視点）は輪郭の窓の点から作る
