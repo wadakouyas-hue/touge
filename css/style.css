@@ -39,7 +39,7 @@ select { font: inherit; background: #20262c; color: #fff; border: 1px solid #fff
 .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .ver { font-size: 11px; opacity: .4; margin: 10px 0 0; }
 
-#gpanel { position: absolute; left: 14px; bottom: 40px; width: 230px; height: 118px; }
+#gpanel { position: absolute; left: 14px; bottom: 40px; width: 230px; height: 118px; background: rgba(0,0,0,0.28); border-radius: 10px; }
 
 /* ---------- 画面の操作（iPhone など、試す用） ---------- */
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; display: none; }
