@@ -17,7 +17,7 @@ import { GPanel } from './game/gpanel.js';
 import { Meter } from './game/meter.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.20.0';
+export const VERSION = '0.20.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;

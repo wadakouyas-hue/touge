@@ -3,7 +3,7 @@
 import { make } from './make.js';
 
 export const NSXNA1 = make({
-  id: 'nsx_na1', name: 'ホンマ NSZ', engineLayout: 'v6', cc: 2977,
+  id: 'nsx_na1', name: 'Honda NSX (NA1, 1990, 5MT)', engineLayout: 'v6', cc: 2977,
   // タイヤは前 205/50ZR15・後 225/50ZR16（計算は後輪の大きさ）。重量配分・切れ角・ばねは [推]
   exhaust: { spread: 0.5, merge: 'dual', pipeLen: 1.4, pipeDia: 55, center: 0.5, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.43, width: 1.81, height: 1.17, wheelbase: 2.53, trackF: 1.51, trackR: 1.53,
@@ -20,7 +20,7 @@ export const NSXNA1 = make({
 });
 
 export const SUPRADB02 = make({
-  id: 'supra_db02', name: 'トヨカ GR スープレ RZ', engineLayout: 'i6', cc: 2997,
+  id: 'supra_db02', name: 'Toyota GR Supra RZ (DB, 2020, 8AT)', engineLayout: 'i6', cc: 2997,
   // タイヤは前 255/35R19・後 275/35R19。変速比・重さはトヨタの諸元表 2020.4 で確認
   exhaust: { spread: 0.4, merge: '6-2-1', pipeLen: 2.0, pipeDia: 70, center: 0.8, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.38, width: 1.865, height: 1.290, wheelbase: 2.47, trackF: 1.595, trackR: 1.59,
@@ -38,7 +38,7 @@ export const SUPRADB02 = make({
 });
 
 export const ROADSTERNCEC = make({
-  id: 'roadster_ncec', name: 'マツナ ロードスカー RS', engineLayout: 'i4', cc: 1998,
+  id: 'roadster_ncec', name: 'Mazda Roadster RS (NCEC, 2005, 6MT)', engineLayout: 'i4', cc: 1998,
   // 変速比・最終減速比はマツダの諸元表（後期型）の値
   exhaust: { spread: 0.5, merge: '4-2-1', pipeLen: 1.7, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
   length: 3.995, width: 1.72, height: 1.245, wheelbase: 2.33, trackF: 1.49, trackR: 1.495,
@@ -55,7 +55,7 @@ export const ROADSTERNCEC = make({
 });
 
 export const A45AMG = make({
-  id: 'a45_amg', name: 'メルセデヌAMG A54 S 4MATIC+', engineLayout: 'i4', cc: 1991,
+  id: 'a45_amg', name: 'Mercedes-AMG A45 S 4MATIC+ (W177, 8DCT)', engineLayout: 'i4', cc: 1991,
   // 重さ・8速DCTの変速比・最終減速比・前後配分は [推]
   exhaust: { spread: 0.4, merge: '4-1', pipeLen: 1.9, pipeDia: 70, center: 0.5, rear: 'chamber', tips: 4, side: 'both' },
   length: 4.419, width: 1.796, height: 1.44, wheelbase: 2.729, trackF: 1.567, trackR: 1.567,
@@ -74,7 +74,7 @@ export const A45AMG = make({
 });
 
 export const SWIFTZC31S = make({
-  id: 'swift_zc31s', name: 'スズカ スイフド スポーツ', engineLayout: 'i4', cc: 1586,
+  id: 'swift_zc31s', name: 'Suzuki Swift Sport (ZC31S, 2005, 5MT)', engineLayout: 'i4', cc: 1586,
   // 変速比・最終減速比は記憶による値で要確認 [推]
   exhaust: { spread: 0.5, merge: '4-2-1', pipeLen: 1.6, pipeDia: 50, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
   length: 3.765, width: 1.69, height: 1.51, wheelbase: 2.39, trackF: 1.460, trackR: 1.470,
@@ -91,7 +91,7 @@ export const SWIFTZC31S = make({
 });
 
 export const CX5KF = make({
-  id: 'cx5_kf', name: 'マツナ CZ-5 XD', engineLayout: 'i4', cc: 2188,
+  id: 'cx5_kf', name: 'Mazda CX-5 XD (KF, 2017, 2.2ディーゼル 6AT)', engineLayout: 'i4', cc: 2188,
   // 6ATの変速比・最終減速比は [推]。ディーゼルの音は直4で回転を低く
   exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.3, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.545, width: 1.84, height: 1.69, wheelbase: 2.7, trackF: 1.595, trackR: 1.595,
@@ -109,7 +109,7 @@ export const CX5KF = make({
 });
 
 export const VEZELRV5 = make({
-  id: 'vezel_rv5', name: 'ホンマ ヴェゼロ e:HEV Z', engineLayout: 'i4', cc: 1496,
+  id: 'vezel_rv5', name: 'Honda Vezel e:HEV Z (RV5, 2021)', engineLayout: 'i4', cc: 1496,
   // モーター 131PS/253N·m で走る車。エンジンと4段の変速として近似 [推]
   exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.2, pipeDia: 45, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
   length: 4.33, width: 1.79, height: 1.59, wheelbase: 2.61, trackF: 1.535, trackR: 1.54,
@@ -126,7 +126,7 @@ export const VEZELRV5 = make({
 });
 
 export const PROBOXNCP160V = make({
-  id: 'probox_ncp160v', name: 'トヨカ プロボッコス F', engineLayout: 'i4', cc: 1496,
+  id: 'probox_ncp160v', name: 'Toyota Probox F (NCP160V, 2014, CVT)', engineLayout: 'i4', cc: 1496,
   // CVT は7段の自動変速として近似 [推]。商用タイヤ（グリップは少し低め）
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.3, pipeDia: 42, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
   length: 4.245, width: 1.69, height: 1.525, wheelbase: 2.55, trackF: 1.47, trackR: 1.465,
@@ -143,7 +143,7 @@ export const PROBOXNCP160V = make({
 });
 
 export const TOCOTLA550S = make({
-  id: 'tocot_la550s', name: 'ダイハチ ミラトコトコ X', engineLayout: 'i3', cc: 658,
+  id: 'tocot_la550s', name: 'Daihatsu Mira Tocot X (LA550S, 2018, CVT)', engineLayout: 'i3', cc: 658,
   // CVT は7段の自動変速として近似、トレッドは [推]
   exhaust: { spread: 1, merge: '3-1', pipeLen: 2.0, pipeDia: 40, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
   length: 3.395, width: 1.475, height: 1.53, wheelbase: 2.455, trackF: 1.3, trackR: 1.295,
@@ -160,7 +160,7 @@ export const TOCOTLA550S = make({
 });
 
 export const ALPHARDAGH40W = make({
-  id: 'alphard_agh40w', name: 'トヨカ アルハード Z', engineLayout: 'i4', cc: 2487,
+  id: 'alphard_agh40w', name: 'Toyota Alphard Z (AGH40W, 2023, 2.5 CVT)', engineLayout: 'i4', cc: 2487,
   // CVT は7段の自動変速として近似、トレッドは [推]
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.8, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.995, width: 1.85, height: 1.935, wheelbase: 3.0, trackF: 1.6, trackR: 1.615,
@@ -177,7 +177,7 @@ export const ALPHARDAGH40W = make({
 });
 
 export const SAMBARTT2 = make({
-  id: 'sambar_tt2', name: 'スパル サンバルトラック TC', engineLayout: 'i4', cc: 658,
+  id: 'sambar_tt2', name: 'Subaru Sambar Truck TC (TT2, 2009, 4WD, 5MT)', engineLayout: 'i4', cc: 658,
   // 4気筒 EN07 を後ろに積む4輪駆動。出力とトルクの回転数・変速比は [推]
   exhaust: { spread: 0.8, merge: '4-1', pipeLen: 0.9, pipeDia: 38, center: 0.4, rear: 'chamber', tips: 1, side: 'left' },
   length: 3.395, width: 1.475, height: 1.86, wheelbase: 1.885, trackF: 1.295, trackR: 1.3,
@@ -195,7 +195,7 @@ export const SAMBARTT2 = make({
 });
 
 export const CANTERDUMP = make({
-  id: 'canter_dump', name: '三葉ふとう キャンタロー 2t ダンプ', engineLayout: 'i4', cc: 2998,
+  id: 'canter_dump', name: 'Mitsubishi Fuso Canter Dump 2t (FBA60, 2010, DUONIC)', engineLayout: 'i4', cc: 2998,
   // 変速比（6速 DUONIC）・最終減速比は [推]。後輪は2本ずつだが1本として計算
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 3.0, pipeDia: 65, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
   length: 4.690, width: 1.695, height: 1.985, wheelbase: 2.5, trackF: 1.39, trackR: 1.24,

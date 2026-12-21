@@ -14,7 +14,7 @@ await p.click('.pkDir [data-rev="1"]'); await p.screenshot({ path: out + '_cours
 await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready();
 await p.screenshot({ path: out + '_title.png' });
 await p.click('#tCar'); console.log('車', await p.locator('.pkCard').count());
-await p.click('.pkCard:has-text("NSZ")'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_car.png' });
+await p.click('.pkCard:has-text("NSX")'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_car.png' });
 await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready(); console.log(await saved());
 if (!phone) { // メニューから矢印キーと Enter でも選べるか
   await p.click('#startBtn'); await p.click('#menuBtn'); await p.click('#mCar'); await p.keyboard.press('ArrowRight');
