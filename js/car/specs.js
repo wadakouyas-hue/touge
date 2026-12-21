@@ -5,6 +5,7 @@
 
 export const EP3 = {
   id: 'ep3',
+  cc: 1998, info: { ps: 215, psRpm: 8000, nm: 202, nmRpm: 7000, tire: '205/45R17' },  // 選択画面用 [公]
   name: 'Honda Civic Type R (EP3, 2001)',
   engineLayout: 'i4',            // エンジン音の種類
   vtecRpm: 5800,                 // VTEC の切り替え（音用）[推]

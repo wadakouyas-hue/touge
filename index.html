@@ -32,7 +32,8 @@
 
 <div id="title" class="panel">
   <h1>長野最速伝説</h1>
-  <p class="sub">試作 v0.9</p>
+  <p class="sub" id="titleVer"></p>
+  <div class="pickBtns"><button id="tCar"></button><button id="tCourse"></button></div>
   <button id="startBtn">クリックして はじめる</button>
   <table class="keys">
     <tr><th></th><th>G29</th><th>PS4</th><th>キーボード</th></tr>
@@ -64,12 +65,12 @@
   <div class="row"><label>時間の流れ</label><select id="mTimeSpeed"><option value="0">止める</option><option value="1">ゆっくり（1秒で1分）</option><option value="10">はやい（1秒で10分）</option><option value="60">とてもはやい（1秒で1時間）</option></select></div>
   <div class="row"><label>天気</label><select id="mWeather"><option value="clear">晴れ</option><option value="cloudy">くもり</option><option value="rain">雨</option><option value="fog">霧</option><option value="snow">雪</option></select></div>
   <div class="row"><label>視点</label><select id="mView"><option value="cockpit">運転席</option><option value="bonnet">ボンネット</option><option value="chase">3人称</option></select></div>
-  <div class="row"><label>コース</label><select id="mCourse"></select></div>
+  <div class="row"><label>コース</label><button id="mCourse"></button></div>
   <div class="row"><label>全画面</label><button id="mFull">全画面にする／戻す</button></div>
   <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指でなぞる</option></select></div>
   <div class="row"><label>路面の荒れ</label><select id="mRough"><option value="0.5">少なめ</option><option value="1">ふつう</option><option value="1.6">多め</option><option value="2.3">かなり荒れた道</option></select></div>
   <div class="row" id="mLapsRow"><label>周回数</label><select id="mLaps"><option value="1">1周</option><option value="2">2周</option><option value="3">3周</option><option value="5">5周</option><option value="10">10周</option></select></div>
-  <div class="row"><label>車</label><select id="mCar"><option value="ep3">Honda シビック タイプR（EP3）</option><option value="ek9">Honda シビック タイプR（EK9）</option><option value="sg9">Subaru フォレスター STi（SG9）</option><option value="zn8">Toyota GR86 RZ（ZN8）</option><option value="giulia">Alfa Romeo ジュリア Ti（8AT）</option><option value="er34">Nissan スカイライン 25GT ターボ（ER34）</option></select></div>
+  <div class="row"><label>車</label><button id="mCar"></button></div>
   <div class="row"><label>変速</label><select id="mShift"><option value="at">自動（AT）</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>
   <div class="row"><label>駆動方式</label><select id="mDrive"><option value="auto">車に合わせる</option><option value="FF">FF（前輪駆動）</option><option value="FR">FR（後輪駆動）</option><option value="MR">MR（ミッドシップ）</option><option value="RR">RR（リアエンジン）</option><option value="AWD">AWD（4輪駆動）</option></select></div>
   <div class="row"><label>タイヤの種類</label><select id="mTire"><option value="comfort">コンフォート（普通）</option><option value="sportRadial">スポーツラジアル（純正相当）</option><option value="sport">スポーツ（ハイグリップ）</option></select></div>
@@ -99,6 +100,8 @@
   </div>
   <p class="ver" id="mVersion"></p>
 </div>
+
+<div id="picker"></div>
 
 <div id="mapper" class="panel">
   <h2>ハンコンの割り当て</h2>

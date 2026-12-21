@@ -57,6 +57,8 @@ export function make(o) {
   const fs = Math.min(0.75, s.frontWeight + 0.1);
   s.brakeF = Math.round(brakeTotal * fs); s.brakeR = Math.round(brakeTotal * (1 - fs));
   s.torqueCurve = torqueCurve({ ...o.power, limiter: s.limiter, turbo: !!o.turbo, vtec: o.vtecRpm });
+  // 選択画面に出す値（power と tireSize は下で消すので写しておく）
+  s.info = { ...o.power, tire: `${o.tireSize[0]}/${o.tireSize[1]}R${o.tireSize[2]}` };
   const k = o.cc / 2000;
   s.engineBrake = { base: 12 * k, perRpm: 0.0032 * k };
   delete s.hz; delete s.power; delete s.turnR; delete s.tireSize;

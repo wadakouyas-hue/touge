@@ -24,7 +24,8 @@ export function planRoadside(c) {
       const h8 = c.terrainRawFrom(c.T0, c.px[i] + rx * sg * (e + 8), c.pz[i] + rz * sg * (e + 8));
       const rise = Math.max(h3, h8) - c.py[i], drop = c.py[i] - Math.min(h3, h8);
       const outside = (k > 0 && side === LEFT) || (k < 0 && side === RIGHT);
-      if (drop > 2.2 || (outside && R < 90 && drop > 0.3)) rawRail[side][i] = 1;
+      if (c.circuit) { if (drop > 4 || (outside && R < 60 && drop > 1.5)) rawRail[side][i] = 1; } // 群サイ：ガードレールは少なめ、山側は擁壁でなく草の斜面
+      else if (drop > 2.2 || (outside && R < 90 && drop > 0.3)) rawRail[side][i] = 1;
       else if (rise > 2.5) rawWall[side][i] = Math.max(1.2, Math.min(5, rise * 0.6));
     }
   }
@@ -175,7 +176,7 @@ export function buildRoadside(c, anis) {
 
   // 視線誘導標（カーブの外側、ガードレールの無い所に白いポール）
   const delin = [], delinTop = [];
-  for (let i = 0; i < n; i += 5) {
+  for (let i = 0; i < n && !c.circuit; i += 5) {
     if (c.kind[i] !== 0) continue;
     const k = c.curv[i]; if (Math.abs(k) < 1 / 160) continue;
     const side = k > 0 ? LEFT : RIGHT, sg = side === LEFT ? -1 : 1;
@@ -217,6 +218,8 @@ export function buildRoadside(c, anis) {
     for (const sg of [-1, 1]) { const [x, z] = at(i, sg * (c.hw[i] + 0.72)); lamps.push([x, c.py[i] + 4.3, z, frame(i).yaw]); }
   }
   inst(new THREE.BoxGeometry(0.18, 0.14, 1.1), new THREE.MeshBasicMaterial({ color: 0xffb35a }), lamps, false);
+
+  if (c.circuit) buildLitter(c, g, at, edgeY);
 
   // 標識：急なカーブの約 60m 手前（左側）に警戒標識、2km ごとに速度制限
   const signL = [], signR = [], limit = [], signPole = [];
@@ -279,4 +282,35 @@ export function buildRoadside(c, anis) {
 
   c.roadsideCounts = { rail: posts.length, delineator: delin.length, signs: signL.length + signR.length + limit.length, tunnelLamps: lamps.length, poles: poles.length };
   return g;
+}
+
+// 群サイ：道の端にたまった落ち葉と小枝（見た目だけ）。端ほど多く、林の深い所ほど多い [推]
+function buildLitter(c, g, at, edgeY) {
+  const COL = [0x7a5a34, 0x94703c, 0x5f4a2e, 0xa5823f, 0x6b6a3a];
+  const leaves = [], twigs = [];
+  let k = 1;
+  const rnd = () => h32(k++ * 7 + 13);
+  const per = c.lowDetail ? 4 : 14; // 2m ごとの枚数（片側）
+  for (let i = 2; i < c.n - 2; i++) {
+    if (c.kind[i] !== 0) continue;
+    for (const sg of [-1, 1]) {
+      const d = 0.25 + 0.75 * h32(Math.floor(i / 12) * 2 + (sg > 0 ? 1 : 0)); // 24m ごとに量を変える
+      for (let j = 0; j < per * d; j++) {
+        const lat = sg * (c.hw[i] + c.shoulder * 0.8 - rnd() * rnd() * 2.4);
+        const t = rnd(), a = at(i, lat), b = at(i + 1, lat), on = Math.abs(lat) < c.hw[i];
+        const y0 = on ? c.py[i] + c.crossProfile(lat, c.hw[i], c.bank[i]) : edgeY(i, sg), y1 = on ? c.py[i + 1] + c.crossProfile(lat, c.hw[i + 1], c.bank[i + 1]) : edgeY(i + 1, sg);
+        const q = [a[0] + (b[0] - a[0]) * t, y0 + (y1 - y0) * t + 0.03, a[1] + (b[1] - a[1]) * t, rnd() * 6.28, 0.7 + rnd() * 0.9];
+        (rnd() < 0.03 ? twigs : leaves).push(q);
+      }
+    }
+  }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  const add = (geo, list, cols) => {
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), Math.max(1, list.length));
+    list.forEach((t, n) => { m4.compose(p.set(t[0], t[1], t[2]), q.setFromAxisAngle(Y, t[3]), sc.setScalar(t[4])); im.setMatrixAt(n, m4); im.setColorAt(n, col.setHex(cols[n % cols.length])); });
+    im.count = list.length; im.receiveShadow = true; g.add(im);
+  };
+  add(new THREE.PlaneGeometry(0.13, 0.09).rotateX(-Math.PI / 2), leaves, COL);
+  add(new THREE.BoxGeometry(0.5, 0.025, 0.025), twigs, [0x4a3826]);
+  c.litterCount = leaves.length + twigs.length;
 }

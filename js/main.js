@@ -1,6 +1,8 @@
 // ゲームのまとめ役：画面・ループ・視点・メニュー
 import * as THREE from 'three';
 import { CARS, carById } from './car/cars.js';
+import { carCard } from './car/info.js';
+import { Picker, carItems, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { FFB } from './ffb.js';
 import { buildCarModel } from './car/model.js';
@@ -15,7 +17,7 @@ import { GPanel } from './game/gpanel.js';
 import { Meter } from './game/meter.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.18.0';
+export const VERSION = '0.19.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -44,11 +46,11 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 
 // コースの一覧（メニューで選ぶ。選ぶとページを読み直す）
 const COURSES = [
-  { id: 'asakawa', file: 'data/course.json', name: '浅川ループライン' },
-  { id: 'togakushi', file: 'data/togakushi.json', name: '戸隠（大座法師池 → 奥社入口）' },
-  { id: 'zenkoji', file: 'data/zenkoji.json', name: '善光寺周回（1周 1.9km）' },
-  { id: 'gunsai_a', file: 'data/gunsai_a.json', name: '群馬サイクルスポーツセンター Aコース（3.4km）' },
-  { id: 'gunsai_b', file: 'data/gunsai_b.json', name: '群馬サイクルスポーツセンター Bコース（2.4km）' },
+  { id: 'asakawa', file: 'data/course.json', area: '長野市', name: '浅川ループライン', text: 'ループ橋とトンネルを抜けて飯綱高原へ一気に上る、県道506号の山道。' },
+  { id: 'togakushi', file: 'data/togakushi.json', area: '長野市 戸隠', name: '戸隠', text: '大座法師池から中社を通り、奥社入口まで。森の中を抜ける長いコース。' },
+  { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。周回数はメニューで選べる。' },
+  { id: 'gunsai_a', file: 'data/gunsai_a.json', area: '群馬県みなかみ町', name: '群サイ Aコース', text: '群馬サイクルスポーツセンター。スタートからヘアピンを抜けて下りきるまで。荒れた路面と、逃げ場のない林の中の道。' },
+  { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', text: '群馬サイクルスポーツセンター。折り返しを回ってスタート地点へ戻る。ホットバージョンの撮影で使われたとされる側。' },
 ];
 async function loadCourseData() {
   // 実在の道のデータがあればそれを使う。無ければ試験コース
@@ -220,7 +222,6 @@ function syncMenu() {
   $('mView').value = view;
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
-  $('mCar').value = spec.id;
   $('mTire').value = settings.tireType; $('mWidth').value = String(settings.tireWidth);
   $('mCamF').value = String(settings.camberF); $('mCamR').value = String(settings.camberR);
   $('mFfbStr').value = ffb.strength; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
@@ -255,8 +256,21 @@ $('mDrive').onchange = (e) => {
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
 $('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
 $('mWidth').onchange = (e) => { settings.tireWidth = e.target.value === 'auto' ? 'auto' : Number(e.target.value); saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
-$('mCourse').innerHTML = COURSES.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
-$('mCourse').value = (COURSES.find((c) => c.id === settings.course) || COURSES[0]).id;
+// 車とコースの選択画面（選ぶとページを読み直す）
+const picker = new Picker($('picker'));
+const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
+const curCourse = COURSES.find((c) => c.id === settings.course) || COURSES[0];
+let coursesInfo = null;
+async function pickCourse() {
+  coursesInfo ||= await fetch('data/courses_info.json', { cache: 'no-cache' }).then((r) => r.json());
+  const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
+  picker.open({ title: 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName), current: curCourse.id, okLabel: 'このコースにする', onPick: (id) => { settings.course = id; saveSettings(); location.reload(); } });
+}
+$('mCar').textContent = carCard(spec).jp + '（変える）'; $('mCourse').textContent = curCourse.name + '（変える）';
+$('tCar').innerHTML = `<small>車</small>${carCard(spec).jp}`; $('tCourse').innerHTML = `<small>コース</small>${curCourse.name}`;
+$('mCar').onclick = $('tCar').onclick = pickCar;
+$('mCourse').onclick = $('tCourse').onclick = pickCourse;
+$('titleVer').textContent = 'v' + VERSION;
 $('mTouchRow').style.display = touch ? '' : 'none';
 if (touch) {
   $('mTouch').value = (touch.mode) + (touch.tiltFlip ? '-flip' : '');
@@ -272,8 +286,6 @@ $('mRough').value = String(course.rough);
 $('mRough').onchange = (e) => { settings.rough = Number(e.target.value); course.rough = settings.rough; saveSettings(); };
 $('mLaps').value = String(lapsOf());
 $('mLaps').onchange = (e) => { settings.laps = Number(e.target.value); saveSettings(); ta = new TimeAttack(course, taKey(), lapsOf()); placeAtStart(); };
-$('mCourse').onchange = (e) => { settings.course = e.target.value; saveSettings(); location.reload(); };
-$('mCar').onchange = (e) => { settings.car = e.target.value; saveSettings(); location.reload(); };
 $('mCamF').onchange = (e) => { settings.camberF = Number(e.target.value); spec.camberF = settings.camberF; saveSettings(); };
 $('mCamR').onchange = (e) => { settings.camberR = Number(e.target.value); spec.camberR = settings.camberR; saveSettings(); };
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };

@@ -144,7 +144,7 @@ export class Course {
     }
     // マンホール（90m ごとの区切りに 55% の確率で 1 つ）
     this.manholes = new Map();
-    this.circuit = !!(this.data && this.data.circuit); // サーキット：マンホール・水路のこぶ無し、荒れは控えめ
+    this.circuit = !!(this.data && this.data.circuit); // サーキット：マンホール・水路のこぶ無し。群サイは「路面が荒れて凹凸と段差が多い」ので荒れは一般の道と同じ
     const cells = this.circuit ? 0 : Math.floor((this.loop ? this.lapLen - 20 : this.length) / 90);
     for (let c = 0; c < cells; c++) {
       if (hash(c * 31 + 7) > 0.55) continue;
@@ -162,7 +162,7 @@ export class Course {
     this.patches = new Map();
     const pc = Math.floor((this.loop ? this.lapLen - 20 : this.length) / 70);
     for (let c = 0; c < pc; c++) {
-      const cnt = Math.floor(hash(c * 53 + 1) * (this.circuit ? 1.6 : 3.4)), arr = [];
+      const cnt = Math.floor(hash(c * 53 + 1) * 3.4), arr = [];
       for (let j = 0; j < cnt; j++) {
         const hh = (k) => hash(c * 53 + j * 977 + k);
         const kind = hh(8) < 0.45 ? 0 : hh(8) < 0.85 ? 1 : 2;
@@ -200,7 +200,7 @@ export class Course {
   // 舗装の細かい凹凸（m）。sAl = 道に沿った位置、lat = 横の位置
   roadDetail(sAl, lat, hw) {
     if (this.loop && sAl >= this.lapLen) sAl -= this.lapLen; // 周回のつけ足し部分は1周目と同じ凹凸
-    const R = this.rough, K = R * 1.6 * (this.circuit ? 0.5 : 1); // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
+    const R = this.rough, K = R * 1.6; // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
     // 区間ごとの舗装の古さ（0.5 = 新しい舗装 〜 1.6 = 古くて荒れた舗装）[推]
     const age = 1.05 + 1.1 * noise1(sAl / 260 + 7.7);
     const ra = R * age;
@@ -684,11 +684,11 @@ export class Course {
   buildRoadMesh() {
     const g = new THREE.Group();
     const anis = this.anisotropy || 8;
-    this.roadMat = new THREE.MeshLambertMaterial({ color: 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide });
+    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide });
     const road = new THREE.Mesh(this.ribbon((hw) => -hw, (hw) => hw, 0.01), this.roadMat);
     road.receiveShadow = true;
     g.add(road);
-    const sh = new THREE.MeshLambertMaterial({ color: 0x8b8272, map: gravelTexture(anis), side: THREE.DoubleSide });
+    const sh = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x5d6440 : 0x8b8272, map: gravelTexture(anis), side: THREE.DoubleSide });
     this.shoulderMat = sh;
     const notBridge = (i) => this.kind[i] !== 1 && this.kind[i - 1] !== 1;
     const l = new THREE.Mesh(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, notBridge), sh);
@@ -831,11 +831,14 @@ export class Course {
   buildLines() {
     const mat = new THREE.MeshBasicMaterial({ color: 0xeeeeea, side: THREE.DoubleSide });
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(this.ribbon((hw) => -hw + 0.15, (hw) => -hw + 0.30, 0.025), mat));
-    g.add(new THREE.Mesh(this.ribbon((hw) => hw - 0.30, (hw) => hw - 0.15, 0.025), mat));
+    // 群サイ：外側の線は古くてところどころ消えている [推]。車線（中央線）は無い
+    const worn = this.circuit ? (i) => noise1(i * 0.11 + 5) + 0.3 * noise1(i * 0.9) > -0.12 : undefined;
+    if (this.circuit) mat.color.setHex(0xb9b8b0);
+    g.add(new THREE.Mesh(this.ribbon((hw) => -hw + 0.15, (hw) => -hw + 0.30, 0.025, worn), mat));
+    g.add(new THREE.Mesh(this.ribbon((hw) => hw - 0.30, (hw) => hw - 0.15, 0.025, worn), mat));
     // 中央線（破線）：道幅 5.5m 以上の所だけ
     const cm = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide });
-    g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75), cm));
+    if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75), cm));
     this.lineMats = [mat, cm];
     return g;
   }
@@ -1118,16 +1121,17 @@ export class Course {
       for (const side of [0, 1]) {
         if (this.wallH && this.wallH[side][i] > 0) continue;
         const sg = side ? 1 : -1;
-        const base = this.hw[i] + this.shoulder + (this.rail && this.rail[side][i] ? 3.2 : 2.0);
+        const base = this.hw[i] + this.shoulder + (this.rail && this.rail[side][i] ? 3.2 : this.circuit ? 0.7 : 2.0);
         const v = this.vegAt(this.px[i] + (-dz / L) * sg * 15, this.pz[i] + (dx / L) * sg * 15);
         let dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? 0.1 : 0.02;
+        if (this.circuit && v !== 3) dens = Math.max(dens, 0.45 + sect * 0.5); // 群サイ：立ち木が道のすぐそばまで迫る
         if (town(this.px[i], this.pz[i])) dens = 0.03;
         for (let row = 0; row < (this.lowDetail ? 3 : 6); row++) {
           if (rnd() > dens * (1 - row * 0.08)) continue;
           const off = sg * (base + row * 4.2 + rnd() * 3);
           const x = this.px[i] + (-dz / L) * off + (rnd() - 0.5) * 3, z = this.pz[i] + (dx / L) * off + (rnd() - 0.5) * 3;
           const r = this.nearestRoad(x, z, null);
-          if (r && r.d < r.hw + this.shoulder + 1.5) continue;
+          if (r && r.d < r.hw + this.shoulder + (this.circuit ? 0.6 : 1.5)) continue;
           if (nearBld(x, z)) continue;
           add(x, z, v, true);
         }

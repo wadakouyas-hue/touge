@@ -79,3 +79,40 @@ body.touchmode #touch .tped { height: 35vh; }
 #rpTitle { color: #ffc850; font-weight: bold; }
 body.replaying #touch, body.replaying #credit { display: none !important; }
 body.touchmode #replayBar input[type=range] { width: 140px; }
+
+/* ---------- 車とコースの選択画面 ---------- */
+.pickBtns { display: flex; gap: 10px; margin-bottom: 14px; }
+.pickBtns button { flex: 1; text-align: left; padding: 10px 14px; }
+.pickBtns small { display: block; opacity: .6; font-size: 12px; }
+#picker { display: none; position: fixed; inset: 0; z-index: 20; background: #0d1114; color: #fff; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+#picker.open { display: flex; }
+.pkHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.pkHead h2 { margin: 0; }
+.pkBody { flex: 1; min-height: 0; display: flex; gap: 20px; }
+.pkList { flex: 1.5; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-content: start; padding: 2px; }
+.pkCard { height: auto; position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; min-height: 78px; }
+.pkCard.on { border-color: #4a9cf5; background: #4a9cf52e; box-shadow: 0 0 0 1px #4a9cf5; }
+.pkCard img { width: 104px; flex: none; }
+.pkMini { width: 96px; flex: none; }
+.pkName { font-size: 14px; line-height: 1.4; }
+.pkName small, #picker h3 small { display: block; font-size: 11px; font-weight: 400; opacity: .65; }
+.pkNow { position: absolute; right: 6px; top: 4px; font-size: 10px; color: #8cc2ff; }
+.pkDetail { flex: 1; min-width: 270px; max-width: 460px; display: flex; flex-direction: column; background: #ffffff0c; border-radius: 10px; padding: 14px 18px; }
+.pkInfo { flex: 1; min-height: 0; overflow-y: auto; }
+.pkBig, .pkMap, .pkProf { display: block; width: 100%; }
+.pkBig { max-height: 32vh; object-fit: contain; }
+.pkMap { max-height: 34vh; }
+#picker h3 { margin: 6px 0 10px; font-size: 20px; font-weight: 500; }
+.pkInfo table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+.pkInfo th { text-align: left; font-weight: 400; opacity: .65; padding: 4px 8px 4px 0; white-space: nowrap; }
+.pkInfo td { text-align: right; padding: 4px 0; }
+.pkInfo tr { border-bottom: 1px solid #ffffff14; }
+.pkBar { display: flex; align-items: center; gap: 10px; font-size: 12px; margin: 5px 0; }
+.pkBar span { width: 48px; opacity: .7; }
+.pkBar i { flex: 1; height: 6px; border-radius: 3px; background: #ffffff1c; overflow: hidden; }
+.pkBar b { display: block; height: 100%; background: #4a9cf5; }
+.pkNote { font-size: 12px; opacity: .65; margin: 10px 0 2px; }
+.pkText { font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.pkOk { margin-top: 10px; padding: 12px; font-size: 16px; background: #2c7be5; border-color: #2c7be5; }
+.pkOk:hover { background: #3f8bf0; }
+@media (max-height: 480px) { .pkList { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } .pkCard { min-height: 60px; } .pkBig { max-height: 22vh; } .pkMap { max-height: 26vh; } #picker h3 { margin: 2px 0 4px; font-size: 16px; } .pkCard img, .pkMini { width: 78px; } .pkDetail { padding: 8px 12px; } .pkOk { padding: 8px; } }

@@ -1,4 +1,4 @@
-// 12台（2026-12-21 追加）。主な値はメーカー公表値（出典 /mnt/project-files/レースゲーム/車両諸元_12台_v0.18.csv）。
+// 12台（2026-12-21 追加）。主な値はメーカー公表値（出典 /mnt/project-files/レースゲーム/車両諸元_12台_v0.19.csv）。
 // 表に無い値と記憶による値は [推]（各車の note に書く）。3Dモデルは models/<id>.glb、横の輪郭と窓はモデルから取り出した。
 import { make } from './make.js';
 
@@ -21,15 +21,15 @@ export const NSXNA1 = make({
 
 export const SUPRADB02 = make({
   id: 'supra_db02', name: 'Toyota GR Supra RZ (DB, 2020, 8AT)', engineLayout: 'i6', cc: 2997,
-  // タイヤは前 255/35R19・後 275/35R19。変速比は ZF 8速AT の一般値 [推]
+  // タイヤは前 255/35R19・後 275/35R19。変速比・重さはトヨタの諸元表 2020.4 で確認
   exhaust: { spread: 0.4, merge: '6-2-1', pipeLen: 2.0, pipeDia: 70, center: 0.8, rear: 'chamber', tips: 2, side: 'both' },
-  length: 4.38, width: 1.865, height: 1.295, wheelbase: 2.47, trackF: 1.595, trackR: 1.59,
-  mass: 1520, frontWeight: 0.5, cgHeight: 0.46, wheelMass: 22, tireSize: [275, 35, 19],  // 重量配分・重心・ばね下 [推]
+  length: 4.38, width: 1.865, height: 1.290, wheelbase: 2.47, trackF: 1.595, trackR: 1.59,
+  mass: 1530, frontWeight: 0.5, cgHeight: 0.46, wheelMass: 22, tireSize: [275, 35, 19],  // 重量配分・重心・ばね下 [推]
   hz: [1.8, 1.9], turnR: 5.2, steerRatio: 15.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 700, redline: 6500, limiter: 7000, engineInertia: 0.17,
   power: { ps: 387, psRpm: 5800, nm: 500, nmRpm: 1800 },
   turbo: { naFrac: 0.55, spoolStart: 1200, spoolFull: 1800, lag: 0.3 },  // [推]
-  gears: [3.456, 0, 5.0, 3.2, 2.143, 1.72, 1.313, 1.0, 0.823, 0.64], finalDrive: 3.154, drive: 'FR',
+  gears: [3.712, 0, 5.250, 3.360, 2.172, 1.720, 1.316, 1.000, 0.822, 0.640], finalDrive: 3.154, drive: 'FR',
   lsd: { type: 'mechanical', bias: 2.2, preload: 40 }, cdA: 0.67, automatic: true, tcs: true,
   meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'digital', face: '#0b0b0d', num: '#ffffff', needle: '#ff3b30', light: '#ffffff', boost: true },
   frontOverhang: 0.975, color: 0xd5d5d0, spoiler: null,
@@ -39,14 +39,14 @@ export const SUPRADB02 = make({
 
 export const ROADSTERNCEC = make({
   id: 'roadster_ncec', name: 'Mazda Roadster RS (NCEC, 2005, 6MT)', engineLayout: 'i4', cc: 1998,
-  // 変速比・最終減速比は記憶による値で要確認 [推]
+  // 変速比・最終減速比はマツダの諸元表（後期型）の値
   exhaust: { spread: 0.5, merge: '4-2-1', pipeLen: 1.7, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
-  length: 4.02, width: 1.72, height: 1.245, wheelbase: 2.33, trackF: 1.49, trackR: 1.495,
-  mass: 1110, frontWeight: 0.52, cgHeight: 0.44, wheelMass: 17, tireSize: [205, 45, 17],  // 重量配分・重心・ばね下 [推]
+  length: 3.995, width: 1.72, height: 1.245, wheelbase: 2.33, trackF: 1.49, trackR: 1.495,
+  mass: 1100, frontWeight: 0.52, cgHeight: 0.44, wheelMass: 17, tireSize: [205, 45, 17],  // 重量配分・重心・ばね下 [推]
   hz: [1.7, 1.8], turnR: 4.7, steerRatio: 15.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 750, redline: 7000, limiter: 7200, engineInertia: 0.12,
   power: { ps: 170, psRpm: 6700, nm: 189, nmRpm: 5000 },
-  gears: [3.722, 0, 3.815, 2.26, 1.64, 1.177, 1.0, 0.832], finalDrive: 3.909, drive: 'FR',
+  gears: [3.603, 0, 3.815, 2.260, 1.640, 1.177, 1.000, 0.787], finalDrive: 4.100, drive: 'FR',
   lsd: { type: 'torsen', bias: 2.0 }, cdA: 0.6,
   meter: { tachMax: 8, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#111111', num: '#ffffff', needle: '#ff5a2a', light: '#ff9a50' },
   frontOverhang: 0.835, color: 0x8a1a1f, spoiler: null,
@@ -75,9 +75,9 @@ export const A45AMG = make({
 
 export const SWIFTZC31S = make({
   id: 'swift_zc31s', name: 'Suzuki Swift Sport (ZC31S, 2005, 5MT)', engineLayout: 'i4', cc: 1586,
-  // 変速比・最終減速比・トレッドは記憶による値で要確認 [推]
+  // 変速比・最終減速比は記憶による値で要確認 [推]
   exhaust: { spread: 0.5, merge: '4-2-1', pipeLen: 1.6, pipeDia: 50, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
-  length: 3.765, width: 1.69, height: 1.51, wheelbase: 2.39, trackF: 1.47, trackR: 1.48,
+  length: 3.765, width: 1.69, height: 1.51, wheelbase: 2.39, trackF: 1.460, trackR: 1.470,
   mass: 1060, frontWeight: 0.62, cgHeight: 0.52, wheelMass: 16, tireSize: [195, 50, 16],  // 重量配分・重心・ばね下 [推]
   hz: [1.6, 1.8], turnR: 5.2, steerRatio: 14.5,  // 揺れの速さ・ギア比 [推]
   idleRpm: 800, redline: 7000, limiter: 7200, engineInertia: 0.11,
@@ -95,10 +95,10 @@ export const CX5KF = make({
   // 6ATの変速比・最終減速比は [推]。ディーゼルの音は直4で回転を低く
   exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.3, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.545, width: 1.84, height: 1.69, wheelbase: 2.7, trackF: 1.595, trackR: 1.595,
-  mass: 1620, frontWeight: 0.6, cgHeight: 0.62, wheelMass: 22, tireSize: [225, 55, 19],  // 重量配分・重心・ばね下 [推]
+  mass: 1680, frontWeight: 0.6, cgHeight: 0.62, wheelMass: 22, tireSize: [225, 55, 19],  // 重量配分・重心・ばね下 [推]
   hz: [1.3, 1.45], travel: 0.2, rest: 0.33, turnR: 5.5, steerRatio: 15.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 750, redline: 4800, limiter: 5200, engineInertia: 0.22,
-  power: { ps: 190, psRpm: 4500, nm: 450, nmRpm: 2000 },
+  power: { ps: 175, psRpm: 4500, nm: 420, nmRpm: 2000 },
   turbo: { naFrac: 0.45, spoolStart: 1300, spoolFull: 2000, lag: 0.45 },  // [推]
   gears: [3.893, 0, 3.552, 2.022, 1.452, 1.0, 0.708, 0.599], finalDrive: 3.735, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.92, automatic: true, tcs: true,
@@ -130,10 +130,10 @@ export const PROBOXNCP160V = make({
   // CVT は7段の自動変速として近似 [推]。商用タイヤ（グリップは少し低め）
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.3, pipeDia: 42, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
   length: 4.245, width: 1.69, height: 1.525, wheelbase: 2.55, trackF: 1.47, trackR: 1.465,
-  mass: 1100, frontWeight: 0.6, cgHeight: 0.56, wheelMass: 13, tireSize: [155, 80, 14],  // 重量配分・重心・ばね下 [推]
+  mass: 1090, frontWeight: 0.6, cgHeight: 0.56, wheelMass: 13, tireSize: [155, 80, 14],  // 重量配分・重心・ばね下 [推]
   hz: [1.3, 1.6], turnR: 4.9, steerRatio: 16.5,  // 揺れの速さ・ギア比 [推]
   idleRpm: 700, redline: 6000, limiter: 6300, engineInertia: 0.12,
-  power: { ps: 109, psRpm: 6000, nm: 136, nmRpm: 4400 },
+  power: { ps: 109, psRpm: 6000, nm: 136, nmRpm: 4800 },
   gears: [3.0, 0, 3.2, 2.1, 1.55, 1.2, 0.95, 0.75, 0.6], finalDrive: 4.6, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.78, automatic: true,
   meter: { red: 6000, sweep: 220, speed: 'needle', speedMax: 180, face: '#181818', num: '#ffffff', needle: '#ff7a2a', light: '#ffffff' },
@@ -164,7 +164,7 @@ export const ALPHARDAGH40W = make({
   // CVT は7段の自動変速として近似、トレッドは [推]
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.8, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.995, width: 1.85, height: 1.935, wheelbase: 3.0, trackF: 1.6, trackR: 1.615,
-  mass: 2060, frontWeight: 0.56, cgHeight: 0.72, wheelMass: 23, tireSize: [225, 65, 17],  // 重量配分・重心・ばね下 [推]
+  mass: 2060, frontWeight: 0.56, cgHeight: 0.72, wheelMass: 23, tireSize: [225, 60, 18],  // 重量配分・重心・ばね下 [推]
   hz: [1.2, 1.35], travel: 0.2, rest: 0.33, turnR: 5.9, steerRatio: 15.5,  // 揺れの速さ・ギア比 [推]
   idleRpm: 650, redline: 6000, limiter: 6300, engineInertia: 0.17,
   power: { ps: 182, psRpm: 6000, nm: 235, nmRpm: 4100 },
@@ -177,14 +177,14 @@ export const ALPHARDAGH40W = make({
 });
 
 export const SAMBARTT2 = make({
-  id: 'sambar_tt2', name: 'Subaru Sambar Truck (TT2, 4WD, 5MT)', engineLayout: 'i4', cc: 658,
-  // 4気筒 EN07 を後ろに積む4輪駆動。出力・トルク・変速比・重さは [推]
+  id: 'sambar_tt2', name: 'Subaru Sambar Truck TC (TT2, 2009, 4WD, 5MT)', engineLayout: 'i4', cc: 658,
+  // 4気筒 EN07 を後ろに積む4輪駆動。出力とトルクの回転数・変速比は [推]
   exhaust: { spread: 0.8, merge: '4-1', pipeLen: 0.9, pipeDia: 38, center: 0.4, rear: 'chamber', tips: 1, side: 'left' },
-  length: 3.395, width: 1.475, height: 1.78, wheelbase: 1.885, trackF: 1.295, trackR: 1.3,
-  mass: 790, frontWeight: 0.45, cgHeight: 0.62, wheelMass: 11, tireSize: [145, 80, 12],  // 重量配分・重心・ばね下 [推]
-  hz: [1.5, 1.7], turnR: 3.8, steerRatio: 17.0,  // 揺れの速さ・ギア比 [推]
+  length: 3.395, width: 1.475, height: 1.86, wheelbase: 1.885, trackF: 1.295, trackR: 1.3,
+  mass: 810, frontWeight: 0.45, cgHeight: 0.62, wheelMass: 11, tireSize: [145, 80, 12],  // 重量配分・重心・ばね下 [推]
+  hz: [1.5, 1.7], turnR: 3.9, steerRatio: 17.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 900, redline: 6500, limiter: 6800, engineInertia: 0.07,
-  power: { ps: 46, psRpm: 6000, nm: 57, nmRpm: 4000 },
+  power: { ps: 48, psRpm: 6000, nm: 58, nmRpm: 4000 },
   gears: [4.4, 0, 5.0, 2.9, 1.85, 1.27, 0.94], finalDrive: 5.125, drive: 'AWD',
   awd: { split: 0.5, centerBias: 4.0, frontBias: 1.0 },  // [推]
   lsd: { type: 'open', bias: 1 }, cdA: 1.05,
@@ -195,17 +195,17 @@ export const SAMBARTT2 = make({
 });
 
 export const CANTERDUMP = make({
-  id: 'canter_dump', name: 'Mitsubishi Fuso Canter Dump (2t, 4P10, 5MT)', engineLayout: 'i4', cc: 2998,
-  // 重さ（荷台空）・変速比・最終減速比は [推]。後輪は2本ずつだが1本として計算
+  id: 'canter_dump', name: 'Mitsubishi Fuso Canter Dump 2t (FBA60, 2010, DUONIC)', engineLayout: 'i4', cc: 2998,
+  // 変速比（6速 DUONIC）・最終減速比は [推]。後輪は2本ずつだが1本として計算
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 3.0, pipeDia: 65, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
-  length: 4.71, width: 1.695, height: 2.2, wheelbase: 2.5, trackF: 1.39, trackR: 1.24,
-  mass: 3300, frontWeight: 0.55, cgHeight: 0.85, wheelMass: 30, tireSize: [205, 75, 16],  // 重量配分・重心・ばね下 [推]
-  hz: [1.5, 1.6], travel: 0.15, rest: 0.3, arb: [0.6, 0.6], turnR: 5.0, steerRatio: 20.0,  // 揺れの速さ・ギア比 [推]
+  length: 4.690, width: 1.695, height: 1.985, wheelbase: 2.5, trackF: 1.39, trackR: 1.24,
+  mass: 2750, frontWeight: 0.55, cgHeight: 0.85, wheelMass: 30, tireSize: [205, 70, 16],  // 重量配分・重心・ばね下 [推]
+  hz: [1.5, 1.6], travel: 0.15, rest: 0.3, arb: [0.6, 0.6], turnR: 5.1, steerRatio: 20.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 650, redline: 3500, limiter: 3700, engineInertia: 0.45,
   power: { ps: 150, psRpm: 3500, nm: 370, nmRpm: 1600 },
   turbo: { naFrac: 0.5, spoolStart: 1100, spoolFull: 1600, lag: 0.5 },  // [推]
-  gears: [5.4, 0, 5.494, 3.193, 1.689, 1.0, 0.723], finalDrive: 4.875, drive: 'FR',
-  lsd: { type: 'open', bias: 1 }, cdA: 3.6,
+  gears: [5.397, 0, 5.397, 3.788, 2.310, 1.474, 1.000, 0.701], finalDrive: 4.875, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 2.6, automatic: true,
   meter: { tachMax: 4, red: 3500, sweep: 240, speed: 'needle', speedMax: 140, face: '#151515', num: '#ffffff', needle: '#ff7a1a', light: '#ffffff' },
   frontOverhang: 1.05, color: 0xe6e6e0, spoiler: null,
   profile: [[0,0.42],[0.262,0.42],[0.523,1.99],[0.785,1.99],[1.047,1.99],[1.308,1.99],[1.57,1.99],[1.832,1.99],[2.093,0.94],[2.355,0.94],[2.617,0.94],[2.878,0.94],[3.14,0.94],[3.402,0.94],[3.663,0.94],[3.925,0.94],[4.187,0.94],[4.448,0.94],[4.71,1.36],[4.69,0.46]],
