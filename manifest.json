@@ -1,0 +1,16 @@
+{
+ "name": "長野最速伝説",
+ "short_name": "長野最速伝説",
+ "start_url": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#111111",
+ "theme_color": "#111111",
+ "icons": [
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

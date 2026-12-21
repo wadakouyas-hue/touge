@@ -16,7 +16,7 @@ export class TouchControls {
       <div class="tpad" id="tSteer"><div class="tknob"></div><span>ハンドル</span></div>
       <div class="tped" id="tBrake"><div class="tfill"></div><span>ブレーキ</span></div>
       <div class="tped" id="tAccel"><div class="tfill"></div><span>アクセル</span></div>
-      <div class="tbtns"><button id="tView">視点</button><button id="tReset">道に戻す</button><button id="tCenter">傾きの中央</button></div>`;
+      <div class="tbtns"><button id="tView">視点</button><button id="tReset">道に戻す</button><button id="tCenter">傾きの中央</button><button id="tFull">全画面</button></div>`;
     document.body.appendChild(this.root);
     this.el = { steer: this.root.querySelector('#tSteer'), brake: this.root.querySelector('#tBrake'), accel: this.root.querySelector('#tAccel') };
     this.touches = new Map(); // id → { kind, x0 }
@@ -30,6 +30,7 @@ export class TouchControls {
     this.root.querySelector('#tView').onclick = () => this.events.push('camera');
     this.root.querySelector('#tReset').onclick = () => this.events.push('reset');
     this.root.querySelector('#tCenter').onclick = () => this.calibrate();
+    this.root.querySelector('#tFull').onclick = () => toggleFullscreen();
     // 傾き：重力の向きのうち、画面の左右の向きの成分（m/s²）
     addEventListener('devicemotion', (e) => {
       const g = e.accelerationIncludingGravity; if (!g || g.x === null) return;
@@ -62,7 +63,7 @@ export class TouchControls {
     const h = this.touches.get(t.identifier); if (!h) return;
     if (h.kind === 'steer') {
       // 指を置いた所から左右にどれだけ動かしたか（画面の幅の 14% で目いっぱい）
-      this.steer = Math.max(-1, Math.min(1, (t.clientX - h.x0) / (innerWidth * 0.14)));
+      this.steer = shape((t.clientX - h.x0) / (innerWidth * 0.14), 0.08, 1.5);
     } else {
       const r = this.el[h.kind].getBoundingClientRect();
       const v = Math.max(0, Math.min(1, (r.bottom - t.clientY) / r.height * 1.15)); // 一番上の少し手前で 100%
@@ -80,10 +81,36 @@ export class TouchControls {
   steerValue(dt) {
     if (this.mode === 'tilt') {
       let d = this.tiltRaw - this.tiltCenter; if (this.tiltFlip) d = -d;
-      const target = Math.max(-1, Math.min(1, d / 28)); // 28° 傾けて目いっぱい [推]
+      const target = shape(d / 28, 0.12, 1.6); // 28° 傾けて目いっぱい、中央の ±3.4° は遊び [推]
       this.steer += (target - this.steer) * Math.min(1, dt * 12); // 手ぶれを少しならす
       this.draw();
     }
     return this.steer;
   }
+}
+
+// 中央の遊び（dz）と、中央付近をゆるやかにする曲がり方（p）。x は -1〜1
+function shape(x, dz, p) {
+  const a = Math.min(1, Math.abs(x));
+  if (a <= dz) return 0;
+  return Math.sign(x) * ((a - dz) / (1 - dz)) ** p;
+}
+
+// 全画面：使える端末（Mac の Chrome・Android）は全画面に。iPhone は Safari が対応していないので、ホーム画面に追加する方法を出す
+export function toggleFullscreen() {
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req && (d.fullscreenEnabled || d.webkitFullscreenEnabled)) { req.call(el).catch?.(() => howTo()); return; }
+  howTo();
+}
+function howTo() {
+  let box = document.getElementById('fsHelp');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'fsHelp';
+    box.innerHTML = '<p>iPhone の Safari では、このボタンで全画面にできません。</p><p>代わりに、Safari の <b>共有ボタン</b>（四角から矢印）→ <b>ホーム画面に追加</b> を選び、ホーム画面のアイコンから開くと、上と下のバーが消えた全画面で遊べます。</p><button>閉じる</button>';
+    document.body.appendChild(box);
+    box.querySelector('button').onclick = () => (box.style.display = 'none');
+  }
+  box.style.display = 'block';
 }

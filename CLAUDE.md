@@ -9,7 +9,7 @@
 - 遊ぶ環境: Mac の Chrome + Logitech G29（iPad 対応は不要）。PS4 コントローラー・キーボードも可。
 - 視点: 運転席 / ボンネット / 3人称。
 - 遊ぶブラウザは Chrome のみ（Safari は入力が止まる・ハンコン非対応）。
-- iPhone は「試す用」（yas 2026-12-20）: js/touch.js の画面操作。ペダルは指を上に滑らせるほど強く、ハンドルは傾き／なぞる（メニュー、settings.touchSteer・tiltFlip）。main.js の TOUCH（指で操作する端末、または ?touch=1）で、変速は自動・画面の細かさ1・影1024・course.lowDetail（木 0.3倍）。確認は tools/shot_iphone.mjs
+- iPhone は「試す用」（yas 2026-12-20）: js/touch.js の画面操作。ペダルは指を上に滑らせるほど強く、ハンドルは傾き／なぞる（メニュー、settings.touchSteer・tiltFlip）。main.js の TOUCH（指で操作する端末、または ?touch=1）で、変速は自動・画面の細かさ1・影1024・course.lowDetail（木 0.3倍）。確認は tools/shot_iphone.mjs。ハンドルは中央に遊び（傾き ±3.4°、なぞる 8%）と中央がゆるやかな曲がり方（shape）。全画面ボタン（toggleFullscreen、iPhone の Safari は非対応なので「ホーム画面に追加」の案内。manifest.json は display fullscreen）
 - 駆動方式はメニューの切り替え式（実車は後で1台ずつ追加）。
 - エンジン音: 直3・直4・直6・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
 - 車は実車の公表値を元に。推定値はコードに [推] と書く。

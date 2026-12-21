@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="長野最速伝説">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>長野最速伝説</title>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
@@ -49,6 +54,7 @@
   <div class="row"><label>天気</label><select id="mWeather"><option value="clear">晴れ</option><option value="cloudy">くもり</option><option value="rain">雨</option><option value="fog">霧</option><option value="snow">雪</option></select></div>
   <div class="row"><label>視点</label><select id="mView"><option value="cockpit">運転席</option><option value="bonnet">ボンネット</option><option value="chase">3人称</option></select></div>
   <div class="row"><label>コース</label><select id="mCourse"></select></div>
+  <div class="row"><label>全画面</label><button id="mFull">全画面にする／戻す</button></div>
   <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指でなぞる</option></select></div>
   <div class="row"><label>路面の荒れ</label><select id="mRough"><option value="0.5">少なめ</option><option value="1">ふつう</option><option value="1.6">多め</option><option value="2.3">かなり荒れた道</option></select></div>
   <div class="row" id="mLapsRow"><label>周回数</label><select id="mLaps"><option value="1">1周</option><option value="2">2周</option><option value="3">3周</option><option value="5">5周</option><option value="10">10周</option></select></div>

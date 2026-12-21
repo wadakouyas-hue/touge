@@ -44,8 +44,8 @@ select { font: inherit; background: #20262c; color: #fff; border: 1px solid #fff
 /* ---------- 画面の操作（iPhone など、試す用） ---------- */
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; display: none; }
 #touch .tped, #touch .tpad, #touch .tbtns button { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
-#touch .tped { position: absolute; bottom: 4vh; width: 15vw; height: 58vh; border-radius: 18px; background: rgba(255,255,255,0.10); border: 2px solid rgba(255,255,255,0.35); overflow: hidden; }
-#touch .tped span, #touch .tpad span { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: rgba(255,255,255,0.8); font-size: 13px; }
+#touch .tped { position: absolute; bottom: 4vh; width: 15vw; height: 58vh; border-radius: 18px; background: rgba(255,255,255,0.03); border: 1.5px solid rgba(255,255,255,0.12); overflow: hidden; }
+#touch .tped span, #touch .tpad span { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: rgba(255,255,255,0.22); font-size: 12px; }
 #touch .tfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
 #tAccel .tfill { background: rgba(80,200,120,0.55); }
 #tBrake .tfill { background: rgba(230,80,80,0.55); }
@@ -54,8 +54,8 @@ select { font: inherit; background: #20262c; color: #fff; border: 1px solid #fff
 #touch.tilt #tSteer { display: none; }
 #touch.swipe #tAccel { right: max(3vw, env(safe-area-inset-right)); }
 #touch.swipe #tBrake { right: calc(max(3vw, env(safe-area-inset-right)) + 17vw); }
-#touch .tpad { position: absolute; left: max(3vw, env(safe-area-inset-left)); bottom: 4vh; width: 36vw; height: 34vh; border-radius: 18px; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.3); }
-#touch .tknob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,0.6); }
+#touch .tpad { position: absolute; left: max(3vw, env(safe-area-inset-left)); bottom: 4vh; width: 36vw; height: 34vh; border-radius: 18px; background: rgba(255,255,255,0.03); border: 1.5px solid rgba(255,255,255,0.10); }
+#touch .tknob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,0.18); }
 #touch .tbtns { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
 #touch .tbtns button { font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.35); color: #fff; }
 body.touchmode { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
@@ -63,7 +63,11 @@ body.touchmode { touch-action: none; overscroll-behavior: none; -webkit-user-sel
 @media (orientation: portrait) { body.touchmode #rotate { display: flex; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; background: #111; color: #fff; font-size: 20px; } }
 /* 画面が小さい時はメーターと表示を小さく */
 body.touchmode #meter { transform: scale(0.5); transform-origin: right top; top: 46px; bottom: auto; right: 8px; }
-body.touchmode #gpanel { display: none; }
+body.touchmode #gpanel { left: 10px; top: 152px; bottom: auto; transform: scale(0.55); transform-origin: left top; background: rgba(0,0,0,0.15); }
 body.touchmode #info { left: 50%; transform: translateX(-50%); top: 52px; bottom: auto; font-size: 10px; }
 body.touchmode #credit { top: 70px; bottom: auto; font-size: 8px; opacity: .45; }
-body.touchmode #touch .tped { height: 48vh; }
+body.touchmode #touch .tped { height: 44vh; }
+#touch .tfill { opacity: 0.3; }
+#touch .tbtns button { background: rgba(0,0,0,0.2); border-color: rgba(255,255,255,0.25); }
+#fsHelp { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; max-width: 80vw; background: rgba(20,22,26,0.95); color: #fff; padding: 14px 18px; border-radius: 12px; font-size: 14px; line-height: 1.6; }
+#fsHelp button { margin-top: 6px; padding: 6px 16px; border-radius: 8px; border: 1px solid #888; background: #333; color: #fff; }

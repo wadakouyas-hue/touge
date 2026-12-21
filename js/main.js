@@ -8,13 +8,13 @@ import { Course } from './world/course.js';
 import { makeTestCourse } from './world/testcourse.js';
 import { Sky, WEATHERS } from './world/sky.js';
 import { Input, WheelMapper } from './input.js';
-import { TouchControls, isTouchDevice } from './touch.js';
+import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
 import { Meter } from './game/meter.js';
 
-export const VERSION = '0.15.0';
+export const VERSION = '0.15.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -329,6 +329,7 @@ $('startBtn').onclick = async () => {
     await ffb.request(input.wheelRange);
   }
 };
+$('mFull').onclick = () => toggleFullscreen();
 $('menuBtn').onclick = () => openMenu(!menu.classList.contains('open'));
 
 // ---------- ループ ----------
