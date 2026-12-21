@@ -7,6 +7,8 @@ let t0 = Date.now();
 const data = JSON.parse(fs.readFileSync(process.env.COURSE ? 'data/' + process.env.COURSE + '.json' : 'data/course.json'));
 data.terrain.h = Float32Array.from(data.terrain.h);
 const course = new Course(data);
+const REV = !!process.env.REV, D = REV ? -1 : 1; course.setReverse(REV); // REV=1 で道のデータと逆向きに走る
+const wrapI = (i) => (course.loop ? ((i % course.lapN) + course.lapN) % course.lapN : Math.max(0, Math.min(course.n - 1, i)));
 const kinds = [0,0,0]; for (const k of course.kind) kinds[k]++;
 console.log('course', course.n, 'len', course.length.toFixed(0), 'build ms', Date.now() - t0, 'kinds(normal,bridge,tunnel)', kinds);
 // 種類の区間
@@ -25,8 +27,8 @@ for (const sAt of [1130, 1506, 5402, 5698].filter((v) => v / 2 < course.n - 2)) 
 }
 // 自動運転で全区間
 const car = new Vehicle(EP3, course);
-const si = course.startIdx - 15;
-car.place(course.px[si], course.pz[si], course.yawAt(si));
+const si = course.spawnIdx;
+car.place(course.px[si], course.pz[si], course.runYawAt(si));
 const dt = 1 / 500; let t = 0; const rh = {};
 let maxIdx = 0, minClear = 1e9, resets = 0, wraps = 0, lastS = null, lapT = 0;
 t0 = Date.now();
@@ -35,27 +37,28 @@ for (let i = 0; i < 500 * 1500; i++) {
     const r = course.nearestRoad(car.pos.x, car.pos.z, rh, car.pos.y);
     if (!r) { console.log('lost road at', t.toFixed(1)); break; }
     maxIdx = Math.max(maxIdx, r.i);
-    const look = Math.min(course.n - 1, r.i + 4 + Math.round(car.speed * 0.3));
+    const look = wrapI(r.i + D * (4 + Math.round(car.speed * 0.3)));
     const tx = course.px[look] - car.pos.x, tz = course.pz[look] - car.pos.z;
     const yaw = Math.atan2(-tx, -tz);
     const fx = -2 * (car.quat.x * car.quat.z + car.quat.w * car.quat.y), fz = -(1 - 2 * (car.quat.x ** 2 + car.quat.y ** 2));
     let dy = yaw - Math.atan2(-fx, -fz); while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-    car.input.steer = Math.max(-1, Math.min(1, -dy * 2.2 - r.lat * 0.05));
+    car.input.steer = Math.max(-1, Math.min(1, -dy * 2.2 - D * r.lat * 0.05));
     let target = 25;
-    for (let k = r.i; k < Math.min(course.n - 3, r.i + 40); k++) {
-      const a1 = Math.atan2(course.px[k+1]-course.px[k], course.pz[k+1]-course.pz[k]);
-      const a2 = Math.atan2(course.px[k+3]-course.px[k+1], course.pz[k+3]-course.pz[k+1]);
+    for (let q = 0; q < 40; q++) {
+      const [k0, k1, k3] = [0, 1, 3].map((v) => wrapI(r.i + D * (q + v))); if (k3 === k1) break;
+      const a1 = Math.atan2(course.px[k1]-course.px[k0], course.pz[k1]-course.pz[k0]);
+      const a2 = Math.atan2(course.px[k3]-course.px[k1], course.pz[k3]-course.pz[k1]);
       let da = Math.abs(a2 - a1); if (da > Math.PI) da = 2*Math.PI - da;
       const R = 4 / Math.max(da, 1e-4);
-      target = Math.min(target, Math.sqrt(Math.sqrt(0.55 * 9.81 * R) ** 2 + 2 * 4 * (k - r.i) * 2));
+      target = Math.min(target, Math.sqrt(Math.sqrt(0.55 * 9.81 * R) ** 2 + 2 * 4 * q * 2));
     }
     car.input.throttle = car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + 2 ? 0.5 : 0;
-    if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; const j = Math.max(2, r.i - 2); car.place(course.px[j], course.pz[j], course.yawAt(j)); rh._ri = j; }
+    if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; const j = Math.max(2, Math.min(course.n - 3, r.i - 2 * D)); car.place(course.px[j], course.pz[j], course.runYawAt(j)); rh._ri = j; }
     if (course.loop) { // 周回：2周したら終わり
-      if (lastS !== null && r.s - lastS < -course.lapLen / 2) { wraps++; console.log('lap', wraps, (t - lapT).toFixed(1), 's'); lapT = t; }
-      lastS = r.s;
+      const rs = course.runS(r.s); if (lastS !== null && rs - lastS < -course.lapLen / 2) { wraps++; console.log('lap', wraps, (t - lapT).toFixed(1), 's'); lapT = t; }
+      lastS = rs;
       if (wraps >= 2) { console.log('FINISHED 2 laps t', t.toFixed(1), 's'); break; }
-    } else if (r.i >= course.finishIdx) { console.log('FINISHED t', t.toFixed(1), 's'); break; }
+    } else if (REV ? r.i <= course.lineFinish : r.i >= course.lineFinish) { console.log('FINISHED t', t.toFixed(1), 's'); break; }
   }
   car.step(dt); t += dt;
   if (Number.isNaN(car.pos.x)) { console.log('NaN', t); break; }

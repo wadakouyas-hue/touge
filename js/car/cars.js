@@ -7,7 +7,7 @@ import { make } from './make.js';
 import { CARS12 } from './cars12.js';
 
 export const EK9 = make({
-  id: 'ek9', name: 'Honda Civic Type R (EK9, 1997)', engineLayout: 'i4', cc: 1595,
+  id: 'ek9', name: 'ホンマ シビッコ タイプR', engineLayout: 'i4', cc: 1595,
   exhaust: { spread: 0.4, merge: '4-2-1', pipeLen: 1.9, pipeDia: 50, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
   length: 4.185, width: 1.695, height: 1.360, wheelbase: 2.620, trackF: 1.480, trackR: 1.475,
   mass: 1050, frontWeight: 660 / 1050, cgHeight: 0.48, wheelMass: 16, tireSize: [195, 55, 15],
@@ -23,7 +23,7 @@ export const EK9 = make({
 });
 
 export const SG9 = make({
-  id: 'sg9', name: 'Subaru Forester STi Version (SG9, 2004)', engineLayout: 'b4', cc: 2457,
+  id: 'sg9', name: 'スパル フォレスタン STi', engineLayout: 'b4', cc: 2457,
   // 表では「等長等爆」（本人も要確認）→ 等長として扱う（yas: 要確認の値もそのまま採用）
   exhaust: { spread: 0.25, merge: '4-2-1', pipeLen: 2.2, pipeDia: 60, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
   length: 4.455, width: 1.735, height: 1.550, wheelbase: 2.525, trackF: 1.495, trackR: 1.485,
@@ -41,7 +41,7 @@ export const SG9 = make({
 });
 
 export const ZN8 = make({
-  id: 'zn8', name: 'Toyota GR86 RZ (ZN8, 2021)', engineLayout: 'b4', cc: 2387,
+  id: 'zn8', name: 'トヨカ GR68 RZ', engineLayout: 'b4', cc: 2387,
   exhaust: { spread: 0.25, merge: '4-2-1', pipeLen: 2.0, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.265, width: 1.775, height: 1.310, wheelbase: 2.575, trackF: 1.520, trackR: 1.550,
   mass: 1270, frontWeight: 670 / 1270, cgHeight: 0.46, wheelMass: 19, tireSize: [215, 40, 18],
@@ -57,7 +57,7 @@ export const ZN8 = make({
 });
 
 export const GIULIA = make({
-  id: 'giulia', name: 'Alfa Romeo Giulia 2.0 Turbo Ti (952)', engineLayout: 'i4', cc: 1995,
+  id: 'giulia', name: 'アルファロミオ ジュリヤン 2.0 ターボ Ti', engineLayout: 'i4', cc: 1995,
   exhaust: { spread: 0.6, merge: '4-2-1', pipeLen: 2.0, pipeDia: 60, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.645, width: 1.865, height: 1.435, wheelbase: 2.820, trackF: 1.555, trackR: 1.625,
   mass: 1630, frontWeight: 0.50, cgHeight: 0.52, wheelMass: 21, tireSize: [225, 45, 18],
@@ -75,7 +75,7 @@ export const GIULIA = make({
 });
 
 export const ER34 = make({
-  id: 'er34', name: 'Nissan Skyline 25GT TURBO (ER34, 1998)', engineLayout: 'i6', cc: 2498,
+  id: 'er34', name: 'ニッサソ スカイランナー 25GT ターボ', engineLayout: 'i6', cc: 2498,
   exhaust: { spread: 0.5, merge: '6-1', pipeLen: 2.2, pipeDia: 60, center: 1.0, rear: 'chamber', tips: 2, side: 'left' },
   length: 4.680, width: 1.725, height: 1.340, wheelbase: 2.665, trackF: 1.480, trackR: 1.470,
   mass: 1410, frontWeight: 0.55, cgHeight: 0.52, wheelMass: 20, tireSize: [225, 45, 17],

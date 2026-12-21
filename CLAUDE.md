@@ -14,6 +14,9 @@
 - エンジン音: 直3・直4・直6・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
 - 車は実車の公表値を元に。推定値はコードに [推] と書く。
 
+- 画面に出す車名は、実車名をもじった架空の名前（グレード名はそのまま、yas 2026-12-22）。js/car/info.js と spec.name。id・ファイル名・コメントの出典は実車のまま（id を変えるとベスト記録が消える）。対応表は /mnt/project-files/レースゲーム/車名対応表_v0.20.csv。車を足す時も架空名にする
+- 順走・逆走（全コース、settings.reverse）: 道のデータ・凹凸・景色は共通で、course.setReverse(rev) がスタート・ゴール・助走位置（lineStart / lineFinish / spawnIdx）と距離（runS）、向き（runYawAt）だけを逆にする。計測・進み具合・リプレイのカメラは必ず runS を通す。記録のキーは「データの向き」で決まり、データと逆向きは id に -rev が付く。main.js の COURSES の flip:true は「データの逆向きを順走とする」印（群サイB、yas 指定）。flip のコースは順走の記録に -rev が付く
+
 ## 構成（ビルドなし、素の ES モジュール）
 - index.html / css/style.css
 - vendor/three.module.js, three.core.js（three.js r187）
@@ -70,6 +73,6 @@
 - node tools/test_layouts.js（駆動方式ごとの加速・旋回中にアクセルを踏んだ時の向きの変わり方）
 - node tools/test_exhaust.mjs（排気系の設定ごとの音の大きさ・明るさ・左右の差）
 - node tools/test_cars.js（全車の沈み・0-100・0-400m・40秒後の速度・100-0・ターボ）
-- COURSE=togakushi node tools/test_real.js [車のid]（自動運転で全区間を完走するか。COURSE 無しは浅川。周回コースは2周）
+- COURSE=togakushi node tools/test_real.js [車のid]（自動運転で全区間を完走するか。COURSE 無しは浅川。周回コースは2周。REV=1 を付けるとデータと逆向き。test_laps も同じ）
 - node tools/test_laps.mjs（周回の数え方）、node tools/test_build.mjs（3コースの見た目を作る時間、木・建物の数）
 - python3 -m http.server 8123 → CAR=er34 COURSE=togakushi node tools/shot.mjs /tmp/x '[{"name":"a","view":"chase","at":1300}]'

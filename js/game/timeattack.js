@@ -5,15 +5,16 @@ export class TimeAttack {
     this.loop = !!course.loop;
     this.laps = this.loop ? laps : 1;
     // 周回コースは周回数ごとに記録を分ける
-    this.key = `touge.best.${course.data.id || course.name}.${carId}` + (this.loop ? `.${laps}laps` : '');
-    this.sStart = course.s[course.startIdx];
+    // 逆走は「コースの id-rev」で分ける（data.flip のコースも、道のデータの向きで決める）
+    this.key = `touge.best.${course.data.id || course.name}${course.reverse ? '-rev' : ''}.${carId}` + (this.loop ? `.${laps}laps` : '');
+    this.sStart = course.runS(course.s[course.lineStart]);
     if (this.loop) {
       // 周回：1周ごとに区切り、決めた周回数でゴール
       this.lapLen = course.lapLen;
       this.sFinish = this.sStart + this.lapLen * this.laps;
       this.splitS = []; for (let k = 1; k < this.laps; k++) this.splitS.push(this.sStart + this.lapLen * k);
     } else {
-      this.sFinish = course.s[course.finishIdx];
+      this.sFinish = course.runS(course.s[course.lineFinish]);
       const L = this.sFinish - this.sStart;
       this.splitS = [0.25, 0.5, 0.75].map((f) => this.sStart + L * f);
     }
@@ -35,7 +36,7 @@ export class TimeAttack {
   }
 
   update(dt, car, roadInfo) {
-    let s = roadInfo ? roadInfo.s : null;
+    let s = roadInfo ? this.course.runS(roadInfo.s) : null;
     if (this.messageT > 0) this.messageT -= dt;
     if (s === null) return;
     if (this.loop) {

@@ -116,3 +116,6 @@ body.touchmode #replayBar input[type=range] { width: 140px; }
 .pkOk { margin-top: 10px; padding: 12px; font-size: 16px; background: #2c7be5; border-color: #2c7be5; }
 .pkOk:hover { background: #3f8bf0; }
 @media (max-height: 480px) { .pkList { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } .pkCard { min-height: 60px; } .pkBig { max-height: 22vh; } .pkMap { max-height: 26vh; } #picker h3 { margin: 2px 0 4px; font-size: 16px; } .pkCard img, .pkMini { width: 78px; } .pkDetail { padding: 8px 12px; } .pkOk { padding: 8px; } }
+.pkDir { display: flex; gap: 8px; margin: 8px 0; }
+.pkDir button { flex: 1; padding: 8px; }
+.pkDir button.on { background: #4a9cf52e; border-color: #4a9cf5; box-shadow: 0 0 0 1px #4a9cf5; }

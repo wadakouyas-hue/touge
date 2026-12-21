@@ -9,6 +9,8 @@ export class Picker {
     this.q = (c) => el.querySelector(c);
     this.q('.pkClose').onclick = () => this.close();
     this.q('.pkOk').onclick = () => this.ok();
+    // 順走・逆走の切り替え（コースの時だけ出る）
+    this.q('.pkInfo').onclick = (e) => { const b = e.target.closest('[data-rev]'); if (b) { this.rev = b.dataset.rev === '1'; this.select(this.i); } };
     // 開いている間のキーはゲームに渡さない
     addEventListener('keydown', (e) => {
       if (!this.opened) return;
@@ -20,9 +22,9 @@ export class Picker {
     }, true);
   }
   get opened() { return this.el.classList.contains('open'); }
-  // o: { title, items: [{ id, card, detail }], current, okLabel, onPick }
+  // o: { title, items: [{ id, card, detail(rev) }], current, okLabel, onPick(id, rev), rev = 逆走か（コースだけ） }
   open(o) {
-    Object.assign(this, o);
+    Object.assign(this, { rev: false }, o); this.rev0 = this.rev;
     this.q('h2').textContent = o.title;
     const list = this.q('.pkList');
     list.innerHTML = o.items.map((it) => `<button class="pkCard">${it.card}${it.id === o.current ? '<span class="pkNow">使用中</span>' : ''}</button>`).join('');
@@ -35,11 +37,11 @@ export class Picker {
     const cards = [...this.q('.pkList').children];
     cards.forEach((b, k) => b.classList.toggle('on', k === i));
     if (scroll) cards[i].scrollIntoView({ block: 'nearest' });
-    this.q('.pkInfo').innerHTML = this.items[i].detail();
+    this.q('.pkInfo').innerHTML = this.items[i].detail(this.rev);
     this.q('.pkInfo').scrollTop = 0;
-    this.q('.pkOk').textContent = this.items[i].id === this.current ? 'このまま使う' : this.okLabel;
+    this.q('.pkOk').textContent = this.items[i].id === this.current && this.rev === this.rev0 ? 'このまま使う' : this.okLabel;
   }
-  ok() { const id = this.items[this.i].id; this.close(); if (id !== this.current) this.onPick(id); }
+  ok() { const id = this.items[this.i].id; this.close(); if (id !== this.current || this.rev !== this.rev0) this.onPick(id, this.rev); }
   close() { this.el.classList.remove('open'); }
 }
 
@@ -73,8 +75,8 @@ function profSvg(c) {
   return `<svg viewBox="0 0 ${W} ${H}" class="pkProf"><polygon points="0,${H} ${P.join(' ')} ${W},${H}" fill="#4a9cf555" stroke="none"/><polyline points="${P.join(' ')}" fill="none" stroke="#8cc2ff" stroke-width="2"/></svg>`;
 }
 // そのコースの記録を車ごとに集める（timeattack.js の保存の形に合わせる）
-function records(c, carName) {
-  const pre = `touge.best.${c.dataId}.`, out = [];
+function records(c, back, carName) {
+  const pre = `touge.best.${c.dataId}${back ? '-rev' : ''}.`, out = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i); if (!k.startsWith(pre)) continue;
     try { const [car, laps] = k.slice(pre.length).split('.'); const b = JSON.parse(localStorage.getItem(k)); if (b && b.time) out.push([b.time, carName(car) + (laps ? `（${parseInt(laps, 10)}周）` : '')]); } catch (e) { /* 読めない記録は出さない */ }
@@ -83,16 +85,18 @@ function records(c, carName) {
 }
 export function courseItems(courses, info, carName) {
   return courses.filter((c) => info[c.id]).map((m) => {
-    const c = info[m.id], km = (c.length / 1000).toFixed(1) + 'km';
+    // 道のデータの向き → 順走の向きにそろえる（flip のコースは逆にする）。逆走の時はさらに逆
+    const flip = (c) => ({ ...c, line: [...c.line].reverse(), prof: [...c.prof].reverse() });
+    const c = m.flip ? flip(info[m.id]) : info[m.id], km = (c.length / 1000).toFixed(1) + 'km';
     return {
       id: m.id,
       card: `${mapSvg(c)}<span class="pkName"><small>${esc(m.area)}</small>${esc(m.name)}<small>${c.loop ? '1周 ' : ''}${km}・標高差 ${c.max - c.min}m</small></span>`,
-      detail: () => {
-        const rec = records(c, carName);
-        return `${mapSvg(c, true)}<h3><small>${esc(m.area)}</small>${esc(m.name)}</h3><p class="pkText">${esc(m.text)}</p>`
-          + `<p class="pkNote">標高（左がスタート）</p>${profSvg(c)}`
+      detail: (rev) => {
+        const d = rev ? flip(c) : c, rec = records(c, !!rev !== !!m.flip, carName);
+        return `${mapSvg(d, true)}<h3><small>${esc(m.area)}</small>${esc(m.name)}</h3><div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div><p class="pkText">${esc(m.text)}${rev ? '（逆走は、この反対の向きに走る）' : ''}</p>`
+          + `<p class="pkNote">標高（左がスタート）</p>${profSvg(d)}`
           + table([['長さ', (c.loop ? '1周 ' : '') + km], ['標高', `${c.min}〜${c.max}m（差 ${c.max - c.min}m）`], ['道幅（平均）', `${c.width}m`], ['形', c.loop ? '周回' : 'スタート → ゴール']])
-          + `<p class="pkNote">ベスト記録</p>` + (rec.length ? table(rec.slice(0, 5).map(([t, n]) => [n, fmt(t)])) : '<p class="pkText">まだありません</p>');
+          + `<p class="pkNote">ベスト記録（${rev ? '逆走' : '順走'}）</p>` + (rec.length ? table(rec.slice(0, 5).map(([t, n]) => [n, fmt(t)])) : '<p class="pkText">まだありません</p>');
       },
     };
   });

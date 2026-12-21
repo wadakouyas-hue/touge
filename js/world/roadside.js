@@ -224,21 +224,30 @@ export function buildRoadside(c, anis) {
   // 標識：急なカーブの約 60m 手前（左側）に警戒標識、2km ごとに速度制限
   const signL = [], signR = [], limit = [], signPole = [];
   const circuit = !!c.data.circuit; // サーキット（施設の中）：標識・電柱・電線は置かない
-  for (let i = 30; i < n - 30 && !circuit; i++) {
-    const k = c.curv[i];
-    if (Math.abs(k) < 1 / 55 || Math.abs(c.curv[i - 1]) >= 1 / 55) continue; // 急なカーブの始まり
-    const j = i - 30; if (j < 5 || c.kind[j] !== 0) continue;
-    const [x, z] = at(j, -(c.hw[j] + c.shoulder + 0.3)), y = edgeY(j, -1);
-    (k > 0 ? signR : signL).push([x, y + 2.0, z, frame(j).yaw]); signPole.push([x, y + 1.0, z, 0]);
-    i += 40;
-  }
-  for (let s0 = 150; s0 < c.length - 100 && !circuit; s0 += 2000) {
-    const j = c.idxAtS(s0); if (c.kind[j] !== 0) continue;
-    const [x, z] = at(j, -(c.hw[j] + c.shoulder + 0.3)), y = edgeY(j, -1);
-    limit.push([x, y + 2.0, z, frame(j).yaw]); signPole.push([x, y + 1.0, z, 0]);
+  // 両方の向きに立てる（dir = 1 は道のデータの向き、-1 は逆向き。どちらも進む向きの左側）
+  for (const dir of [1, -1]) {
+    const face = dir === 1 ? 0 : Math.PI;
+    const put = (list, j) => {
+      // 擁壁のある所は、壁に埋まらないよう少し道の側に立てる
+      const wall = c.wallH[dir === 1 ? LEFT : RIGHT][j] > 0;
+      const [x, z] = at(j, -dir * (c.hw[j] + c.shoulder + (wall ? -0.5 : 0.3))), y = edgeY(j, -dir);
+      list.push([x, y + 2.0, z, frame(j).yaw + face]); signPole.push([x, y + 1.0, z, 0]);
+    };
+    for (let k0 = 30; k0 < n - 30 && !circuit; k0++) {
+      const i = dir === 1 ? k0 : n - 1 - k0, k = c.curv[i];
+      if (Math.abs(k) < 1 / 55 || Math.abs(c.curv[i - dir]) >= 1 / 55) continue; // 急なカーブの始まり
+      const j = i - 30 * dir; if (j < 5 || j > n - 6 || c.kind[j] !== 0) continue;
+      put(k * dir > 0 ? signR : signL, j);
+      k0 += 40;
+    }
+    for (let s0 = 150; s0 < c.length - 100 && !circuit; s0 += 2000) {
+      const j = c.idxAtS(dir === 1 ? s0 : c.length - s0); if (j < n - 2 && c.kind[j] === 0) put(limit, j);
+    }
   }
   const board = new THREE.PlaneGeometry(0.85, 0.85);
-  const signMat = (k) => new THREE.MeshLambertMaterial({ map: signTexture(k), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
+  const signMat = (k) => new THREE.MeshLambertMaterial({ map: signTexture(k), transparent: true, alphaTest: 0.5 });
+  // 裏側は灰色の板
+  inst(new THREE.PlaneGeometry(0.6, 0.6), new THREE.MeshLambertMaterial({ color: 0x9a9a9a, side: THREE.BackSide }), [...signL, ...signR, ...limit]);
   inst(board, signMat('left'), signL); inst(board, signMat('right'), signR); inst(board, signMat('limit'), limit);
   const grey = new THREE.MeshLambertMaterial({ color: 0x9a9a9a });
   inst(new THREE.CylinderGeometry(0.035, 0.035, 2.0, 6), grey, signPole);

@@ -76,6 +76,7 @@ export class Course {
     if (this.loop) this.lapLen = this.s[this.lapN];
     this.startIdx = data.startIdx ?? 20;
     this.finishIdx = data.finishIdx ?? n - 20;
+    this.setReverse(false);
     // 道路の区間の空間インデックス（20m マス）
     this.cellSize = 20;
     this.grid = new Map();
@@ -104,6 +105,18 @@ export class Course {
     }
     this.conformTerrain();
   }
+
+  // 走る向き。道の形・凹凸・まわりの物は同じまま、スタートとゴールと「走った距離」だけを逆にする（buildMeshes の前に呼ぶ）
+  setReverse(rev) {
+    this.reverse = rev;
+    const swap = rev && !this.loop;
+    this.lineStart = swap ? Math.min(this.finishIdx, this.n - 26) : this.startIdx; // 逆走は助走 36m が取れる所をスタートに
+    this.lineFinish = swap ? this.startIdx : this.finishIdx;
+    this.spawnIdx = rev ? Math.min(this.n - 3, this.lineStart + 18) : Math.max(2, this.lineStart - 18);
+  }
+  // 道に沿った距離 s → 走る向きに測った距離
+  runS(s) { return !this.reverse ? s : this.loop ? this.lapLen - (s % this.lapLen) : this.length - s; }
+  runYawAt(idx) { return this.yawAt(idx) + (this.reverse ? Math.PI : 0); }
 
   // ---------- 路面の細かい形（実際の道のような、わずかなうねり）----------
   // 地図データには無いので、コース上の位置から決まった乱数で作る（毎回同じ形になる）。
@@ -351,6 +364,7 @@ export class Course {
   // 最寄りの道路区間。yRef があれば高さの合う区間を選ぶ（立体交差のため）
   nearestRoad(x, z, hint, yRef) {
     if (this.loop && hint && hint._ri >= this.lapN) hint._ri -= this.lapN; // つけ足した所を過ぎたら1周目の番号に戻す
+    if (this.loop && this.reverse && hint && hint._ri < 13) hint._ri += this.lapN; // 逆走：1周目の最初の手前は、つけ足した所で続きを探す
     let best = 1e18, bi = -1, bt = 0;
     const hasY = yRef !== undefined && yRef !== null;
     const test = (i) => {
@@ -1200,8 +1214,8 @@ export class Course {
       gate.rotation.y = this.yawAt(idx);
       g.add(gate);
     };
-    mk(this.startIdx, 0x2c7be5);
-    mk(this.finishIdx, 0xd64545);
+    mk(this.lineStart, 0x2c7be5);
+    mk(this.lineFinish, 0xd64545);
     return g;
   }
 

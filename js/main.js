@@ -17,7 +17,7 @@ import { GPanel } from './game/gpanel.js';
 import { Meter } from './game/meter.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.20.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -50,7 +50,7 @@ const COURSES = [
   { id: 'togakushi', file: 'data/togakushi.json', area: '長野市 戸隠', name: '戸隠', text: '大座法師池から中社を通り、奥社入口まで。森の中を抜ける長いコース。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。周回数はメニューで選べる。' },
   { id: 'gunsai_a', file: 'data/gunsai_a.json', area: '群馬県みなかみ町', name: '群サイ Aコース', text: '群馬サイクルスポーツセンター。スタートからヘアピンを抜けて下りきるまで。荒れた路面と、逃げ場のない林の中の道。' },
-  { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', text: '群馬サイクルスポーツセンター。折り返しを回ってスタート地点へ戻る。ホットバージョンの撮影で使われたとされる側。' },
+  { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。A コースと同じスタート地点から折り返しを回り、A コースのゴール地点まで。ホットバージョンの撮影で使われたとされる側。' },
 ];
 async function loadCourseData() {
   // 実在の道のデータがあればそれを使う。無ければ試験コース
@@ -69,11 +69,14 @@ async function loadCourseData() {
 
 const courseData = await loadCourseData();
 const course = new Course(courseData);
+// 走る向き。flip = 道のデータの逆向きを「順走」とするコース（群サイB、yas 2026-12-22）
+const curCourse = COURSES.find((c) => c.id === settings.course) || COURSES[0];
+course.setReverse(!!settings.reverse !== !!curCourse.flip);
 course.lowDetail = TOUCH; // 木を減らす
 course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
 $('credit').textContent = courseData.attribution || '';
-$('courseName').textContent = course.name;
+$('courseName').textContent = course.name + (settings.reverse ? '（逆走）' : '');
 
 const sky = new Sky(scene, renderer);
 if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
@@ -117,16 +120,16 @@ let ta = new TimeAttack(course, taKey(), lapsOf());
 const roadHint = {};
 
 function placeAtStart() {
-  const i = Math.max(2, course.startIdx - 18);
-  car.place(course.px[i], course.pz[i], course.yawAt(i));
+  const i = course.spawnIdx;
+  car.place(course.px[i], course.pz[i], course.runYawAt(i));
   ta.reset();
   roadHint._ri = i;
 }
 function placeOnRoad() {
   const r = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
-  const i = r ? Math.max(2, r.i - 3) : course.startIdx;
+  const i = !r ? course.lineStart : course.reverse ? Math.min(course.n - 3, r.i + 4) : Math.max(2, r.i - 3);
   const keepTime = ta.state === 'running';
-  car.place(course.px[i], course.pz[i], course.yawAt(i));
+  car.place(course.px[i], course.pz[i], course.runYawAt(i));
   if (!keepTime) ta.reset();
 }
 placeAtStart();
@@ -202,7 +205,7 @@ function updateHud(roadInfo) {
     hud.msg.textContent = ta.messageT > 0 ? ta.message : '';
     hud.msg.style.opacity = ta.messageT > 0 ? Math.min(1, ta.messageT) : 0;
   }
-  const curS = ta.curS ?? (roadInfo ? roadInfo.s : null);
+  const curS = ta.curS ?? (roadInfo ? course.runS(roadInfo.s) : null);
   const prog = curS !== null ? Math.max(0, Math.min(1, (curS - ta.sStart) / (ta.sFinish - ta.sStart))) : 0;
   if (ta.loop) {
     const lap = Math.min(ta.laps, Math.floor(prog * ta.laps) + 1);
@@ -259,15 +262,16 @@ $('mWidth').onchange = (e) => { settings.tireWidth = e.target.value === 'auto' ?
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker'));
 const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
-const curCourse = COURSES.find((c) => c.id === settings.course) || COURSES[0];
 let coursesInfo = null;
 async function pickCourse() {
   coursesInfo ||= await fetch('data/courses_info.json', { cache: 'no-cache' }).then((r) => r.json());
   const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
-  picker.open({ title: 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName), current: curCourse.id, okLabel: 'このコースにする', onPick: (id) => { settings.course = id; saveSettings(); location.reload(); } });
+  picker.open({ title: 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName), current: curCourse.id, rev: !!settings.reverse, okLabel: 'このコースにする', onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); location.reload(); } });
 }
 $('mCar').textContent = carCard(spec).jp + '（変える）'; $('mCourse').textContent = curCourse.name + '（変える）';
-$('tCar').innerHTML = `<small>車</small>${carCard(spec).jp}`; $('tCourse').innerHTML = `<small>コース</small>${curCourse.name}`;
+$('mDir').value = settings.reverse ? 'rev' : 'fwd';
+$('mDir').onchange = (e) => { settings.reverse = e.target.value === 'rev'; saveSettings(); location.reload(); };
+$('tCar').innerHTML = `<small>車</small>${carCard(spec).jp}`; $('tCourse').innerHTML = `<small>コース</small>${curCourse.name}${settings.reverse ? '・逆走' : ''}`;
 $('mCar').onclick = $('tCar').onclick = pickCar;
 $('mCourse').onclick = $('tCourse').onclick = pickCourse;
 $('titleVer').textContent = 'v' + VERSION;

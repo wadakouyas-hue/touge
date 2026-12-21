@@ -95,11 +95,14 @@ export class TrackCams {
       this.cams.push({ s, x, y: Math.max(g, course.py[i]) + 1.6 + hash(k + 50) * 3, z });
       s += 90 + hash(k + 99) * 50; k++;
     }
-    this.L = L; this.cur = -1;
+    this.course = course; this.L = L; this.cur = -1;
+    for (const c of this.cams) c.s = course.runS(c.s);
+    this.cams.sort((a, b) => a.s - b.s);
   }
   // 車の位置 sCar（道に沿った距離）に合うカメラ：車がカメラの 60m 手前〜通り過ぎて 40m まで
   pick(sCar) {
     if (this.L && sCar >= this.L) sCar -= this.L;
+    sCar = this.course.runS(sCar);
     let best = 0;
     for (let k = 0; k < this.cams.length; k++) if (this.cams[k].s - 60 <= sCar) best = k;
     if (sCar > this.cams[best].s + 40 && best + 1 < this.cams.length) best++;
