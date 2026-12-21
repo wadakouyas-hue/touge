@@ -14,7 +14,7 @@ import { TimeAttack, fmt } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
 import { Meter } from './game/meter.js';
 
-export const VERSION = '0.15.1';
+export const VERSION = '0.15.2';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -101,7 +101,8 @@ ghost.root.visible = false;
 scene.add(ghost.root);
 
 const input = new Input();
-const touch = TOUCH ? new TouchControls(settings.touchSteer || 'tilt') : null;
+if (TOUCH && settings.touchVer !== 2) { settings.touchSteer = 'swipe'; settings.touchVer = 2; saveSettings(); } // v0.15.2 で初期を「なぞる」に
+const touch = TOUCH ? new TouchControls(settings.touchSteer || 'swipe') : null;
 if (touch) { input.touch = touch; touch.tiltFlip = !!settings.tiltFlip; touch.show(false); document.body.classList.add('touchmode'); }
 const sound = new Sound();
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）

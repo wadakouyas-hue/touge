@@ -9,7 +9,7 @@
 - 遊ぶ環境: Mac の Chrome + Logitech G29（iPad 対応は不要）。PS4 コントローラー・キーボードも可。
 - 視点: 運転席 / ボンネット / 3人称。
 - 遊ぶブラウザは Chrome のみ（Safari は入力が止まる・ハンコン非対応）。
-- iPhone は「試す用」（yas 2026-12-20）: js/touch.js の画面操作。ペダルは指を上に滑らせるほど強く、ハンドルは傾き／なぞる（メニュー、settings.touchSteer・tiltFlip）。main.js の TOUCH（指で操作する端末、または ?touch=1）で、変速は自動・画面の細かさ1・影1024・course.lowDetail（木 0.3倍）。確認は tools/shot_iphone.mjs。ハンドルは中央に遊び（傾き ±3.4°、なぞる 8%）と中央がゆるやかな曲がり方（shape）。全画面ボタン（toggleFullscreen、iPhone の Safari は非対応なので「ホーム画面に追加」の案内。manifest.json は display fullscreen）
+- iPhone は「試す用」（yas 2026-12-20）: js/touch.js の画面操作。ペダルは指を上に滑らせるほど強く、ハンドルは傾き／なぞる（メニュー、settings.touchSteer・tiltFlip）。main.js の TOUCH（指で操作する端末、または ?touch=1）で、変速は自動・画面の細かさ1・影1024・course.lowDetail（木 0.3倍）。確認は tools/shot_iphone.mjs。初期は「なぞる」（settings.touchVer=2 で一度だけ切り替え）。ハンドルは中央に遊び（傾き ±3.4°、なぞる 8%）と中央がゆるやかな曲がり方（shape）。全画面ボタン（toggleFullscreen、iPhone の Safari は非対応なので「ホーム画面に追加」の案内。manifest.json は display fullscreen）
 - 駆動方式はメニューの切り替え式（実車は後で1台ずつ追加）。
 - エンジン音: 直3・直4・直6・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
 - 車は実車の公表値を元に。推定値はコードに [推] と書く。
@@ -38,7 +38,7 @@
 - data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（大座法師池→奥社入口 12.9km）、data/zenkoji.json … 善光寺周回（1周 1.9km、loop:true）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
 - course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）。家・店（450m²未満で四角に近い形）は切妻屋根（棟は外接長方形の長い向き）、大きな建物・堅ろう建物・複雑な形は平ら。種類 9001〜9003 は寺（本堂・2階建ての門・堂）で入母屋の大屋根（tools/course/zenkoji_temple.py で善光寺の5棟に付ける）。data.sacred = 境内の円 [x,z,半径]（大木と石敷きの地面）
 - 周回コース（data.loop）: Course は1周の点の後ろに最初の151点（300m）をつけ足す（lapN=1周の点数、lapLen=1周の長さ）。見た目と道ばたの物は withLap() で1周分だけ作る。nearestRoad はつけ足し部分を過ぎたら番号を1周目に戻す。TimeAttack は s のとびを周回として数え、周回数（メニュー、settings.laps、初期3）ごとに記録を分ける
-- 路面（course.js、すべて自動・[推]）: bank に直線の両勾配／片勾配（noise1(s/170)、カーブの片勾配と足す、crown は |bank|/0.02 で消える）。roadDetail = 区間の舗装の古さ age × メニューの「路面の荒れ」course.rough（settings.rough）× [長い波・沈下・わだち・路肩の沈下（端1.1m）]、舗装の打ちかえ段差（180m 区画に1か所、±6mm）、中央の縦の継ぎ目、水路のこぶ（250m に40%）、補修跡 patches（70m に40%、見た目も描く）、マンホール、橋の継ぎ目
+- 路面（course.js、すべて自動・[推]）: bank に直線の両勾配／片勾配（noise1(s/170)、カーブの片勾配と足す、crown は |bank|/0.02 で消える）。roadDetail = 区間の舗装の古さ age × メニューの「路面の荒れ」course.rough（settings.rough）× [長い波・わだち]、K = rough×1.6（旧「多め」をふつうに）× [沈下（120m に62%）・路肩の沈下（端1.1m）・水路のこぶ（250m に55%）・補修跡]、舗装の打ちかえ段差（180m 区画に1か所、±6mm）、中央の縦の継ぎ目、補修跡 patches（70m ごとに0〜3か所、小=穴埋め0.4〜1.2m／中=片車線2〜7m／大=全幅8〜25m、見た目も描く）、ひび割れ（見た目だけ。沈下・継ぎ目・補修跡のふち・水路・深い路肩沈下・マンホールのまわりに、seed つきの乱数で網目や線を作る）、マンホール、橋の継ぎ目
 - course.json の side … 横道 [幅, x1,z1,...]（見た目だけ、走れる路面ではない）。townAt = 60m マスの建物の数（12以上は街：木を減らし地面を灰色に）
 - 木（course.js buildTrees）: 針葉樹（2段の円すい、14〜26m）と広葉樹（丸い冠、8〜15m）を InstancedMesh で。森の区間は道の両側に最大6列、区間ごとに密さを変える（noise1）
 - tools/*.js … node で動く確認用（test_physics, test_real, test_turn, test_audio, shot.mjs）

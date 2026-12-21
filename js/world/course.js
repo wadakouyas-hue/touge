@@ -154,17 +154,32 @@ export class Course {
       const lat = side < 0.4 ? 0 : (side < 0.7 ? -1 : 1) * this.hw[i] * 0.5; // 中央線の上か、車線の中央
       this.manholes.set(c, { s: sm, lat, i });
     }
-    // 舗装の補修跡（長さ 2〜7m、片側の車線、少し盛り上がるか沈む）。70m ごとの区切りに 40% の確率
+    // 舗装の補修跡（70m の区切りごとに 0〜3 か所。大きさは3種類）[推]
+    //  小：穴を埋めた跡 0.4〜1.2m 角（沈んでいることが多い）
+    //  中：片側の車線 長さ 2〜7m
+    //  大：道幅いっぱい 長さ 8〜25m（打ちかえた跡、段差は小さい）
     this.patches = new Map();
     const pc = Math.floor((this.loop ? this.lapLen - 20 : this.length) / 70);
     for (let c = 0; c < pc; c++) {
-      if (hash(c * 53 + 1) > 0.4) continue;
-      const len = 2 + hash(c * 53 + 2) * 5, s0 = c * 70 + 5 + hash(c * 53 + 3) * (60 - len);
-      const i = this.idxAtS(s0 + len / 2);
-      if (this.kind[i] !== 0) continue;
-      const side = hash(c * 53 + 4) < 0.5 ? -1 : 1, wd = 1.4 + hash(c * 53 + 5) * 1.4;
-      const lat = side * Math.max(0.2, this.hw[i] - wd / 2 - 0.2 - hash(c * 53 + 6) * 0.8);
-      this.patches.set(c, { s0, len, lat, wd, h: hash(c * 53 + 7) < 0.6 ? 0.006 : -0.008, i });
+      const cnt = Math.floor(hash(c * 53 + 1) * 3.4), arr = [];
+      for (let j = 0; j < cnt; j++) {
+        const hh = (k) => hash(c * 53 + j * 977 + k);
+        const kind = hh(8) < 0.45 ? 0 : hh(8) < 0.85 ? 1 : 2;
+        const len = kind === 0 ? 0.4 + hh(2) * 0.8 : kind === 1 ? 2 + hh(2) * 5 : 8 + hh(2) * 17;
+        const s0 = c * 70 + 3 + hh(3) * (64 - len);
+        const i = this.idxAtS(s0 + len / 2);
+        if (this.kind[i] !== 0) continue;
+        const hw = this.hw[i];
+        let wd, lat;
+        if (kind === 2) { wd = hw * 2; lat = 0; }
+        else {
+          wd = kind === 0 ? 0.4 + hh(5) * 0.8 : 1.4 + hh(5) * 1.4;
+          lat = (hh(4) < 0.5 ? -1 : 1) * Math.max(0.1, Math.min(hw - wd / 2 - 0.1, 0.3 + hh(6) * (hw - wd / 2)));
+        }
+        const h = kind === 0 ? (hh(7) < 0.7 ? -0.010 : 0.006) : kind === 1 ? (hh(7) < 0.6 ? 0.006 : -0.008) : (hh(7) - 0.5) * 0.006;
+        arr.push({ s0, len, lat, wd, h, i, kind });
+      }
+      if (arr.length) this.patches.set(c, arr);
     }
     this.rough = 1; // 路面の荒れの倍率（メニュー）
     // 橋の継ぎ目（伸縮装置）と、その手前の道路の沈下
@@ -184,7 +199,7 @@ export class Course {
   // 舗装の細かい凹凸（m）。sAl = 道に沿った位置、lat = 横の位置
   roadDetail(sAl, lat, hw) {
     if (this.loop && sAl >= this.lapLen) sAl -= this.lapLen; // 周回のつけ足し部分は1周目と同じ凹凸
-    const R = this.rough;
+    const R = this.rough, K = R * 1.6; // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
     // 区間ごとの舗装の古さ（0.5 = 新しい舗装 〜 1.6 = 古くて荒れた舗装）[推]
     const age = 1.05 + 1.1 * noise1(sAl / 260 + 7.7);
     const ra = R * age;
@@ -202,35 +217,35 @@ export class Course {
     {
       const e = Math.abs(lat) - (hw - 1.1);
       if (e > 0) {
-        const dep = Math.max(0, 0.01 + 0.04 * (0.5 + noise1(sAl / 35 + (lat > 0 ? 9.1 : 3.4)))) * ra;
+        const dep = Math.max(0, 0.01 + 0.04 * (0.5 + noise1(sAl / 35 + (lat > 0 ? 9.1 : 3.4)))) * age * K;
         d -= dep * Math.min(1, e / 1.1) ** 2;
       }
     }
     // 道を横切る水路・管の上（250m ごとに 40%、長さ 4m の小さなこぶ、または沈み）
     {
       const cc = Math.floor(sAl / 250);
-      if (hash(cc * 71 + 1) < 0.4) {
+      if (hash(cc * 71 + 1) < 0.55) {
         const cs = cc * 250 + 30 + hash(cc * 71 + 2) * 190, u = (sAl - cs) / 2;
-        if (Math.abs(u) < 1) d += (hash(cc * 71 + 3) < 0.6 ? 0.025 : -0.03) * R * 0.5 * (1 + Math.cos(Math.PI * u));
+        if (Math.abs(u) < 1) d += (hash(cc * 71 + 3) < 0.6 ? 0.025 : -0.03) * K * 0.5 * (1 + Math.cos(Math.PI * u));
       }
     }
     // 補修跡
     {
-      const p = this.patches.get(Math.floor(sAl / 70));
-      if (p && sAl > p.s0 && sAl < p.s0 + p.len && Math.abs(lat - p.lat) < p.wd / 2) {
+      const ps = this.patches.get(Math.floor(sAl / 70));
+      if (ps) for (const p of ps) if (sAl > p.s0 && sAl < p.s0 + p.len && Math.abs(lat - p.lat) < p.wd / 2) {
         const ein = Math.min(sAl - p.s0, p.s0 + p.len - sAl, p.wd / 2 - Math.abs(lat - p.lat));
-        d += p.h * R * Math.min(1, ein / 0.03);
+        d += p.h * K * Math.min(1, ein / 0.03);
       }
     }
     // ところどころの沈下（長さ 6〜16m、深さ 2〜5cm、片側に寄ることがある）
     const c = Math.floor(sAl / 120);
     for (const cc of [c - 1, c, c + 1]) {
-      if (hash(cc * 17 + 3) > 0.45) continue;
+      if (hash(cc * 17 + 3) > 0.62) continue;
       const cs = cc * 120 + hash(cc * 17 + 5) * 120, len = 6 + hash(cc * 17 + 7) * 10;
       const u = Math.abs(sAl - cs) / (len / 2);
       if (u < 1) {
         const tilt = (hash(cc * 17 + 9) - 0.5) * 1.2; // 横の偏り
-        d -= ra * (0.02 + 0.03 * hash(cc * 17 + 11)) * 0.5 * (1 + Math.cos(Math.PI * u)) * Math.max(0.2, 1 + tilt * lat / hw);
+        d -= age * K * (0.02 + 0.03 * hash(cc * 17 + 11)) * 0.5 * (1 + Math.cos(Math.PI * u)) * Math.max(0.2, 1 + tilt * lat / hw);
       }
     }
     // わだち（車輪がよく通る所がわずかに低い）
@@ -704,24 +719,107 @@ export class Course {
       const cuts = [];
       for (let b = 0; b * 180 < L; b++) { const c = b * 180 + 20 + hash(b * 29 + 3) * 140; if (c < L) cuts.push(c); }
       const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-      const pm = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0x3d3f42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), this.patches.size + cuts.length);
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-      let k = 0;
-      const put = (sm, lat, len, wd, lift) => {
+      const mat = (color, off) => new THREE.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: off });
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+      // 道に沿った位置 sm・横の位置 lat に、長さ len・幅 wd の四角を、道の向きから ang だけ回して置く
+      const place = (mesh, k, sm, lat, len, wd, lift, ang = 0) => {
         const i = Math.min(this.n - 2, this.idxAtS(sm)), i1 = i + 1;
-        if (this.kind[i] !== 0) return;
+        if (this.kind[i] !== 0 || sm < 0 || sm > L) return k;
         const t = Math.max(0, Math.min(1, (sm - this.s[i]) / Math.max(1e-3, this.s[i1] - this.s[i])));
         const dx = this.px[i1] - this.px[i], dz = this.pz[i1] - this.pz[i], Ld = Math.hypot(dx, dz) || 1;
-        const x = this.px[i] + dx * t + (-dz / Ld) * lat, z = this.pz[i] + dz * t + (dx / Ld) * lat;
-        const y = this.py[i] + (this.py[i1] - this.py[i]) * t + this.crossProfile(lat, this.hw[i], this.bank[i]) + lift;
-        q.setFromAxisAngle(up, Math.atan2(-dx, -dz));
+        const la = Math.max(-this.hw[i], Math.min(this.hw[i], lat));
+        const x = this.px[i] + dx * t + (-dz / Ld) * la, z = this.pz[i] + dz * t + (dx / Ld) * la;
+        const y = this.py[i] + (this.py[i1] - this.py[i]) * t + this.crossProfile(la, this.hw[i], this.bank[i]) + lift;
+        q.setFromAxisAngle(up, Math.atan2(-dx, -dz) + ang);
         m4.compose(pv.set(x, y, z), q, sc.set(wd, 1, len));
-        pm.setMatrixAt(k++, m4);
+        mesh.setMatrixAt(k, m4);
+        return k + 1;
       };
-      for (const p of this.patches.values()) put(p.s0 + p.len / 2, p.lat, p.len, p.wd, 0.012);
-      for (const c of cuts) { const i = this.idxAtS(c); put(c, 0, 0.06, this.hw[i] * 2, 0.012); }
+      // --- 補修跡（新しいほど黒く、古いほど灰色）と打ちかえの継ぎ目 ---
+      let np = 0; for (const a of this.patches.values()) np += a.length;
+      const pm = new THREE.InstancedMesh(geo, mat(0xffffff, -2), np + cuts.length);
+      let k = 0;
+      for (const a of this.patches.values()) for (const p of a) {
+        const k0 = k;
+        k = place(pm, k, p.s0 + p.len / 2, p.lat, p.len, p.wd, 0.011 + p.kind * -0.0005 + 0.001);
+        if (k > k0) pm.setColorAt(k0, col.setHex(0x232528).lerp(new THREE.Color(0x6a6c70), hash(Math.floor(p.s0 * 10)) * 0.8));
+      }
+      for (const c of cuts) { const k0 = k; k = place(pm, k, c, 0, 0.06, this.hw[this.idxAtS(c)] * 2, 0.012); if (k > k0) pm.setColorAt(k0, col.setHex(0x2e3033)); }
       pm.count = k; pm.receiveShadow = true;
+      if (pm.instanceColor) pm.instanceColor.needsUpdate = true;
       g.add(pm);
+
+      // --- ひび割れ：沈下・継ぎ目・補修跡・水路のこぶ・路肩の沈下・マンホールのまわりにだけ出す [推] ---
+      const cracks = [];
+      let seed = 1;
+      const rnd = () => hash((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8);
+      const seg = (sm, lat, len, ang) => cracks.push([sm, lat, len, ang]);
+      // ひびの線：向き ang0 を中心に少しずつ曲がりながら n 本つなぐ
+      const line = (sm, lat, n, ang0, step) => {
+        let a = ang0;
+        for (let j = 0; j < n; j++) {
+          a += (rnd() - 0.5) * 0.7;
+          const l = step * (0.6 + rnd() * 0.8);
+          seg(sm + Math.cos(a) * l / 2, lat + Math.sin(a) * l / 2, l, a);
+          sm += Math.cos(a) * l; lat += Math.sin(a) * l;
+        }
+      };
+      // 亀の甲のようなひび（網目）：中心 (sm, lat)、長さ ls・幅 ll の範囲
+      const alligator = (sm, lat, ls, ll, dens) => {
+        const n = Math.round(ls * ll * dens);
+        for (let j = 0; j < n; j++) {
+          const a = (rnd() < 0.5 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.9;
+          seg(sm + (rnd() - 0.5) * ls, lat + (rnd() - 0.5) * ll, 0.15 + rnd() * 0.35, a);
+        }
+      };
+      // 沈下（roadDetail と同じ決め方）
+      for (let cc = 0; cc * 120 < L; cc++) {
+        if (hash(cc * 17 + 3) > 0.62) continue;
+        seed = cc * 7 + 1;
+        const cs = cc * 120 + hash(cc * 17 + 5) * 120, len = 6 + hash(cc * 17 + 7) * 10;
+        const hw = this.hw[this.idxAtS(Math.min(L, cs))], tilt = (hash(cc * 17 + 9) - 0.5) * 1.2;
+        const lc = Math.sign(tilt) * hw * Math.min(0.6, Math.abs(tilt));
+        alligator(cs, lc, len * 0.6, Math.min(hw * 1.4, 2.6), 9);
+        for (let j = 0; j < 3; j++) line(cs + (rnd() - 0.5) * len * 0.6, lc + (rnd() - 0.5) * 1.5, 6, rnd() < 0.5 ? 0 : Math.PI, 0.5);
+      }
+      // 打ちかえの継ぎ目：道を横切るひび
+      for (const c of cuts) { seed = Math.floor(c * 13); if (rnd() < 0.7) { const hw = this.hw[this.idxAtS(c)]; line(c + 0.05, -hw + 0.2, Math.ceil(hw * 2 / 0.5), Math.PI / 2, 0.5); } }
+      // 補修跡のふち
+      for (const a of this.patches.values()) for (const p of a) {
+        seed = Math.floor(p.s0 * 31) + 3;
+        if (p.kind === 0) { for (let j = 0; j < 3; j++) seg(p.s0 + p.len / 2 + (rnd() - 0.5) * 1.6, p.lat + (rnd() - 0.5) * 1.6, 0.2 + rnd() * 0.4, rnd() * 3.14); continue; }
+        const nEdge = Math.round(p.len * 0.6);
+        for (let j = 0; j < nEdge; j++) {
+          const side = rnd() < 0.5 ? -1 : 1, sm = p.s0 + rnd() * p.len;
+          seg(sm, p.lat + side * (p.wd / 2 + 0.05 + rnd() * 0.3), 0.3 + rnd() * 0.6, (rnd() - 0.5) * 0.6);
+        }
+        if (p.kind === 2 || rnd() < 0.5) alligator(p.s0 - 1.2, p.lat, 1.8, Math.min(p.wd, 3), 8);
+      }
+      // 水路のこぶ：前後に横のひび
+      for (let cc = 0; cc * 250 < L; cc++) {
+        if (hash(cc * 71 + 1) >= 0.55) continue;
+        seed = cc * 5 + 9;
+        const cs = cc * 250 + 30 + hash(cc * 71 + 2) * 190, hw = this.hw[this.idxAtS(Math.min(L, cs))];
+        for (const e of [-2, 2]) if (rnd() < 0.8) line(cs + e, -hw + 0.3 + rnd(), Math.ceil(hw * 1.5 / 0.5), Math.PI / 2, 0.5);
+      }
+      // 路肩の沈下が深い所：道に沿ったひび
+      for (let sm = 2; sm < L; sm += 3) {
+        const i = this.idxAtS(sm), hw = this.hw[i];
+        for (const side of [-1, 1]) {
+          const dn = 0.5 + noise1(sm / 35 + (side > 0 ? 9.1 : 3.4));
+          if (dn > 0.72) { seed = Math.floor(sm * 7 + side * 3 + 100); line(sm, side * (hw - 0.9 - rnd() * 0.3), 3, (rnd() - 0.5) * 0.3, 1.0); }
+        }
+      }
+      // マンホールのまわり：放射状の短いひび
+      for (const m of this.manholes.values()) { seed = Math.floor(m.s * 17); for (let j = 0; j < 4; j++) { const a = rnd() * 6.28; seg(m.s + Math.cos(a) * 0.9, m.lat + Math.sin(a) * 0.9, 0.3 + rnd() * 0.4, a); } }
+      // ひびの描き方：幅 1.5cm の黒い細い四角（ふちに当たる部分は道幅の中に収める）
+      const cm = new THREE.InstancedMesh(geo, mat(0x1c1d1f, -3), cracks.length);
+      let kc = 0;
+      // ang は道の向きからの角度（0 = 道に沿う）。place は「道の向き + ang」で回すので、横向きを正とする座標から合わせる
+      for (const [sm, lat, len, ang] of cracks) kc = place(cm, kc, sm, lat, len, 0.015, 0.0135, -ang);
+      cm.count = kc; cm.receiveShadow = true;
+      g.add(cm);
+      this.crackCount = kc;
     }
     // 路肩の外側に下向きの土手（地形を少し下げた所のすき間をふさぐ）
     const normal = (i) => this.kind[i] === 0 && this.kind[i - 1] === 0;
