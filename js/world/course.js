@@ -126,6 +126,10 @@ export class Course {
       for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) { sum += k[j]; cnt++; }
       this.curv[i] = sum / cnt;
       let e = Math.max(-0.06, Math.min(0.06, 1.8 * sum / cnt)); // R=30m で 6%
+      // 直線では「両勾配」（中央が高い）と「片勾配」（片側へ一様に 1.5〜2%、山側の側溝へ水を流す形）が入れかわる [推]
+      // noise1 はなめらかに変わるので、両勾配 → 片勾配へのすりつけも自然にできる
+      const ow = 0.02 * Math.max(-1, Math.min(1, noise1(this.s[i] / 170 + 41.7) * 3)) * Math.max(0, 1 - Math.abs(e) / 0.03);
+      e += ow;
       if (this.kind[i] === 1) e = 0;
       if (!this.loop) e *= Math.min(1, i / 30, (n - 1 - i) / 30); // コースの始まりと終わり（交差点）は平ら
       this.bank[i] = e;
@@ -150,6 +154,19 @@ export class Course {
       const lat = side < 0.4 ? 0 : (side < 0.7 ? -1 : 1) * this.hw[i] * 0.5; // 中央線の上か、車線の中央
       this.manholes.set(c, { s: sm, lat, i });
     }
+    // 舗装の補修跡（長さ 2〜7m、片側の車線、少し盛り上がるか沈む）。70m ごとの区切りに 40% の確率
+    this.patches = new Map();
+    const pc = Math.floor((this.loop ? this.lapLen - 20 : this.length) / 70);
+    for (let c = 0; c < pc; c++) {
+      if (hash(c * 53 + 1) > 0.4) continue;
+      const len = 2 + hash(c * 53 + 2) * 5, s0 = c * 70 + 5 + hash(c * 53 + 3) * (60 - len);
+      const i = this.idxAtS(s0 + len / 2);
+      if (this.kind[i] !== 0) continue;
+      const side = hash(c * 53 + 4) < 0.5 ? -1 : 1, wd = 1.4 + hash(c * 53 + 5) * 1.4;
+      const lat = side * Math.max(0.2, this.hw[i] - wd / 2 - 0.2 - hash(c * 53 + 6) * 0.8);
+      this.patches.set(c, { s0, len, lat, wd, h: hash(c * 53 + 7) < 0.6 ? 0.006 : -0.008, i });
+    }
+    this.rough = 1; // 路面の荒れの倍率（メニュー）
     // 橋の継ぎ目（伸縮装置）と、その手前の道路の沈下
     this.joints = [];
     for (let i = 1; i < n; i++) if ((this.kind[i] === 1) !== (this.kind[i - 1] === 1)) this.joints.push({ s: this.s[i], bridgeAhead: this.kind[i] === 1 });
@@ -162,13 +179,49 @@ export class Course {
   // 路面の横の形（中央の盛り上がり + 片勾配）。o = 中心からの横の位置
   crossProfile(o, hw, bank) {
     const crown = CROWN * (1 - Math.min(1, (o / hw) ** 2)) - CROWN;
-    return crown * (1 - Math.min(1, Math.abs(bank) / 0.03)) - o * bank;
+    return crown * (1 - Math.min(1, Math.abs(bank) / 0.02)) - o * bank;
   }
   // 舗装の細かい凹凸（m）。sAl = 道に沿った位置、lat = 横の位置
   roadDetail(sAl, lat, hw) {
     if (this.loop && sAl >= this.lapLen) sAl -= this.lapLen; // 周回のつけ足し部分は1周目と同じ凹凸
-    // 長い波のうねり（舗装の継ぎ目や地盤の動き）
-    let d = 0.010 * noise1(sAl / 23) + 0.006 * noise1(sAl / 9.3 + 17.1) + 0.004 * noise1(sAl / 4.1 + lat * 0.25 + 5.3);
+    const R = this.rough;
+    // 区間ごとの舗装の古さ（0.5 = 新しい舗装 〜 1.6 = 古くて荒れた舗装）[推]
+    const age = 1.05 + 1.1 * noise1(sAl / 260 + 7.7);
+    const ra = R * age;
+    // 長い波のうねり（地盤の動き）。左右で少しずれるので車がゆっくり揺すられる
+    let d = ra * (0.016 * noise1(sAl / 27 + lat * 0.04) + 0.009 * noise1(sAl / 11.3 + 17.1 + lat * 0.09) + 0.005 * noise1(sAl / 4.1 + lat * 0.25 + 5.3) + 0.0015 * noise1(sAl / 1.1 + lat * 0.8 + 2.2));
+    // 舗装の打ちかえの継ぎ目（180m の区画ごとに1か所、高さの差 最大 6mm の段差）
+    {
+      const blk = Math.floor(sAl / 180), cut = blk * 180 + 20 + hash(blk * 29 + 3) * 140;
+      const q = sAl < cut ? blk * 2 : blk * 2 + 1;
+      d += (hash(q * 29 + 7) - 0.5) * 0.012 * R;
+    }
+    // 中央の縦の継ぎ目（舗装を半分ずつ敷いた跡、ところどころ 3mm の溝）
+    if (noise1(sAl / 90 + 3.3) > 0.1) d -= 0.003 * R * Math.exp(-(lat * lat) / 0.004);
+    // 路肩の沈下（端から 1m ほど、1〜5cm 下がる。区間と左右で深さが変わる）[推]
+    {
+      const e = Math.abs(lat) - (hw - 1.1);
+      if (e > 0) {
+        const dep = Math.max(0, 0.01 + 0.04 * (0.5 + noise1(sAl / 35 + (lat > 0 ? 9.1 : 3.4)))) * ra;
+        d -= dep * Math.min(1, e / 1.1) ** 2;
+      }
+    }
+    // 道を横切る水路・管の上（250m ごとに 40%、長さ 4m の小さなこぶ、または沈み）
+    {
+      const cc = Math.floor(sAl / 250);
+      if (hash(cc * 71 + 1) < 0.4) {
+        const cs = cc * 250 + 30 + hash(cc * 71 + 2) * 190, u = (sAl - cs) / 2;
+        if (Math.abs(u) < 1) d += (hash(cc * 71 + 3) < 0.6 ? 0.025 : -0.03) * R * 0.5 * (1 + Math.cos(Math.PI * u));
+      }
+    }
+    // 補修跡
+    {
+      const p = this.patches.get(Math.floor(sAl / 70));
+      if (p && sAl > p.s0 && sAl < p.s0 + p.len && Math.abs(lat - p.lat) < p.wd / 2) {
+        const ein = Math.min(sAl - p.s0, p.s0 + p.len - sAl, p.wd / 2 - Math.abs(lat - p.lat));
+        d += p.h * R * Math.min(1, ein / 0.03);
+      }
+    }
     // ところどころの沈下（長さ 6〜16m、深さ 2〜5cm、片側に寄ることがある）
     const c = Math.floor(sAl / 120);
     for (const cc of [c - 1, c, c + 1]) {
@@ -177,13 +230,13 @@ export class Course {
       const u = Math.abs(sAl - cs) / (len / 2);
       if (u < 1) {
         const tilt = (hash(cc * 17 + 9) - 0.5) * 1.2; // 横の偏り
-        d -= (0.02 + 0.03 * hash(cc * 17 + 11)) * 0.5 * (1 + Math.cos(Math.PI * u)) * Math.max(0.2, 1 + tilt * lat / hw);
+        d -= ra * (0.02 + 0.03 * hash(cc * 17 + 11)) * 0.5 * (1 + Math.cos(Math.PI * u)) * Math.max(0.2, 1 + tilt * lat / hw);
       }
     }
     // わだち（車輪がよく通る所がわずかに低い）
     const lane = Math.abs(lat) - hw * 0.5;
     const g = (x) => Math.exp(-(x * x) / 0.08);
-    d -= 0.005 * (g(lane - 0.75) + g(lane + 0.75));
+    d -= 0.007 * ra * (g(lane - 0.75) + g(lane + 0.75));
     // マンホール（ふたは 1.2cm 沈み、まわりの補修跡が少し盛り上がる）
     const m = this.manholes.get(Math.floor((sAl - 10) / 90)) || this.manholes.get(Math.floor(sAl / 90));
     if (m) {
@@ -644,6 +697,31 @@ export class Course {
       }
       mh.receiveShadow = patch.receiveShadow = true;
       g.add(patch, mh);
+    }
+    // 補修跡（少し色の違う四角）と、舗装の打ちかえの継ぎ目（道を横切る細い線）
+    {
+      const L = this.loop ? this.lapLen - 20 : this.length;
+      const cuts = [];
+      for (let b = 0; b * 180 < L; b++) { const c = b * 180 + 20 + hash(b * 29 + 3) * 140; if (c < L) cuts.push(c); }
+      const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+      const pm = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0x3d3f42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }), this.patches.size + cuts.length);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      let k = 0;
+      const put = (sm, lat, len, wd, lift) => {
+        const i = Math.min(this.n - 2, this.idxAtS(sm)), i1 = i + 1;
+        if (this.kind[i] !== 0) return;
+        const t = Math.max(0, Math.min(1, (sm - this.s[i]) / Math.max(1e-3, this.s[i1] - this.s[i])));
+        const dx = this.px[i1] - this.px[i], dz = this.pz[i1] - this.pz[i], Ld = Math.hypot(dx, dz) || 1;
+        const x = this.px[i] + dx * t + (-dz / Ld) * lat, z = this.pz[i] + dz * t + (dx / Ld) * lat;
+        const y = this.py[i] + (this.py[i1] - this.py[i]) * t + this.crossProfile(lat, this.hw[i], this.bank[i]) + lift;
+        q.setFromAxisAngle(up, Math.atan2(-dx, -dz));
+        m4.compose(pv.set(x, y, z), q, sc.set(wd, 1, len));
+        pm.setMatrixAt(k++, m4);
+      };
+      for (const p of this.patches.values()) put(p.s0 + p.len / 2, p.lat, p.len, p.wd, 0.012);
+      for (const c of cuts) { const i = this.idxAtS(c); put(c, 0, 0.06, this.hw[i] * 2, 0.012); }
+      pm.count = k; pm.receiveShadow = true;
+      g.add(pm);
     }
     // 路肩の外側に下向きの土手（地形を少し下げた所のすき間をふさぐ）
     const normal = (i) => this.kind[i] === 0 && this.kind[i - 1] === 0;

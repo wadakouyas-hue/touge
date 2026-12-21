@@ -39,8 +39,7 @@ select { font: inherit; background: #20262c; color: #fff; border: 1px solid #fff
 .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .ver { font-size: 11px; opacity: .4; margin: 10px 0 0; }
 
-#tires { position: absolute; right: 430px; bottom: 22px; display: grid; grid-template-columns: 34px 34px; gap: 3px 10px; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
-#tires span { border-radius: 4px; padding: 3px 0; color: #fff; }
+#gpanel { position: absolute; left: 14px; bottom: 40px; width: 230px; height: 118px; }
 
 /* ---------- 画面の操作（iPhone など、試す用） ---------- */
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; display: none; }
@@ -64,7 +63,7 @@ body.touchmode { touch-action: none; overscroll-behavior: none; -webkit-user-sel
 @media (orientation: portrait) { body.touchmode #rotate { display: flex; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; background: #111; color: #fff; font-size: 20px; } }
 /* 画面が小さい時はメーターと表示を小さく */
 body.touchmode #meter { transform: scale(0.5); transform-origin: right top; top: 46px; bottom: auto; right: 8px; }
-body.touchmode #tires { display: none; }
+body.touchmode #gpanel { display: none; }
 body.touchmode #info { left: 50%; transform: translateX(-50%); top: 52px; bottom: auto; font-size: 10px; }
 body.touchmode #credit { top: 70px; bottom: auto; font-size: 8px; opacity: .45; }
 body.touchmode #touch .tped { height: 48vh; }

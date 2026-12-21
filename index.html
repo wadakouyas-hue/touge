@@ -16,7 +16,7 @@
   <div id="tl"><div id="courseName"></div><div id="time">--:--.--</div><div id="best">ベスト --:--.--</div><div id="split"></div></div>
   <canvas id="meter"></canvas>
   <div id="br"><div id="speed">0</div><div class="unit">km/h</div><div id="gear">N</div><div id="rpm"><div id="rpmBar"></div></div></div>
-  <div id="tires" title="タイヤの温度 ℃"><span id="tFL"></span><span id="tFR"></span><span id="tRL"></span><span id="tRR"></span></div>
+  <canvas id="gpanel" title="G センサーとタイヤ（棒 = グリップの使い具合、枠の色 = 温度、太さ = 荷重）"></canvas>
   <div id="msg"></div>
   <div id="info"></div>
   <div id="fps"></div>
@@ -50,6 +50,7 @@
   <div class="row"><label>視点</label><select id="mView"><option value="cockpit">運転席</option><option value="bonnet">ボンネット</option><option value="chase">3人称</option></select></div>
   <div class="row"><label>コース</label><select id="mCourse"></select></div>
   <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指でなぞる</option></select></div>
+  <div class="row"><label>路面の荒れ</label><select id="mRough"><option value="0.5">少なめ</option><option value="1">ふつう</option><option value="1.6">多め</option><option value="2.3">かなり荒れた道</option></select></div>
   <div class="row" id="mLapsRow"><label>周回数</label><select id="mLaps"><option value="1">1周</option><option value="2">2周</option><option value="3">3周</option><option value="5">5周</option><option value="10">10周</option></select></div>
   <div class="row"><label>車</label><select id="mCar"><option value="ep3">Honda シビック タイプR（EP3）</option><option value="ek9">Honda シビック タイプR（EK9）</option><option value="sg9">Subaru フォレスター STi（SG9）</option><option value="zn8">Toyota GR86 RZ（ZN8）</option><option value="giulia">Alfa Romeo ジュリア Ti（8AT）</option><option value="er34">Nissan スカイライン 25GT ターボ（ER34）</option></select></div>
   <div class="row"><label>変速</label><select id="mShift"><option value="at">自動（AT）</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>

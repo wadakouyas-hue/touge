@@ -11,9 +11,10 @@ import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
+import { GPanel } from './game/gpanel.js';
 import { Meter } from './game/meter.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.15.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -173,19 +174,15 @@ function updateCamera(dt) {
 }
 
 // ---------- 画面表示 ----------
-const tireEls = ['tFL', 'tFR', 'tRL', 'tRR'].map((id) => $(id));
+const gpanel = new GPanel($('gpanel'), spec);
 const hud = { speed: $('speed'), gear: $('gear'), rpmBar: $('rpmBar'), time: $('time'), best: $('best'), msg: $('msg'), info: $('info'), split: $('split') };
 const meter = new Meter($('meter'), spec);
 let meterT = performance.now();
 function updateHud(roadInfo) {
-  { const now = performance.now(); meter.draw(car, Math.min(0.1, (now - meterT) / 1000)); meterT = now; }
+  const hudNow = performance.now(), hudDt = (hudNow - meterT) / 1000; meterT = hudNow;
+  meter.draw(car, Math.min(0.1, hudDt));
   hud.speed.textContent = Math.round(car.speed * 3.6);
-  // タイヤの温度（青 = 冷えている、緑 = ちょうど良い、赤 = 熱すぎる）
-  for (let i = 0; i < 4; i++) {
-    const w = car.wheels[i], d = w.temp - spec.tire.tempOpt;
-    const el = tireEls[i]; el.textContent = Math.round(w.temp);
-    el.style.background = d < -15 ? '#3a6fd8aa' : d > 20 ? '#e0483aaa' : d > 10 ? '#d8a83aaa' : '#3aa860aa';
-  }
+  gpanel.draw(car, Math.min(0.1, hudDt));
   hud.gear.textContent = car.gearLabel;
   const r = Math.min(1, car.rpm / 9000);
   hud.rpmBar.style.width = (r * 100).toFixed(1) + '%';
@@ -266,6 +263,9 @@ if (touch) {
   };
 }
 $('mLapsRow').style.display = course.loop ? '' : 'none';
+course.rough = settings.rough ?? 1;
+$('mRough').value = String(course.rough);
+$('mRough').onchange = (e) => { settings.rough = Number(e.target.value); course.rough = settings.rough; saveSettings(); };
 $('mLaps').value = String(lapsOf());
 $('mLaps').onchange = (e) => { settings.laps = Number(e.target.value); saveSettings(); ta = new TimeAttack(course, taKey(), lapsOf()); placeAtStart(); };
 $('mCourse').onchange = (e) => { settings.course = e.target.value; saveSettings(); location.reload(); };

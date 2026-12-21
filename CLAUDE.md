@@ -33,10 +33,12 @@
 - js/audio/engine-worklet.js … エンジン音の合成（点火間隔 + 排気の響き）。排気系 EXHAUST_DEFAULTS（エキマニの長さの差・集合形式・管の長さと太さ・中間/リアのタイコ・マフラー本数と位置）、車ごとは specs.js の exhaust で上書き。純正相当（タイコの量 M≈0.86）で以前と同じ音になるよう差分で効かせる
 - js/audio/sound.js … エンジン（3人称はマフラー位置で左右に振る）・スキール・ロードノイズ（ゴー・こもり・トレッドのシャー・水はね・継ぎ目のゴトン）・風（ゴーッ＋車内の風切り音）・雨の音
 - js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
+- js/game/gpanel.js … 左下の表示：G センサー（accNG を車の向きに直す、1.25G で円の端）とタイヤ4本（棒 = グリップの使い具合 w.sc、枠の色 = 温度、太さ = 荷重）
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
 - data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（大座法師池→奥社入口 12.9km）、data/zenkoji.json … 善光寺周回（1周 1.9km、loop:true）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
 - course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）。家・店（450m²未満で四角に近い形）は切妻屋根（棟は外接長方形の長い向き）、大きな建物・堅ろう建物・複雑な形は平ら。種類 9001〜9003 は寺（本堂・2階建ての門・堂）で入母屋の大屋根（tools/course/zenkoji_temple.py で善光寺の5棟に付ける）。data.sacred = 境内の円 [x,z,半径]（大木と石敷きの地面）
 - 周回コース（data.loop）: Course は1周の点の後ろに最初の151点（300m）をつけ足す（lapN=1周の点数、lapLen=1周の長さ）。見た目と道ばたの物は withLap() で1周分だけ作る。nearestRoad はつけ足し部分を過ぎたら番号を1周目に戻す。TimeAttack は s のとびを周回として数え、周回数（メニュー、settings.laps、初期3）ごとに記録を分ける
+- 路面（course.js、すべて自動・[推]）: bank に直線の両勾配／片勾配（noise1(s/170)、カーブの片勾配と足す、crown は |bank|/0.02 で消える）。roadDetail = 区間の舗装の古さ age × メニューの「路面の荒れ」course.rough（settings.rough）× [長い波・沈下・わだち・路肩の沈下（端1.1m）]、舗装の打ちかえ段差（180m 区画に1か所、±6mm）、中央の縦の継ぎ目、水路のこぶ（250m に40%）、補修跡 patches（70m に40%、見た目も描く）、マンホール、橋の継ぎ目
 - course.json の side … 横道 [幅, x1,z1,...]（見た目だけ、走れる路面ではない）。townAt = 60m マスの建物の数（12以上は街：木を減らし地面を灰色に）
 - 木（course.js buildTrees）: 針葉樹（2段の円すい、14〜26m）と広葉樹（丸い冠、8〜15m）を InstancedMesh で。森の区間は道の両側に最大6列、区間ごとに密さを変える（noise1）
 - tools/*.js … node で動く確認用（test_physics, test_real, test_turn, test_audio, shot.mjs）
