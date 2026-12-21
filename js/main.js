@@ -13,8 +13,9 @@ import { Sound } from './audio/sound.js';
 import { TimeAttack, fmt } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
 import { Meter } from './game/meter.js';
+import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.15.2';
+export const VERSION = '0.16.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -188,7 +189,7 @@ function updateHud(roadInfo) {
   const r = Math.min(1, car.rpm / 9000);
   hud.rpmBar.style.width = (r * 100).toFixed(1) + '%';
   hud.rpmBar.className = car.rpm > spec.redline - 400 ? 'red' : car.rpm > spec.redline - 2600 ? 'hi' : '';
-  hud.time.textContent = ta.state === 'ready' ? '--:--.--' : fmt(ta.time);
+  hud.time.textContent = player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.time);
   hud.best.textContent = 'ベスト ' + (ta.best ? fmt(ta.best.time) : '--:--.--');
   if (started && (document.hidden || !document.hasFocus())) {
     hud.msg.textContent = '操作が画面から外れています。ゲーム画面をクリックすると戻ります';
@@ -289,7 +290,7 @@ $('mGhost').onchange = (e) => { settings.ghost = e.target.value === 'on'; saveSe
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
 $('mRestart').onclick = () => { placeAtStart(); openMenu(false); };
-$('mClearBest').onclick = () => { if (confirm('このコースのベスト記録とゴーストを消します。よろしいですか？')) { ta.clearBest(); syncMenu(); } };
+$('mClearBest').onclick = () => { if (confirm('このコースのベスト記録とゴーストを消します。よろしいですか？')) { ta.clearBest(); deleteReplay(rpKey('best')).catch(() => {}); syncMenu(); } };
 $('mMap').onclick = () => startMapping();
 const engineLayout = () => (settings.engineSound === 'auto' ? spec.engineLayout : settings.engineSound);
 
@@ -333,6 +334,78 @@ $('startBtn').onclick = async () => {
 $('mFull').onclick = () => toggleFullscreen();
 $('menuBtn').onclick = () => openMenu(!menu.classList.contains('open'));
 
+// ---------- リプレイ ----------
+const recorder = new Recorder();
+let player = null, rpView = 'tv', recPrev = 'ready', recPost = 0, trackCams = null;
+const RP_VIEWS = ['tv', 'chase', 'cockpit', 'bonnet'];
+const RP_NAMES = { tv: '道ばた', chase: '3人称', cockpit: '運転席', bonnet: 'ボンネット' };
+const RP_SPEEDS = [0.25, 0.5, 1, 2, 4];
+const rpKey = (kind) => ta.key + '.' + kind;
+function recordStep(dt, steerDeg) {
+  // 計測が始まったら記録を始め、ゴールの3秒後まで続ける
+  if (ta.state === 'running' && recPrev !== 'running') { recorder.start(); recPost = 0; }
+  if (recorder.on) {
+    if (ta.state === 'running') recorder.capture(ta.time, car, steerDeg);
+    else if (ta.state === 'finished') {
+      recPost += dt; recorder.capture(ta.time + recPost, car, steerDeg);
+      if (recPost > 3) {
+        recorder.stop();
+        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.time, date: new Date().toISOString() });
+        saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
+        if (ta.best && Math.abs(ta.best.time - ta.time) < 1e-6) saveReplay(rpKey('best'), rep).catch(() => {});
+        lastRep = rep;
+      }
+    } else recorder.stop(); // やり直した時
+  }
+  recPrev = ta.state;
+}
+let lastRep = null;
+async function startReplay(kind) {
+  const rep = kind === 'last' && lastRep ? lastRep : await loadReplay(rpKey(kind)).catch(() => null);
+  if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
+  openMenu(false);
+  if (!trackCams) trackCams = new TrackCams(course);
+  player = new Player(rep);
+  document.body.classList.add('replaying');
+  $('replayBar').classList.add('on');
+  $('rpTitle').textContent = 'リプレイ ' + (kind === 'best' ? 'ベスト ' : '') + fmt(rep.time);
+  syncReplayBar();
+}
+function endReplay() {
+  player = null;
+  document.body.classList.remove('replaying');
+  $('replayBar').classList.remove('on');
+  placeAtStart();
+}
+function syncReplayBar() {
+  if (!player) return;
+  $('rpPlay').textContent = player.playing ? '⏸' : '▶';
+  $('rpSpeed').textContent = '×' + player.speed;
+  $('rpCam').textContent = 'カメラ：' + RP_NAMES[rpView];
+}
+$('rpPlay').onclick = () => { if (player.t >= player.t1) player.seek(player.t0); player.playing = !player.playing; syncReplayBar(); };
+$('rpBack').onclick = () => { player.seek(player.t - 10); syncReplayBar(); };
+$('rpSpeed').onclick = () => { player.speed = RP_SPEEDS[(RP_SPEEDS.indexOf(player.speed) + 1) % RP_SPEEDS.length]; syncReplayBar(); };
+$('rpCam').onclick = () => { rpView = RP_VIEWS[(RP_VIEWS.indexOf(rpView) + 1) % RP_VIEWS.length]; chaseInit = false; syncReplayBar(); };
+$('rpSeek').oninput = (e) => { player.seek(player.t0 + player.length * e.target.value / 1000); };
+$('rpExit').onclick = () => endReplay();
+$('replayBtn').onclick = () => startReplay('last');
+$('mReplayLast').onclick = () => startReplay('last');
+$('mReplayBest').onclick = () => startReplay('best');
+const rpCamPos = new THREE.Vector3();
+function updateReplayCamera(dt, sCar) {
+  const c = trackCams.pick(sCar);
+  rpCamPos.set(c.x, c.y, c.z);
+  camera.position.copy(rpCamPos); camera.up.set(0, 1, 0);
+  const look = car.pos.clone(); look.y += 0.6;
+  camera.lookAt(look);
+  // 遠いほど望遠（車が画面の同じくらいの大きさに見える）
+  const dist = rpCamPos.distanceTo(look);
+  camera.fov = Math.max(8, Math.min(60, 2 * Math.atan(9 / dist) * 180 / Math.PI));
+  camera.updateProjectionMatrix();
+  model.interior.visible = false; for (const l of model.lamps) l.visible = true;
+}
+
 // ---------- ループ ----------
 let acc = 0, last = performance.now();
 const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
@@ -347,6 +420,7 @@ function frame(now) {
   for (const ev of input.events) {
     if (ev === 'menu') openMenu(!menu.classList.contains('open'));
     if (paused || mapper) continue;
+    if (player) { if (ev === 'camera') $('rpCam').onclick(); if (ev === 'reset' || ev === 'restart') endReplay(); continue; }
     if (ev === 'shiftUp') car.shiftUp();
     if (ev === 'shiftDown') car.shiftDown();
     if (ev === 'camera') { view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]; settings.view = view; saveSettings(); }
@@ -362,7 +436,13 @@ function frame(now) {
   // コントローラーの値が届かず止まったままになるので、アクセル等を離した扱いにする
   const away = document.hidden || !document.hasFocus();
   wasAway = away;
-  if (started && !paused && !mapper) {
+  if (player) {
+    if (!paused) player.step(dt);
+    player.apply(car, Object.values(course.surfCache));
+    $('rpSeek').value = String(Math.round((player.t - player.t0) / Math.max(1e-3, player.length) * 1000));
+    $('rpTime').textContent = fmt(player.t);
+    if (!player.playing) $('rpPlay').textContent = '▶';
+  } else if (started && !paused && !mapper) {
     if (away) { car.input.steer = 0; car.input.throttle = 0; car.input.brake = 0.3; car.input.clutch = 0; car.input.handbrake = 0; }
     else { car.input.steer = inp.steer; car.input.throttle = inp.throttle; car.input.brake = inp.brake;
     car.input.clutch = inp.clutch; car.input.handbrake = inp.handbrake; }
@@ -377,9 +457,11 @@ function frame(now) {
     if (n >= 40) acc = 0;
   }
   const roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
-  if (started && !paused) ta.update(dt, car, roadInfo);
+  if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }
+  $('replayBtn').style.display = !player && ta.state === 'finished' && !recorder.on && lastRep ? 'block' : 'none';
   // ハンドルの手ごたえ
-  if (ffb.dev && inp.device === 'wheel') {
+  if (ffb.dev && inp.device === 'wheel' && player) ffb.setForce(0);
+  else if (ffb.dev && inp.device === 'wheel') {
     const angle = (inp.steerWheelDeg || 0) / (input.wheelRange / 2);
     ffb.setForce(ffb.compute(car, angle, dt, !started || paused || away || !!mapper));
   }
@@ -393,17 +475,18 @@ function frame(now) {
     m.steerG.quaternion.copy(car.quat).multiply(steerQ);
     m.spinG.rotation.x = -w.rot;
   });
-  model.steeringWheel.rotation.z = -(inp.steerWheelDeg || 0) * Math.PI / 180;
+  model.steeringWheel.rotation.z = -((player ? player.steerDeg : inp.steerWheelDeg) || 0) * Math.PI / 180;
   headL.intensity = sky.darkness > 0.1 || sky.weather === 'fog' || sky.weather === 'rain' ? 400 : 0;
 
   // ゴースト
   ghost.root.visible = false;
-  if (settings.ghost && ta.state === 'running' && ta.ghostAt(ta.time, ghostPos, ghostQuat)) {
+  if (!player && settings.ghost && ta.state === 'running' && ta.ghostAt(ta.time, ghostPos, ghostQuat)) {
     ghost.root.visible = true;
     ghost.root.position.copy(ghostPos); ghost.root.quaternion.copy(ghostQuat);
   }
 
-  updateCamera(dt);
+  if (player) { if (rpView === 'tv') updateReplayCamera(dt, roadInfo ? roadInfo.s : 0); else { const v0 = view; view = rpView; updateCamera(dt); view = v0; } }
+  else updateCamera(dt);
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
   sky.update(paused ? 0 : dt, car.pos, course);
   sound.update(car, view, sky.weather);
@@ -416,4 +499,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { startReplay, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };

@@ -23,6 +23,7 @@
   <div id="br"><div id="speed">0</div><div class="unit">km/h</div><div id="gear">N</div><div id="rpm"><div id="rpmBar"></div></div></div>
   <canvas id="gpanel" title="G センサーとタイヤ（棒 = グリップの使い具合、枠の色 = 温度、太さ = 荷重）"></canvas>
   <div id="msg"></div>
+  <button id="replayBtn">リプレイを見る</button>
   <div id="info"></div>
   <div id="fps"></div>
   <div id="credit"></div>
@@ -47,6 +48,16 @@
   <p class="note">G29 は Mac の Chrome で使えます。はじめて使う時は、ボタンの割り当て画面が出ます。</p>
 </div>
 
+<div id="replayBar">
+  <span id="rpTitle">リプレイ</span>
+  <button id="rpBack" title="10秒もどる">⏪ 10秒</button>
+  <button id="rpPlay">⏸</button>
+  <button id="rpSpeed">×1</button>
+  <button id="rpCam">カメラ：道ばた</button>
+  <input id="rpSeek" type="range" min="0" max="1000" value="0">
+  <span id="rpTime">0:00.00</span>
+  <button id="rpExit">終わる</button>
+</div>
 <div id="menu" class="panel">
   <h2>メニュー</h2>
   <div class="row"><label>時刻</label><input id="mTime" type="range" min="0" max="23.99" step="0.05"><span id="mTimeLabel"></span></div>
@@ -80,6 +91,8 @@
   <div class="row"><label>ベスト</label><span id="mBest"></span></div>
   <div class="btns">
     <button id="mMap">ハンコンの割り当て</button>
+    <button id="mReplayLast">リプレイ（直前の走り）</button>
+    <button id="mReplayBest">リプレイ（ベスト）</button>
     <button id="mRestart">スタートからやり直す</button>
     <button id="mClearBest">記録を消す</button>
     <button id="mClose">閉じる</button>

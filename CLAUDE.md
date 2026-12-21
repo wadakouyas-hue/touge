@@ -34,6 +34,7 @@
 - js/audio/sound.js … エンジン（3人称はマフラー位置で左右に振る）・スキール・ロードノイズ（ゴー・こもり・トレッドのシャー・水はね・継ぎ目のゴトン）・風（ゴーッ＋車内の風切り音）・雨の音
 - js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
 - js/game/gpanel.js … 左下の表示：G センサー（accNG を車の向きに直す、1.25G で円の端）とタイヤ4本（棒 = グリップの使い具合 w.sc、枠の色 = 温度、太さ = 荷重）
+- js/game/replay.js … リプレイ。Recorder（計測中＋ゴール後3秒、1秒30回、Float32 で車の状態・車輪・メーター用の値、並びはファイル先頭）、Player（記録を補間して car に書き込む。物理は止める）、TrackCams（道ばたのカメラ、90〜140m ごと左右交互、遠いほど望遠）、IndexedDB 'touge'/'replays' に ta.key + '.last' / '.best' で保存。main.js: recordStep・startReplay・endReplay、上の #replayBar、ゴール後の #replayBtn、メニューの「リプレイ（直前／ベスト）」
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
 - data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（大座法師池→奥社入口 12.9km）、data/zenkoji.json … 善光寺周回（1周 1.9km、loop:true）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
 - course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）。家・店（450m²未満で四角に近い形）は切妻屋根（棟は外接長方形の長い向き）、大きな建物・堅ろう建物・複雑な形は平ら。種類 9001〜9003 は寺（本堂・2階建ての門・堂）で入母屋の大屋根（tools/course/zenkoji_temple.py で善光寺の5棟に付ける）。data.sacred = 境内の円 [x,z,半径]（大木と石敷きの地面）

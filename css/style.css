@@ -71,3 +71,11 @@ body.touchmode #touch .tped { height: 35vh; }
 #touch .tbtns button { background: rgba(0,0,0,0.2); border-color: rgba(255,255,255,0.25); }
 #fsHelp { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; max-width: 80vw; background: rgba(20,22,26,0.95); color: #fff; padding: 14px 18px; border-radius: 12px; font-size: 14px; line-height: 1.6; }
 #fsHelp button { margin-top: 6px; padding: 6px 16px; border-radius: 8px; border: 1px solid #888; background: #333; color: #fff; }
+#replayBtn { display: none; position: absolute; left: 50%; top: 58%; transform: translateX(-50%); padding: 10px 22px; font-size: 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.5); background: rgba(0,0,0,0.5); color: #fff; pointer-events: auto; cursor: pointer; }
+#replayBar { display: none; position: fixed; left: 50%; top: 62px; transform: translateX(-50%); z-index: 20; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,0.55); color: #fff; font-size: 13px; white-space: nowrap; }
+#replayBar.on { display: flex; }
+#replayBar button { padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; cursor: pointer; }
+#replayBar input[type=range] { width: 260px; }
+#rpTitle { color: #ffc850; font-weight: bold; }
+body.replaying #touch, body.replaying #credit { display: none !important; }
+body.touchmode #replayBar input[type=range] { width: 140px; }
