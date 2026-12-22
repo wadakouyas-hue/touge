@@ -111,7 +111,8 @@ export class Vehicle {
   }
 
   // 位置と向き（yaw: 進む方向の角度。0 で -Z 方向）を決めて置く
-  place(x, z, yaw) {
+  // keepTemps: 走っている途中で道に戻す時は、タイヤの温度をそのままにする
+  place(x, z, yaw, keepTemps = false) {
     const g = this.world.ground(x, z);
     this.pos.set(x, g.h + this.spec.cgHeight + 0.01, z);
     this.quat.setFromAxisAngle(new V3(0, 1, 0), yaw);
@@ -119,7 +120,7 @@ export class Vehicle {
     for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - 0.08; }
     this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30;
     this.odometer = 0;
-    this.resetTireTemps();
+    if (!keepTemps) this.resetTireTemps();
   }
 
   // ばねの取付点の高さ：停車した時に、車体の原点（重心）が地面から spec.cgHeight の高さに来るように決める
@@ -147,7 +148,8 @@ export class Vehicle {
     s.tire = makeTire(this.baseTire, type, width, 205);
     s.tireType = type; s.tireWidth = width;
   }
-  resetTireTemps() { for (const w of this.wheels || []) w.temp = this.ambient + 10; }
+  // startTemp: 温めてから走り出すコース（群サイ）の温度 ℃。null なら気温＋10℃
+  resetTireTemps() { for (const w of this.wheels || []) w.temp = this.startTemp ?? this.ambient + 10; }
   driveWheels() { const d = this.spec.drive; return d === 'FF' ? [0, 1] : d === 'AWD' ? [0, 1, 2, 3] : [2, 3]; }
 
   // 後輪が横に流れている時に、前輪を向けると立て直せる角度 dir（rad、右が正）、回る速さ yaw（rad/s、左が正）、流れている度合い k（0〜1）。

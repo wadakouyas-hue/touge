@@ -22,7 +22,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.31.0';
+export const VERSION = '0.32.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -126,6 +126,9 @@ let ta = new TimeAttack(course, taKey(), lapsOf());
 const roadHint = {};
 const autoRet = new AutoReturn(course);
 
+// 群サイ（サーキット扱いのコース）は、タイヤを温めてから走り出したことにして 50℃ で始める（yas 2026-12-22）
+if (course.circuit) { car.startTemp = 50; car.resetTireTemps(); }
+
 function placeAtStart() {
   document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
@@ -138,14 +141,14 @@ function placeOnRoad() {
   const r = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
   const i = !r ? course.lineStart : course.reverse ? Math.min(course.n - 3, r.i + 4) : Math.max(2, r.i - 3);
   const keepTime = ta.state === 'running';
-  car.place(course.px[i], course.pz[i], course.runYawAt(i));
+  car.place(course.px[i], course.pz[i], course.runYawAt(i), keepTime);
   if (!keepTime) ta.reset();
   roadHint._ri = i; autoRet.reset(i);
 }
 // 大きく外れた時の自動復帰。最後に道にいた所の少し手前へ戻す（計測は止めない）
 function autoReturn(idx) {
   const i = Math.max(2, Math.min(course.n - 3, idx + (course.reverse ? 4 : -3)));
-  car.place(course.px[i], course.pz[i], course.runYawAt(i));
+  car.place(course.px[i], course.pz[i], course.runYawAt(i), true);
   if (Math.abs(car.pos.y - course.py[i]) > 2) car.pos.y = course.py[i] + spec.cgHeight + 0.01; // 道が上下に重なる所
   roadHint._ri = i; autoRet.reset(i); chaseInit = false;
   if (ta.state !== 'finished') ta.say('コースに戻しました', 2);
@@ -204,21 +207,28 @@ function updateCamera(dt) {
 
 // ---------- 画面表示 ----------
 const gpanel = new GPanel($('gpanel'), spec);
-const minimap = new MiniMap($('minimap'), course, settings.map, TOUCH);
+// iPhone では全体のマップを上、車のまわりのマップを下（ハンドルとブレーキの間）に分けて置く
+let hudN = 0;
+const mapModes = (m) => TOUCH ? [m === 'both' || m === 'all' ? 'all' : 'off', m === 'both' || m === 'near' ? 'near' : 'off'] : [m, 'off'];
+const minimap = new MiniMap($('minimap'), course, mapModes(settings.map)[0]);
+const minimapNear = new MiniMap($('minimapNear'), course, mapModes(settings.map)[1]);
 const profile = new ProfileStrip($('profile'), course);
 const hud = { time: $('time'), msg: $('msg'), info: $('info'), split: $('split'), diffL: $('diffL'), diff: $('diff') };
 const meters = { bar: new BarMeter($('bar'), spec), dial: new Meter($('meter'), spec) };
 let meter;
 function showMeter() { if (!meters[settings.meter]) settings.meter = 'bar'; meter = meters[settings.meter]; $('bar').style.display = settings.meter === 'bar' ? '' : 'none'; $('meter').style.display = settings.meter === 'dial' ? '' : 'none'; }
 showMeter();
-function showStations() { profile.stations = settings.stations; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = settings.stations; }
+function showStations() { profile.stations = settings.stations; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = minimapNear.stations = settings.stations; }
 showStations();
 let meterT = performance.now();
 function updateHud(roadInfo) {
   const hudNow = performance.now(), hudDt = (hudNow - meterT) / 1000; meterT = hudNow;
   meter.draw(car, Math.min(0.1, hudDt));
   gpanel.draw(car, Math.min(0.1, hudDt));
-  minimap.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
+  // iPhone では、2つのマップを1コマおきに交互に描いて軽くする
+  hudN ^= 1;
+  if (!TOUCH || hudN) minimap.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
+  if (!TOUCH || !hudN) minimapNear.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
   hud.time.textContent = player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.time);
   // 走っている間はベストとの差、それ以外はベストのタイム
   const df = player ? null : ta.liveDiff();
@@ -270,7 +280,7 @@ function syncMenu() {
 }
 const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
 $('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time); saveSettings(); };
-$('mMiniMap').onchange = (e) => { settings.map = e.target.value; minimap.setMode(settings.map); saveSettings(); };
+$('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settings.map).forEach((m, i) => [minimap, minimapNear][i].setMode(m)); saveSettings(); };
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); saveSettings(); };
 $('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
 $('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
@@ -565,6 +575,7 @@ function frame(now) {
     if (n >= 40) acc = 0;
   }
   let roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
+  if (car.startTemp && ta.state === 'ready' && car.speed < 1) car.resetTireTemps(); // スタート前に止まっている間は冷めない
   if (started && !paused && !player && !mapper && settings.autoReturn) {
     const back = autoRet.update(dt, car, roadInfo);
     if (back !== null) { autoReturn(back); roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y); }
@@ -603,6 +614,7 @@ function frame(now) {
   sky.update(paused ? 0 : dt, car.pos, course);
   sound.update(car, view, sky.weather);
   updateHud(roadInfo);
+  course.updateDetail(camera.position, sky.fog.far);
   renderer.render(scene, camera);
 
   fpsT += dt; fpsN++;

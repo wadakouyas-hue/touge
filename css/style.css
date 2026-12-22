@@ -78,7 +78,7 @@ input[type=range] { accent-color: var(--ac); outline: none; }
 .keys th { color: var(--sub); font-weight: 500; }
 .note { font-size: 12px; color: var(--sub); line-height: 1.7; }
 #result { display: none; inset: 0 auto 0 0; width: min(620px, 74vw); background: linear-gradient(90deg, #07090cf2 82%, #07090c00); padding: 6vh 12vw 5vh 5vw; flex-direction: column; justify-content: center; } #result.open { display: flex; }
-body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) #gpanel, body:has(#result.open) #info, body:has(#result.open) #profile { visibility: hidden; }
+body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) #gpanel, body:has(#result.open) #minimapNear, body:has(#result.open) #info, body:has(#result.open) #profile { visibility: hidden; }
 #rsCourse { font-size: 14px; color: var(--sub); } #rsTitle { margin: 4px 0 0; font-size: 30px; color: var(--ac); }
 #rsTime { font: italic 700 clamp(56px, 15vh, 104px)/1 BC, sans-serif; font-variant-numeric: tabular-nums; }
 #rsDiff { font: 700 16px NJ, sans-serif; min-height: 26px; } #rsDiff b { font: italic 700 26px BC, sans-serif; margin-left: 8px; }
@@ -117,9 +117,11 @@ body.touchmode { touch-action: none; overscroll-behavior: none; -webkit-user-sel
 /* 画面が小さい時はメーターと表示を小さく */
 body.touchmode #meter { transform: scale(0.5); transform-origin: right top; top: 46px; bottom: auto; right: 8px; }
 body.touchmode #bar { transform: scale(0.5); transform-origin: right top; top: 46px; bottom: auto; }
-body.touchmode #tl { transform: scale(0.6); transform-origin: left top; top: 8px; } body.touchmode #tl2 { transform: scale(0.6); transform-origin: left top; top: 70px; }
+body.touchmode #tl, body.touchmode #tl2 { padding-left: max(28px, calc(env(safe-area-inset-left) / 0.45)); }
+body.touchmode #tl { transform: scale(0.45); transform-origin: left top; top: 8px; } body.touchmode #tl2 { transform: scale(0.45); transform-origin: left top; top: 55px; }
 body.touchmode #profile { transform: translateX(-50%) scale(0.6); transform-origin: center top; top: 44px; }
-body.touchmode #gpanel { top: 100px; bottom: auto; transform: scale(0.55); transform-origin: left top; opacity: .8; }
+/* 下の真ん中（ハンドルとブレーキの間）：左にタイヤと G、右に車のまわりのマップ */
+body.touchmode #gpanel { top: auto; bottom: 16px; left: auto; right: calc(48.5vw - 46px); transform: scale(0.55); transform-origin: right bottom; opacity: .85; }
 body.touchmode #info { left: 50%; transform: translateX(-50%); top: 84px; bottom: auto; font-size: 9px; white-space: nowrap; }
 body.touchmode #msg { font-size: 15px; padding: 6px 18px; top: 32%; }
 body.touchmode #credit { top: auto; bottom: 1px; font-size: 8px; opacity: .45; }
@@ -175,7 +177,9 @@ body.touchmode #replayBar input[type=range] { width: 140px; }
 /* 走行中のマップ */
 #minimap { position: absolute; right: 16px; top: 62px; pointer-events: none; }
 @media (max-height: 620px) { #minimap { transform: scale(0.75); transform-origin: right top; } }
-body.touchmode #minimap { top: 118px; right: 8px; transform: scale(0.44); transform-origin: right top; opacity: 0.85; }
+body.touchmode #minimap { top: 8px; left: calc(158px + max(0px, env(safe-area-inset-left) - 13px)); right: auto; transform: scale(0.5); transform-origin: left top; opacity: 0.9; }
+#minimapNear { position: absolute; pointer-events: none; }
+body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform: scale(0.43); transform-origin: left bottom; opacity: 0.9; }
 
 
 #mInput { white-space: pre-wrap; font-size: 12px; line-height: 1.6; color: var(--sub); flex: 1; min-width: 0; overflow-wrap: anywhere; }

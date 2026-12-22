@@ -93,7 +93,7 @@ export const SWIFTZC31S = make({
 export const CX5KF = make({
   id: 'cx5_kf', name: 'Mazda CX-5 XD (KF, 2017, 2.2ディーゼル 6AT)', engineLayout: 'i4', cc: 2188,
   // 6ATの変速比・最終減速比は [推]。ディーゼルの音は直4で回転を低く
-  exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.3, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
+  exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.3, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both', diesel: 0.6 },
   length: 4.545, width: 1.84, height: 1.69, wheelbase: 2.7, trackF: 1.595, trackR: 1.595,
   mass: 1680, frontWeight: 0.6, cgHeight: 0.62, wheelMass: 22, tireSize: [225, 55, 19],  // 重量配分・重心・ばね下 [推]
   hz: [1.3, 1.45], travel: 0.2, rest: 0.33, turnR: 5.5, steerRatio: 15.0,  // 揺れの速さ・ギア比 [推]
@@ -197,7 +197,7 @@ export const SAMBARTT2 = make({
 export const CANTERDUMP = make({
   id: 'canter_dump', name: 'Mitsubishi Fuso Canter Dump 2t (FBA60, 2010, DUONIC)', engineLayout: 'i4', cc: 2998,
   // 変速比（6速 DUONIC）・最終減速比は [推]。後輪は2本ずつ：グリップは1本として計算し、傾いた時の支えだけ外側のタイヤで計算（dualR、間隔は [推]）
-  exhaust: { spread: 0.7, merge: '4-1', pipeLen: 3.0, pipeDia: 65, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
+  exhaust: { spread: 0.7, merge: '4-1', pipeLen: 3.0, pipeDia: 65, center: 1.0, rear: 'chamber', tips: 1, side: 'left', diesel: 1 },
   length: 4.690, width: 1.695, height: 1.985, wheelbase: 2.5, trackF: 1.39, trackR: 1.24,
   mass: 2750, frontWeight: 0.55, cgHeight: 0.85, wheelMass: 30, tireSize: [205, 70, 16],  // 重量配分・重心・ばね下 [推]
   dualR: 0.235, hz: [1.5, 1.6], travel: 0.15, rest: 0.3, arb: [0.6, 0.6], turnR: 5.1, steerRatio: 20.0,  // 揺れの速さ・ギア比 [推]

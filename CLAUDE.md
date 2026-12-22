@@ -30,6 +30,10 @@
 - EK9 は v0.28 で写真3枚（車モデル資料/ek9/、CC0）と見比べて直した。残り16台は v0.29 で yas が Google の AI に集めてもらった写真（車モデル資料/<id>/、撮影者・権利不明なので見比べる資料としてだけ使い、ゲームや repo に入れない）と見比べて cars.py を直した。横の形は写真2枚からの [推]。図面サイト2つは robots.txt で AI を拒否、ウィキメディアも自動取得を断るので、写真は yas からもらう。ナンバー板は材質 plate（白、文字なし）
 - EP3 以外の17台（v0.27）: tools/car/shape.py（数字から車体を組み立てる Car。箱形 = tail 9点、段つき = rtop/rbase と tail 8点）＋ tools/car/cars.py（1台 = 1つの関数の数字。寸法は公表値、形は写真なしで特徴から [推]。写真が来たらここの数字を直す）。作り直し: `cd tools/car && python3 cars.py <id> /tmp/gl` → `node tools/car/shots.mjs /tmp/gl <保存先> <id>` で見る → models/ に置く → 全車を作った後 `python3 cars.py looks ../../js/car/looks.js`（視点の位置とホイール RIMS の表。cars.js が諸元に上書きする）→ make_thumbs → test_picker。AF（前の張り出し）は諸元の frontOverhang とそろえる
 - 重心の高さ（v0.30、yas「直してOK」）: 車体の原点 = 重心。vehicle.js setHardpoints() が、停車時に原点が地面から spec.cgHeight になるよう取付点の高さを決める（v0.29 までは全車ほぼ同じ 0.43〜0.55m）。見た目も groundY = -spec.cgHeight。確認は `node tools/test_height.mjs`。記録（リプレイ・ゴースト）には h = cgHeight を入れ、h の無い古い記録は model.js recordLift で高さを合わせる。cgHeight は全車 [推]。キャンターは後輪2本ずつの支えを dualR で足し、約0.7G で転ぶ（国内の基準の最大安定傾斜角35°＝約0.7G とおおよそ同じ、基準値は記憶による）。低速の揺れ止め（low）は前後＋横の速さで消す（前後だけだと真横に滑った時に転ぶ誤りがあった）
+- タイヤの始まりの温度（v0.32、yas）: 群サイ（course.circuit）は car.startTemp = 50℃、ほかは気温＋10℃。スタート前に止まっている間は冷めない。走行中に道へ戻した時は温度を保つ（place の keepTemps）
+- ディーゼル音（v0.32、すべて [推]）: exhaust.diesel（CX-5 0.6・キャンター 1）。engine-worklet.js の KNOCK＝燃焼の衝撃で鳴る3つの高さ。予備と本番の2回の衝撃、1回ごとに強さがばらつく。排気音は少し小さくする
+- 描く量（v0.32、iPhone の長いコースで約38FPS だった）: 木と地形を区画に分け（buildTrees の treeCells、splitMesh）、画面に入る区画だけ描く。カメラから treeNear（iPhone 150m・PC 450m）より遠い木は簡単な形・影なし。切り替えは course.updateDetail（毎コマ）。木の本数・地形・建物は減らしていない。戸隠で面の数 iPhone 343万→80万、PC 730万→94万。確認は `node tools/draw_load.mjs 8123 togakushi x`
+- iPhone の画面の配置（v0.32、yas）: 上の左からタイム（0.45倍）・全体マップ #minimap、下の真ん中（ハンドルとブレーキの間）にタイヤと G・車のまわりのマップ #minimapNear。PC は #minimap 1枚に両方
 - 滑った後の立て直し（v0.31、yas「グリップが戻るまで妙に長い」）: ①ffb.js は後輪が流れている間（vehicle.js slideInfo の k）、中央ではなく前輪の進む向きの半分へ戻す力にする（前は中央へ戻す力がカウンターの邪魔をしていた）②input.js widen = コントローラー・キーボード・iPhone の速度による切れ角の制限を、カウンターの向きだけ必要な角度まで広げる ③限界を越えた横滑りの落ち込みを小さく（vehicle.js 0.6）④熱くなりすぎた表面は数秒で冷め、熱ダレも半分（tires.js hotLoss・下限0.8）。限界までの感触は変えていない。すべて [推]。確認は `node tools/test_slide.mjs [タイヤ温度]`
 - vendor/addons/ … three.js の GLTFLoader と依存ファイル（r187）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
@@ -43,7 +47,7 @@
 - js/audio/sound.js … エンジン（3人称はマフラー位置で左右に振る）・スキール・ロードノイズ（ゴー・こもり・トレッドのシャー・水はね・継ぎ目のゴトン）・風（ゴーッ＋車内の風切り音）・雨の音
 - js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
 - js/game/gpanel.js … 左下の表示：G センサー（accNG を車の向きに直す、1.25G で円の端）とタイヤ4本（棒 = グリップの使い具合 w.sc、枠の色 = 温度、太さ = 荷重）
-- js/game/minimap.js … 走行中のマップ。全体（北が上）と車のまわり 320m（進む向きが上）。settings.map = both/all/near/off。iPhone は横並びで小さく
+- js/game/minimap.js … 走行中のマップ。全体（北が上）と車のまわり 320m（進む向きが上）。settings.map = both/all/near/off。iPhone は2枚に分ける
 - js/game/autoreturn.js … 大きく外れた時の自動復帰（settings.autoReturn）。道の端から10m以上が1秒続く／25m以上／2m間隔の番号で60以上とんだ所（近道・下の道へ落下）が1秒／裏返しで2秒 → 最後に道にいた所の少し手前へ。計測は止めない。値は Claude が決めた。確認は `node tools/test_autoreturn.mjs`（全コース・両向き）
 - js/game/replay.js … リプレイ。Recorder（計測中＋ゴール後3秒、1秒30回、Float32 で車の状態・車輪・メーター用の値、並びはファイル先頭）、Player（記録を補間して car に書き込む。物理は止める）、TrackCams（道ばたのカメラ、90〜140m ごと左右交互、遠いほど望遠）、IndexedDB 'touge'/'replays' に ta.key + '.last' / '.best' で保存。main.js: recordStep・startReplay・endReplay、上の #replayBar、ゴール後の結果画面、開始画面、メニューの「リプレイ（直前／ベスト）」
 - js/ui/picker.js … 車とコースの選択画面（開始画面の #tCar・#tCourse、設定の「車」#mCar・「道」#mCourse から開く）。車の表示名・注意書きは js/car/info.js、性能は spec.info（make.js が作る）、絵は img/cars/<id>.png。**車を足したら** cars に追加 → info.js に名前 → `node tools/make_thumbs.mjs`（要 http.server 8123）。**コースを足したら** main.js の COURSES（area・name・text）→ `python3 tools/course_info.py`（data/courses_info.json）。どちらも最後に `node tools/test_picker.mjs`（実際に押して選べるか。v0.18 は一覧に足しただけでメニューに出ていなかった）

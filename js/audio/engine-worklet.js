@@ -30,6 +30,10 @@ export const EXHAUST_DEFAULTS = {
   b4: { spread: 1, merge: '4-2-1', pipeLen: 2.2, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
   v8: { spread: 1, merge: 'dual', pipeLen: 2.8, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
 };
+//  diesel: ディーゼルのガラガラ音の強さ（0 = ガソリン、乗用車 0.6、トラック 1）[推]
+//    軽油が一気に燃える時の衝撃でエンジンの鉄の塊が鳴る音。排気管は通らない。止まっている時と低い回転で目立ち、
+//    燃料を切っている間（アクセルを戻した時）は、噴射と動弁の軽いカチカチだけが残る
+const KNOCK = [[950, 9, 1.0], [1750, 11, 0.8], [2900, 12, 0.5]]; // 鳴る高さ Hz・響きの長さ・強さ [推]
 const REAR_MUFFLE = { chamber: 0.65, straight: 0.3, none: 0 };
 
 class Biquad {
@@ -59,6 +63,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       if (e.data.tune) this.tune = e.data.tune;
     };
     this.bpMid = new Biquad(); this.diffLP = new Biquad(); this.mufLP = new Biquad();
+    this.knockBP = KNOCK.map(() => new Biquad()); this.knock = 0; this.pilot = [];
     this.angle = 0;
     this.pulses = [];
     this.bp1 = new Biquad(); this.bp2 = new Biquad(); this.lp = new Biquad(); this.hp = new Biquad(); this.ind = new Biquad(); this.lowBody = new Biquad();
@@ -104,6 +109,11 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.mufLP.lowpass(Math.min(sr * 0.45, 3500 * 2 ** (dM * 4)), 0.7, sr);
     this.outGain = Math.min(1.1, 0.9 + 0.3 * dM) / 0.9;
     this.ind.bandpass(1700 + rpm * 0.15, 3.0, sr);
+    const D = X.diesel || 0;
+    // ガラガラの強さ：低い回転ほど目立つ。踏むと強く、戻している間は軽いカチカチだけ
+    const low = Math.max(0, Math.min(1, (3600 - rpm) / 2800));
+    const knockAmp = D * (load < 0 && rpm > 1100 ? 0.12 : (0.6 + 0.4 * pos) * (0.45 + 0.55 * low));
+    if (D) for (let k = 0; k < KNOCK.length; k++) this.knockBP[k].bandpass(KNOCK[k][0] * (1.12 - 0.12 * D), KNOCK[k][1], sr);
     this.lowBody.lowpass(Math.max(60, fireHz * 1.5), 0.9, sr);
     const combLen = Math.max(16, Math.min(4000, Math.round(sr / (pipeHz * 2.1))));
     const degPerSample = rpm / 60 * 360 / sr;
@@ -118,6 +128,11 @@ class EngineProcessor extends AudioWorkletProcessor {
         if (crossed) {
           // 燃料カット中は弱い「ポッ」だけ。アクセルを抜くと小さく、踏むと大きく
           const strength = cut > 0.5 ? 0.12 : (0.22 + 0.78 * pos) * (load < 0 ? 0.55 : 1);
+          if (D) {
+            // 本番の燃焼の少し前に、小さい予備の燃焼がある。1回ごと・気筒ごとに強さがばらつくので「ガラガラ」と聞こえる
+            const a = knockAmp * (0.55 + 0.45 * Math.abs(this.rnd()) + 0.35 * ((k * 7) % 4) / 3);
+            this.pilot.push([1, a * 0.4], [Math.round(sr * 0.0022 * (1 + 0.25 * this.rnd())), a]);
+          }
           const jitter = 1 + this.rnd() * (0.04 + 0.05 * (1 - pos));
           this.pulses.push({ t: -L.delay[k] * this.spread * sr / 1000, a: strength * L.amp[k] * jitter, bank: L.bank ? L.bank[k] : 0 });
         }
@@ -148,13 +163,21 @@ class EngineProcessor extends AudioWorkletProcessor {
       let y = (this.bp1.run(y0) * (1.6 * L.body) + this.lowBody.run(ex) * 1.2 * L.body) * this.bodyGain
         + this.bp2.run(y0) * (0.35 + 0.5 * pos + 0.4 * vtec) * this.raspGain
         + this.bpMid.run(y0) * this.midGain * (0.4 + 0.6 * pos);
+      let kn = 0;
+      if (D) {
+        for (let p = this.pilot.length - 1; p >= 0; p--) if (--this.pilot[p][0] <= 0) { this.knock += this.pilot[p][1]; this.pilot.splice(p, 1); }
+        this.knock *= this.knockDecay || (this.knockDecay = Math.exp(-1 / (sr * 0.0009)));
+        const hit = this.knock * (0.5 + noise);
+        for (let k = 0; k < KNOCK.length; k++) kn += this.knockBP[k].run(hit) * KNOCK[k][2];
+        kn = Math.tanh(kn * 11) * 0.4;
+      }
       // 吸気音（アクセルを踏んでいる時の「シュー」とVTEC域の伸び）
       y += this.ind.run(noise * noiseEnv) * (0.1 + 0.6 * pos * (0.4 + vtec));
       y = this.lp.run(y);
       y = this.hp.run(y);
       // やわらかく頭打ち
       y = Math.tanh(y * 1.8) * 0.6;
-      y = this.mufLP.run(y) * this.outGain;
+      y = this.mufLP.run(y) * this.outGain * (1 - 0.35 * D) + kn; // ターボと触媒で、排気の音そのものはガソリン車より静か
       // 左右バンクが別々のマフラー（dual）なら、バンクの違いを左右に少し振る
       const d = this.split ? Math.tanh(this.diffLP.run(xd) * 1.5) * 0.18 : 0;
       ch0[i] = y + d; if (ch1 !== ch0) ch1[i] = y - d;

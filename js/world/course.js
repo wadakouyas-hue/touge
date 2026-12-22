@@ -52,6 +52,28 @@ function mergeGeos(list) {
 
 const CROWN = 0.06; // 道路中央の盛り上がり m
 
+// 大きな面（地形）を cell(m) ごとの区画に分ける。形は同じで、画面に入らない区画を描かずに済む
+function splitMesh(geo, mat, cell, receiveShadow) {
+  if (geo.index) geo = geo.toNonIndexed();
+  const names = Object.keys(geo.attributes), P = geo.attributes.position.array, cells = new Map();
+  for (let t = 0; t < P.length; t += 9) {
+    const key = `${Math.floor((P[t] + P[t + 3] + P[t + 6]) / 3 / cell)},${Math.floor((P[t + 2] + P[t + 5] + P[t + 8]) / 3 / cell)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(t / 3);
+  }
+  const g = new THREE.Group();
+  for (const list of cells.values()) {
+    const part = new THREE.BufferGeometry();
+    for (const name of names) {
+      const { array, itemSize: w } = geo.attributes[name], out = new Float32Array(list.length * 3 * w);
+      list.forEach((v, j) => out.set(array.subarray(v * w, (v + 3) * w), j * 3 * w));
+      part.setAttribute(name, new THREE.BufferAttribute(out, w));
+    }
+    const m = new THREE.Mesh(part, mat); m.receiveShadow = receiveShadow; g.add(m);
+  }
+  return g;
+}
+
 export class Course {
   constructor(data) {
     this.data = data;
@@ -665,10 +687,8 @@ export class Course {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    const m = new THREE.Mesh(geo, mat);
-    m.receiveShadow = true;
     this.terrainMat = mat;
-    return m;
+    return splitMesh(geo, mat, 800, true); // 見えている区画だけ描く
   }
 
   // 遠くの山（粗い地形）。詳しい地形の範囲は抜く
@@ -696,7 +716,7 @@ export class Course {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     this.farMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    return new THREE.Mesh(geo, this.farMat);
+    return splitMesh(geo, this.farMat, 4000, false);
   }
 
   // 道に沿った位置 sm・横の位置 lat の、路面の上の点（ribbon と同じ形になるよう、点ごとの右方向でつなぐ）
@@ -1308,30 +1328,64 @@ export class Course {
     const g = new THREE.Group();
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     const up = new THREE.Vector3(0, 1, 0);
-    const allT = spots[0].length + spots[1].length; // 白樺の幹は別（wt）
-    const it = new THREE.InstancedMesh(trunk, matT, allT);
-    const wt = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.007, 0.012, 0.8, 5).translate(0, 0.4, 0), new THREE.MeshLambertMaterial({ color: 0xe6e2d8, flatShading: true }), Math.max(1, spots[2].length));
-    wt.count = spots[2].length; wt.castShadow = true;
-    let ti = 0;
-    [cedar, broad, birch].forEach((geo, k) => {
-      const L = spots[k];
-      const im = new THREE.InstancedMesh(geo, leafMat, L.length);
+    // 描き方：地図を区画に分け、画面に入る区画だけ描く。近い区画は細かい形＋幹＋影、遠い区画は簡単な形（面の数は約1/4、影なし）
+    // 道から離れた区画は近くならないので、大きくまとめて簡単な形だけにする
+    const NEAR = this.treeNear = this.lowDetail ? 150 : 450, CELL = 300, BIG = 2000;
+    const whiteMat = new THREE.MeshLambertMaterial({ color: 0xe6e2d8, flatShading: true });
+    const birchTrunk = new THREE.CylinderGeometry(0.007, 0.012, 0.8, 5).translate(0, 0.4, 0);
+    const farBall = (rx, y0, y1) => new THREE.OctahedronGeometry(1, 0).scale(rx, (y1 - y0) / 2, rx).translate(0, (y0 + y1) / 2, 0);
+    const near = [[cedar, trunk, matT], [broad, trunk, matT], [birch, birchTrunk, whiteMat]];
+    const far = [new THREE.ConeGeometry(0.21, 0.92, 5, 1, true).translate(0, 0.54, 0), farBall(0.36, 0.22, 0.97), farBall(0.25, 0.25, 1.0)];
+    const roadCells = new Set(), reach = Math.ceil(NEAR / CELL);
+    for (let i = 0; i < this.n; i += 10) {
+      const cx = Math.floor(this.px[i] / CELL), cz = Math.floor(this.pz[i] / CELL);
+      for (let ix = -reach; ix <= reach; ix++) for (let iz = -reach; iz <= reach; iz++) roadCells.add(`${cx + ix},${cz + iz}`);
+    }
+    this.treeCells = [];
+    spots.forEach((L, k) => {
+      const cells = new Map();
       L.forEach((s, i) => {
-        const w = k === 0 ? 0.85 + s[4] * 0.3 : 0.9 + s[4] * 0.5; // 幅のばらつき
-        p.set(s[0], s[1] - 0.3, s[2]); sc.set(s[3] * w, s[3], s[3] * w);
-        q.setFromAxisAngle(up, s[4] * 6.28);
-        m4.compose(p, q, sc); im.setMatrixAt(i, m4); if (k === 2) wt.setMatrixAt(i, m4); else it.setMatrixAt(ti++, m4);
-        im.setColorAt(i, c.setHex(COL[k][Math.floor(s[4] * 4) % 4]).multiplyScalar(0.9 + hash(i * 7 + k) * 0.2));
+        let key = `${Math.floor(s[0] / CELL)},${Math.floor(s[2] / CELL)}`;
+        if (!roadCells.has(key)) key = `B${Math.floor(s[0] / BIG)},${Math.floor(s[2] / BIG)}`;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(i);
       });
-      im.castShadow = true; im.receiveShadow = true;
-      g.add(im);
+      for (const [key, idx] of cells) {
+        const lo = new THREE.InstancedMesh(far[k], leafMat, idx.length);
+        const box = [1e9, -1e9, 1e9, -1e9];
+        idx.forEach((i, j) => {
+          const s = L[i], w = k === 0 ? 0.85 + s[4] * 0.3 : 0.9 + s[4] * 0.5; // 幅のばらつき
+          p.set(s[0], s[1] - 0.3, s[2]); sc.set(s[3] * w, s[3], s[3] * w);
+          q.setFromAxisAngle(up, s[4] * 6.28);
+          lo.setMatrixAt(j, m4.compose(p, q, sc));
+          lo.setColorAt(j, c.setHex(COL[k][Math.floor(s[4] * 4) % 4]).multiplyScalar(0.9 + hash(i * 7 + k) * 0.2));
+          box[0] = Math.min(box[0], s[0]); box[1] = Math.max(box[1], s[0]); box[2] = Math.min(box[2], s[2]); box[3] = Math.max(box[3], s[2]);
+        });
+        lo.receiveShadow = true; g.add(lo);
+        let hi = null;
+        if (key[0] !== 'B') {
+          const [leaf, tr, tm] = near[k];
+          hi = [new THREE.InstancedMesh(leaf, leafMat, 0), new THREE.InstancedMesh(tr, tm, 0)];
+          for (const m of hi) { m.instanceMatrix = lo.instanceMatrix; m.count = idx.length; m.castShadow = true; m.visible = false; g.add(m); } // 位置の表は共用
+          hi[0].instanceColor = lo.instanceColor; hi[0].receiveShadow = true;
+        }
+        this.treeCells.push({ box, lo, hi });
+      }
     });
-    it.castShadow = true;
-    g.add(it, wt);
-    this.treeCount = allT + spots[2].length;
+    this.treeCount = spots[0].length + spots[1].length + spots[2].length;
     return g;
   }
 
+
+  // 毎コマ：カメラからの距離で、木の区画の細かい形と簡単な形を切り替える。霧で見えない区画は描かない
+  updateDetail(cam, fogFar) {
+    for (const { box: b, lo, hi } of this.treeCells || []) {
+      const d = Math.hypot(Math.max(b[0] - cam.x, 0, cam.x - b[1]), Math.max(b[2] - cam.z, 0, cam.z - b[3]));
+      const near = !!hi && d < this.treeNear;
+      lo.visible = !near && d < fogFar + 30;
+      if (hi) hi[0].visible = hi[1].visible = near && d < fogFar + 30;
+    }
+  }
 
   buildMarkers() {
     // スタートとゴールの門

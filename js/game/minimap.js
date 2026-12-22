@@ -1,9 +1,9 @@
 // 走行中のマップ：コース全体（北が上）と、車のまわりの拡大（進む向きが上）
 const SZ = 150, PAD = 14, SPAN = 320; // 1枚の大きさ px、余白、拡大の方に入る範囲 m
 export class MiniMap {
-  // mode: both / all / near / off、row = 横に並べる（iPhone）
-  constructor(canvas, course, mode = 'both', row = false) {
-    this.cv = canvas; this.ctx = canvas.getContext('2d'); this.course = course; this.row = row;
+  // mode: both / all / near / off
+  constructor(canvas, course, mode = 'both') {
+    this.cv = canvas; this.ctx = canvas.getContext('2d'); this.course = course;
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     const n = this.n = course.loop ? course.lapN + 1 : course.n;
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -27,7 +27,7 @@ export class MiniMap {
   setMode(mode) {
     this.mode = mode; this.parts = mode === 'both' ? ['all', 'near'] : mode === 'off' ? [] : [mode];
     const m = Math.max(1, this.parts.length), long = SZ * m + 8 * (m - 1);
-    const w = this.row ? long : SZ, h = this.row ? SZ : long;
+    const w = SZ, h = long;
     this.cv.width = w * this.dpr; this.cv.height = h * this.dpr;
     this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px';
     this.cv.style.display = this.parts.length ? 'block' : 'none';
@@ -50,7 +50,7 @@ export class MiniMap {
     if (Math.hypot(fx, fz) > 0.2) this.head = Math.atan2(fx, -fz); // 北 = 0、時計回り
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
     this.parts.forEach((p, i) => {
-      c.save(); if (i) c.translate(this.row ? (SZ + 8) * i : 0, this.row ? 0 : (SZ + 8) * i);
+      c.save(); if (i) c.translate(0, (SZ + 8) * i);
       c.fillStyle = 'rgba(13,15,18,0.55)'; c.beginPath(); c.moveTo(14, 0); c.lineTo(SZ, 0); c.lineTo(SZ - 14, SZ); c.lineTo(0, SZ); c.closePath(); c.fill(); c.clip();
       if (p === 'all') this.drawAll(c, car, ghost); else this.drawNear(c, car, ghost);
       c.restore();
