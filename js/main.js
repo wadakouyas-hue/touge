@@ -22,7 +22,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.25.1';
+export const VERSION = '0.25.2';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -379,7 +379,7 @@ async function begin(drive = true) {
   if (touch) { touch.show(true); if (touch.mode === 'tilt') touch.requestTilt(); }
   try { await sound.start(engineLayout()); applyEngineSound(); } catch (e) { console.warn('音が出せません', e); }
   if (!drive) return;
-  if (input.pads().some((p) => input.isWheel(p)) && !input.wheelMap) startMapping();
+  if (input.pads().some((p) => input.isWheel(p) && !input.mapFor(p))) startMapping();
   if (!ffb.dev && ffb.supported && !(await ffb.autoConnect(input.wheelRange)) && input.pads().some((p) => input.isWheel(p))) {
     // はじめてのとき：ハンコンへの書き込みの許可をもらう（Chrome の選択画面が出る）
     await ffb.request(input.wheelRange);
@@ -511,7 +511,7 @@ function updateReplayCamera(dt, sCar) {
 let acc = 0, last = performance.now();
 const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
-let fpsT = 0, fpsN = 0, wasAway = false;
+let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
 const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper ? null : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
 syncTitle(); syncTitleReplay();
 function frame(now) {
@@ -520,6 +520,7 @@ function frame(now) {
   if (mapper && !mapper.done()) { if (mapper.pollButton()) showMapperStep(); }
 
   const inp = input.poll(dt, car.speed, spec.steeringLockDeg);
+  if (paused && (inpT -= dt) <= 0) { inpT = 0.25; const e = $('mInput'); if (e.offsetParent) e.textContent = input.describe(); }
   const inUi = nav.poll(dt); // 画面が開いている間は、選ぶ操作だけ受け付ける
   for (const ev of input.events) {
     if (ev === 'menu' && !picker.opened && !mapper) { if (resultOpen() && !paused) closeResult(); else openMenu(!paused); }

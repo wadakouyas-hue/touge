@@ -1,6 +1,7 @@
 // 画面（開始・メニュー・選択・結果）を、PS4 コントローラー・ハンコン・矢印キーで選べるようにする。
 //   PS4: 十字キー／左スティック = 動く・値を変える、× = 決定、○ = もどる、L1/R1 = 項目の切り替え、△ = 順走・逆走
 //   G29: 左右のパドル（割り当て済みのもの）= 前へ／次へ。十字キー・×・○・△・Enter の番号は [推]（実機未確認）
+import { hatDir } from '../input.js';
 const REP0 = 0.4, REP = 0.12; // 押し続けた時に動き始めるまでと、その後の間隔（秒）
 
 export class UiNav {
@@ -17,13 +18,13 @@ export class UiNav {
   }
   read() {
     const o = {};
-    for (const p of this.input.pads()) {
+    for (const raw of this.input.pads()) {
+      const p = this.input.view(raw);
       const b = (i) => !!(p.buttons[i] && p.buttons[i].pressed), on = (k, v) => { if (v) o[k] = true; };
       if (this.input.isWheel(p)) {
-        const m = this.input.wheelMap?.buttons || {};
+        const m = this.input.mapFor(raw)?.buttons || {};
         on('prev', b(m.down)); on('next', b(m.up));
-        const h = p.axes[9]; // 十字キー：上 = -1 から時計回りに 2/7 ずつ、離すと範囲の外
-        if (p.axes.length > 9 && h >= -1.01 && h <= 1.01) { const d = Math.round((h + 1) * 3.5); on('up', d === 0); on('right', d === 2); on('down', d === 4); on('left', d === 6); }
+        if (p.axes.length > 9) { const d = hatDir(p.axes[9]); on('up', d === 0); on('right', d === 2); on('down', d === 4); on('left', d === 6); }
         const free = (i) => i !== m.up && i !== m.down && i !== m.menu && b(i);
         on('ok', free(0) || free(23)); on('back', free(2)); on('alt', free(3));
       } else if (p.mapping === 'standard') {

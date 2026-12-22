@@ -177,3 +177,5 @@ body.touchmode #replayBar input[type=range] { width: 140px; }
 @media (max-height: 620px) { #minimap { transform: scale(0.75); transform-origin: right top; } }
 body.touchmode #minimap { top: 118px; right: 8px; transform: scale(0.44); transform-origin: right top; opacity: 0.85; }
 
+
+#mInput { white-space: pre-wrap; font-size: 12px; line-height: 1.6; color: var(--sub); flex: 1; min-width: 0; overflow-wrap: anywhere; }

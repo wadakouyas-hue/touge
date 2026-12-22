@@ -2,11 +2,24 @@
 // G29 は機種や設定で軸の番号が違うことがあるので、「割り当て」画面で実際に動かして覚えさせる。
 
 const LS_KEY = 'touge.wheelMap.v1';
+const DRIVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS']);
+// 十字キーが軸で届く機器：上 = -1 から時計回りに 2/7 ずつ。離した時は範囲の外か、方向のどれでもない値（0 など）になる
+export function hatDir(v) {
+  if (!(v >= -1.05 && v <= 1.05)) return -1;
+  const k = (v + 1) * 3.5, d = Math.round(k);
+  return Math.abs(k - d) < 0.15 ? d : -1;
+}
+
+const OFF = { pressed: false, value: 0 };
 
 export class Input {
   constructor() {
     this.keys = new Set();
-    addEventListener('keydown', (e) => { this.keys.add(e.code); this.onKey && this.onKey(e.code, true); });
+    addEventListener('keydown', (e) => {
+      // Mac は ⌘ を押している間のキーを離しても知らせが来ない（押しっぱなしになる）ので数えない
+      if (e.metaKey) { this.keys.clear(); return; }
+      this.keys.add(e.code); if (DRIVE_KEYS.has(e.code)) this.kbUsed = performance.now();
+      this.onKey && this.onKey(e.code, true); });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
     // 画面の外に操作が移ると、離したキーやトリガーが届かず「押しっぱなし」になるので消す
     addEventListener('blur', () => this.keys.clear());
@@ -14,11 +27,53 @@ export class Input {
     this.wheelRange = Number(localStorage.getItem('touge.wheelRange') || 900);
     this.prevButtons = {};
     this.state = { steer: 0, throttle: 0, brake: 0, clutch: 0, handbrake: 0, device: 'keyboard', deviceName: 'キーボード' };
-    this.kbSteer = 0;
+    this.kbSteer = 0; this.kbUsed = 0;
+    this.guards = {}; // 機器ごとの「一度は離した状態を見たか」
     this.events = []; // 'shiftUp' 'shiftDown' 'camera' 'reset' 'menu' 'restart'
   }
 
-  saveWheelMap(m) { this.wheelMap = m; localStorage.setItem(LS_KEY, JSON.stringify(m)); }
+  key(p) { return (p.index ?? 0) + '|' + p.id + '|' + p.axes.length; }
+  // 割り当てがこのハンコンの物か（G29 のうしろの切り替えスイッチや別のパソコンで、軸の並びが変わるため）
+  mapFor(p) { const m = this.wheelMap; return m && (!m.pad || m.pad === p.id + '|' + p.axes.length) ? m : null; }
+
+  // つながった時から倒れたまま・押されたままの入力は、一度離した状態になるまで使わない。
+  // （まだ値が届いていない軸、割り当て違いの軸、こわれた値で、勝手に曲がったりメニューが動いたりしないように）
+  // あわせて、最後に本当に動かした時刻 used を覚える（どの機器で操作しているかの判定）
+  guard(p) {
+    const k = this.key(p), wheel = this.isWheel(p), m = wheel ? this.mapFor(p) : null;
+    const g = this.guards[k] || (this.guards[k] = { ax: [], bt: [], ref: [], was: [], used: 0 });
+    const steer = m ? m.steer.axis : 0;
+    p.axes.forEach((v, i) => {
+      if (!g.ax[i]) {
+        if (!wheel) g.ax[i] = Math.abs(v) < 0.35;
+        else if (i === steer) g.ax[i] = Math.abs(v) < 0.6;
+        else { const a = m && [m.throttle, m.brake, m.clutch].find((q) => q && q.axis === i); g.ax[i] = a ? this.axisValue(p, a) < 0.2 : hatDir(v) < 0; }
+        g.ref[i] = v;
+      } else if (Math.abs(v - g.ref[i]) > (wheel && i === steer ? 0.03 : 0.2)) { g.ref[i] = v; g.used = performance.now(); }
+    });
+    p.buttons.forEach((b, i) => {
+      const on = b.pressed || b.value > 0.2;
+      if (!on) g.bt[i] = true; else if (g.bt[i] && !g.was[i]) g.used = performance.now();
+      g.was[i] = on;
+    });
+    return g;
+  }
+  // 上の判定を通した値（離した状態を見ていない軸は 0、ボタンは押していない扱い）
+  view(p) {
+    const g = this.guard(p);
+    return { id: p.id, mapping: p.mapping, g, axes: p.axes.map((v, i) => (g.ax[i] ? v : 0)), buttons: p.buttons.map((b, i) => (g.bt[i] ? b : OFF)) };
+  }
+  // 設定の「操作」に出す、いま届いている入力
+  describe() {
+    const L = this.pads().map((p) => {
+      const g = this.guard(p), ax = p.axes.map((v, i) => `${i}:${v.toFixed(2)}${g.ax[i] ? '' : '※'}`).join(' ');
+      const bt = p.buttons.map((b, i) => (b.pressed ? i + (g.bt[i] ? '' : '※') : null)).filter((x) => x !== null).join(' ');
+      return `${p.id}\n軸 ${ax}\nボタン ${bt || 'なし'}`;
+    });
+    return `使っている機器：${this.state.deviceName}\n` + (L.join('\n') || 'コントローラー・ハンコンは見つかりません');
+  }
+
+  saveWheelMap(m) { const w = this.pads().find((p) => this.isWheel(p)); if (w) m.pad = w.id + '|' + w.axes.length; this.wheelMap = m; localStorage.setItem(LS_KEY, JSON.stringify(m)); }
   setWheelRange(v) { this.wheelRange = v; localStorage.setItem('touge.wheelRange', String(v)); }
 
   // つながっているものだけ（切れた後に残る古い記録は、値が止まったままなので使わない）
@@ -42,28 +97,34 @@ export class Input {
   poll(dt, speed, steerLockDeg) {
     const s = this.state;
     const pads = this.pads();
-    const wheel = pads.find((p) => this.isWheel(p));
-    // コントローラーが2つ見える時（Bluetooth のつなぎ直しなど）は、一番新しく値が届いた方を使う
-    const pad = pads.filter((p) => !this.isWheel(p) && p.mapping === 'standard').sort((a, b) => b.timestamp - a.timestamp)[0];
+    for (const k of Object.keys(this.guards)) if (!pads.some((p) => this.key(p) === k)) delete this.guards[k];
+    const views = pads.map((p) => Object.assign(this.view(p), { raw: p }));
+    // 最後に本当に動かした機器を使う。まだ何も動かしていなければ、ハンコン → コントローラー → キーボード
+    const newest = (l) => l.sort((a, b) => b.g.used - a.g.used || b.raw.timestamp - a.raw.timestamp)[0];
+    let wheel = newest(views.filter((p) => this.isWheel(p)));
+    let pad = newest(views.filter((p) => !this.isWheel(p) && p.mapping === 'standard'));
+    if (wheel && pad) { if (pad.g.used > wheel.g.used) wheel = null; else pad = null; }
+    if (this.kbUsed > (wheel || pad || { g: { used: 0 } }).g.used) { wheel = null; pad = null; }
+    s.needsMapping = false;
     this.events.length = 0;
 
     if (wheel) {
       s.device = 'wheel'; s.deviceName = wheel.id.split('(')[0].trim() || 'ハンコン';
-      const m = this.wheelMap;
+      const m = this.mapFor(wheel.raw), ped = (a) => (a && wheel.g.ax[a.axis] ? this.axisValue(wheel, a) : 0);
       if (m) {
-        const raw = wheel.axes[m.steer.axis] * m.steer.sign;
+        const raw = (wheel.axes[m.steer.axis] || 0) * m.steer.sign;
         // ハンコンの角度 → 実車のハンドル角度（1:1）
         const wheelDeg = raw * this.wheelRange / 2;
         s.steer = Math.max(-1, Math.min(1, wheelDeg / steerLockDeg));
         s.steerWheelDeg = wheelDeg;
-        s.throttle = this.axisValue(wheel, m.throttle);
-        s.brake = this.axisValue(wheel, m.brake);
-        s.clutch = this.axisValue(wheel, m.clutch);
+        s.throttle = ped(m.throttle);
+        s.brake = ped(m.brake);
+        s.clutch = ped(m.clutch);
         // Hパターンのシフター：どのギアのボタンが押されているか（どれも押されていなければニュートラル）
         s.hGear = undefined;
         if (m.shifter) {
           s.hGear = 1; // N
-          for (const [g, b] of Object.entries(m.shifter)) if (b !== null && wheel.buttons[b]?.pressed) s.hGear = g === 'R' ? 0 : Number(g) + 1;
+          for (const [g, b] of Object.entries(m.shifter)) if (b !== null && wheel.raw.buttons[b]?.pressed) s.hGear = g === 'R' ? 0 : Number(g) + 1;
         }
         for (const [name, ev] of [['up', 'shiftUp'], ['down', 'shiftDown'], ['camera', 'camera'], ['reset', 'reset'], ['menu', 'menu'], ['restart', 'restart']]) {
           const b = m.buttons?.[name];
