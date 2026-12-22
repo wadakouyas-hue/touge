@@ -2,6 +2,24 @@
 // （tools/course/togakushi_town.py が作る）。見た目だけで当たり判定はなし。形と大きさは [推]（中社の大鳥居の高さ 11m は公表値）
 import * as THREE from 'three';
 
+// 動かない部品をたくさん使う物を、材質ごとに1つの形にまとめる（描く回数を減らす）
+export function bake(group) {
+  const by = new Map(), out = new THREE.Group(), v = new THREE.Vector3();
+  group.updateMatrixWorld(true);
+  group.traverse((m) => {
+    if (!m.isMesh) return;
+    const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, a = q.attributes.position;
+    if (!by.has(m.material)) by.set(m.material, []);
+    const L = by.get(m.material);
+    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); L.push(v.x, v.y, v.z); }
+  });
+  for (const [mat, pos] of by) {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; out.add(m);
+  }
+  return out;
+}
+
 export function buildScenery(c) {
   const D = c.data, g = new THREE.Group();
   const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...o });
@@ -81,5 +99,117 @@ export function buildScenery(c) {
     }
     b.position.set(x, y, z); b.rotation.y = yaw; g.add(b);
   }
+  buildKinasa(c, D, g, lam, mesh);
   return g;
+}
+
+// 国道406号（tools/course/kinasa_town.py）：川と湖・ダム・グラウンド・学校や自治会館の窓・ガソリンスタンド・歩道橋。大きさと色の多くは [推]
+function buildKinasa(c, D, g, lam, mesh) {
+  const geoOf = (pos) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.computeVertexNormals(); return q; };
+  const DS = { side: THREE.DoubleSide };
+  // 上から見た多角形を三角形に分ける
+  const tris = (xz) => { const P = xz.map(([x, z]) => new THREE.Vector2(x, z)); return THREE.ShapeUtils.triangulateShape(P, []); };
+  if (D.river) {
+    const pos = [];
+    for (const w of D.river) {
+      const P = []; for (let i = 0; i < w.length; i += 3) P.push([w[i], w[i + 2], w[i + 1]]);
+      for (const t of tris(P)) { // どの三角形も上向きにそろえる
+        const [a, b, e] = t.map((k) => P[k]), up = (b[1] - a[1]) * (e[0] - a[0]) - (b[0] - a[0]) * (e[1] - a[1]) > 0;
+        for (const p of up ? [a, b, e] : [a, e, b]) pos.push(p[0], p[2], p[1]);
+      }
+    }
+    const m = new THREE.Mesh(geoOf(pos), lam(0x6f9a98)); m.receiveShadow = true; g.add(m);
+  }
+  // ダム：上の線に沿って台形の断面をつなぐ。ゲートのある所は柱と青い板
+  for (const [top, bot, w0, w1, line, gate] of D.dams || []) {
+    const dg = new THREE.Group();
+    const P = []; for (let i = 0; i < line.length; i += 2) P.push([line[i], line[i + 1]]);
+    const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const L = cum[cum.length - 1], at = (t, off) => { // t = 0〜1、off = 下流側（東）へのずれ
+      const s = t * L; let i = 0; while (i < P.length - 2 && cum[i + 1] < s) i++;
+      const u = (s - cum[i]) / (cum[i + 1] - cum[i]), dx = P[i + 1][0] - P[i][0], dz = P[i + 1][1] - P[i][1], q = Math.hypot(dx, dz);
+      return [P[i][0] + dx * u + dz / q * off, P[i][1] + dz * u - dx / q * off, Math.atan2(dx, dz)];
+    };
+    const mat = lam(0xb4b0a6, DS), pos = [], N = 24, sec = (t) => { const a = at(t, -w0 / 2), b = at(t, w0 / 2), e = at(t, w1 - w0 / 2); return [[a[0], bot, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], [e[0], bot, e[1]]]; };
+    for (let k = 0; k < N; k++) { const A = sec(k / N), B = sec((k + 1) / N); for (let j = 0; j < 3; j++) pos.push(...A[j], ...A[j + 1], ...B[j + 1], ...A[j], ...B[j + 1], ...B[j]); }
+    for (const t of [0, 1]) { const A = sec(t); pos.push(...A[0], ...A[1], ...A[2], ...A[0], ...A[2], ...A[3]); }
+    const m = new THREE.Mesh(geoOf(pos), mat); m.castShadow = m.receiveShadow = true; dg.add(m);
+    const [t0, t1, num, col] = gate, gm = lam(col, DS), h = Math.min(11, (top - bot) * 0.62);
+    for (let k = 0; k <= num; k++) {
+      const t = t0 + (t1 - t0) * k / num, [x, z, yaw] = at(t, w0 * 0.6);
+      const p = mesh(new THREE.BoxGeometry(w0 * 1.9, h + 5, 1.8), mat, x, top + 5 - (h + 5) / 2, z); p.rotation.y = yaw; dg.add(p);
+      if (k === num) continue;
+      const [x1, z1, y1] = at(t + (t1 - t0) / num / 2, w0 * 0.95), gw = (t1 - t0) * L / num - 1.8;
+      const q = mesh(new THREE.BoxGeometry(1, h * 0.7, gw), gm, x1, top - h * 0.45, z1); q.rotation.y = y1; dg.add(q);
+      const r = mesh(new THREE.BoxGeometry(w0 * 0.7, 1, gw + 2), mat, x1, top + 4.6, z1); r.rotation.y = y1; dg.add(r);
+    }
+    for (let k = 0; k < N; k++) for (const off of [-w0 / 2, w0 / 2]) { // 上の通路の手すり
+      const a = at(k / N, off), b = at((k + 1) / N, off), r = mesh(new THREE.BoxGeometry(0.2, 0.9, Math.hypot(b[0] - a[0], b[1] - a[1])), mat, (a[0] + b[0]) / 2, top + 0.45, (a[1] + b[1]) / 2);
+      r.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); dg.add(r);
+    }
+    g.add(bake(dg));
+  }
+  // グラウンドと走路：地面にそわせた面（4m ごとに区切る）
+  const drape = (xz, color, up) => {
+    const X = xz.map((p) => p[0]), Z = xz.map((p) => p[1]), pos = [], S = 3, ins = (x, z) => { let r = false; for (let i = 0, j = X.length - 1; i < X.length; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) r = !r; return r; };
+    const y = (x, z) => c.terrainRaw(x, z) + up;
+    for (let x = Math.min(...X); x < Math.max(...X); x += S) for (let z = Math.min(...Z); z < Math.max(...Z); z += S) {
+      if (!ins(x + S / 2, z + S / 2)) continue;
+      const q = [[x, z], [x, z + S], [x + S, z + S], [x + S, z]];
+      for (const k of [0, 1, 2, 0, 2, 3]) pos.push(q[k][0], y(...q[k]), q[k][1]);
+    }
+    const m = new THREE.Mesh(geoOf(pos), lam(color)); m.receiveShadow = true; g.add(m);
+  };
+  const pairs = (a) => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
+  for (const [col, ...q] of D.field || []) drape(pairs(q), col, 0.3);
+  for (const [col, w, x0, z0, x1, z1] of D.track || []) { const L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L * w / 2, nz = (x1 - x0) / L * w / 2; drape([[x0 + nx, z0 + nz], [x1 + nx, z1 + nz], [x1 - nx, z1 - nz], [x0 - nx, z0 - nz]], col, 0.42); }
+  // 学校・自治会館：壁を明るくして、階ごとに窓の帯を付ける
+  const glass = [], walls = new Map(), roofs = new Map();
+  for (const [bi, wc, rc] of D.facade || []) {
+    const b = D.bld[bi], xz = pairs(b.slice(2)), hs = xz.map(([x, z]) => c.terrainRaw(x, z)), top = Math.max(...hs) + b[0], low = Math.min(...hs) - 0.5;
+    if (!walls.has(wc)) walls.set(wc, []); if (!roofs.has(rc)) roofs.set(rc, []);
+    let area = 0; xz.forEach(([x, z], i) => { const [p, q] = xz[(i + 1) % xz.length]; area += x * q - p * z; });
+    const sg = area > 0 ? 1 : -1;
+    const quad = (out, a, e, d, y0, y1, t0, t1) => {
+      const dx = e[0] - a[0], dz = e[1] - a[1], L = Math.hypot(dx, dz), nx = dz / L * sg * d, nz = -dx / L * sg * d;
+      const p = [a[0] + dx * t0 + nx, a[1] + dz * t0 + nz], q = [a[0] + dx * t1 + nx, a[1] + dz * t1 + nz];
+      out.push(p[0], y0, p[1], q[0], y0, q[1], q[0], y1, q[1], p[0], y0, p[1], q[0], y1, q[1], p[0], y1, p[1]);
+    };
+    xz.forEach((a, i) => {
+      const e = xz[(i + 1) % xz.length], L = Math.hypot(e[0] - a[0], e[1] - a[1]); if (L < 0.5) return;
+      quad(walls.get(wc), a, e, 0.08, low, top + 0.5, 0, 1);
+      const cnt = Math.floor((L - 1) / 4); if (cnt < 1) return;
+      for (let y = top - 0.9; y - 1.7 > Math.max(...hs); y -= 3.5) for (let k = 0; k < cnt; k++) { const w = 1.55 / L, m = (k + 0.5) / cnt * (1 - 1 / L) + 0.5 / L; quad(glass, a, e, 0.16, y - 1.7, y, m - w, m + w); }
+    });
+    for (const t of tris(xz)) for (const k of t) roofs.get(rc).push(xz[k][0], top + 0.35, xz[k][1]);
+  }
+  for (const [col, p] of [...walls, ...roofs]) { const m = new THREE.Mesh(geoOf(p), lam(col, DS)); m.castShadow = m.receiveShadow = true; g.add(m); }
+  if (glass.length) g.add(new THREE.Mesh(geoOf(glass), lam(0x54697a, DS)));
+  // ガソリンスタンド：キャノピー・計量機・事務所・看板（会社の印は入れない）
+  for (const [x, z, yaw, L, W] of D.gasStand || []) {
+    const t = new THREE.Group(), wh = lam(0xf1f0ea), gr = lam(0x2f8a57), gy = lam(0x8f9192);
+    t.add(mesh(new THREE.BoxGeometry(W + 6, 0.16, L + 8), lam(0xb2b0a8), 0, 0.05, 0), mesh(new THREE.BoxGeometry(W, 0.7, L), wh, 0, 5.1, 0), mesh(new THREE.BoxGeometry(W + 0.12, 0.3, L + 0.12), gr, 0, 5.1, 0));
+    for (const a of [-1, 1]) {
+      t.add(mesh(new THREE.BoxGeometry(0.35, 4.8, 0.35), wh, -W * 0.2, 2.4, a * L * 0.3), mesh(new THREE.BoxGeometry(1.1, 0.25, 4), gy, -W * 0.2, 0.2, a * L * 0.22));
+      for (const k of [-1, 1]) t.add(mesh(new THREE.BoxGeometry(0.6, 1.6, 0.9), wh, -W * 0.2, 1.1, a * L * 0.22 + k), mesh(new THREE.BoxGeometry(0.64, 0.4, 0.94), gr, -W * 0.2, 1.7, a * L * 0.22 + k));
+    }
+    // 事務所は道から遠い側（道は +x か -x のどちらか）
+    const i = c.nearestRoad(x, z, null), away = i && ((c.px[i.i] - x) * Math.cos(yaw) - (c.pz[i.i] - z) * Math.sin(yaw)) > 0 ? -1 : 1;
+    t.add(mesh(new THREE.BoxGeometry(5, 3.4, 9), wh, away * (W / 2 - 1.5), 1.7, 0), mesh(new THREE.BoxGeometry(0.1, 1.7, 7.4), lam(0x54697a), away * (W / 2 - 4.05), 1.6, 0));
+    t.add(mesh(new THREE.BoxGeometry(0.25, 6.5, 0.25), gy, -away * (W / 2 + 1.5), 3.25, L / 2 + 2.5), mesh(new THREE.BoxGeometry(1.8, 1.8, 0.3), gr, -away * (W / 2 + 1.5), 6.6, L / 2 + 2.5), mesh(new THREE.BoxGeometry(1.4, 0.5, 0.34), wh, -away * (W / 2 + 1.5), 6.6, L / 2 + 2.5));
+    if (away > 0) t.children.forEach((m) => { if (m.position.x === -W * 0.2) m.position.x = -W * 0.2; }); else t.children.forEach((m) => { if (m.position.x === -W * 0.2) m.position.x = W * 0.2; });
+    t.position.set(x, i ? c.py[i.i] - 0.1 : c.terrainRaw(x, z), z); t.rotation.y = yaw; g.add(bake(t));
+  }
+  // 横断歩道橋：橋げた・手すり・柱・両側の階段（下の空きは 4.8m）
+  for (const i of D.footbridge || []) {
+    const t = new THREE.Group(), mat = lam(0x9fb7a4), h = 4.9, X = c.hw[i] + 1.9;
+    t.add(mesh(new THREE.BoxGeometry(X * 2 + 1.6, 0.6, 1.9), mat, 0, h + 0.3, 0));
+    for (const s of [-1, 1]) {
+      t.add(mesh(new THREE.BoxGeometry(X * 2 + 1.6, 1.1, 0.08), mat, 0, h + 1.15, s * 0.95), mesh(new THREE.CylinderGeometry(0.22, 0.22, h, 10), mat, s * X, h / 2, 0));
+      const n = 14, z1 = s > 0 ? 1 : -1; // 階段は、左右で前後反対の向きにおりる
+      for (let k = 0; k < n; k++) t.add(mesh(new THREE.BoxGeometry(1.5, 0.18, 0.46), mat, s * X, h + 0.4 - (k + 1) * h / n, z1 * (1.1 + k * 0.44)));
+      for (const e of [-0.78, 0.78]) { const r = mesh(new THREE.BoxGeometry(0.06, 0.9, Math.hypot(n * 0.44, h)), mat, s * X + e, h / 2 + 0.85, z1 * (0.9 + n * 0.22)); r.rotation.x = z1 * Math.atan2(h, n * 0.44); t.add(r); }
+    }
+    t.position.set(c.px[i], c.py[i], c.pz[i]); t.rotation.y = c.yawAt(i); g.add(bake(t));
+  }
 }

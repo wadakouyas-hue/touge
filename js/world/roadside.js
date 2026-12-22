@@ -14,7 +14,7 @@ export function planRoadside(c) {
   c.fence = [new Uint8Array(n), new Uint8Array(n)]; // 群サイの金網フェンス
   const rawRail = [new Uint8Array(n), new Uint8Array(n)], rawWall = [new Float32Array(n), new Float32Array(n)];
   for (let i = 1; i < n - 1; i++) {
-    if (c.kind[i] !== 0) continue;
+    if (c.kind[i] !== 0 || c.shed[i]) continue;
     const dx = c.px[i + 1] - c.px[i - 1], dz = c.pz[i + 1] - c.pz[i - 1], L = Math.hypot(dx, dz) || 1;
     const rx = -dz / L, rz = dx / L;
     const k = c.curv ? c.curv[i] : 0, R = 1 / Math.max(1e-4, Math.abs(k));
@@ -49,6 +49,7 @@ export function planRoadside(c) {
       for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) { s += rawWall[side][j] || 1.2; m++; }
       c.wallH[side][i] = s / m;
     }
+    for (let i = 0; i < n; i++) if (c.shed[i]) { c.rail[side][i] = 0; c.wallH[side][i] = 0; } // 洞門は自分の壁と柱がある
     if (gate.length) for (let i = 0; i < n; i++) if (atGate(i)) { c.wallH[side][i] = 0; c.rail[side][i] = 0; }
   }
 }
@@ -200,7 +201,7 @@ export function buildRoadside(c, anis) {
   // 視線誘導標（カーブの外側、ガードレールの無い所に白いポール）
   const delin = [], delinTop = [];
   for (let i = 0; i < n && !c.circuit; i += 5) {
-    if (c.kind[i] !== 0) continue;
+    if (c.kind[i] !== 0 || c.shed[i]) continue;
     const k = c.curv[i]; if (Math.abs(k) < 1 / 160) continue;
     const side = k > 0 ? LEFT : RIGHT, sg = side === LEFT ? -1 : 1;
     if (c.rail[side][i] || c.wallH[side][i] > 0) continue;
@@ -259,12 +260,12 @@ export function buildRoadside(c, anis) {
     for (let k0 = 30; k0 < n - 30 && !circuit; k0++) {
       const i = dir === 1 ? k0 : n - 1 - k0, k = c.curv[i];
       if (Math.abs(k) < 1 / 55 || Math.abs(c.curv[i - dir]) >= 1 / 55) continue; // 急なカーブの始まり
-      const j = i - 30 * dir; if (j < 5 || j > n - 6 || c.kind[j] !== 0) continue;
+      const j = i - 30 * dir; if (j < 5 || j > n - 6 || c.kind[j] !== 0 || c.shed[j]) continue;
       put(k * dir > 0 ? signR : signL, j);
       k0 += 40;
     }
     for (let s0 = 150; s0 < c.length - 100 && !circuit; s0 += 2000) {
-      const j = c.idxAtS(dir === 1 ? s0 : c.length - s0); if (j < n - 2 && c.kind[j] === 0) put(limit, j);
+      const j = c.idxAtS(dir === 1 ? s0 : c.length - s0); if (j < n - 2 && c.kind[j] === 0 && !c.shed[j]) put(limit, j);
     }
   }
   const board = new THREE.PlaneGeometry(0.85, 0.85);
@@ -283,7 +284,7 @@ export function buildRoadside(c, anis) {
     const block = Math.floor(c.s[i] / 400);
     let side = h32(block * 9 + 1) < 0.5 ? LEFT : RIGHT;
     if (c.rail[side][i]) side = 1 - side;
-    if (c.kind[i] !== 0 || c.kind[Math.min(n - 1, i + 15)] !== 0 || c.kind[Math.max(0, i - 15)] !== 0 || c.rail[side][i]) { last = null; continue; }
+    if (c.shed[i] || c.shed[Math.min(n - 1, i + 15)] || c.shed[Math.max(0, i - 15)] || c.kind[i] !== 0 || c.kind[Math.min(n - 1, i + 15)] !== 0 || c.kind[Math.max(0, i - 15)] !== 0 || c.rail[side][i]) { last = null; continue; }
     const sg = side === LEFT ? -1 : 1;
     const off = sg * (c.hw[i] + c.shoulder + (c.wallH[side][i] > 0 ? -0.35 : 0.7));
     const [x, z] = at(i, off);
@@ -423,7 +424,7 @@ export function buildStations(c) {
     x.fillStyle = km ? '#ffffff' : '#16324f'; x.font = 'bold 34px sans-serif'; x.fillText(k * 100 + 'm', cx + CW / 2, cy + CH / 2 + 2, CW - 14);
     const i = Math.max(1, Math.min(c.n - 2, c.idxAtS(c.sOfPt(k * 100)))), dx = c.px[i + 1] - c.px[i - 1], dz = c.pz[i + 1] - c.pz[i - 1], L = Math.hypot(dx, dz) || 1;
     const f = c.ptFlip ? -1 : 1, fx = dx / L * f, fz = dz / L * f; // 順走で進む向き。左 = (fz, -fx)
-    const tun = c.kind[i] === 2, off = c.hw[i] + (tun ? 0.15 : 0.95), hw = c.hw[i];
+    const tun = c.kind[i] === 2 || c.shed[i], off = c.hw[i] + (tun ? 0.15 : 0.95), hw = c.hw[i];
     const mx = c.px[i] + fz * off, mz = c.pz[i] - fx * off, y = c.py[i] + c.crossProfile(-f * hw, hw, c.bank[i]) + 1.2, w = 0.5;
     const l = [mx + fz * w, mz - fx * w], r = [mx - fz * w, mz + fx * w];
     const u0 = cx / cv.width + 0.0005, u1 = (cx + CW) / cv.width - 0.0005, v1 = 1 - cy / cv.height, v0 = 1 - (cy + CH) / cv.height;

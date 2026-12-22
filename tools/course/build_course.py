@@ -1,4 +1,4 @@
-import json, math, numpy as np
+import json, math, os, numpy as np
 R=json.load(open('route.json')); P=R['lonlat']; LV=R['lv']; BR=R['bridge']; LOOP=bool(R.get('loop'))  # 周回コースは最初と最後がつながる
 D=np.load('dem.npz')
 M5,X5,Y5,M10,X10,Y10=D['M5'],int(D['X5']),int(D['Y5']),D['M10'],int(D['X10']),int(D['Y10'])
@@ -55,7 +55,7 @@ import collections
 grid=collections.defaultdict(list)
 for f in F:
     p=f['properties']
-    if p['rdCtg']!='都道府県道' and not LOOP: continue
+    if p['rdCtg'] not in ('都道府県道','国道') and not LOOP: continue
     if p.get('type')!='通常部': continue
     g=f['geometry']; lines=[g['coordinates']] if g['type']=='LineString' else g['coordinates']
     for Lc in lines:
@@ -99,6 +99,38 @@ for a,b in spans:
     if mg2 and a<=mg2[-1][1]+60: mg2[-1]=(mg2[-1][0],max(b,mg2[-1][1]))
     else: mg2.append((a,b))
 spans=mg2
+# 国道406号など：route.json に区間ごとの種類 state（橋・高架／トンネル／雪覆い）がある時は、種類をはっきり決める
+# kinds = [[始まりの番号, 終わりの番号, 種類], ...]（1 橋、2 トンネル、3 スノーシェッド）。高さは構造物の両端の地面を直線でつなぐ
+kinds=[]
+if R.get('state'):
+    KN={'橋・高架':1,'トンネル':2,'雪覆い':3}
+    cumP=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(xz,axis=0),axis=1))])
+    q=np.clip(np.searchsorted(cumP,S*cumP[-1]/S[-1],side='right')-1,0,len(P)-2)
+    kd=np.array([KN.get(R['state'][i],0) for i in q]); i=0
+    while i<len(kd):
+        j=i
+        while j<len(kd) and kd[j]==kd[i]: j+=1
+        if kd[i]: kinds.append([int(i),int(j-1),int(kd[i])])
+        i=j
+    free=kd==0
+    # 使う地面の点：構造物から 12m 以上離れた所。すき間が短い時は、すき間の真ん中の1点
+    use=free.copy()
+    for a,b,_ in kinds: use[max(0,a-6):b+7]=False
+    i=0
+    while i<len(kd):
+        j=i
+        while j<len(kd) and free[j]==free[i]: j+=1
+        if free[i] and not use[i:j].any(): use[(i+j)//2]=True
+        i=j
+    use[0]=use[-1]=True
+    Ys=np.interp(np.arange(len(Ys)),np.where(use)[0],Ys[use])
+    # 国道なので勾配に上限をつける（崖や山の高さを拾った飛び値を取る）。上からと下からの限界の線の平均＝必ず上限以内になる
+    GMAX=float(os.environ.get('GMAX','0.08')); m=len(Ys); dn=Ys.copy(); up=Ys.copy(); st=GMAX*2.0
+    for i in range(1,m): dn[i]=min(dn[i],dn[i-1]+st); up[i]=max(up[i],up[i-1]-st)
+    for i in range(m-2,-1,-1): dn[i]=min(dn[i],dn[i+1]+st); up[i]=max(up[i],up[i+1]-st)
+    lim=(dn+up)/2; print('勾配の上限 %.0f%% で直した量 最大 %.1fm、1m 以上は %d か所'%(GMAX*100,np.abs(lim-Ys).max(),int((np.abs(lim-Ys)>1).sum()))); Ys=lim
+    spec=kd>0; spans=[]
+    for a,b,k in kinds: print('構造物 %d s=%d-%dm 高さ %.1f->%.1f 勾配 %.1f%% 地面との差 %.0f〜%.0f'%(k,S[a],S[b],Ys[a],Ys[b],(Ys[b]-Ys[a])/max(2,S[b]-S[a])*100,(Ys[a:b+1]-raw[a:b+1]).min(),(Ys[a:b+1]-raw[a:b+1]).max()))
 for a,b in spans:
     a2=max(0,a-6); b2=min(len(Y)-1,b+6)
     anc=[a2]+([lb] if a2<lb<b2 else [])+[b2]
@@ -148,6 +180,7 @@ pts=[[round(float(x),2),round(float(z),2),round(float(y),2),round(float(w),2),in
 course={'id':'asakawa-loop','name':'浅川ループライン（県道506号）','pts':pts,'startIdx':25,'finishIdx':len(pts)-12,'loop':LOOP,
  'origin':{'lon':lon0,'lat':lat0},'terrain':{'x0':x0,'z0':z0,'cell':cell,'nx':nx,'nz':nz,'h':[round(float(v),1) for v in T.ravel()]},
  'attribution':'標高・道路の形：国土地理院（数値標高モデル 5mメッシュ、道路中心線）を加工して作成'}
+if kinds: course['kinds']=kinds
 json.dump(course,open('course.json','w'),ensure_ascii=False,separators=(',',':'))
 import os; print('size MB',os.path.getsize('course.json')/1e6)
 np.savez('profile.npz',S=S,Y=Ys,raw=raw,W=W)

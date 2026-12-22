@@ -5,7 +5,7 @@
 // 座標: x = 東、z = 南（北が -z）、y = 標高 m
 import * as THREE from 'three';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture } from './roadside.js';
-import { buildScenery } from './scenery.js';
+import { buildScenery, bake } from './scenery.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -378,6 +378,22 @@ export class Course {
 
   // 印のある点を、元の地形との高さの差で「橋」か「トンネル」に分ける
   classify() {
+    // data.kinds = [[始まり, 終わり, 種類], ...]：データの側で種類が決まっているコース（国道406号）。1 橋、2 トンネル、3 洞門
+    // 洞門は地面のある普通の道として扱い、印 shed（山側が左なら 1、右なら 2）だけを付ける
+    this.shed = new Uint8Array(this.n);
+    if (this.data.kinds) {
+      this.kind = new Uint8Array(this.n);
+      for (const [a, b, k] of this.data.kinds) {
+        if (k !== 3) { this.kind.fill(k, a, b + 1); continue; }
+        let sum = 0; // 左右 15m の地面の高さの差から山側を決める
+        for (let i = a; i <= b; i += 4) {
+          const dx = this.px[i + 1] - this.px[i - 1], dz = this.pz[i + 1] - this.pz[i - 1], L = Math.hypot(dx, dz) || 1, rx = -dz / L * 15, rz = dx / L * 15;
+          sum += this.terrainRawFrom(this.T0, this.px[i] + rx, this.pz[i] + rz) - this.terrainRawFrom(this.T0, this.px[i] - rx, this.pz[i] - rz);
+        }
+        this.shed.fill(sum > 0 ? 2 : 1, a, b + 1);
+      }
+      return;
+    }
     const kind = new Uint8Array(this.n); // 0 普通、1 橋、2 トンネル
     for (let i = 0; i < this.n; i++) {
       if (!this.flag[i]) continue;
@@ -548,7 +564,8 @@ export class Course {
       // ガードレールと擁壁
       const side = r.lat > 0 ? 1 : 0;
       let lim = null, top = 0;
-      if (this.rail[side][r.i]) { lim = r.hw + 0.5; top = 1.0; }
+      if (this.shed[r.i]) { lim = r.hw + 0.95; top = 5; } // 洞門の壁と柱
+      else if (this.rail[side][r.i]) { lim = r.hw + 0.5; top = 1.0; }
       else if (this.wallH[side][r.i] > 0) { lim = r.hw + this.shoulder; top = this.wallH[side][r.i]; }
       else if (this.fence && this.fence[side][r.i]) { lim = r.hw + this.shoulder + 0.05; top = 1.5; }
       if (lim === null) return null;
@@ -994,7 +1011,7 @@ export class Course {
     // 橋脚（30m ごと、地面との差が 3m 以上の所）
     const piers = [];
     for (let i = 1; i < this.n; i += 15) {
-      if (this.kind[i] !== 1) continue;
+      if (this.kind[i] !== 1 || (this.data.arch || []).some(([a, b]) => i >= a && i <= b)) continue; // アーチ橋は橋脚なし
       const gy = this.terrainRaw(this.px[i], this.pz[i]);
       const top = this.py[i] - 1.2;
       if (top - gy < 3) continue;
@@ -1005,6 +1022,8 @@ export class Course {
     piers.forEach((p, k) => { m4.makeScale(1, p[3], 1).setPosition(p[0], p[1], p[2]); pm.setMatrixAt(k, m4); });
     pm.count = piers.length; pm.castShadow = true;
     g.add(pm);
+    for (const q of this.data.arch || []) this.buildArch(g, q);
+    this.buildSheds(g, concrete);
     // トンネル（壁と天井）と入口の枠
     for (const sgn of [-1, 1]) g.add(this.wall((hw) => sgn * (hw + 0.8), -0.2, 5.2, isT, dark));
     g.add(new THREE.Mesh(this.ribbon((hw) => -hw - 0.8, (hw) => hw + 0.8, 5.2, isT), dark));
@@ -1022,9 +1041,67 @@ export class Course {
       portal.add(pl, pr, top, head, wl, wr);
       portal.position.set(this.px[i], this.py[i] - 0.2, this.pz[i]);
       portal.rotation.y = this.yawAt(i);
-      g.add(portal);
+      g.add(bake(portal));
     }
     return g;
+  }
+
+  // 鋼の上路式アーチ橋：赤い弓形の桁2本と、路面を支える柱、赤い高欄（裾花大橋）。弓の深さなどは [推]
+  buildArch(g, [a, b, color]) {
+    const mat = new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide });
+    this.structMats.push(mat);
+    const on = (i) => i > a && i <= b;
+    for (const sg of [-1, 1]) g.add(this.wall((hw) => sg * (hw + 0.43), 0.15, 1.05, on, mat), this.wall((hw) => sg * (hw + 0.12), 0.15, 1.05, on, mat), this.wall((hw) => sg * (hw + 0.45), -1.3, -0.5, on, mat));
+    const parts = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), at = (t, sg) => {
+      const f = a + (b - a) * t, i = Math.floor(f), u = f - i, j = Math.min(this.n - 1, i + 1), dx = this.px[j] - this.px[i], dz = this.pz[j] - this.pz[i], L = Math.hypot(dx, dz) || 1, w = sg * (this.hw[i] - 0.6);
+      return new THREE.Vector3(this.px[i] + dx * u - dz / L * w, this.py[i] + (this.py[j] - this.py[i]) * u - 1.3, this.pz[i] + dz * u + dx / L * w);
+    };
+    const beam = (p, q, w) => { const m = new THREE.Mesh(box, mat), d = q.clone().sub(p); m.scale.set(w, w, d.length()); m.position.copy(p).addScaledVector(d, 0.5); m.lookAt(q); parts.add(m); };
+    const len = this.s[b] - this.s[a], N = 16, t0 = 0.08, deep = len * 0.17;
+    const rib = (k, sg) => { const u = k / N, p = at(t0 + (1 - 2 * t0) * u, sg); p.y -= 0.7 + deep * (2 * u - 1) ** 2; return p; };
+    for (let k = 0; k <= N; k++) {
+      for (const sg of [-1, 1]) { if (k < N) beam(rib(k, sg), rib(k + 1, sg), 1.1); const p = rib(k, sg), q = at(t0 + (1 - 2 * t0) * k / N, sg); if (q.y - p.y > 1.5) beam(p, q, 0.45); }
+      beam(rib(k, -1), rib(k, 1), 0.4);
+    }
+    g.add(bake(parts));
+  }
+
+  // 洞門（落石や雪よけの、片側があいたコンクリートの屋根）：山側は壁、谷側は 4m ごとの柱、上は平らな屋根。山側のすき間は土で埋める [推]
+  buildSheds(g, concrete) {
+    const n = this.n, posts = [], lay = (i, o) => {
+      const p = Math.max(0, i - 1), q = Math.min(n - 1, i + 1), dx = this.px[q] - this.px[p], dz = this.pz[q] - this.pz[p], L = Math.hypot(dx, dz) || 1;
+      return [this.px[i] - dz / L * o, this.pz[i] + dx / L * o];
+    };
+    const earth = new THREE.MeshLambertMaterial({ color: 0x5f6c48, flatShading: true, side: THREE.DoubleSide });
+    for (let a = 1; a < n;) {
+      if (!this.shed[a]) { a++; continue; }
+      let b = a; while (b + 1 < n && this.shed[b + 1]) b++;
+      const u = this.shed[a] === 2 ? 1 : -1, on = (i) => i > a && i <= b;
+      const pos = [], strip = (list, mat) => { // list(i) = 断面の点 [横, 高さ]。順につないで面にする
+        const v = [], idx = []; let m = 0;
+        for (let i = a; i <= b; i++) { const L = list(i); m = L.length; for (const [o, y] of L) { const [x, z] = lay(i, o); v.push(x, y, z); } }
+        for (let i = 0; i < b - a; i++) for (let k = 0; k < m - 1; k++) { const p = i * m + k; idx.push(p, p + 1, p + m, p + 1, p + m + 1, p + m); }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+        const me = new THREE.Mesh(geo, mat); me.castShadow = me.receiveShadow = true; g.add(me);
+      };
+      // 屋根（下・谷側の縁・上）と、山側の壁、谷側の低い壁
+      strip((i) => { const w = this.hw[i] + 1.7, y = this.py[i]; return [[u * w, y + 5.2], [-u * w, y + 5.2], [-u * w, y + 6.1], [u * w, y + 6.1], [u * w, y + 5.2]]; }, concrete);
+      strip((i) => { const w = this.hw[i] + 1.1, y = this.py[i]; return [[u * w, y - 0.4], [u * w, y + 5.2]]; }, concrete);
+      strip((i) => { const w = this.hw[i] + 1.0, y = this.py[i]; return [[-u * w, y - 1.5], [-u * w, y + 0.7], [-u * (w + 0.5), y + 0.7], [-u * (w + 0.5), y - 1.5]]; }, concrete);
+      const back = (i) => { const o = u * (this.hw[i] + 17), [x, z] = lay(i, o); return [[u * (this.hw[i] + 1.7), this.py[i] + 6.1], [o, Math.max(this.py[i] + 2, this.terrainRaw(x, z) + 0.3)]]; };
+      strip(back, earth);
+      for (let i = a + 1; i < b; i += 2) { const [x, z] = lay(i, -u * (this.hw[i] + 1.25)); posts.push([x, this.py[i] + 2.6, z, this.yawAt(i)]); }
+      for (const i of [a, b]) { // 出入口：山側の土の断面をふさぐ壁
+        const [[o0, y0], [o1, y1]] = back(i), [x0, z0] = lay(i, o0), [x1, z1] = lay(i, o1), y = this.py[i] - 1;
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([x0, y, z0, x1, y, z1, x1, y1, z1, x0, y, z0, x1, y1, z1, x0, y0, z0], 3)); geo.computeVertexNormals();
+        g.add(new THREE.Mesh(geo, concrete));
+      }
+      a = b + 1;
+    }
+    if (!posts.length) return;
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 5.4, 0.7), concrete, posts.length), m4 = new THREE.Matrix4();
+    posts.forEach((p, k) => im.setMatrixAt(k, m4.makeRotationY(p[3]).setPosition(p[0], p[1], p[2])));
+    im.castShadow = im.receiveShadow = true; g.add(im);
   }
 
   // 横道（交差点の先の道）。見た目だけで、走れる路面ではない
@@ -1249,7 +1326,18 @@ export class Course {
     // 池の中・境内や駐車場・参道・池がよく見える区間には木を置かない
     const W0 = (this.data.water || []).map((w) => { const X = w.filter((_, i) => i % 2 === 1), Z = w.filter((_, i) => i > 0 && i % 2 === 0); return { X, Z, b: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] }; });
     const sSt = this.s[this.startIdx], inR = (L, s) => { for (const [a, b] of L || []) if (s - sSt >= a && s - sSt < b) return true; return false; };
+    // 川・湖とグラウンド（data.river・field）：40m マスごとに形を持っておく
+    const wet = new Map();
+    const poly = (X, Z) => { const e = { X, Z }; for (let i = Math.floor(Math.min(...X) / 40); i <= Math.floor(Math.max(...X) / 40); i++) for (let j = Math.floor(Math.min(...Z) / 40); j <= Math.floor(Math.max(...Z) / 40); j++) { const k = i * 100000 + j; if (!wet.has(k)) wet.set(k, []); wet.get(k).push(e); } };
+    for (const w of this.data.river || []) poly(w.filter((_, i) => i % 3 === 0), w.filter((_, i) => i % 3 === 2));
+    for (const w of this.data.field || []) poly(w.filter((_, i) => i % 2 === 1), w.filter((_, i) => i > 0 && i % 2 === 0));
     const blocked = (x, z, r) => {
+      if (r && this.shed[r.i] && r.d < r.hw + 19) return true; // 洞門の上
+      for (const { X, Z } of wet.get(Math.floor(x / 40) * 100000 + Math.floor(z / 40)) || []) {
+        let c = false;
+        for (let i = 0, j = X.length - 1; i < X.length; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c;
+        if (c) return true;
+      }
       for (const { X, Z, b } of W0) {
         if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) continue;
         let c = false;

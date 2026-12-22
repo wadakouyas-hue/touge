@@ -1,7 +1,7 @@
 # コース選択画面用のまとめ（data/courses_info.json）を作る。コースを足したら実行し直す
 #   python3 tools/course_info.py
 import json, math
-FILES = {'asakawa': 'course', 'togakushi': 'togakushi', 'zenkoji': 'zenkoji', 'gunsai_a': 'gunsai_a', 'gunsai_b': 'gunsai_b'}
+FILES = {'asakawa': 'course', 'togakushi': 'togakushi', 'kinasa': 'kinasa', 'zenkoji': 'zenkoji', 'gunsai_a': 'gunsai_a', 'gunsai_b': 'gunsai_b'}
 FLIP = {'gunsai_b'}  # main.js の COURSES の flip と合わせる（データの逆向きが順走）
 out = {}
 for cid, f in FILES.items():

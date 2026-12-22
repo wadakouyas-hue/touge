@@ -3,7 +3,7 @@ import fs from 'fs';
 const { Course } = await import('../js/world/course.js');
 const { AutoReturn } = await import('../js/game/autoreturn.js');
 let bad = 0;
-for (const f of ['course', 'togakushi', 'zenkoji', 'gunsai_a', 'gunsai_b']) {
+for (const f of ['course', 'togakushi', 'kinasa', 'zenkoji', 'gunsai_a', 'gunsai_b']) {
   const d = JSON.parse(fs.readFileSync(`data/${f}.json`)); d.terrain.h = Float32Array.from(d.terrain.h);
   const c = new Course(d);
   for (const rev of [false, true]) {

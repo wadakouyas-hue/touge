@@ -4,7 +4,7 @@ C=json.load(open('course.json')); lon0=C['origin']['lon']; lat0=C['origin']['lat
 kx=111320*math.cos(math.radians(lat0)); ky=110950
 T=C['terrain']
 cx=T['x0']+T['nx']*T['cell']/2; cz=T['z0']+T['nz']*T['cell']/2
-R=11000; cell=60
+R=int(os.environ.get('FAR_R','11000')); cell=int(os.environ.get('FAR_CELL','60'))  # 東西に長いコースは広く・粗く
 x0=cx-R; z0=cz-R; n=int(2*R/cell)+1
 z=12
 def txy(lat,lon):
