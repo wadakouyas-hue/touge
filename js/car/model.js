@@ -1,6 +1,7 @@
 // 車の簡素な3Dモデル（EP3 シビックタイプR の横からの形を元に作る）。
 // 原点 = 重心。前方 = -Z。
 import * as THREE from 'three';
+import { buildWheel } from './wheel.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 
 // EP3 の横から見た輪郭 [前端からの距離 m, 地面からの高さ m]（[推] 公式三面図の比率から作った近似）
@@ -136,13 +137,18 @@ export function buildCarModel(spec, color) {
   rimGeo.rotateZ(Math.PI / 2);
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a, flatShading: true });
   const rimMat = new THREE.MeshLambertMaterial({ color: 0xb8bcc0, flatShading: true });
+  let rimSet = null;
+  if (spec.rim) {
+    const g = buildWheel(spec), mk = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = mat === tireMat; return q; };
+    rimSet = [mk(g.tire, tireMat), mk(g.rim, new THREE.MeshLambertMaterial({ color: spec.rim.color, flatShading: true })), mk(g.back, new THREE.MeshLambertMaterial({ color: 0x232428, flatShading: true, side: THREE.DoubleSide }))];
+  }
   const wheels = [];
   for (let i = 0; i < 4; i++) {
     const steerG = new THREE.Group();
     const spinG = new THREE.Group();
     const t = new THREE.Mesh(tireGeo, tireMat); t.castShadow = true;
     const r = new THREE.Mesh(rimGeo, rimMat);
-    spinG.add(t, r);
+    if (rimSet) spinG.add(...rimSet.map((q) => q.clone())); else spinG.add(t, r);
     steerG.add(spinG);
     wheels.push({ steerG, spinG });
   }
