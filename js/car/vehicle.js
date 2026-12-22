@@ -66,7 +66,7 @@ export class Vehicle {
       const susp = front ? s.suspF : s.suspR;
       this.wheels.push({
         front, left, susp,
-        hp: new V3((left ? -1 : 1) * track / 2, s.hardpointY, front ? -a : b),
+        hp: new V3((left ? -1 : 1) * track / 2, 0, front ? -a : b),  // 高さは setHardpoints で決める
         ext: susp.rest - 0.08,   // 取付点から車輪中心までの長さ
         extVel: 0,
         spin: 0,                 // 回転角速度 rad/s
@@ -78,6 +78,8 @@ export class Vehicle {
         slideSpeed: 0, temp: 25, camber: 0,
       });
     }
+
+    this.setHardpoints();
 
     // 駆動系
     this.gear = 1;           // 0=R, 1=N, 2..7 = 1..6 速（spec.gears の添字）
@@ -97,11 +99,11 @@ export class Vehicle {
     this.surfaceRumble = 0;
 
     // 車体の地面接触用の点（横転したときなど）
-    const hl = s.length / 2, hw = s.width / 2;
+    const hl = s.length / 2, hw = s.width / 2, lo = 0.32 - s.cgHeight, hi = s.height - 0.08 - s.cgHeight; // 地面から 0.32m の床と屋根
     this.hullPts = [
-      new V3(-hw, -0.15, -hl + 0.1), new V3(hw, -0.15, -hl + 0.1), new V3(-hw, -0.15, hl - 0.1), new V3(hw, -0.15, hl - 0.1),
-      new V3(-hw + 0.1, s.height - 0.55, -0.3), new V3(hw - 0.1, s.height - 0.55, -0.3),
-      new V3(-hw + 0.1, s.height - 0.55, 0.8), new V3(hw - 0.1, s.height - 0.55, 0.8),
+      new V3(-hw, lo, -hl + 0.1), new V3(hw, lo, -hl + 0.1), new V3(-hw, lo, hl - 0.1), new V3(hw, lo, hl - 0.1),
+      new V3(-hw + 0.1, hi, -0.3), new V3(hw - 0.1, hi, -0.3),
+      new V3(-hw + 0.1, hi, 0.8), new V3(hw - 0.1, hi, 0.8),
     ];
 
     this.speed = 0; this.odometer = 0;
@@ -111,13 +113,23 @@ export class Vehicle {
   // 位置と向き（yaw: 進む方向の角度。0 で -Z 方向）を決めて置く
   place(x, z, yaw) {
     const g = this.world.ground(x, z);
-    this.pos.set(x, g.h + 0.48, z);
+    this.pos.set(x, g.h + this.spec.cgHeight + 0.01, z);
     this.quat.setFromAxisAngle(new V3(0, 1, 0), yaw);
     this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
     for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - 0.08; }
     this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30;
     this.odometer = 0;
     this.resetTireTemps();
+  }
+
+  // ばねの取付点の高さ：停車した時に、車体の原点（重心）が地面から spec.cgHeight の高さに来るように決める
+  // （タイヤのつぶれと、停車時のばねの縮み約8cm を引く。前後で別々に求めて車体を水平にする）
+  setHardpoints() {
+    const s = this.spec;
+    for (const w of this.wheels) {
+      const load = s.mass * G * (w.front ? s.frontWeight : 1 - s.frontWeight) / 2;
+      w.hp.y = s.tireRadius - load / s.tire.vertStiff + w.susp.rest - 0.08 - s.cgHeight;
+    }
   }
 
   // 駆動方式を切り替える（重さの配分も変わるので車輪の取付位置を計算し直す）
@@ -127,6 +139,7 @@ export class Vehicle {
     s.frontWeight = drive === this.baseDrive ? this.baseFrontWeight : (L.frontWeight ?? 0.62);
     this.a = s.wheelbase * (1 - s.frontWeight); this.b = s.wheelbase * s.frontWeight;
     for (const w of this.wheels) w.hp.z = w.front ? -this.a : this.b;
+    this.setHardpoints();
   }
   // タイヤの種類と幅を変える
   setTire(type, width) {
@@ -279,7 +292,8 @@ export class Vehicle {
           fxT *= camberGripX(w.camber);
         }
         // 低速での揺れ止め
-        const low = clamp(1 - absVx / 2.5, 0, 1);
+        // （前後の速さだけで決めると、真横に滑っている時にも効いて摩擦の何倍もの力が出て、車が転んでしまう）
+        const low = clamp(1 - Math.hypot(vx, vy) / 2.5, 0, 1);
         fxT += low * 1200 * slipVelX * Math.min(1, fz / fz0);
         fyT += -low * 2500 * vy * Math.min(1, fz / fz0);
         // 転がり抵抗
@@ -326,6 +340,11 @@ export class Vehicle {
       // 車体へのサスペンション力（上向き = -down）
       const fBody = up.clone().multiplyScalar(fs);
       force.add(fBody);
+      // 後輪が2本ずつの車（spec.dualR = 2本の間隔 m）：傾いて荷重が増えると外側のタイヤが支えるので、支える点が外へ移る
+      if (s.dualR && !w.front) {
+        const f0 = s.mass * G * (1 - s.frontWeight) / 2 - s.wheelMass * G;
+        r.addScaledVector(rightBody, (w.left ? -1 : 1) * s.dualR / 2 * clamp(fs / f0 - 1, -1, 1));
+      }
       torque.add(r.clone().cross(fBody));
 
       // バネ下の運動（軸方向、伸びる向き正）。車体から見た相対運動として計算する

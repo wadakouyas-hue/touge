@@ -5,7 +5,7 @@ import { carCard } from './car/info.js';
 import { Picker, carItems, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { FFB } from './ffb.js';
-import { buildCarModel } from './car/model.js';
+import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
 import { makeTestCourse } from './world/testcourse.js';
 import { Sky, WEATHERS } from './world/sky.js';
@@ -22,7 +22,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.29.0';
+export const VERSION = '0.30.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -146,7 +146,7 @@ function placeOnRoad() {
 function autoReturn(idx) {
   const i = Math.max(2, Math.min(course.n - 3, idx + (course.reverse ? 4 : -3)));
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
-  if (Math.abs(car.pos.y - course.py[i]) > 2) car.pos.y = course.py[i] + 0.48; // 道が上下に重なる所
+  if (Math.abs(car.pos.y - course.py[i]) > 2) car.pos.y = course.py[i] + spec.cgHeight + 0.01; // 道が上下に重なる所
   roadHint._ri = i; autoRet.reset(i); chaseInit = false;
   if (ta.state !== 'finished') ta.say('コースに戻しました', 2);
 }
@@ -172,8 +172,8 @@ function updateCamera(dt) {
   if (view === 'chase') {
     camera.fov = 62 + speedFov();
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0; fwd.normalize();
-    const target = car.pos.clone().addScaledVector(fwd, -5.6); target.y += 1.9;
-    const look = car.pos.clone().addScaledVector(fwd, 3); look.y += 0.7;
+    const target = car.pos.clone().addScaledVector(fwd, -5.6); target.y += 2.37 - spec.cgHeight;
+    const look = car.pos.clone().addScaledVector(fwd, 3); look.y += 1.17 - spec.cgHeight;
     if (!chaseInit) { chasePos.copy(target); chaseLook.copy(look); chaseInit = true; }
     chasePos.lerp(target, 1 - Math.exp(-dt * 6));
     chaseLook.lerp(look, 1 - Math.exp(-dt * 12));
@@ -452,7 +452,7 @@ function recordStep(dt, steerDeg) {
       recPost += dt; recorder.capture(ta.time + recPost, car, steerDeg);
       if (recPost > 3) {
         recorder.stop();
-        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.time, date: new Date().toISOString() });
+        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.time, h: spec.cgHeight, date: new Date().toISOString() });
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
         if (ta.best && Math.abs(ta.best.time - ta.time) < 1e-6) saveReplay(rpKey('best'), rep).catch(() => {});
         lastRep = rep; showResult();
@@ -591,7 +591,7 @@ function frame(now) {
   ghost.root.visible = false;
   if (!player && settings.ghost && ta.state === 'running' && ta.ghostAt(ta.time, ghostPos, ghostQuat)) {
     ghost.root.visible = true;
-    ghost.root.position.copy(ghostPos); ghost.root.quaternion.copy(ghostQuat);
+    ghost.root.position.copy(ghostPos).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(ghostQuat), recordLift(spec, ta.best)); ghost.root.quaternion.copy(ghostQuat);
   }
 
   if (!started) updateTitleCamera(now);

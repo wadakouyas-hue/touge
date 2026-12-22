@@ -3,7 +3,7 @@
 // 車のモデルを決まった向きから撮るページ。tools/car/shot_car.mjs が使う
 import * as THREE from 'three';
 import { CARS } from '/js/car/cars.js';
-import { buildCarModel, restHeight } from '/js/car/model.js';
+import { buildCarModel } from '/js/car/model.js';
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.outputColorSpace = THREE.SRGBColorSpace; document.body.append(r.domElement);
 const DIR = { front: [0, 0, -1], rear: [0, 0, 1], side: [-1, 0, 0], top: [0, 1, 1e-4], z1: [-0.62, 0.3, -0.8], z2: [-0.66, 0.2, 0.78], fq: [-0.62, 0.22, -0.8], rq: [-0.66, 0.2, 0.78], fr: [0.75, 0.42, -0.6] };
@@ -11,7 +11,7 @@ const DIR = { front: [0, 0, -1], rear: [0, 0, 1], side: [-1, 0, 0], top: [0, 1, 
 window.shoot = async (id, dir, w, h, ppm) => {
   const spec = CARS.find((c) => c.id === id), scene = new THREE.Scene(), m = buildCarModel(spec);
   await m.glbReady; scene.background = new THREE.Color(0x8d9499); scene.add(m.root);
-  const a = spec.wheelbase * (1 - spec.frontWeight), b = spec.wheelbase * spec.frontWeight, ground = -restHeight(spec);
+  const a = spec.wheelbase * (1 - spec.frontWeight), b = spec.wheelbase * spec.frontWeight, ground = -spec.cgHeight;
   m.wheels.forEach((q, i) => { const f = i < 2, sx = i % 2 ? 1 : -1; q.steerG.position.set(sx * (f ? spec.trackF : spec.trackR) / 2, ground + spec.tireRadius, f ? -a : b); scene.add(q.steerG); });
   scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x4a4a48, 1.7));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-4, 6, dir === 'rear' || dir === 'rq' ? 5 : -5); scene.add(sun);

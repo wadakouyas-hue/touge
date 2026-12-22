@@ -1,5 +1,6 @@
 // リプレイ：走りの記録（1秒に約30回）と再生。保存は IndexedDB（ブラウザの中、数MB）に「直前」と「ベスト」の2本
 import * as THREE from '../../vendor/three.module.js';
+import { recordLift } from '../car/model.js';
 
 // 1回分の記録の並び（Float32）
 // 0 t, 1-3 pos, 4-7 quat, 8-10 vel, 11-13 accNG, 14 rpm, 15 speed, 16 throttle, 17 brake, 18 gear,
@@ -7,6 +8,7 @@ import * as THREE from '../../vendor/three.module.js';
 // 24〜: 車輪ごと12個 × 4 = center xyz, steer, rot, compression, contact, load, sc, slideSpeed, temp, 路面の rough（-1 = 浮いている）
 const BASE = 24, PW = 12, STRIDE = BASE + PW * 4;
 const HZ = 30;
+const UP = new THREE.Vector3();
 
 export class Recorder {
   constructor() { this.buf = new Float32Array(STRIDE * HZ * 60); this.n = 0; this.on = false; this.nextT = 0; }
@@ -62,6 +64,7 @@ export class Player {
     car.pos.set(L(1), L(2), L(3));
     this.q1.set(d[a + 4], d[a + 5], d[a + 6], d[a + 7]); this.q2.set(d[b + 4], d[b + 5], d[b + 6], d[b + 7]);
     car.quat.copy(this.q1).slerp(this.q2, u);
+    car.pos.addScaledVector(UP.set(0, 1, 0).applyQuaternion(car.quat), recordLift(car.spec, this.rep));
     car.vel.set(L(8), L(9), L(10)); car.accNG.set(L(11), L(12), L(13));
     car.rpm = L(14); car.speed = L(15); car.input.throttle = L(16); car.input.brake = L(17);
     car.gear = d[a + 18]; car.boost = L(19); car.limiterCut = d[a + 21] > 0.5; car.surfaceRumble = L(22);

@@ -44,7 +44,7 @@ const steerFrom = (wb, R) => Math.asin(wb / R) * 1.24;
 export function make(o) {
   const s = Object.assign({}, EP3, {
     tire: Object.assign({}, EP3.tire), camberF: 0, camberR: -1, camberGainF: -20, camberGainR: -45,
-    hardpointY: 0.05, drivetrainEff: o.drive === 'AWD' ? 0.85 : (o.drive === 'FR' ? 0.88 : 0.90), wheelInertia: 1.0,
+    drivetrainEff: o.drive === 'AWD' ? 0.85 : (o.drive === 'FR' ? 0.88 : 0.90), wheelInertia: 1.0,
     abs: true, turbo: null, awd: null, spoiler: null,
   }, o);
   s.tireRadius = tireR(...o.tireSize);

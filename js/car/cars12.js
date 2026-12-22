@@ -196,11 +196,11 @@ export const SAMBARTT2 = make({
 
 export const CANTERDUMP = make({
   id: 'canter_dump', name: 'Mitsubishi Fuso Canter Dump 2t (FBA60, 2010, DUONIC)', engineLayout: 'i4', cc: 2998,
-  // 変速比（6速 DUONIC）・最終減速比は [推]。後輪は2本ずつだが1本として計算
+  // 変速比（6速 DUONIC）・最終減速比は [推]。後輪は2本ずつ：グリップは1本として計算し、傾いた時の支えだけ外側のタイヤで計算（dualR、間隔は [推]）
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 3.0, pipeDia: 65, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
   length: 4.690, width: 1.695, height: 1.985, wheelbase: 2.5, trackF: 1.39, trackR: 1.24,
   mass: 2750, frontWeight: 0.55, cgHeight: 0.85, wheelMass: 30, tireSize: [205, 70, 16],  // 重量配分・重心・ばね下 [推]
-  hz: [1.5, 1.6], travel: 0.15, rest: 0.3, arb: [0.6, 0.6], turnR: 5.1, steerRatio: 20.0,  // 揺れの速さ・ギア比 [推]
+  dualR: 0.235, hz: [1.5, 1.6], travel: 0.15, rest: 0.3, arb: [0.6, 0.6], turnR: 5.1, steerRatio: 20.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 650, redline: 3500, limiter: 3700, engineInertia: 0.45,
   power: { ps: 150, psRpm: 3500, nm: 370, nmRpm: 1600 },
   turbo: { naFrac: 0.5, spoolStart: 1100, spoolFull: 1600, lag: 0.5 },  // [推]

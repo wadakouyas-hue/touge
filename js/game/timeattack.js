@@ -83,7 +83,7 @@ export class TimeAttack {
         const isBest = !this.best || this.time < this.best.time;
         this.result = { time: this.time, splits: [...this.splits], prev: this.best, isBest }; // 結果画面用（prev = 走る前のベスト）
         if (isBest) {
-          this.best = { time: this.time, splits: this.splits, ghost: this.rec, date: new Date().toISOString() };
+          this.best = { time: this.time, splits: this.splits, ghost: this.rec, h: car.spec.cgHeight, date: new Date().toISOString() };
           try { localStorage.setItem(this.key, JSON.stringify(this.best)); } catch (e) { console.warn(e); }
           this.say(`ゴール！ ${fmt(this.time)}  ベスト更新`, 8);
         } else this.say(`ゴール！ ${fmt(this.time)}  (ベスト ${fmt(this.best.time)}、${sign(this.time - this.best.time)})`, 8);

@@ -61,7 +61,6 @@ export const EP3 = {
   //   kMin〜kMax: 縮み 0 から travel までで硬さが直線的に増える。preload: 取付時の初期荷重 N [推]（1G で約 8cm 沈む）
   suspF: { rest: 0.30, travel: 0.17, kMin: 21240, kMax: 40710, preload: 1430, cBump: 4840, cReb: 7230, arb: 36000 },
   suspR: { rest: 0.30, travel: 0.17, kMin: 17230, kMax: 34010, preload: 400, cBump: 1430, cReb: 2900, arb: 14000 },
-  hardpointY: 0.05,              // 重心から見た取付点の高さ [推]
 
   // ステアリング
   maxSteer: 0.58,                // 前輪最大切れ角 rad ≒ 33° [推] 最小回転半径 5.7 m [公] から
