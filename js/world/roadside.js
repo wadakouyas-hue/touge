@@ -30,6 +30,9 @@ export function planRoadside(c) {
       else if (rise > 2.5) rawWall[side][i] = Math.max(1.2, Math.min(5, rise * 0.6));
     }
   }
+  // 石段・参道の入口（data.steps と data.clear の始まり）は、擁壁やガードレールでふさがない
+  const gate = [...(c.data.steps || []), ...(c.data.clear || [])].map((q) => [q[0], q[1]]);
+  const atGate = (i) => gate.some(([x, z]) => Math.hypot(c.px[i] - x, c.pz[i] - z) < c.hw[i] + 6);
   // 短い切れ端をなくす（20m 未満は消し、12m 未満のすき間は埋める）
   for (const side of [LEFT, RIGHT]) {
     const r = rawRail[side];
@@ -46,6 +49,7 @@ export function planRoadside(c) {
       for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) { s += rawWall[side][j] || 1.2; m++; }
       c.wallH[side][i] = s / m;
     }
+    if (gate.length) for (let i = 0; i < n; i++) if (atGate(i)) { c.wallH[side][i] = 0; c.rail[side][i] = 0; }
   }
 }
 function cleanRuns(a, minRun, maxGap) {
@@ -88,6 +92,22 @@ export function asphaltTexture(anis) {
       if (rnd() < 0.05) v += 45; // 白っぽい石
       if (rnd() < 0.04) v -= 60; // 黒いすき間
       v = Math.max(90, Math.min(255, v));
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  });
+  t.anisotropy = anis; return t;
+}
+// コンクリート：明るい灰色に、道を横切る細いほうき目
+export function concreteTexture(anis) {
+  const t = canvasTex(256, 256, (g, w, h) => {
+    const img = g.createImageData(w, h); let seed = 19;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let line = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (i % w === 0) line = (rnd() - 0.5) * 26;
+      const x = i % w, y = (i / w) | 0, blot = Math.sin(x * 0.0491 + Math.sin(y * 0.0491) * 1.7) * Math.sin(y * 0.0737 + 1.1);
+      const v = Math.max(120, Math.min(255, 224 + line + blot * 9 + (rnd() - 0.5) * 26));
       img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
     }
     g.putImageData(img, 0, 0);
@@ -259,6 +279,7 @@ export function buildRoadside(c, anis) {
   const poles = [], arms = [], wire = [];
   let last = null;
   for (let i = 10; i < n - 10 && !circuit; i += 18) {
+    if ((c.data.noPole || []).some(([a, b]) => c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b)) { last = null; continue; } // 無電柱化した町並み（戸隠）
     const block = Math.floor(c.s[i] / 400);
     let side = h32(block * 9 + 1) < 0.5 ? LEFT : RIGHT;
     if (c.rail[side][i]) side = 1 - side;

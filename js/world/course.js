@@ -4,7 +4,8 @@
 //    terrain: { x0, z0, cell, nx, nz, h }, startIdx, finishIdx, attribution }
 // 座標: x = 東、z = 南（北が -z）、y = 標高 m
 import * as THREE from 'three';
-import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture } from './roadside.js';
+import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture } from './roadside.js';
+import { buildScenery } from './scenery.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -13,15 +14,16 @@ export const SURFACES = {
   gravel: { name: '砂利', mu: 0.62, rough: 0.6, rolling: 0.03, bumpAmp: 0.012 },
   grass: { name: '草地', mu: 0.48, rough: 0.8, rolling: 0.06, bumpAmp: 0.025 },
   leaves: { name: '落ち葉', mu: 0.78, rough: 0.12, rolling: 0.005, bumpAmp: 0.003 }, // 舗装の上にたまった落ち葉 [推]。リプレイが番号で覚えるので最後に足す
+  concrete: { name: 'コンクリート舗装', mu: 0.97, rough: 0.1, rolling: 0.0, bumpAmp: 0.0035 }, // 戸隠の宝光社・中社。ほうき目があり少しざらつく [推]
 };
 
 // 天気による路面の滑りやすさ
 export const WEATHER_GRIP = {
-  clear: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0 },
-  cloudy: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0 },
-  fog: { asphalt: 0.92, gravel: 0.95, grass: 0.9, leaves: 0.85 },
-  rain: { asphalt: 0.72, gravel: 0.85, grass: 0.7, leaves: 0.6 },
-  snow: { asphalt: 0.35, gravel: 0.4, grass: 0.35, leaves: 0.35 },
+  clear: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0, concrete: 1.0 },
+  cloudy: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0, concrete: 1.0 },
+  fog: { asphalt: 0.92, gravel: 0.95, grass: 0.9, leaves: 0.85, concrete: 0.92 },
+  rain: { asphalt: 0.72, gravel: 0.85, grass: 0.7, leaves: 0.6, concrete: 0.72 },
+  snow: { asphalt: 0.35, gravel: 0.4, grass: 0.35, leaves: 0.35, concrete: 0.35 },
 };
 
 // なめらかな疑似乱数ノイズ（路面の細かい凹凸用）
@@ -81,6 +83,8 @@ export class Course {
     this.finishIdx = data.finishIdx ?? n - 20;
     this.setReverse(false);
     this.setStations(false);
+    // コンクリート舗装の区間（data.concrete = [測点の始まり, 終わり] の並び。戸隠の宝光社・中社）
+    this.concS = (data.concrete || []).map(([a, b]) => [this.s[this.startIdx] + a, this.s[this.startIdx] + b]);
     // 道路の区間の空間インデックス（20m マス）
     this.cellSize = 20;
     this.grid = new Map();
@@ -236,6 +240,7 @@ export class Course {
     this.joints = [];
     for (let i = 1; i < n; i++) if ((this.kind[i] === 1) !== (this.kind[i - 1] === 1)) this.joints.push({ s: this.s[i], bridgeAhead: this.kind[i] === 1 });
   }
+  isConc(s) { for (const [a, b] of this.concS) if (s >= a && s < b) return true; return false; }
   idxAtS(sv) {
     let lo = 0, hi = this.n - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.s[m] < sv) lo = m; else hi = m; }
@@ -262,6 +267,12 @@ export class Course {
       const blk = Math.floor(sAl / 180), cut = blk * 180 + 20 + hash(blk * 29 + 3) * 140;
       const q = sAl < cut ? blk * 2 : blk * 2 + 1;
       d += (hash(q * 29 + 7) - 0.5) * 0.012 * R;
+    }
+    // コンクリート舗装：5m ごとの目地（幅 5cm・深さ 4mm）と、版ごとのわずかな段差（±1.5mm）[推]
+    if (this.concS.length && this.isConc(sAl)) {
+      const sl = Math.floor(sAl / 5), u = sAl - sl * 5, e = Math.min(u, 5 - u);
+      d += (hash(sl * 13 + 5) - 0.5) * 0.003 * R;
+      if (e < 0.025) d -= 0.004 * R;
     }
     // 中央の縦の継ぎ目（舗装を半分ずつ敷いた跡、ところどころ 3mm の溝）
     if (noise1(sAl / 90 + 3.3) > 0.1) d -= 0.003 * R * Math.exp(-(lat * lat) / 0.004);
@@ -459,7 +470,7 @@ export class Course {
       const bank = this.bank ? this.bank[r.i] : 0;
       if (ad <= hw) {
         q.h = r.y + this.crossProfile(r.lat, hw, bank);
-        q.surfKey = this.circuit && !bridge && hw - ad < this.leafWidth(r.s, r.lat > 0 ? 1 : 0) ? 'leaves' : 'asphalt';
+        q.surfKey = this.circuit && !bridge && hw - ad < this.leafWidth(r.s, r.lat > 0 ? 1 : 0) ? 'leaves' : this.concS.length && !bridge && this.isConc(r.s) ? 'concrete' : 'asphalt';
         return q;
       }
       if (bridge) {
@@ -599,6 +610,7 @@ export class Course {
     if (this.data.bld && this.data.bld.length) group.add(this.buildBuildings());
     if (this.data.side && this.data.side.length) group.add(this.buildSideRoads());
     group.add(this.buildTrees());
+    group.add(buildScenery(this));
     group.add(this.buildMarkers());
     group.add(this.stationSigns = buildStations(this));
     group.add(buildRoadside(this, this.anisotropy || 8));
@@ -638,7 +650,7 @@ export class Course {
         const vg = this.vegAt(cxm, czm);
         if (vg === 1 || vg === 2) c.lerp(cForest, 0.55); // 森の地面は暗く
         else if (vg === 3) c.lerp(cField, 0.5); // 田畑は明るい黄緑
-        for (const [sx, sz, sr] of this.data.sacred || []) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) c.lerp(cStone, 0.7); // 境内は石敷き・砂利
+        for (const [sx, sz, sr] of [...(this.data.sacred || []), ...(this.data.yard || [])]) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) c.lerp(cStone, 0.7); // 境内は石敷き・砂利
         const tn = this.townAt(cxm, czm);
         if (tn >= 12) c.lerp(cTown, Math.min(0.75, (tn - 12) / 30 + 0.4)); // 街の地面は灰色（舗装・砂利）
         if (ny < 0.8) c.lerp(c3, clamp((0.8 - ny) * 3, 0, 1));
@@ -739,9 +751,15 @@ export class Course {
     const g = new THREE.Group();
     const anis = this.anisotropy || 8;
     this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide });
-    const road = new THREE.Mesh(this.ribbon((hw) => -hw, (hw) => hw, 0.01), this.roadMat);
+    const conc = this.concS.length ? (i) => this.isConc(this.s[i]) : null;
+    const road = new THREE.Mesh(this.ribbon((hw) => -hw, (hw) => hw, 0.01, conc ? (i) => !conc(i) : undefined), this.roadMat);
     road.receiveShadow = true;
     g.add(road);
+    if (conc) {
+      this.concMat = new THREE.MeshLambertMaterial({ color: 0xcbc6ba, map: concreteTexture(anis), side: THREE.DoubleSide });
+      const cr = new THREE.Mesh(this.ribbon((hw) => -hw, (hw) => hw, 0.01, conc), this.concMat);
+      cr.receiveShadow = true; g.add(cr);
+    }
     const sh = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x5d6440 : 0x8b8272, map: gravelTexture(anis), side: THREE.DoubleSide });
     this.shoulderMat = sh;
     const notBridge = (i) => this.kind[i] !== 1 && this.kind[i - 1] !== 1;
@@ -792,16 +810,19 @@ export class Course {
       };
       // --- 補修跡（新しいほど黒く、古いほど灰色）と打ちかえの継ぎ目 ---
       let np = 0; for (const a of this.patches.values()) np += a.length;
-      const pm = new THREE.InstancedMesh(geo, mat(0xffffff, -2), np + cuts.length);
+      const slabs = []; // コンクリート舗装の目地
+      for (const [a, b] of this.concS) for (let s = Math.ceil(a / 5) * 5; s < b; s += 5) slabs.push(s);
+      const pm = new THREE.InstancedMesh(geo, mat(0xffffff, -2), np + cuts.length + slabs.length);
       let k = 0;
       for (const a of this.patches.values()) for (const p of a) {
         const k0 = k;
         k = place(pm, k, p.s0 + p.len / 2, p.lat, p.len, p.wd, 0.011 + p.kind * -0.0005 + 0.001);
         const hc = hash(Math.floor(p.s0 * 10));
         // 群サイ：はがれた所にコンクリートを流して固めた跡（白っぽい）が混じる
-        if (k > k0) pm.setColorAt(k0, this.circuit && p.kind < 2 && hc < 0.45 ? col.setHex(0xb5b1a6) : col.setHex(0x232528).lerp(new THREE.Color(0x6a6c70), hc * 0.8));
+        if (k > k0) pm.setColorAt(k0, this.circuit && p.kind < 2 && hc < 0.45 ? col.setHex(0xb5b1a6) : this.isConc(p.s0) ? col.setHex(0x8f8c84).lerp(new THREE.Color(0xc2beb3), hc) : col.setHex(0x232528).lerp(new THREE.Color(0x6a6c70), hc * 0.8));
       }
       for (const c of cuts) { const k0 = k; k = place(pm, k, c, 0, 0.06, this.hw[this.idxAtS(c)] * 2, 0.012); if (k > k0) pm.setColorAt(k0, col.setHex(0x2e3033)); }
+      for (const c of slabs) { const k0 = k; k = place(pm, k, c, 0, 0.05, this.hw[this.idxAtS(c)] * 2, 0.012); if (k > k0) pm.setColorAt(k0, col.setHex(0x5d5a53)); }
       pm.count = k; pm.receiveShadow = true;
       if (pm.instanceColor) pm.instanceColor.needsUpdate = true;
       g.add(pm);
@@ -823,6 +844,7 @@ export class Course {
       };
       // 亀の甲のようなひび（網目）：中心 (sm, lat)、長さ ls・幅 ll の範囲
       const alligator = (sm, lat, ls, ll, dens) => {
+        if (this.isConc(sm)) { line(sm - ls / 2, lat + (rnd() - 0.5) * ll, 6, (rnd() - 0.5) * 1.2, 0.5); return; } // コンクリートは網目でなく長い1本のひび
         const n = Math.round(ls * ll * dens);
         for (let j = 0; j < n; j++) {
           const a = (rnd() < 0.5 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.9;
@@ -1058,6 +1080,19 @@ export class Course {
         }
         continue;
       }
+      if (code === 9011 || code === 9012) {
+        // 宿坊：急な勾配の入母屋の大屋根（9011=茅葺き、9012=茅葺きに金属板をかぶせたもの）、白い漆喰の壁と木の腰壁 [推]
+        const o = obb(pts), eave = hi + 3.0, B = o.B + 1.1, ridge = eave + Math.min(8.5, B * 0.95);
+        const roof = c.setHex(code === 9011 ? [0x6f6350, 0x665b4a, 0x786b56][k % 3] : [0x5d3a31, 0x4a3e37, 0x474e55, 0x43524a, 0x6a4436][k % 5]).toArray();
+        const wood = c.setHex(0x54443a).toArray(), plaster = c.setHex(0xe4ded0).toArray(), gable = c.setHex(0x5f4d3e).toArray(), cap = c.setHex(code === 9011 ? 0x4b4136 : 0x34302d).toArray();
+        walls(pts, y0, hi + 1.3, wood); walls(pts, hi + 1.3, eave + 0.3, plaster);
+        irimoya(o, o.A + 1.1, B, eave, ridge, roof, gable);
+        // 棟の飾り（細長い箱）
+        const a2 = o.A + 1.1 - B * 0.5 + 0.3, bx = [[-a2, -0.45], [a2, -0.45], [a2, 0.45], [-a2, 0.45]].map(([u, v]) => { const q = P(o, u, v, 0); return [q[0], q[2]]; });
+        walls(bx, ridge - 0.5, ridge + 0.35, cap);
+        quad([bx[0][0], ridge + 0.35, bx[0][1]], [bx[1][0], ridge + 0.35, bx[1][1]], [bx[2][0], ridge + 0.35, bx[2][1]], [bx[3][0], ridge + 0.35, bx[3][1]], cap);
+        continue;
+      }
       const wall = c.setHex(code === 3111 ? 0x8a8478 : WALL[k % WALL.length]).toArray();
       const o = obb(pts);
       const boxy = fArea / o.area > 0.72;
@@ -1144,15 +1179,38 @@ export class Course {
       new THREE.IcosahedronGeometry(0.2, 0).translate(0.14, 0.52, 0.05),
     ]);
     const trunk = new THREE.CylinderGeometry(0.012, 0.02, 0.4, 5).translate(0, 0.2, 0);
-    const spots = [[], []]; // [x, y, z, 高さ, 色の番号]
+    // 白樺：細い冠と、上まで見える白い幹
+    const birch = mergeGeos([
+      new THREE.IcosahedronGeometry(0.2, 0).scale(1, 1.35, 1).translate(0, 0.72, 0),
+      new THREE.IcosahedronGeometry(0.15, 0).translate(0.08, 0.5, 0.05),
+    ]);
+    const spots = [[], [], []]; // [x, y, z, 高さ, 色の番号]
     let seed = 12345;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const nearBld = (x, z) => this.bldCells && this.bldCells.has(Math.floor(x / 4) * 100000 + Math.floor(z / 4));
     const town = (x, z) => this.townAt(x, z) >= 12; // 街（建物が多い所）は木を少なく
     const kindAt = (v, x, z) => (v === 1 ? 0 : v === 2 ? 1 : noise2(x * 0.004 + 3, z * 0.004) > 0 ? 0 : 1);
+    // 池の中・境内や駐車場・参道・池がよく見える区間には木を置かない
+    const W0 = (this.data.water || []).map((w) => { const X = w.filter((_, i) => i % 2 === 1), Z = w.filter((_, i) => i > 0 && i % 2 === 0); return { X, Z, b: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] }; });
+    const sSt = this.s[this.startIdx], inR = (L, s) => { for (const [a, b] of L || []) if (s - sSt >= a && s - sSt < b) return true; return false; };
+    const blocked = (x, z, r) => {
+      for (const { X, Z, b } of W0) {
+        if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) continue;
+        let c = false;
+        for (let i = 0, j = X.length - 1; i < X.length; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c;
+        if (c) return true;
+      }
+      for (const [sx, sz, sr] of this.data.yard || []) if ((x - sx) ** 2 + (z - sz) ** 2 < sr * sr) return true;
+      for (const [ax, az, bx, bz, w] of this.data.clear || []) {
+        const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < w) return true;
+      }
+      return !!(r && this.data.openView && r.d < 45 && inR(this.data.openView, r.s));
+    };
     const add = (x, z, v, near) => {
-      const k = kindAt(v, x, z);
-      const H = k === 0 ? 14 + rnd() * 12 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
+      let k = kindAt(v, x, z);
+      if (near && this.data.birch && k === 1 && rnd() < 0.4) { const r = this.nearestRoad(x, z, null); if (r && inR(this.data.birch, r.s)) k = 2; }
+      const H = k === 0 ? 14 + rnd() * 12 : k === 2 ? 11 + rnd() * 6 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
       spots[k].push([x, this.terrainRaw(x, z), z, (v === 4 ? 0.5 : near ? 0.8 + rnd() * 0.25 : 1) * H, rnd()]);
     };
     // 1) 遠くの森（地形の上にばらまく）
@@ -1166,7 +1224,7 @@ export class Course {
       if (rnd() > keep[v] * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1) * (town(x, z) ? 0.04 : 1)) continue;
       const r = this.nearestRoad(x, z, null);
       if (r && r.d < r.hw + 9) continue;
-      if (nearBld(x, z)) continue;
+      if (nearBld(x, z) || blocked(x, z, r)) continue;
       add(x, z, v, false);
     }
     // 2) 道ぞいの森。区間ごとに密度を変え、森の区間は道の両側に何列も並べる（木のトンネル）
@@ -1188,7 +1246,7 @@ export class Course {
           const x = this.px[i] + (-dz / L) * off + (rnd() - 0.5) * 3, z = this.pz[i] + (dx / L) * off + (rnd() - 0.5) * 3;
           const r = this.nearestRoad(x, z, null);
           if (r && r.d < r.hw + this.shoulder + (this.circuit ? 0.6 : 1.5)) continue;
-          if (nearBld(x, z)) continue;
+          if (nearBld(x, z) || blocked(x, z, r)) continue;
           add(x, z, v, true);
         }
       }
@@ -1207,30 +1265,34 @@ export class Course {
         spots[kk].push([x, this.terrainRaw(x, z), z, kk === 0 ? 20 + rnd() * 8 : 15 + rnd() * 6, rnd()]);
       }
     }
+    // 4) 神木・参道の杉（data.giant = x, z, 高さ）
+    for (const [x, z, h] of this.data.giant || []) spots[0].push([x, this.terrainRaw(x, z), z, h, rnd()]);
     // 色：針葉樹は暗い緑、広葉樹は明るめの緑（季節感は後で）
-    const COL = [[0x2f4a2c, 0x34502f, 0x29432a, 0x3a5533], [0x4f7a3a, 0x5d8540, 0x46703a, 0x6a8a45]];
+    const COL = [[0x2f4a2c, 0x34502f, 0x29432a, 0x3a5533], [0x4f7a3a, 0x5d8540, 0x46703a, 0x6a8a45], [0x7fa04c, 0x8aa850, 0x739648, 0x95ad58]];
     const g = new THREE.Group();
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     const up = new THREE.Vector3(0, 1, 0);
-    const allT = spots[0].length + spots[1].length;
+    const allT = spots[0].length + spots[1].length; // 白樺の幹は別（wt）
     const it = new THREE.InstancedMesh(trunk, matT, allT);
+    const wt = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.007, 0.012, 0.8, 5).translate(0, 0.4, 0), new THREE.MeshLambertMaterial({ color: 0xe6e2d8, flatShading: true }), Math.max(1, spots[2].length));
+    wt.count = spots[2].length; wt.castShadow = true;
     let ti = 0;
-    [cedar, broad].forEach((geo, k) => {
+    [cedar, broad, birch].forEach((geo, k) => {
       const L = spots[k];
       const im = new THREE.InstancedMesh(geo, leafMat, L.length);
       L.forEach((s, i) => {
         const w = k === 0 ? 0.85 + s[4] * 0.3 : 0.9 + s[4] * 0.5; // 幅のばらつき
         p.set(s[0], s[1] - 0.3, s[2]); sc.set(s[3] * w, s[3], s[3] * w);
         q.setFromAxisAngle(up, s[4] * 6.28);
-        m4.compose(p, q, sc); im.setMatrixAt(i, m4); it.setMatrixAt(ti++, m4);
+        m4.compose(p, q, sc); im.setMatrixAt(i, m4); if (k === 2) wt.setMatrixAt(i, m4); else it.setMatrixAt(ti++, m4);
         im.setColorAt(i, c.setHex(COL[k][Math.floor(s[4] * 4) % 4]).multiplyScalar(0.9 + hash(i * 7 + k) * 0.2));
       });
       im.castShadow = true; im.receiveShadow = true;
       g.add(im);
     });
     it.castShadow = true;
-    g.add(it);
-    this.treeCount = allT;
+    g.add(it, wt);
+    this.treeCount = allT + spots[2].length;
     return g;
   }
 

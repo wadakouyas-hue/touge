@@ -173,10 +173,13 @@ export class Sky {
     if (course) {
       // 路面の濡れ、雪の積もり
       if (course.roadMat) {
-        const base = new THREE.Color(0x6a6d71);
-        if (W.wet) base.multiplyScalar(1 - 0.35 * W.wet);
-        if (W.snow) base.lerp(new THREE.Color(0xd8dde2), 0.55);
-        course.roadMat.color.copy(base);
+        for (const [m, hex] of [[course.roadMat, 0x6a6d71], [course.concMat, 0xcbc6ba]]) {
+          if (!m) continue;
+          const base = new THREE.Color(hex);
+          if (W.wet) base.multiplyScalar(1 - 0.35 * W.wet);
+          if (W.snow) base.lerp(new THREE.Color(0xd8dde2), 0.55);
+          m.color.copy(base);
+        }
       }
       if (course.farMat) course.farMat.emissive.setScalar(W.snow ? 0.42 * (0.4 + 0.6 * (1 - night)) : 0);
       if (course.terrainMat) course.terrainMat.emissive.setScalar(W.snow ? 0.42 * (0.4 + 0.6 * (1 - night)) : 0);

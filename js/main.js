@@ -22,7 +22,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.24.0';
+export const VERSION = '0.25.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -52,7 +52,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 // コースの一覧（メニューで選ぶ。選ぶとページを読み直す）
 const COURSES = [
   { id: 'asakawa', file: 'data/course.json', area: '長野市', name: '浅川ループライン', text: 'ループ橋とトンネルを抜けて飯綱高原へ一気に上る、県道506号の山道。' },
-  { id: 'togakushi', file: 'data/togakushi.json', area: '長野市 戸隠', name: '戸隠', text: '大座法師池から中社を通り、奥社入口まで。森の中を抜ける長いコース。' },
+  { id: 'togakushi', file: 'data/togakushi.json', area: '長野市 戸隠', name: '戸隠（バードライン）', text: '大座法師池から中社を通り、奥社入口まで。森の中を抜ける長いコース。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。周回数はメニューで選べる。' },
   { id: 'gunsai_a', file: 'data/gunsai_a.json', area: '群馬県みなかみ町', name: '群サイ Aコース', text: '群馬サイクルスポーツセンター。スタートからヘアピンを抜けて下りきるまで。荒れた路面と、逃げ場のない林の中の道。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。A コースと同じスタート地点から折り返しを回り、A コースのゴール地点まで。ホットバージョンの撮影で使われたとされる側。' },
