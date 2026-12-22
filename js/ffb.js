@@ -119,7 +119,8 @@ export class FFB {
   // 車の状態からハンドルの力を作る
   //   car.steerFeel: タイヤから戻ろうとする力（右へ回す向きが正、-1..1）
   //   angle: ハンコンの角度（-1..1 = 回転角の端から端）、dt: 秒
-  compute(car, angle, dt, paused) {
+  // lockAngle = 前輪をいっぱいに切った時の angle（ハンコンの角度 ÷ 可動範囲の半分）
+  compute(car, angle, dt, paused, lockAngle = 1) {
     if (paused) { this.fOut = 0; return 0; }
     const v = car.speed;
     // ハンドルの回す速さ（毎フレームの差は細かく揺れるので、なめらかにしてから使う）
@@ -131,7 +132,11 @@ export class FFB {
     // タイヤからの戻す力（走っている時の主な手ごたえ）。極低速ではタイヤの計算が細かく揺れるので弱める
     let f = onGround ? car.steerFeel * 0.85 * Math.min(1, v / 4) : 0;
     // 中央付近の芯（キャスター角による戻り）。止まっていても少し、速いほどしっかり
-    f += -angle * (0.35 + Math.min(0.25, v * 0.012));
+    // 後輪が流れている時は、中央ではなく「前輪が進んでいる向き」へ戻る（実車のセルフステア）。中央へ戻すとカウンターの邪魔になる。
+    // 全部向けると反対へ振り返しやすいので半分にし、車の回る速さで早めに戻す（6通りの運転で試して決めた [推]）
+    const sl = car.slideInfo ? car.slideInfo() : { k: 0, dir: 0 };
+    const home = sl.k ? sl.k * Math.max(-1, Math.min(1, (sl.dir * 0.5 + sl.yaw * 0.15) / car.spec.maxSteer)) * lockAngle : 0;
+    f += (home - angle) * (0.35 + Math.min(0.25, v * 0.012) + 0.5 * sl.k);
     // 止まっている・遅い時の据え切りの重さ（タイヤが路面でねじれる抵抗）。回す向きに逆らう
     //   v=0 で最大、約 36km/h（10m/s）で消える
     const low = Math.max(0, 1 - v / 10) ** 1.2;
@@ -139,7 +144,7 @@ export class FFB {
     const mv = Math.sign(angVel) * Math.max(0, Math.abs(angVel) - 0.04);
     f += -Math.tanh(mv * 5) * 0.42 * low;
     // 粘り（揺れ止め）。遅いほど強め
-    f += -mv * (0.05 + 0.06 * low);
+    f += -mv * (0.05 + 0.06 * low + 0.1 * sl.k);
     // 路面からの突き上げ：左右の前輪の荷重の差が急に変わった分（段差・マンホール・うねり）
     const dl = onGround ? (car.wheels[0].load - car.wheels[1].load) : 0;
     const kick = dl - (this.dlSlow ?? dl);

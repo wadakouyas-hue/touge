@@ -22,7 +22,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.30.0';
+export const VERSION = '0.31.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -510,6 +510,8 @@ function updateReplayCamera(dt, sCar) {
 // ---------- ループ ----------
 let acc = 0, last = performance.now();
 const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
+// 滑っている時にカウンターに必要な切れ角（-1..1）。コントローラーなどの切れ角の制限をここまで広げる
+const slideSteer = () => { const s = car.slideInfo(); return s.k * s.dir / spec.maxSteer; };
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
 const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper ? null : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
@@ -519,7 +521,7 @@ function frame(now) {
   last = now;
   if (mapper && !mapper.done()) { if (mapper.pollButton()) showMapperStep(); }
 
-  const inp = input.poll(dt, car.speed, spec.steeringLockDeg);
+  const inp = input.poll(dt, car.speed, spec.steeringLockDeg, slideSteer());
   if (paused && (inpT -= dt) <= 0) { inpT = 0.25; const e = $('mInput'); if (e.offsetParent) e.textContent = input.describe(); }
   const inUi = nav.poll(dt); // 画面が開いている間は、選ぶ操作だけ受け付ける
   for (const ev of input.events) {
@@ -572,7 +574,7 @@ function frame(now) {
   if (ffb.dev && inp.device === 'wheel' && player) ffb.setForce(0);
   else if (ffb.dev && inp.device === 'wheel') {
     const angle = (inp.steerWheelDeg || 0) / (input.wheelRange / 2);
-    ffb.setForce(ffb.compute(car, angle, dt, !started || paused || away || !!mapper));
+    ffb.setForce(ffb.compute(car, angle, dt, !started || paused || away || !!mapper, spec.steeringLockDeg / (input.wheelRange / 2)));
   }
 
   // 車の見た目

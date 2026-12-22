@@ -94,7 +94,10 @@ export class Input {
     return Math.max(0, Math.min(1, (v - a.rest) / (a.full - a.rest)));
   }
 
-  poll(dt, speed, steerLockDeg) {
+  // counter = 滑っている時にカウンターに必要な切れ角（-1..1、滑っていなければ 0）
+  poll(dt, speed, steerLockDeg, counter = 0) {
+    // 速度による切れ角の制限を、カウンターの向きにだけ、必要な角度の少し上まで広げる
+    const widen = (lim, dir) => (dir * counter > 0 ? Math.max(lim, Math.min(1, Math.abs(counter) * 1.15)) : lim);
     const s = this.state;
     const pads = this.pads();
     for (const k of Object.keys(this.guards)) if (!pads.some((p) => this.key(p) === k)) delete this.guards[k];
@@ -149,7 +152,7 @@ export class Input {
       const dz = 0.06;
       x = Math.abs(x) < dz ? 0 : Math.sign(x) * (Math.abs(x) - dz) / (1 - dz);
       // 速度が上がると切れ角を抑える（ゲームパッドでは細かい操作が難しいため）
-      const lim = 1 / (1 + speed / 22);
+      const lim = widen(1 / (1 + speed / 22), x);
       const target = Math.sign(x) * Math.pow(Math.abs(x), 1.6) * lim;
       // ハンドルを回す速さの上限
       const rate = 2.6 * dt;
@@ -170,8 +173,8 @@ export class Input {
     if (this.touch && this.touch.enabled) {
       const T = this.touch;
       s.device = 'touch'; s.deviceName = '画面（' + (T.mode === 'tilt' ? '傾き' : 'なぞる') + '）';
-      const lim = 1 / (1 + speed / 25); // 速い時は切れ角を小さく（指や傾きは細かく操作しにくいため）[推]
-      s.steer = T.steerValue(dt) * lim; s.steerWheelDeg = s.steer * steerLockDeg;
+      const tv = T.steerValue(dt), lim = widen(1 / (1 + speed / 25), tv); // 速い時は切れ角を小さく（指や傾きは細かく操作しにくいため）[推]
+      s.steer = tv * lim; s.steerWheelDeg = s.steer * steerLockDeg;
       s.throttle = T.throttle; s.brake = T.brake; s.handbrake = 0; s.clutch = 0;
       this.pollKeysEvents();
       this.events.push(...T.events); T.events.length = 0;
@@ -182,8 +185,7 @@ export class Input {
     s.device = 'keyboard'; s.deviceName = 'キーボード';
     const k = this.keys;
     const left = k.has('ArrowLeft') || k.has('KeyA'), right = k.has('ArrowRight') || k.has('KeyD');
-    const lim = 1 / (1 + speed / 18);
-    const target = (right ? 1 : 0) - (left ? 1 : 0);
+    const target = (right ? 1 : 0) - (left ? 1 : 0), lim = widen(1 / (1 + speed / 18), target);
     const rate = (target === 0 ? 3.0 : 1.8) * dt;
     this.kbSteer += Math.max(-rate, Math.min(rate, target * lim - this.kbSteer));
     s.steer = this.kbSteer;

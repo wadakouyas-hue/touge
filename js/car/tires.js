@@ -6,19 +6,19 @@ export const TIRE_TYPES = {
     label: 'コンフォート（普通のタイヤ）',
     mu: 0.88, loadSens: 0.10, peakSlipRatio: 0.12, peakSlipAngle: 0.16, shapeC: 1.25,
     relaxX: 0.12, relaxY: 0.36, trail: 0.040, rolling: 0.011,
-    tempOpt: 45, coldLoss: 0.03, hotLoss: 0.25,   // ちょうど良い温度 ℃、冷えている・熱すぎる時の落ち方
+    tempOpt: 45, coldLoss: 0.03, hotLoss: 0.13,   // ちょうど良い温度 ℃、冷えている・熱すぎる時の落ち方
   },
   sportRadial: {
     label: 'スポーツラジアル（純正相当）',
     mu: 1.00, loadSens: 0.08, peakSlipRatio: 0.10, peakSlipAngle: 0.13, shapeC: 1.35,
     relaxX: 0.10, relaxY: 0.30, trail: 0.035, rolling: 0.012,
-    tempOpt: 60, coldLoss: 0.06, hotLoss: 0.30,
+    tempOpt: 60, coldLoss: 0.06, hotLoss: 0.15,
   },
   sport: {
     label: 'スポーツ（ハイグリップ）',
     mu: 1.12, loadSens: 0.07, peakSlipRatio: 0.09, peakSlipAngle: 0.11, shapeC: 1.45,
     relaxX: 0.09, relaxY: 0.25, trail: 0.032, rolling: 0.014,
-    tempOpt: 75, coldLoss: 0.16, hotLoss: 0.35,
+    tempOpt: 75, coldLoss: 0.16, hotLoss: 0.18,
   },
 };
 export const TIRE_WIDTHS = [195, 205, 215, 225];
@@ -43,7 +43,7 @@ export function makeTire(base, type, width, stdWidth) {
 export function tempGrip(T, temp) {
   const d = temp - T.tempOpt;
   if (d < 0) return Math.max(0.75, 1 - T.coldLoss * (d / 40) ** 2);
-  return Math.max(0.7, 1 - T.hotLoss * (d / 35) ** 2);
+  return Math.max(0.8, 1 - T.hotLoss * (d / 35) ** 2);
 }
 
 // キャンバーによるグリップの倍率。c = 横の力の向きへ傾いている角度（度、正 = 力の向きに傾いている）

@@ -150,6 +150,16 @@ export class Vehicle {
   resetTireTemps() { for (const w of this.wheels || []) w.temp = this.ambient + 10; }
   driveWheels() { const d = this.spec.drive; return d === 'FF' ? [0, 1] : d === 'AWD' ? [0, 1, 2, 3] : [2, 3]; }
 
+  // 後輪が横に流れている時に、前輪を向けると立て直せる角度 dir（rad、右が正）、回る速さ yaw（rad/s、左が正）、流れている度合い k（0〜1）。
+  // 実車ではハンドルが自分からこの向き（前輪が進んでいる方向）へ回ろうとする。ハンドルの手ごたえと、コントローラーの切れ角で使う
+  slideInfo() {
+    const f = tmpA.copy(this.vel).applyQuaternion(tmpQ.copy(this.quat).invert());
+    const vx = -f.z, wy = tmpB.copy(this.angVel).applyQuaternion(tmpQ).y;
+    if (vx < 3) return { k: 0, dir: 0, yaw: 0 };
+    const front = Math.atan2(f.x - wy * this.a, vx), rear = Math.abs(Math.atan2(f.x + wy * this.b, vx));
+    return { k: clamp((rear - 0.12) / 0.10, 0, 1), dir: front, yaw: wy };  // 後輪の横滑り 約7°（限界）から効き始め、約13° で最大
+  }
+
   get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : String(this.gear - 1); }
 
   shiftUp() { if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.automatic ? 0.06 : 0.12; } }
@@ -283,7 +293,10 @@ export class Vehicle {
         const sc = Math.hypot(sx, sy);
         let fxT = 0, fyT = 0;
         if (sc > 1e-6) {
-          const f = mu * fz * tireCurve(sc, T.shapeC);
+          let cv = tireCurve(sc, T.shapeC);
+          // 限界を越えた後の落ち込み：横滑りは縦滑り（空転・ロック）より落ちにくい [推]
+          if (sc > 1) cv = 1 - (1 - cv) * (1 - 0.6 * (sy / sc) ** 2);
+          const f = mu * fz * cv;
           fxT = f * sx / sc;
           fyT = -f * sy / sc;
           // 横の力が車の内側へ向く時は、タイヤの上が内側へ倒れている（マイナスのキャンバー）ほど良い
@@ -303,7 +316,8 @@ export class Vehicle {
         w.slideSpeed = Math.hypot(slipVelX, vy);
         // タイヤの温度：滑りの仕事（約半分がタイヤへ）+ ゴムのたわみで温まり、風で冷える
         const heat = 0.5 * (Math.abs(fxT * slipVelX) + Math.abs(fyT * vy)) + 0.5 * T.rolling * fz * absVx;
-        const cool = (18 + 3.5 * absVx) * (this.wet ? 1.8 : 1) * (w.temp - this.ambient);
+        // 滑って熱くなりすぎた表面の熱は、数秒でタイヤの内側へ逃げる（逃がさないと、一度滑った後 30秒ほどグリップが戻らない）[推]
+        const cool = (18 + 3.5 * absVx) * (this.wet ? 1.8 : 1) * (w.temp - this.ambient) + 900 * Math.max(0, w.temp - T.tempOpt - 10);
         w.temp += (heat - cool) / T.heatCap * dt;
         w.sc = sc;
         if (w.front) {
