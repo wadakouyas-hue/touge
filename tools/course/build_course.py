@@ -13,7 +13,8 @@ def H(lon,lat):
     if np.isnan(h):
         x,y=txy(lat,lon,14); h=bil(M10,(x-X10)*256-0.5,(y-Y10)*256-0.5)
     return float(h)
-lon0,lat0=P[0]; kx=111320*math.cos(math.radians(lat0)); ky=110950
+lon0,lat0=R.get('origin',P[0])  # 経路を直しても座標がずれないよう、原点を route.json で決められる
+kx=111320*math.cos(math.radians(lat0)); ky=110950
 toXZ=lambda lon,lat:((lon-lon0)*kx, -(lat-lat0)*ky)
 toLL=lambda x,z:(lon0+x/kx, lat0-z/ky)
 xz=np.array([toXZ(*p) for p in P])

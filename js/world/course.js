@@ -699,6 +699,26 @@ export class Course {
     return new THREE.Mesh(geo, this.farMat);
   }
 
+  // 道に沿った位置 sm・横の位置 lat の、路面の上の点（ribbon と同じ形になるよう、点ごとの右方向でつなぐ）
+  // frame=true なら、坂と横の傾きに合わせた向き quat（-Z = 進む向き、+X = 右）と up も返す
+  roadPoint(sm, lat, frame) {
+    const i = Math.max(0, Math.min(this.n - 2, this.idxAtS(sm)));
+    const t = clamp((sm - this.s[i]) / Math.max(1e-3, this.s[i + 1] - this.s[i]), 0, 1);
+    const at = (j, o) => {
+      const a = Math.max(0, j - 1), b = Math.min(this.n - 1, j + 1), dx = this.px[b] - this.px[a], dz = this.pz[b] - this.pz[a], L = Math.hypot(dx, dz) || 1;
+      const la = clamp(o, -this.hw[j], this.hw[j]);
+      return new THREE.Vector3(this.px[j] - dz / L * la, this.py[j] + this.crossProfile(la, this.hw[j], this.bank[j]), this.pz[j] + dx / L * la);
+    };
+    const A = at(i, lat), B = at(i + 1, lat), pos = A.clone().lerp(B, t);
+    if (!frame) return { pos };
+    const f = B.clone().sub(A).normalize();
+    const right = at(i, lat + 0.3).sub(at(i, lat - 0.3)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, f).normalize();
+    right.crossVectors(f, up);
+    const quat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, f.clone().negate()));
+    return { pos, up, quat };
+  }
+
   // 中心線に沿った帯。offA/offB は (半幅, i) → 横位置、yOff は数値
   ribbon(offA, offB, yOff, filter) {
     const pos = [], idx = [], uv = [];
@@ -752,13 +772,17 @@ export class Course {
     const anis = this.anisotropy || 8;
     this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide });
     const conc = this.concS.length ? (i) => this.isConc(this.s[i]) : null;
-    const road = new THREE.Mesh(this.ribbon((hw) => -hw, (hw) => hw, 0.01, conc ? (i) => !conc(i) : undefined), this.roadMat);
-    road.receiveShadow = true;
-    g.add(road);
+    // 横に4分割して、中央の盛り上がりも形にする（補修跡などの高さと合わせる）
+    const surface = (mat, filter) => {
+      for (const [a, b] of [[-1, -0.5], [-0.5, 0], [0, 0.5], [0.5, 1]]) {
+        const m = new THREE.Mesh(this.ribbon((hw) => hw * a, (hw) => hw * b, 0.01, filter), mat);
+        m.receiveShadow = true; g.add(m);
+      }
+    };
+    surface(this.roadMat, conc ? (i) => !conc(i) : undefined);
     if (conc) {
       this.concMat = new THREE.MeshLambertMaterial({ color: 0xcbc6ba, map: concreteTexture(anis), side: THREE.DoubleSide });
-      const cr = new THREE.Mesh(this.ribbon((hw) => -hw, (hw) => hw, 0.01, conc), this.concMat);
-      cr.receiveShadow = true; g.add(cr);
+      surface(this.concMat, conc);
     }
     const sh = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x5d6440 : 0x8b8272, map: gravelTexture(anis), side: THREE.DoubleSide });
     this.shoulderMat = sh;
@@ -771,17 +795,12 @@ export class Course {
     if (this.manholes.size) {
       const mh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 14).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x27282a }), this.manholes.size);
       const patch = new THREE.InstancedMesh(new THREE.CircleGeometry(0.85, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x66676a }), this.manholes.size); // まわりの補修跡
-      const m4 = new THREE.Matrix4(); let k = 0;
+      const m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1); let k = 0;
       for (const m of this.manholes.values()) {
-        const i = m.i, i1 = Math.min(this.n - 1, i + 1);
-        const t = Math.max(0, Math.min(1, (m.s - this.s[i]) / Math.max(1e-3, this.s[i1] - this.s[i])));
-        const x0 = this.px[i] + (this.px[i1] - this.px[i]) * t, z0 = this.pz[i] + (this.pz[i1] - this.pz[i]) * t, y0 = this.py[i] + (this.py[i1] - this.py[i]) * t;
-        const dx = this.px[i1] - this.px[i], dz = this.pz[i1] - this.pz[i], L = Math.hypot(dx, dz) || 1;
-        const x = x0 + (-dz / L) * m.lat, z = z0 + (dx / L) * m.lat;
-        m4.makeTranslation(x, y0 + this.crossProfile(m.lat, this.hw[i], this.bank[i]) + 0.016, z);
-        mh.setMatrixAt(k, m4);
-        m4.makeTranslation(x, y0 + this.crossProfile(m.lat, this.hw[i], this.bank[i]) + 0.013, z);
-        patch.setMatrixAt(k++, m4);
+        const o = this.roadPoint(m.s, m.lat, true);
+        const at = (lift) => m4.compose(o.pos.clone().addScaledVector(o.up, lift), o.quat, one);
+        mh.setMatrixAt(k, at(0.018));
+        patch.setMatrixAt(k++, at(0.014));
       }
       mh.receiveShadow = patch.receiveShadow = true;
       g.add(patch, mh);
@@ -793,39 +812,56 @@ export class Course {
       for (let b = 0; b * 180 < L; b++) { const c = b * 180 + 20 + hash(b * 29 + 3) * 140; if (c < L) cuts.push(c); }
       const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
       const mat = (color, off) => new THREE.MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: off });
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-      // 道に沿った位置 sm・横の位置 lat に、長さ len・幅 wd の四角を、道の向きから ang だけ回して置く
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), turn = new THREE.Quaternion(), sc = new THREE.Vector3(), pv = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+      // 小さい物（ひび割れ）：道に沿った位置 sm・横の位置 lat に、長さ len・幅 wd の四角を、道の向きから ang だけ回して置く
       const place = (mesh, k, sm, lat, len, wd, lift, ang = 0) => {
-        const i = Math.min(this.n - 2, this.idxAtS(sm)), i1 = i + 1;
-        if (this.kind[i] !== 0 || sm < 0 || sm > L) return k;
-        const t = Math.max(0, Math.min(1, (sm - this.s[i]) / Math.max(1e-3, this.s[i1] - this.s[i])));
-        const dx = this.px[i1] - this.px[i], dz = this.pz[i1] - this.pz[i], Ld = Math.hypot(dx, dz) || 1;
-        const la = Math.max(-this.hw[i], Math.min(this.hw[i], lat));
-        const x = this.px[i] + dx * t + (-dz / Ld) * la, z = this.pz[i] + dz * t + (dx / Ld) * la;
-        const y = this.py[i] + (this.py[i1] - this.py[i]) * t + this.crossProfile(la, this.hw[i], this.bank[i]) + lift;
-        q.setFromAxisAngle(up, Math.atan2(-dx, -dz) + ang);
-        m4.compose(pv.set(x, y, z), q, sc.set(wd, 1, len));
+        if (sm < 0 || sm > L || this.kind[Math.min(this.n - 2, this.idxAtS(sm))] !== 0) return k;
+        const o = this.roadPoint(sm, lat, true);
+        q.copy(o.quat).multiply(turn.setFromAxisAngle(up, ang));
+        m4.compose(pv.copy(o.pos).addScaledVector(o.up, lift), q, sc.set(wd, 1, len));
         mesh.setMatrixAt(k, m4);
         return k + 1;
       };
       // --- 補修跡（新しいほど黒く、古いほど灰色）と打ちかえの継ぎ目 ---
-      let np = 0; for (const a of this.patches.values()) np += a.length;
       const slabs = []; // コンクリート舗装の目地
       for (const [a, b] of this.concS) for (let s = Math.ceil(a / 5) * 5; s < b; s += 5) slabs.push(s);
-      const pm = new THREE.InstancedMesh(geo, mat(0xffffff, -2), np + cuts.length + slabs.length);
-      let k = 0;
+      // 路面に貼りつく面：縦 2m・横 0.8m 以下に分け、坂・カーブ・横の傾き・中央の盛り上がりに沿わせる
+      const pos = [], cols = [], idx = [];
+      const drape = (s0, len, lat, wd, lift) => {
+        const mid = s0 + len / 2;
+        if (mid < 0 || mid > L || this.kind[Math.min(this.n - 2, this.idxAtS(mid))] !== 0) return;
+        // 縦の区切りは、路面の点（2m ごと）と同じ所に置いて、折れ目をそろえる
+        const cut = [s0];
+        for (let i = this.idxAtS(s0) + 1; i < this.n && this.s[i] < s0 + len; i++) if (this.s[i] > cut[cut.length - 1] + 0.01) cut.push(this.s[i]);
+        cut.push(s0 + len);
+        const ns = cut.length - 1, nl = Math.max(1, Math.ceil(wd / 0.8)), v0 = pos.length / 3;
+        for (let a = 0; a <= ns; a++) for (let b = 0; b <= nl; b++) {
+          const o = this.roadPoint(cut[a], lat - wd / 2 + wd * b / nl).pos;
+          pos.push(o.x, o.y + lift, o.z); cols.push(col.r, col.g, col.b);
+        }
+        for (let a = 0; a < ns; a++) for (let b = 0; b < nl; b++) {
+          const v = v0 + a * (nl + 1) + b;
+          idx.push(v, v + 1, v + nl + 1, v + 1, v + nl + 2, v + nl + 1);
+        }
+      };
       for (const a of this.patches.values()) for (const p of a) {
-        const k0 = k;
-        k = place(pm, k, p.s0 + p.len / 2, p.lat, p.len, p.wd, 0.011 + p.kind * -0.0005 + 0.001);
         const hc = hash(Math.floor(p.s0 * 10));
         // 群サイ：はがれた所にコンクリートを流して固めた跡（白っぽい）が混じる
-        if (k > k0) pm.setColorAt(k0, this.circuit && p.kind < 2 && hc < 0.45 ? col.setHex(0xb5b1a6) : this.isConc(p.s0) ? col.setHex(0x8f8c84).lerp(new THREE.Color(0xc2beb3), hc) : col.setHex(0x232528).lerp(new THREE.Color(0x6a6c70), hc * 0.8));
+        if (this.circuit && p.kind < 2 && hc < 0.45) col.setHex(0xb5b1a6);
+        else if (this.isConc(p.s0)) col.setHex(0x8f8c84).lerp(new THREE.Color(0xc2beb3), hc);
+        else col.setHex(0x232528).lerp(new THREE.Color(0x6a6c70), hc * 0.8);
+        drape(p.s0, p.len, p.lat, p.wd, 0.016 - p.kind * 0.0015); // 小さい跡ほど上に重ねる
       }
-      for (const c of cuts) { const k0 = k; k = place(pm, k, c, 0, 0.06, this.hw[this.idxAtS(c)] * 2, 0.012); if (k > k0) pm.setColorAt(k0, col.setHex(0x2e3033)); }
-      for (const c of slabs) { const k0 = k; k = place(pm, k, c, 0, 0.05, this.hw[this.idxAtS(c)] * 2, 0.012); if (k > k0) pm.setColorAt(k0, col.setHex(0x5d5a53)); }
-      pm.count = k; pm.receiveShadow = true;
-      if (pm.instanceColor) pm.instanceColor.needsUpdate = true;
-      g.add(pm);
+      const across = (c, w) => drape(c - w / 2, w, 0, this.hw[this.idxAtS(c)] * 2, 0.018);
+      col.setHex(0x2e3033); for (const c of cuts) across(c, 0.06);
+      col.setHex(0x5d5a53); for (const c of slabs) across(c, 0.05);
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      pg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      pg.setIndex(idx); pg.computeVertexNormals();
+      const pmat = mat(0xffffff, -2); pmat.vertexColors = true;
+      const pm = new THREE.Mesh(pg, pmat); pm.receiveShadow = true;
+      this.patchMesh = pm; g.add(pm);
 
       // --- ひび割れ：沈下・継ぎ目・補修跡・水路のこぶ・路肩の沈下・マンホールのまわりにだけ出す [推] ---
       const cracks = [];
@@ -895,7 +931,7 @@ export class Course {
       const cm = new THREE.InstancedMesh(geo, mat(0x1c1d1f, -3), cracks.length);
       let kc = 0;
       // ang は道の向きからの角度（0 = 道に沿う）。place は「道の向き + ang」で回すので、横向きを正とする座標から合わせる
-      for (const [sm, lat, len, ang] of cracks) kc = place(cm, kc, sm, lat, len, 0.015, 0.0135, -ang);
+      for (const [sm, lat, len, ang] of cracks) kc = place(cm, kc, sm, lat, len, 0.015, 0.021, -ang);
       cm.count = kc; cm.receiveShadow = true;
       g.add(cm);
       this.crackCount = kc;

@@ -72,7 +72,7 @@ print('宝光社', HK, '中社', CH)
 # コンクリート舗装：yas が航空写真で調べた2区間（2026-12-22、Googleマップのスクショ。宝光社 550m・中社 850m）の両端に近い測点
 def pt(x, z, m0, m1):
     k = [i for i in range(len(P)) if m0 < S[i] < m1]; i = min(k, key=lambda i: math.hypot(P[i][0] - x, P[i][1] - z)); print('  端', round(S[i]), '画像との差', round(math.hypot(P[i][0] - x, P[i][1] - z)), 'm'); return round(float(S[i]))
-d['concrete'] = [[pt(-6076, -2516, 7500, 8150), pt(-5949, -2878, 8250, 8700)], [pt(-5428, -3351, 9250, 9450), pt(-5410, -4013, 10120, 10400)]]
+d['concrete'] = [[pt(-6076, -2516, 7500, 8150), pt(-5949, -2878, 8250, 8700)], [pt(-5428, -3351, 9290, 9390), pt(-5410, -4013, 10120, 10400)]]
 print('コンクリート', d['concrete'], [b - a for a, b in d['concrete']])
 # 電柱：中社と奥社入口は無し（無電柱化の資料）。宝光社はスクショの写真に電柱と電線が写っているので残す
 d['noPole'] = [CH, [float(S[-1]) - 420, float(S[-1])]]
@@ -123,17 +123,21 @@ if hk:
     foot = P[i] + v * (HW[i] + 3.0); d['steps'].append([round(float(foot[0]), 1), round(float(foot[1]), 1), round(hi[0], 1), round(hi[1], 1), 4.0])
     torii(*(foot + v * 2.5), *v, 6.5, 0); print('宝光社の鳥居 測点', round(S[i]))
     row(foot + v * 10, hi, (5.5, 10), 9, 24, 32); d['clear'].append([*map(lambda q: round(float(q), 1), (foot[0], foot[1], hi[0], hi[1])), 4.5])
-    n_ = np.array([-v[1], v[0]]); [d['lantern'].append([round(float(q), 1) for q in foot + v * 1.0 + n_ * sg * 4.6]) for sg in (-1, 1)]
+    n_ = np.array([-v[1], v[0]]); [d['lantern'].append([round(float(q), 1) for q in foot + v * 2.6 + n_ * sg * 4.8]) for sg in (-1, 1)]
     shrine(-6205, -2977, 13)
 # 中社：北へ上る道の突き当たりに大鳥居（高さ11m、檜）、まわりに三本杉、その奥の高台に社殿
 i = int(np.argmin(np.abs(S - 10165))); w = [k for k in range(len(P)) if 10040 < S[k] < 10260]
 i = max(w, key=lambda k: P[k][0] * 0 + (P[k][0] if P[k][1] < -3930 else -1e9))  # 折れる角（いちばん東）
 corner = P[i]; tgt = np.array([-5390.0, -4090.0]); v = tgt - corner; v /= np.hypot(*v)
-q = corner + v * 24; torii(*q, *v, 11.0, 0); print('中社の大鳥居 測点', round(S[i]), q.round())
+n_ = np.array([-v[1], v[0]])
+# 鳥居の柱（±4.6m）と燈籠（±7m）が道の端から 2.5m 以上離れる、いちばん近い所（道の正面からのずれが小さい所を優先）
+def clear_of_road(q): return min((lambda i, D: D - HW[i])(*near(*(q + n_ * a + v * b))) for a, b in ((-4.6, 0), (4.6, 0), (-7, -1), (7, -1), (-7, 0), (7, 0)))
+q = min((corner + v * b + n_ * a for b in np.arange(20, 50, 1) for a in np.arange(-14, 15, 1) if clear_of_road(corner + v * b + n_ * a) > 2.5), key=lambda q: math.dist(q, corner + v * 20) + 1.5 * abs(float((q - corner) @ n_)))
+torii(*q, *v, 11.0, 0); print('中社の大鳥居 測点', round(S[i]), q.round())
 n_ = np.array([-v[1], v[0]])
 for a, b in ((-13, 6), (13, 2), (6, 40)): cedar(*(q + n_ * a + v * b), 36 + a % 3, 2)
 d['steps'].append([*(round(float(c), 1) for c in (*(q + v * 14), *(q + v * 78))), 6.0]); d['clear'].append([*(round(float(c), 1) for c in (*corner, *tgt)), 9])
-for sg in (-1, 1): d['lantern'].append([round(float(c), 1) for c in q + n_ * sg * 8.5 - v * 1])
+for sg in (-1, 1): d['lantern'].append([round(float(c), 1) for c in q + n_ * sg * 7 - v * 1])
 for a in np.linspace(-48, 48, 13):
     for b in (52, 66, 98): cedar(*(q + n_ * (a + rng.uniform(-3, 3)) * (1 if abs(a) > 9 else 0) + n_ * (0 if abs(a) > 9 else 12 * (1 if a >= 0 else -1)) + v * (b + rng.uniform(-5, 5))), rng.uniform(24, 33))
 shrine(-5392, -4097, 13); shrine(-5422, -4095, 9)
@@ -157,6 +161,13 @@ d['openView'] = [[-60, 330]]
 d['birch'] = [[0, HK[0] - 200], [CH[1] + 100, float(S[-1])]]
 T['h'] = [round(float(v), 2) for v in H.ravel()]
 d['attribution'] = '標高・道路の形・建物：国土地理院（数値標高モデル 5mメッシュ、道路中心線、ベクトルタイル）を加工して作成'
+# 置いた物が道にはみ出していないか（道の端からの距離）
+for k in ('torii', 'lantern', 'giant'):
+    for t_ in d[k]:
+        w_ = t_[3] * 0.42 + 0.6 if k == 'torii' else 0
+        for sg in ((-1, 1) if w_ else (0,)):
+            i, D = near(t_[0] + sg * w_ * math.cos(t_[2] if w_ else 0), t_[1] - sg * w_ * math.sin(t_[2] if w_ else 0))
+            assert D - HW[i] > 1.5, (k, t_, '道の端から', round(D - HW[i], 1), 'm')
 d['id'] = 'togakushi_birdline'; d['name'] = '戸隠（バードライン）'
 json.dump(d, open(CJ, 'w'), ensure_ascii=False, separators=(',', ':'))
 print({k: len(d[k]) for k in ('water', 'torii', 'steps', 'giant', 'lantern', 'boats')})
