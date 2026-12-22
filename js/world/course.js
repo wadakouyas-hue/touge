@@ -4,7 +4,7 @@
 //    terrain: { x0, z0, cell, nx, nz, h }, startIdx, finishIdx, attribution }
 // 座標: x = 東、z = 南（北が -z）、y = 標高 m
 import * as THREE from 'three';
-import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture } from './roadside.js';
+import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
 import { buildScenery, bake } from './scenery.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -97,7 +97,11 @@ export class Course {
       if (i > 0) this.s[i] = this.s[i - 1] + Math.hypot(this.px[i] - this.px[i - 1], this.pz[i] - this.pz[i - 1]);
     }
     this.circuit = !!data.circuit; // 施設の中のコース（群サイ）
-    if (this.circuit) this.addSwell();
+    // 路面の荒れが強い区間（data.roughZones = [測点の始まり, 終わり, 荒れの倍率の上乗せ, うねりの強さ]）。始まりと終わりは 25m でなじませる
+    this.zones = (data.roughZones || []).map(([a, b, k, w]) => [this.s[data.startIdx] + a, this.s[data.startIdx] + b, k, w]);
+    if (this.circuit) this.addSwell((i) => 1);
+    else if (this.zones.length) this.addSwell((i) => this.zoneAt(this.s[i], 3));
+    this.posts = data.posts || []; // 道の中の動かない物 [x, z, 半径, 高さ]（七曲りの一本松の切り株）。当たりは vehicle.js
     this.halfW = this.hw.reduce((a, b) => Math.max(a, b), 0); // 最大の半幅（目安）
     this.length = this.s[n - 1];
     if (this.loop) this.lapLen = this.s[this.lapN];
@@ -138,14 +142,19 @@ export class Course {
 
   // 群サイの大きなうねり（走行記事「路面のうねりが大きく高低差も激しい」「ジャンピングスポットあり」）。大きさは [推]
   // 道の高さそのものを変えるので、見た目にも波打って見える。地図上の位置で決めるので、A と B が同じ道を通る所は同じ形になる
-  addSwell() {
+  addSwell(k) {
     const o = this.data.origin || { lon: 138.94, lat: 36.71 };
     const ox = (o.lon - 138.94) * 89250, oz = -(o.lat - 36.71) * 110950;
     const sw = (x, z) => 0.40 * noise2(x / 37, z / 37) + 0.45 * noise2(x / 16 + 31, z / 16 + 7) + 0.07 * noise2(x / 7 + 5, z / 7 + 63);
     for (let i = 0; i < this.n; i++) {
       if (this.flag[i]) continue;
-      this.py[i] += sw(this.px[i] + ox, this.pz[i] + oz);
+      this.py[i] += sw(this.px[i] + ox, this.pz[i] + oz) * k(i);
     }
+  }
+  zoneAt(s, j) {
+    let v = 0;
+    for (const z of this.zones) if (s > z[0] && s < z[1]) v = Math.max(v, z[j] * Math.min(1, (s - z[0]) / 25, (z[1] - s) / 25));
+    return v;
   }
   // 路肩にたまった落ち葉の帯が、道の端から内側へどこまで来ているか（m）。side: 0 左、1 右
   leafWidth(s, side) {
@@ -257,6 +266,7 @@ export class Course {
         const kind = hh(8) < 0.45 ? 0 : hh(8) < 0.85 ? 1 : 2;
         const len = kind === 0 ? 0.4 + hh(2) * 0.8 : kind === 1 ? 2 + hh(2) * 5 : 8 + hh(2) * 17;
         const s0 = c * 70 + 3 + hh(3) * (64 - len);
+        if (kind === 2 && this.data.rings && this.isConc(s0 + len / 2)) continue; // 七曲り：道幅いっぱいの打ちかえは無し（滑り止めの模様を残す）
         const i = this.idxAtS(s0 + len / 2);
         if (this.kind[i] !== 0) continue;
         const hw = this.hw[i];
@@ -290,7 +300,7 @@ export class Course {
   // 舗装の細かい凹凸（m）。sAl = 道に沿った位置、lat = 横の位置
   roadDetail(sAl, lat, hw) {
     if (this.loop && sAl >= this.lapLen) sAl -= this.lapLen; // 周回のつけ足し部分は1周目と同じ凹凸
-    const R = this.rough * (this.circuit ? 1.25 : 1), K = R * 1.6; // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
+    const R = this.rough * (this.circuit ? 1.25 : 1) * (this.zones.length ? 1 + this.zoneAt(sAl, 2) : 1), K = R * 1.6; // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
     // 区間ごとの舗装の古さ（0.5 = 新しい舗装 〜 1.6 = 古くて荒れた舗装）[推]
     const age = 1.05 + 1.1 * noise1(sAl / 260 + 7.7);
     const ra = R * age;
@@ -309,6 +319,7 @@ export class Course {
       const sl = Math.floor(sAl / 5), u = sAl - sl * 5, e = Math.min(u, 5 - u);
       d += (hash(sl * 13 + 5) - 0.5) * 0.003 * R;
       if (e < 0.025) d -= 0.004 * R;
+      if (this.data.rings) d -= 0.0012 * (0.5 + 0.5 * Math.cos(2 * Math.PI * sAl / 0.25)); // 丸い滑り止めの溝の列（25cm おき）
     }
     // 中央の縦の継ぎ目（舗装を半分ずつ敷いた跡、ところどころ 3mm の溝）
     if (noise1(sAl / 90 + 3.3) > 0.1) d -= 0.003 * R * Math.exp(-(lat * lat) / 0.004);
@@ -398,6 +409,7 @@ export class Course {
     if (this.data.kinds) {
       this.kind = new Uint8Array(this.n);
       for (const [a, b, k] of this.data.kinds) {
+        if (k === 4) { this.shed.fill(3, a, b + 1); continue; } // 道の上だけをおおう雪よけの屋根（七曲り）
         if (k !== 3) { this.kind.fill(k, a, b + 1); continue; }
         let sum = 0; // 左右 15m の地面の高さの差から山側を決める
         for (let i = a; i <= b; i += 4) {
@@ -561,7 +573,7 @@ export class Course {
     o.onRoad = onRoad; o.idx = idx; o.lat = lat; o.s = sAl;
     // 細かい凹凸：道路は進行方向の位置で、その他は場所で決める
     const amp = SURFACES[sk].bumpAmp;
-    if (sk === 'asphalt' || sk === 'leaves') {
+    if (sk === 'asphalt' || sk === 'leaves' || sk === 'concrete') {
       o.bump = amp * (noise1(sAl * 0.35) * 1.2 + noise1(sAl * 1.7 + lat * 0.8) * 0.5 + noise2(sAl * 4, lat * 4) * 0.25);
       if (onRoad) o.bump += this.roadDetail(sAl, lat, c.hw);
     } else {
@@ -581,7 +593,7 @@ export class Course {
       // ガードレールと擁壁
       const side = r.lat > 0 ? 1 : 0;
       let lim = null, top = 0;
-      if (this.shed[r.i]) { lim = r.hw + 0.95; top = 5; } // 洞門の壁と柱
+      if (this.shed[r.i] && this.shed[r.i] !== 3) { lim = r.hw + 0.95; top = 5; } // 洞門の壁と柱
       else if (this.rail[side][r.i]) { lim = r.hw + 0.5; top = 1.0; }
       else if (this.wallH[side][r.i] > 0) { lim = r.hw + this.shoulder; top = this.wallH[side][r.i]; }
       else if (this.fence && this.fence[side][r.i]) { lim = r.hw + this.shoulder + 0.05; top = 1.5; }
@@ -654,6 +666,25 @@ export class Course {
       if (nh > cutTo) nh = cutTo;
       if (nh < tunTop && !onRoad) nh = tunTop;
       T.h[k] = nh;
+    }
+    // 仕上げ：つづら折りで高さの違う道どうしが近い所など、まだ路面より上に出ている三角形の角を下げる
+    for (let it = 0; it < 6; it++) {
+      let bad = 0;
+      for (let i = 1; i < this.n - 1; i++) {
+        if (this.kind[i] !== 0) continue;
+        const ya = this.yawAt(i), cs = Math.cos(ya), sn = Math.sin(ya), e = this.hw[i] + this.shoulder;
+        for (let o = -e; o <= e; o += e / 5) {
+          const x = this.px[i] + cs * o, z = this.pz[i] - sn * o, ex = this.terrainRaw(x, z) - this.py[i] + 0.1;
+          if (ex <= 0) continue;
+          bad++;
+          const fx = clamp((x - T.x0) / T.cell, 0, T.nx - 1.001), fz = clamp((z - T.z0) / T.cell, 0, T.nz - 1.001), ix = Math.floor(fx), iz = Math.floor(fz), tx = fx - ix, tz = fz - iz, k = iz * T.nx + ix;
+          const w = tx + tz <= 1 ? [[k, 1 - tx - tz], [k + 1, tx], [k + T.nx, tz]] : [[k + T.nx + 1, tx + tz - 1], [k + T.nx, 1 - tx], [k + 1, 1 - tz]];
+          // 路面より高い角だけを、重みに応じて下げる
+          const up = w.filter(([q]) => T.h[q] > this.py[i] - 0.35), W = up.reduce((q, [, v]) => q + v * v, 0);
+          if (W > 1e-6) for (const [q, v] of up) T.h[q] = Math.max(T.h[q] - (ex + 0.05) * v / W, this.py[i] - 0.4);
+        }
+      }
+      if (!bad) break;
     }
   }
 
@@ -813,7 +844,7 @@ export class Course {
       const o = offFn(this.hw[i]);
       const hw = this.hw[i], bank = this.bank ? this.bank[i] : 0;
       const x = this.px[i] + (-dz / L) * o, z = this.pz[i] + (dx / L) * o, y = this.py[i] + this.crossProfile(Math.max(-hw, Math.min(hw, o)), hw, bank);
-      pos.push(x, y + y0, z, x, y + y1, z);
+      pos.push(x, y + (typeof y0 === 'function' ? y0(i) : y0), z, x, y + y1, z);
       if (i > 0 && filter(i)) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
       vi += 2;
     }
@@ -838,7 +869,7 @@ export class Course {
     };
     surface(this.roadMat, conc ? (i) => !conc(i) : undefined);
     if (conc) {
-      this.concMat = new THREE.MeshLambertMaterial({ color: 0xcbc6ba, map: concreteTexture(anis), side: THREE.DoubleSide });
+      this.concMat = new THREE.MeshLambertMaterial({ color: 0xcbc6ba, map: this.data.rings ? ringTexture(anis) : concreteTexture(anis), side: THREE.DoubleSide });
       surface(this.concMat, conc);
     }
     const sh = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x5d6440 : 0x8b8272, map: gravelTexture(anis), side: THREE.DoubleSide });
@@ -912,6 +943,20 @@ export class Course {
       const across = (c, w) => drape(c - w / 2, w, 0, this.hw[this.idxAtS(c)] * 2, 0.018);
       col.setHex(0x2e3033); for (const c of cuts) across(c, 0.06);
       col.setHex(0x5d5a53); for (const c of slabs) across(c, 0.05);
+      if (this.data.rings) for (const [a, b] of this.concS) {
+        // 七曲り：中央の縦の目地と、下り車線（データの向きの右側）の赤い滑り止めの帯。帯はすり減ってまだら（写真による。場所は折り返しの手前と下の直線 [推]）
+        col.setHex(0x4b463e); drape(a + 0.5, b - a - 1, 0, 0.05, 0.018);
+        const near = (i) => { for (let j = i - 22; j <= i + 2; j++) if (Math.abs(this.curv[clamp(j, 0, this.n - 1)]) > 1 / 17) return true; return false; };
+        for (let s = a + 6, k = 0; s < b - 4; s += 1.9, k++) {
+          const i = this.idxAtS(s), hw = this.hw[i], h1 = hash(k * 7 + 5), h2 = hash(k * 7 + 9), h3 = hash(k * 7 + 13);
+          if (!(near(i) || s < a + 260) || Math.abs(this.curv[i]) > 1 / 14 || h1 < 0.12) continue;
+          for (let j = 0; j < 4; j++) { // 1本の帯を、ふちがそろわない4つの四角で描く
+            const hj = hash(k * 31 + j * 11); if (hj < 0.1) continue;
+            col.setHex(0x86463d).lerp(new THREE.Color(0xa9988a), h2 * 0.35 + hj * 0.2);
+            drape(s + (hj - 0.5) * 0.25, 0.55 + h3 * 0.3 - (j === 0 || j === 3 ? 0.25 : 0), 0.5 + (j + 0.5) * (hw - 0.9) / 4, (hw - 0.9) / 4 + 0.02, 0.0165);
+          }
+        }
+      }
       const pg = new THREE.BufferGeometry();
       pg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       pg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
@@ -984,6 +1029,12 @@ export class Course {
       }
       // マンホールのまわり：放射状の短いひび
       for (const m of this.manholes.values()) { seed = Math.floor(m.s * 17); for (let j = 0; j < 4; j++) { const a = rnd() * 6.28; seg(m.s + Math.cos(a) * 0.9, m.lat + Math.sin(a) * 0.9, 0.3 + rnd() * 0.4, a); } }
+      // 荒れが強い区間：長いひびを 5m に3本くらい、アスファルトには網目のひびも足す
+      for (const [za, zb, k] of this.zones) for (let sm = za + 5; sm < Math.min(zb, L) - 5; sm += 5) {
+        seed = Math.floor(sm * 3) + 41; const hw = this.hw[this.idxAtS(sm)];
+        for (let j = 0; j < 3; j++) if (rnd() < 0.45 + k * 0.3) line(sm + rnd() * 4, (rnd() - 0.5) * hw * 1.4, 4 + Math.floor(rnd() * 5), rnd() < 0.55 ? (rnd() - 0.5) : Math.PI / 2, 0.5);
+        if (!this.isConc(sm) && rnd() < 0.3) alligator(sm, (rnd() < 0.5 ? -1 : 1) * hw * 0.5, 2.5, 1.4, 9);
+      }
       // ひびの描き方：幅 1.5cm の黒い細い四角（ふちに当たる部分は道幅の中に収める）
       const cm = new THREE.InstancedMesh(geo, mat(0x1c1d1f, -3), cracks.length);
       let kc = 0;
@@ -995,7 +1046,8 @@ export class Course {
     }
     // 路肩の外側に下向きの土手（地形を少し下げた所のすき間をふさぐ）
     const normal = (i) => this.kind[i] === 0 && this.kind[i - 1] === 0;
-    g.add(this.wall((hw) => -hw - this.shoulder, -1.2, -0.02, normal, sh), this.wall((hw) => hw + this.shoulder, -1.2, -0.02, normal, sh));
+    const foot = (u) => (i) => { const o = u * (this.hw[i] + this.shoulder), ya = this.yawAt(i); return Math.min(-1.2, Math.max(-7, this.terrainRaw(this.px[i] + Math.cos(ya) * o, this.pz[i] - Math.sin(ya) * o) - this.py[i] - 0.5)); };
+    g.add(this.wall((hw) => -hw - this.shoulder, foot(-1), -0.02, normal, sh), this.wall((hw) => hw + this.shoulder, foot(1), -0.02, normal, sh));
     return g;
   }
 
@@ -1005,11 +1057,12 @@ export class Course {
     // 群サイ：外側の線は古くてところどころ消えている [推]。車線（中央線）は無い
     const worn = this.circuit ? (i) => noise1(i * 0.11 + 5) + 0.3 * noise1(i * 0.9) > -0.12 : undefined;
     if (this.circuit) mat.color.setHex(0xb9b8b0);
-    g.add(new THREE.Mesh(this.ribbon((hw) => -hw + 0.15, (hw) => -hw + 0.30, 0.025, worn), mat));
-    g.add(new THREE.Mesh(this.ribbon((hw) => hw - 0.30, (hw) => hw - 0.15, 0.025, worn), mat));
+    const bare = (i) => this.data.rings && this.isConc(this.s[i]); // 七曲り：舗装の中に白線は無い（中央は目地の溝だけ）
+    g.add(new THREE.Mesh(this.ribbon((hw) => -hw + 0.15, (hw) => -hw + 0.30, 0.025, worn || ((i) => !bare(i))), mat));
+    g.add(new THREE.Mesh(this.ribbon((hw) => hw - 0.30, (hw) => hw - 0.15, 0.025, worn || ((i) => !bare(i))), mat));
     // 中央線（破線）：道幅 5.5m 以上の所だけ
     const cm = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide });
-    if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75), cm));
+    if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75 && !bare(i)), cm));
     this.lineMats = [mat, cm];
     return g;
   }
@@ -1096,6 +1149,7 @@ export class Course {
     for (let a = 1; a < n;) {
       if (!this.shed[a]) { a++; continue; }
       let b = a; while (b + 1 < n && this.shed[b + 1]) b++;
+      if (this.shed[a] === 3) { this.buildSnowRoof(g, a, b, lay); a = b + 1; continue; }
       const u = this.shed[a] === 2 ? 1 : -1, on = (i) => i > a && i <= b;
       const pos = [], strip = (list, mat) => { // list(i) = 断面の点 [横, 高さ]。順につないで面にする
         const v = [], idx = []; let m = 0;
@@ -1122,6 +1176,62 @@ export class Course {
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 5.4, 0.7), concrete, posts.length), m4 = new THREE.Matrix4();
     posts.forEach((p, k) => im.setMatrixAt(k, m4.makeRotationY(p[3]).setPosition(p[0], p[1], p[2])));
     im.castShadow = im.receiveShadow = true; g.add(im);
+  }
+
+  // 七曲りのスノーシェッド：こげ茶の鉄骨を 4m おきに立て、山側が高い片流れの波板屋根（光を通す）をのせた形。山側は緑の網、谷側は横棒だけ。
+  // 形・色は yas の写真3枚（2026-12-23）による。高さなどの寸法は [推]
+  buildSnowRoof(g, a, b, lay) {
+    const LM = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o }), DS = { side: THREE.DoubleSide };
+    const steelOld = LM(0x5a4a40), steelNew = LM(0x8f979b), fresh = (i) => this.s[i] > this.s[b] - 110; // 上の端は新しい灰色の鉄骨（写真による。長さは [推]）
+    // 山側の向き（+1 = 右が高い）。左右 10m の地面の差から決め、折り返しでは平らを通ってなめらかに入れかわる
+    const raw = [], m = [];
+    for (let i = a; i <= b; i++) { const [rx, rz] = lay(i, 10), [lx, lz] = lay(i, -10); raw.push(clamp((this.terrainRawFrom(this.T0, rx, rz) - this.terrainRawFrom(this.T0, lx, lz)) / 1.5, -1, 1)); }
+    for (let i = 0; i < raw.length; i++) { let q = 0, c = 0; for (let k = Math.max(0, i - 5); k <= Math.min(raw.length - 1, i + 5); k++) { q += raw[k]; c++; } m.push(q / c); }
+    for (let i = 0; i < m.length; i++) { const f = clamp(1.6 - Math.min(i, m.length - 1 - i) / 20, 0, 1); m[i] += (1 - m[i]) * f; } // 両端の入口は、写真のとおり上りで見て右が高い
+    const W = (i) => this.hw[i] + 1.4, Y = (i, o) => 4.75 + 1.05 * m[i - a] * o / W(i);
+    const P = (i, o, y) => { const [x, z] = lay(i, o); return new THREE.Vector3(x, this.py[i] + y, z); };
+    const hole = (i) => this.posts.some(([x, z]) => Math.hypot(this.px[i] - x, this.pz[i] - z) < 5.5); // 一本松の所は屋根が開いている
+    const V = { roof: [], net: [] }, U = [];
+    const quad = (list, p0, p1, p2, p3) => { for (const p of [p0, p1, p2, p0, p2, p3]) list.push(p.x, p.y, p.z); };
+    for (let i = a; i < b; i++) {
+      const w0 = W(i) + 0.35, w1 = W(i + 1) + 0.35;
+      if (!hole(i)) { quad(V.roof, P(i, -w0, Y(i, -w0) + 0.24), P(i, w0, Y(i, w0) + 0.24), P(i + 1, w1, Y(i + 1, w1) + 0.24), P(i + 1, -w1, Y(i + 1, -w1) + 0.24)); const s0 = this.s[i] / 4, s1 = this.s[i + 1] / 4; U.push(0, s0, 1, s0, 1, s1, 0, s0, 1, s1, 0, s1); }
+      for (const sg of [-1, 1]) if (sg * m[i - a] > 0.25) { const o0 = sg * (W(i) + 0.12), o1 = sg * (W(i + 1) + 0.12); quad(V.net, P(i, o0, 0.5), P(i, o0, Y(i, o0)), P(i + 1, o1, Y(i + 1, o1)), P(i + 1, o1, 0.5)); }
+    }
+    const face = (v, mat, uv) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); if (uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals(); const me = new THREE.Mesh(geo, mat); me.castShadow = false; me.receiveShadow = !uv; g.add(me); };
+    face(V.roof, new THREE.MeshBasicMaterial({ map: snowRoofTexture(this.anisotropy || 8), ...DS }), U);
+    this.snowRoofMat = g.children[g.children.length - 1].material;
+    face(V.net, LM(0x4f5b3c, { ...DS, transparent: true, opacity: 0.72, depthWrite: false }));
+    const old = [], neu = []; let bars = old; const bar = (A, B, tx, ty = tx) => bars.push([A, B, tx, ty]);
+    for (let i = a; i <= b; i += 2) {
+      bars = fresh(i) ? neu : old;
+      const w = W(i), open = hole(i), i2 = Math.min(b, i + 2), w2 = W(i2);
+      for (const sg of [-1, 1]) {
+        bar(P(i, sg * w, -0.6), P(i, sg * w, Y(i, sg * w)), 0.2, 0.26);
+        if (i2 > i) { bar(P(i, sg * w, Y(i, sg * w)), P(i2, sg * w2, Y(i2, sg * w2)), 0.18); bar(P(i, sg * w, 2.1), P(i2, sg * w2, 2.1), 0.06); }
+      }
+      if (!open) bar(P(i, -w - 0.3, Y(i, -w - 0.3)), P(i, w + 0.3, Y(i, w + 0.3)), 0.16, 0.3);
+      if (!this.lowDetail && !open && i2 > i && !hole(i2)) for (const f of [-0.6, -0.2, 0.2, 0.6]) bar(P(i, f * w, Y(i, f * w) + 0.17), P(i2, f * w2, Y(i2, f * w2) + 0.17), 0.07);
+    }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), d = new THREE.Vector3(), up = new THREE.Vector3(), rt = new THREE.Vector3(), one = new THREE.BoxGeometry(1, 1, 1);
+    for (const [bars, steel] of [[old, steelOld], [neu, steelNew]]) for (let k = 0; k < bars.length; k += 260) { // 260 本ごとに分けて、画面に入らない所は描かない
+      const part = bars.slice(k, k + 260), im = new THREE.InstancedMesh(one, steel, part.length);
+      part.forEach(([A, B, tx, ty], j) => {
+        d.copy(B).sub(A); const len = d.length(); d.divideScalar(len); up.set(0, 1, 0); if (Math.abs(d.y) > 0.9) up.set(1, 0, 0);
+        rt.crossVectors(d, up).normalize(); up.crossVectors(rt, d); m4.makeBasis(rt.multiplyScalar(tx), up.multiplyScalar(ty), d.multiplyScalar(len)); m4.setPosition((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); im.setMatrixAt(j, m4);
+      });
+      im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); g.add(im);
+    }
+    // 両端の看板（三角の茶色い板に「七曲り」）
+    const board = snowSignTexture();
+    for (const [i, dir] of [[a, -1], [b, 1]]) {
+      const w = W(i) + 0.3, sg = m[i - a] >= 0 ? 1 : -1, [dx, dz] = [Math.sin(this.yawAt(i)) * -dir * 0.25, Math.cos(this.yawAt(i)) * -dir * 0.25];
+      const lo = P(i, -sg * w, Y(i, -sg * w)), hiB = P(i, sg * w, Y(i, -sg * w) - 0.05), hiT = P(i, sg * w, Y(i, sg * w) + 0.05);
+      const v = [lo, hiB, hiT], seen = sg * -dir; // 外から見て、高い方が右なら 1
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap((p) => [p.x + dx, p.y, p.z + dz]), 3));
+      const u = seen > 0 ? [0, 1, 1] : [1, 0, 0]; geo.setAttribute('uv', new THREE.Float32BufferAttribute([u[0], 0, u[1], 0, u[2], 1], 2)); geo.computeVertexNormals();
+      const me = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: board[seen > 0 ? 0 : 1], emissive: 0x4a4a4a, emissiveMap: board[seen > 0 ? 0 : 1], ...DS })); me.castShadow = true; g.add(me);
+    }
   }
 
   // 横道（交差点の先の道）。見た目だけで、走れる路面ではない
@@ -1231,6 +1341,15 @@ export class Course {
           walls(pts, y0, eave, wood);
           irimoya(o, o.A + (code === 9001 ? 3.0 : 1.5), o.B + (code === 9001 ? 3.0 : 1.5), eave, top, roof, gable);
         }
+        continue;
+      }
+      if (code >= 9021 && code <= 9023) {
+        // 雲上殿・活禅寺：白っぽい壁の堂。9021 緑の銅板屋根、9022 灰色の瓦屋根、9023 六角・八角の堂（とがった屋根）。色は航空写真、高さと細部は [推]
+        const o = obb(pts), wl = c.setHex(0xe6dfcf).toArray(), rf = c.setHex(code === 9021 ? 0x6f8f7d : 0x4a5057).toArray(), gb = c.setHex(0xd8cfbb).toArray(), post = c.setHex(0x8c4a35).toArray();
+        const eave = hi + h * (code === 9023 ? 0.55 : 0.5), top = hi + h;
+        walls(pts, y0, eave, wl); walls(pts.map(([x, z]) => [o.cx + (x - o.cx) * 1.004, o.cz + (z - o.cz) * 1.004]), eave - 0.9, eave - 0.45, post);
+        if (code === 9023) { const s = (x, z) => [o.cx + (x - o.cx) * 1.25, eave, o.cz + (z - o.cz) * 1.25]; pts.forEach(([x, z], i) => { const [p, q] = pts[(i + 1) % pts.length]; tri3(s(x, z), s(p, q), [o.cx, top, o.cz], rf); }); }
+        else irimoya(o, o.A + 1.6, o.B + 1.6, eave, top, rf, gb);
         continue;
       }
       if (code === 9011 || code === 9012) {
@@ -1351,8 +1470,10 @@ export class Course {
     const poly = (X, Z) => { const e = { X, Z }; for (let i = Math.floor(Math.min(...X) / 40); i <= Math.floor(Math.max(...X) / 40); i++) for (let j = Math.floor(Math.min(...Z) / 40); j <= Math.floor(Math.max(...Z) / 40); j++) { const k = i * 100000 + j; if (!wet.has(k)) wet.set(k, []); wet.get(k).push(e); } };
     for (const w of this.data.river || []) poly(w.filter((_, i) => i % 3 === 0), w.filter((_, i) => i % 3 === 2));
     for (const w of this.data.field || []) poly(w.filter((_, i) => i % 2 === 1), w.filter((_, i) => i > 0 && i % 2 === 0));
+    const mouth = (i) => { for (const [a, b, k] of this.data.kinds || []) if (k === 4 && (i > a - 14 && i < a || i > b && i < b + 14)) return true; return false; }; // スノーシェッドの入口の前
     const blocked = (x, z, r) => {
-      if (r && this.shed[r.i] && r.d < r.hw + 19) return true; // 洞門の上
+      if (r && this.data.rings && r.d < r.hw + 7 && mouth(r.i)) return true; // 入口の看板が見えるように
+      if (r && this.shed[r.i] && r.d < r.hw + (this.shed[r.i] === 3 ? 3.2 : 19)) return true; // 洞門の上
       for (const { X, Z } of wet.get(Math.floor(x / 40) * 100000 + Math.floor(z / 40)) || []) {
         let c = false;
         for (let i = 0, j = X.length - 1; i < X.length; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c;

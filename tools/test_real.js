@@ -8,6 +8,7 @@ const data = JSON.parse(fs.readFileSync(process.env.COURSE ? 'data/' + process.e
 data.terrain.h = Float32Array.from(data.terrain.h);
 const course = new Course(data);
 const REV = !!process.env.REV, D = REV ? -1 : 1; course.setReverse(REV); // REV=1 で道のデータと逆向きに走る
+const GL = +(process.env.G || 0.55); // カーブで使う横G。背の高い車や滑りやすい車は G=0.3 などで試す（曲がる手前をよく見て、早めにブレーキ）
 const wrapI = (i) => (course.loop ? ((i % course.lapN) + course.lapN) % course.lapN : Math.max(0, Math.min(course.n - 1, i)));
 const kinds = [0,0,0]; for (const k of course.kind) kinds[k]++;
 console.log('course', course.n, 'len', course.length.toFixed(0), 'build ms', Date.now() - t0, 'kinds(normal,bridge,tunnel)', kinds);
@@ -37,12 +38,14 @@ for (let i = 0; i < 500 * 1500; i++) {
     const r = course.nearestRoad(car.pos.x, car.pos.z, rh, car.pos.y);
     if (!r) { console.log('lost road at', t.toFixed(1)); break; }
     maxIdx = Math.max(maxIdx, r.i);
-    const look = wrapI(r.i + D * (4 + Math.round(car.speed * 0.3)));
-    const tx = course.px[look] - car.pos.x, tz = course.pz[look] - car.pos.z;
+    const look = wrapI(r.i + D * ((GL < 0.5 ? 3 : 4) + Math.round(car.speed * (GL < 0.5 ? 0.2 : 0.3))));
+    // 道の中の切り株（course.posts）の前後では、右へ 2.2m ずれて通る
+    let ofs = 0; for (const [ox, oz] of course.posts) { const k = Math.hypot(course.px[look] - ox, course.pz[look] - oz), k2 = Math.hypot(car.pos.x - ox, car.pos.z - oz); if (Math.min(k, k2) < 24) ofs = 2.2; }
+    const ya = course.yawAt(look), tx = course.px[look] + Math.cos(ya) * ofs - car.pos.x, tz = course.pz[look] - Math.sin(ya) * ofs - car.pos.z;
     const yaw = Math.atan2(-tx, -tz);
     const fx = -2 * (car.quat.x * car.quat.z + car.quat.w * car.quat.y), fz = -(1 - 2 * (car.quat.x ** 2 + car.quat.y ** 2));
     let dy = yaw - Math.atan2(-fx, -fz); while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-    car.input.steer = Math.max(-1, Math.min(1, -dy * 2.2 - D * r.lat * 0.05));
+    car.input.steer = Math.max(-1, Math.min(1, -dy * 2.2 - D * (r.lat - ofs) * 0.05));
     let target = 25;
     for (let q = 0; q < 40; q++) {
       const [k0, k1, k3] = [0, 1, 3].map((v) => wrapI(r.i + D * (q + v))); if (k3 === k1) break;
@@ -50,9 +53,9 @@ for (let i = 0; i < 500 * 1500; i++) {
       const a2 = Math.atan2(course.px[k3]-course.px[k1], course.pz[k3]-course.pz[k1]);
       let da = Math.abs(a2 - a1); if (da > Math.PI) da = 2*Math.PI - da;
       const R = 4 / Math.max(da, 1e-4);
-      target = Math.min(target, Math.sqrt(Math.sqrt(0.55 * 9.81 * R) ** 2 + 2 * 4 * q * 2));
+      target = Math.min(target, Math.sqrt(Math.sqrt(GL * 9.81 * R) ** 2 + 2 * 4 * q * 2));
     }
-    car.input.throttle = car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + 2 ? 0.5 : 0;
+    car.input.throttle = car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + (GL < 0.5 ? 0.5 : 2) ? 0.5 : 0;
     if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; const j = Math.max(2, Math.min(course.n - 3, r.i - 2 * D)); car.place(course.px[j], course.pz[j], course.runYawAt(j)); rh._ri = j; }
     if (course.loop) { // 周回：2周したら終わり
       const rs = course.runS(r.s); if (lastS !== null && rs - lastS < -course.lapLen / 2) { wraps++; console.log('lap', wraps, (t - lapT).toFixed(1), 's'); lapT = t; }

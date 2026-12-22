@@ -100,6 +100,7 @@ export function buildScenery(c) {
     b.position.set(x, y, z); b.rotation.y = yaw; g.add(b);
   }
   buildKinasa(c, D, g, lam, mesh);
+  buildNana(c, D, g, lam, mesh);
   return g;
 }
 
@@ -212,5 +213,56 @@ function buildKinasa(c, D, g, lam, mesh) {
       for (const e of [-0.78, 0.78]) { const r = mesh(new THREE.BoxGeometry(0.06, 0.9, Math.hypot(n * 0.44, h)), mat, s * X + e, h / 2 + 0.85, z1 * (0.9 + n * 0.22)); r.rotation.x = z1 * Math.atan2(h, n * 0.44); t.add(r); }
     }
     t.position.set(c.px[i], c.py[i], c.pz[i]); t.rotation.y = c.yawAt(i); g.add(bake(t));
+  }
+}
+
+// 善光寺〜七曲り（tools/course/nana/town.py）：一本松の切り株・団子屋・墓地・仏舎利塔。形と大きさの多くは [推]
+function buildNana(c, D, g, lam, mesh) {
+  // 一本松の切り株（高さ約1m、注連縄と御札。道の真ん中の中央分離帯）
+  for (const [x, z, r, h] of D.posts || []) {
+    const t = new THREE.Group(), R = c.nearestRoad(x, z, null), curb = lam(0xc9c5b8), bark = lam(0x5b4635), rope = lam(0xd9c793), paper = lam(0xf6f4ec, { side: THREE.DoubleSide }), yel = lam(0xe2b21f), blk = lam(0x26272a);
+    const L = 3.2, sh = new THREE.Shape(); sh.absarc(0, L, 0.75, 0, Math.PI, false); sh.absarc(0, -L, 0.75, Math.PI, Math.PI * 2, false);
+    t.add(mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 8 }).rotateX(-Math.PI / 2), curb, 0, -0.18, 0));
+    t.add(mesh(new THREE.CylinderGeometry(r * 0.88, r * 1.12, h, 11), bark, 0, h / 2, 0), mesh(new THREE.CylinderGeometry(r * 0.8, r * 0.8, 0.03, 11), lam(0xc4a273), 0, h + 0.01, 0));
+    t.add(mesh(new THREE.TorusGeometry(r * 1.02, 0.05, 6, 14).rotateX(Math.PI / 2), rope, 0, h * 0.72, 0));
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, q = mesh(new THREE.PlaneGeometry(0.12, 0.26), paper, Math.cos(a) * r * 1.13, h * 0.72 - 0.17, Math.sin(a) * r * 1.13); q.rotation.y = Math.PI / 2 - a; t.add(q); }
+    for (const s of [-1, 1]) { // 分離帯の両端の黄色と黒の標識
+      t.add(mesh(new THREE.BoxGeometry(0.5, 0.9, 0.08), yel, 0, 0.75, s * (L + 0.2)));
+      for (const y of [0.5, 0.8, 1.1]) t.add(mesh(new THREE.BoxGeometry(0.52, 0.12, 0.1), blk, 0, y, s * (L + 0.2)));
+    }
+    t.position.set(x, R.y + c.crossProfile(R.lat, R.hw, c.bank[R.i]), z); t.rotation.y = c.yawAt(R.i); g.add(bake(t));
+    // 坂の向きに合わせて傾ける
+    const o = g.children[g.children.length - 1]; o.children.forEach((m) => { const p = m.geometry.attributes.position, sl = (c.py[R.i + 1] - c.py[R.i - 1]) / (c.s[R.i + 1] - c.s[R.i - 1]), y = c.yawAt(R.i), fx = -Math.sin(y), fz = -Math.cos(y); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + ((p.getX(i) - x) * fx + (p.getZ(i) - z) * fz) * sl); m.geometry.computeVertexNormals(); });
+  }
+  // 団子屋：道に向いた軒先のひさし・のれん・縁台・「だんご」の看板とのぼり（店の名前や印は入れない）
+  for (const [x, z, yaw, w, fx, fz] of D.dango || []) {
+    const t = new THREE.Group(), wood = lam(0x6b4b34), red = lam(0xa8332c), y0 = c.terrainRaw(x, z);
+    const txt = (s, bg, fg, W, H, vert) => { const cv = document.createElement('canvas'); cv.width = vert ? 128 : 512; cv.height = vert ? 512 : 128; const k = cv.getContext('2d'); k.fillStyle = bg; k.fillRect(0, 0, cv.width, cv.height); k.fillStyle = fg; k.font = 'bold 104px "Hiragino Mincho ProN", serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; [...s].forEach((ch, i) => (vert ? k.fillText(ch, 64, (i + 0.5) * 512 / s.length) : k.fillText(ch, (i + 0.5) * 512 / s.length, 68))); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide })); m.castShadow = true; return m; };
+    t.add(mesh(new THREE.BoxGeometry(w, 0.12, 1.5), wood, 0, 2.75, -0.75), mesh(new THREE.BoxGeometry(w * 0.7, 2.4, 0.1), lam(0x8a6a48), 0, 1.2, -0.08), mesh(new THREE.BoxGeometry(2.4, 0.4, 0.6), wood, w * 0.25, 0.3, -1.1), mesh(new THREE.BoxGeometry(2.4, 0.06, 0.62), red, w * 0.25, 0.53, -1.1));
+    const out = new THREE.Group(); out.add(bake(t));
+    const board = txt('だんご', '#e9d9b4', '#3a2418', 3.6, 0.9); board.position.set(0, 3.4, -0.35); board.rotation.y = Math.PI; out.add(board);
+    const nor = txt('だんご', '#7c2f2a', '#f4eee0', 3.2, 0.8); nor.position.set(-w * 0.12, 2.25, -0.2); nor.rotation.y = Math.PI; out.add(nor);
+    out.position.set(x, y0, z); out.rotation.y = yaw; g.add(out);
+    for (const s of [0, 1, 2]) { // 道ぎわののぼり
+      const px = fx + Math.cos(yaw) * (s - 1) * 2.2, pz = fz - Math.sin(yaw) * (s - 1) * 2.2, q = new THREE.Group(), f = txt('だんご', '#b8372e', '#ffffff', 0.5, 1.9, true); f.position.set(0.28, 1.65, 0);
+      q.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.7, 5), lam(0xe8e8e8), 0, 1.35, 0), f); q.position.set(px, c.terrainRaw(px, pz), pz); const R = c.nearestRoad(px, pz, null); q.rotation.y = R ? c.yawAt(R.i) : yaw; g.add(q);
+    }
+  }
+  // 墓地（雲上殿の下の大きな墓地）：地面の色と、並んだ墓石
+  if (D.graves) {
+    const L = [];
+    for (const w of D.graves) {
+      const X = w.filter((_, i) => i % 2 === 0), Z = w.filter((_, i) => i % 2 === 1), ins = (x, z) => { let r = false; for (let i = 0, j = X.length - 1; i < X.length; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) r = !r; return r; };
+      for (let x = Math.min(...X), k = 0; x < Math.max(...X); x += 2.4, k++) for (let z = Math.min(...Z); z < Math.max(...Z); z += 3.2) if (k % 9 !== 4 && ins(x, z)) { const R = c.nearestRoad(x, z, null); if (!R || R.d > R.hw + 2.5) L.push([x, z]); }
+    }
+    const base = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.5, 1.7), lam(0x9c9b96), L.length), st = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 1.3, 0.55), lam(0x74777b), L.length), m4 = new THREE.Matrix4();
+    L.forEach(([x, z], i) => { const y = c.terrainRaw(x, z); base.setMatrixAt(i, m4.makeTranslation(x, y + 0.15, z)); st.setMatrixAt(i, m4.makeTranslation(x, y + 1.0, z)); });
+    base.receiveShadow = st.receiveShadow = st.castShadow = true; g.add(base, st);
+  }
+  // 白い仏塔（墓地の下の丸い塔）
+  for (const [x, z] of D.stupa || []) {
+    const t = new THREE.Group(), wh = lam(0xefeee8);
+    t.add(mesh(new THREE.CylinderGeometry(3.2, 3.4, 1.4, 16), wh, 0, 0.6, 0), mesh(new THREE.SphereGeometry(2.6, 16, 8, 0, 6.2832, 0, 1.571), wh, 0, 1.3, 0), mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), wh, 0, 4.1, 0), mesh(new THREE.ConeGeometry(0.35, 2.4, 8), lam(0xc9a13c), 0, 5.6, 0));
+    t.position.set(x, c.terrainRaw(x, z), z); g.add(bake(t));
   }
 }

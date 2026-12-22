@@ -49,7 +49,7 @@ export function planRoadside(c) {
       for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) { s += rawWall[side][j] || 1.2; m++; }
       c.wallH[side][i] = s / m;
     }
-    for (let i = 0; i < n; i++) if (c.shed[i]) { c.rail[side][i] = 0; c.wallH[side][i] = 0; } // 洞門は自分の壁と柱がある
+    for (let i = 0; i < n; i++) if (c.shed[i]) { c.rail[side][i] = c.shed[i] === 3 ? 1 : 0; c.wallH[side][i] = 0; } // 洞門は自分の壁と柱がある
     if (gate.length) for (let i = 0; i < n; i++) if (atGate(i)) { c.wallH[side][i] = 0; c.rail[side][i] = 0; }
   }
 }
@@ -114,6 +114,42 @@ export function concreteTexture(anis) {
     g.putImageData(img, 0, 0);
   });
   t.anisotropy = anis; return t;
+}
+// 七曲りのコンクリート舗装：丸い溝（滑り止め）がすき間なく並び、六角の網のように見える（yas の写真 2026-12-23）。1.5m ごとにくり返す。溝の直径 約15cm [推]
+export function ringTexture(anis) {
+  const t = canvasTex(1024, 1024, (g, w, h) => {
+    const img = g.createImageData(w, h); let seed = 23;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < w * h; i++) {
+      const x = i % w, y = (i / w) | 0, blot = Math.sin(x * 0.01227 + Math.sin(y * 0.01227) * 1.7) * Math.sin(y * 0.01841 + 1.1);
+      const v = Math.max(110, Math.min(255, 214 + blot * 16 + (rnd() - 0.5) * 44));
+      img.data[i * 4] = v; img.data[i * 4 + 1] = v * 0.975; img.data[i * 4 + 2] = v * 0.93; img.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const n = 10, m = 12, dx = w / n, dy = h / m; // 横10・縦12の千鳥
+    for (let r = 0; r <= m; r++) for (let c = -1; c <= n; c++) {
+      const wear = 0.45 + 0.45 * Math.abs(Math.sin(((r % m) * 7 + ((c + n) % n) * 3) * 1.3)); // すり減り方のむら
+      g.lineWidth = 9; g.strokeStyle = `rgba(74,66,56,${wear})`; g.beginPath(); g.arc((c + 0.5 + (r % 2) * 0.5) * dx, r * dy, dx * 0.5, 0, 6.2832); g.stroke();
+    }
+  });
+  t.repeat.set(2, 2); t.anisotropy = anis; return t;
+}
+// スノーシェッドの屋根：光を通す白っぽい波板。ところどころ落ち葉で黒い
+export function snowRoofTexture(anis) {
+  const t = canvasTex(512, 512, (g, w, h) => {
+    let seed = 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < h; y++) { const v = 168 + 34 * Math.sin(y * 6.2832 / 8); g.fillStyle = `rgb(${v | 0},${v + 3 | 0},${v - 4 | 0})`; g.fillRect(0, y, w, 1); }
+    for (let k = 0; k < 5; k++) { const cx = rnd() * w, cy = 90 + rnd() * (h - 180); for (let j = 0; j < 260; j++) { const a = rnd() * 6.28, r = rnd() * rnd() * 80; g.fillStyle = `rgba(52,42,30,${0.2 + rnd() * 0.4})`; g.fillRect(cx + Math.cos(a) * r * 1.4, cy + Math.sin(a) * r, 4 + rnd() * 9, 3 + rnd() * 5); } }
+  });
+  t.anisotropy = anis; return t;
+}
+// スノーシェッドの入口の看板（茶色い三角の板）。[高い方が右, 高い方が左]
+export function snowSignTexture() {
+  return [1, 0].map((right) => canvasTex(1024, 256, (g, w, h) => {
+    g.fillStyle = '#4b3429'; g.fillRect(0, 0, w, h); g.fillStyle = '#e4efe6'; g.textAlign = 'center';
+    const x = right ? 735 : 289; g.font = 'bold 84px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif'; g.fillText('七 曲 り', x, 172);
+    g.font = 'bold 38px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif'; g.fillText('市道 大座法師池西高線', x, 230);
+  }, false));
 }
 export function gravelTexture(anis) {
   const t = canvasTex(128, 128, (g, w, h) => {

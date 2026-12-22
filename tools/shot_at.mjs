@@ -1,6 +1,6 @@
 // 測点を指定して画面を撮る（車は置かず、道の上のカメラから進む向きを見る）
 // 使い方: node tools/shot_at.mjs togakushi /tmp/x '[{"m":100},{"m":8150,"h":3,"yaw":20,"off":2,"back":0}]'  → /tmp/x_100.png …
-// h=路面からの高さ、yaw=右向きの角度(度)、off=右への距離、pitch=上向きの角度(度)、time・weather・rev も可
+// h=路面からの高さ、yaw=右向きの角度(度)、off=右への距離、pitch=上向きの角度(度)、look=[x,z] でその座標の方を見る、time・weather・rev も可
 import pw from '/opt/node-tools/node_modules/playwright/index.js';
 const [course, out, list] = process.argv.slice(2);
 const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -21,7 +21,7 @@ for (const [k, q] of JSON.parse(list).entries()) {
     g.renderer.render = (sc, cam) => {
       if (cam.isPerspectiveCamera) {
         cam.position.set(c.px[i] + rx * off, c.py[i] + (q.h || 1.6), c.pz[i] + rz * off);
-        const a = yaw - (q.yaw || 0) * Math.PI / 180, e = (q.pitch || 0) * Math.PI / 180;
+        const a = q.look ? Math.atan2(cam.position.x - q.look[0], cam.position.z - q.look[1]) : yaw - (q.yaw || 0) * Math.PI / 180, e = (q.pitch || 0) * Math.PI / 180;
         cam.up.set(0, 1, 0); cam.lookAt(cam.position.x - Math.sin(a) * Math.cos(e), cam.position.y + Math.sin(e), cam.position.z - Math.cos(a) * Math.cos(e));
         cam.fov = q.fov || 60; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
       }

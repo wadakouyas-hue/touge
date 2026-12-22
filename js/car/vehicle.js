@@ -414,6 +414,27 @@ export class Vehicle {
       }
     }
 
+    // 道の中の動かない柱（七曲りの一本松の切り株）：車体を上から見た長方形と円で当たりを見る
+    for (const [ox, oz, or, oh] of this.world.posts || []) {
+      const dx = ox - this.pos.x, dz = oz - this.pos.z; if (dx * dx + dz * dz > 100) continue;
+      if (!this._box) { const X = this.hullPts.map((h) => h.x), Z = this.hullPts.map((h) => h.z); this._box = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]; }
+      const gy = this.world.heightAt ? this.world.heightAt(ox, oz, null, this.pos.y).h : this.pos.y;
+      const c = new V3(dx, gy + Math.min(oh, 0.5) - this.pos.y, dz).applyQuaternion(q.clone().invert()), [bx0, bx1, bz0, bz1] = this._box;
+      if (c.y < -1.5 || c.y > 1.5) continue;
+      const px = Math.max(bx0, Math.min(bx1, c.x)), pz = Math.max(bz0, Math.min(bz1, c.z));
+      let nx = px - c.x, nz = pz - c.z, d = Math.hypot(nx, nz), pen;
+      if (d > 1e-6) { pen = or - d; nx /= d; nz /= d; }
+      else { // 円の中心が車体の中：一番近い面から押し出す
+        const e = [c.x - bx0, bx1 - c.x, c.z - bz0, bz1 - c.z], k = e.indexOf(Math.min(...e)); pen = or + e[k]; nx = k === 0 ? 1 : k === 1 ? -1 : 0; nz = k === 2 ? 1 : k === 3 ? -1 : 0;
+      }
+      if (pen <= 0) continue;
+      const n = new V3(nx, 0, nz).applyQuaternion(q); n.y = 0; n.normalize();
+      const r = new V3(px, Math.min(0, c.y), pz).applyQuaternion(q), v = this.vel.clone().add(tmpD.copy(this.angVel).cross(r)), vn = v.dot(n);
+      const fn = Math.max(0, 400000 * Math.min(pen, 0.5) - 20000 * vn), vt = v.clone().addScaledVector(n, -vn), vtl = vt.length();
+      const f = n.clone().multiplyScalar(fn); if (vtl > 1e-4) f.addScaledVector(vt, -Math.min(0.4 * fn, 4000 * vtl) / vtl);
+      force.add(f); torque.add(r.cross(f)); this.barrierHit = Math.max(this.barrierHit || 0, fn);
+    }
+
     // 空気抵抗
     const sp = this.vel.length();
     force.addScaledVector(this.vel, -0.5 * 1.2 * s.cdA * sp);

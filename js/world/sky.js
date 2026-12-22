@@ -181,6 +181,8 @@ export class Sky {
           m.color.copy(base);
         }
       }
+      if (course.snowRoofMat) course.snowRoofMat.color.setScalar((1 - 0.93 * night) * (W.snow ? 0.8 : 1)); // スノーシェッドの屋根を通る空の明るさ
+      if (course.data.rings && course.concMat) course.concMat.emissive.setHex(0x2e2c28).multiplyScalar(1 - night); // 屋根を通ったやわらかい光
       if (course.farMat) course.farMat.emissive.setScalar(W.snow ? 0.42 * (0.4 + 0.6 * (1 - night)) : 0);
       if (course.terrainMat) course.terrainMat.emissive.setScalar(W.snow ? 0.42 * (0.4 + 0.6 * (1 - night)) : 0);
       if (course.treeMat) course.treeMat.emissive.setScalar(W.snow ? 0.12 : 0);

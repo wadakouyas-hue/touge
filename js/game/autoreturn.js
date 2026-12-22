@@ -5,7 +5,8 @@ const WAIT = 1.0;  // 外れてから戻すまで（秒）
 const ROLL = 2.0;  // 横倒し・裏返しで止まってから戻すまで（秒）
 const SKIP = 60;   // 道の番号（2m ごと）がこれ以上とんだら、別の区間へ近道した・落ちたとみなす
 export class AutoReturn {
-  constructor(course) { this.c = course; this.reset(null); }
+  constructor(course) { this.c = course; this.skip = course.data.rings ? 20 : SKIP; // 七曲りは折り返しの間が短いので、となりの段へ落ちたのも見分ける
+     this.reset(null); }
   reset(idx) { this.last = idx; this.off = 0; this.roll = 0; this.pos = null; }
   gap(a, b) { const d = Math.abs(a - b); return this.c.loop ? Math.min(d % this.c.lapN, this.c.lapN - (d % this.c.lapN)) : d; }
   update(dt, car, road) {
@@ -13,7 +14,7 @@ export class AutoReturn {
     if (this.pos && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > 50) this.reset(null); // ほかの場所へ置き直された時
     this.pos = { x: p.x, z: p.z };
     const over = road ? road.d - road.hw : Infinity;
-    const same = !!road && (this.last === null || this.gap(road.i, this.last) < SKIP);
+    const same = !!road && (this.last === null || this.gap(road.i, this.last) < this.skip);
     if (same && over < EDGE) { this.last = road.i; this.off = 0; } else if (this.last !== null) this.off += dt;
     // 車の上の向き（1 = まっすぐ、0 = 横倒し、-1 = 裏返し）
     const q = car.quat, up = 1 - 2 * (q.x * q.x + q.z * q.z);

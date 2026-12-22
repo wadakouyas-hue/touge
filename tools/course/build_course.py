@@ -44,6 +44,7 @@ dcum=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(dd,axis=0),axis=1))])
 ratio=dcum[-1]/cum[-1]
 ai=np.clip(np.searchsorted(dcum,S*ratio),0,len(attr)-1)
 lv=np.array([attr[i][0] for i in ai]); br=np.array([attr[i][1] for i in ai])
+cumR=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(xz,axis=0),axis=1))])
 # 4) 標高
 Y=np.array([H(*toLL(x,z)) for x,z in zip(X,Z)])
 raw=Y.copy()
@@ -70,6 +71,7 @@ for x,z in zip(X,Z):
                 d=(c[0]-x)**2+(c[1]-z)**2
                 if d<bd: bd=d;best=c
     W.append(7.0 if best and best[2].startswith('5.5') else 5.2); ST.append(best[3] if best else '通常部')
+if R.get('w'): W=[R['w'][min(len(R['w'])-1,int(np.searchsorted(cumR,q,side='right')-1))] for q in S*ratio]  # 市道だけのコース：route.json に点ごとの道幅がある
 W=gsmooth(np.array(W),6.0)
 ST=np.array(ST)
 # 5) 橋・トンネル・ループは前後の地面の高さを直線でつなぐ
@@ -103,7 +105,7 @@ spans=mg2
 # kinds = [[始まりの番号, 終わりの番号, 種類], ...]（1 橋、2 トンネル、3 スノーシェッド）。高さは構造物の両端の地面を直線でつなぐ
 kinds=[]
 if R.get('state'):
-    KN={'橋・高架':1,'トンネル':2,'雪覆い':3}
+    KN={'橋・高架':1,'トンネル':2,'雪覆い':3,'雪覆い(坂)':4}  # 4 = 七曲りのように地面に沿って坂を登る長い雪覆い（高さは地面のまま）
     cumP=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(xz,axis=0),axis=1))])
     q=np.clip(np.searchsorted(cumP,S*cumP[-1]/S[-1],side='right')-1,0,len(P)-2)
     kd=np.array([KN.get(R['state'][i],0) for i in q]); i=0
@@ -112,10 +114,11 @@ if R.get('state'):
         while j<len(kd) and kd[j]==kd[i]: j+=1
         if kd[i]: kinds.append([int(i),int(j-1),int(kd[i])])
         i=j
-    free=kd==0
+    free=(kd==0)|(kd==4)
     # 使う地面の点：構造物から 12m 以上離れた所。すき間が短い時は、すき間の真ん中の1点
     use=free.copy()
-    for a,b,_ in kinds: use[max(0,a-6):b+7]=False
+    for a,b,k in kinds:
+        if k!=4: use[max(0,a-6):b+7]=False
     i=0
     while i<len(kd):
         j=i
@@ -129,7 +132,7 @@ if R.get('state'):
     for i in range(1,m): dn[i]=min(dn[i],dn[i-1]+st); up[i]=max(up[i],up[i-1]-st)
     for i in range(m-2,-1,-1): dn[i]=min(dn[i],dn[i+1]+st); up[i]=max(up[i],up[i+1]-st)
     lim=(dn+up)/2; print('勾配の上限 %.0f%% で直した量 最大 %.1fm、1m 以上は %d か所'%(GMAX*100,np.abs(lim-Ys).max(),int((np.abs(lim-Ys)>1).sum()))); Ys=lim
-    spec=kd>0; spans=[]
+    spec=(kd>0)&(kd!=4); spans=[]
     for a,b,k in kinds: print('構造物 %d s=%d-%dm 高さ %.1f->%.1f 勾配 %.1f%% 地面との差 %.0f〜%.0f'%(k,S[a],S[b],Ys[a],Ys[b],(Ys[b]-Ys[a])/max(2,S[b]-S[a])*100,(Ys[a:b+1]-raw[a:b+1]).min(),(Ys[a:b+1]-raw[a:b+1]).max()))
 for a,b in spans:
     a2=max(0,a-6); b2=min(len(Y)-1,b+6)
@@ -166,7 +169,7 @@ gr=np.diff(Ys)/2.0
 ig=int(np.argmax(np.abs(gr))); print('max grade at s', S[ig], Ys[ig-3:ig+4])
 print('len %.0f  h %.0f->%.0f  min %.0f max %.0f  maxgrade %.1f%% p95 %.1f%%'%(S[-1],Ys[0],Ys[-1],Ys.min(),Ys.max(),np.abs(gr).max()*100,np.percentile(np.abs(gr),95)*100))
 # 8) 地形グリッド
-cell=12.0; mg=550
+cell=float(os.environ.get('CELL','12')); mg=550
 x0=math.floor((X.min()-mg)/cell)*cell; z0=math.floor((Z.min()-mg)/cell)*cell
 nx=int((X.max()+mg-x0)/cell)+1; nz=int((Z.max()+mg-z0)/cell)+1
 T=np.zeros((nz,nx))
@@ -177,7 +180,7 @@ print('terrain',nx,nz,'nan',np.isnan(T).sum(),'h',np.nanmin(T),np.nanmax(T))
 T=np.nan_to_num(T,nan=float(np.nanmean(T)))
 flags=spec.astype(int)
 pts=[[round(float(x),2),round(float(z),2),round(float(y),2),round(float(w),2),int(f)] for x,z,y,w,f in zip(X,Z,Ys,W,flags)]
-course={'id':'asakawa-loop','name':'浅川ループライン（県道506号）','pts':pts,'startIdx':25,'finishIdx':len(pts)-12,'loop':LOOP,
+course={'id':'asakawa-loop','name':'浅川ループライン（県道506号）','pts':pts,'startIdx':R.get('startIdx',25),'finishIdx':len(pts)-R.get('tail',12),'loop':LOOP,
  'origin':{'lon':lon0,'lat':lat0},'terrain':{'x0':x0,'z0':z0,'cell':cell,'nx':nx,'nz':nz,'h':[round(float(v),1) for v in T.ravel()]},
  'attribution':'標高・道路の形：国土地理院（数値標高モデル 5mメッシュ、道路中心線）を加工して作成'}
 if kinds: course['kinds']=kinds
