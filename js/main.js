@@ -22,14 +22,14 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.33.0';
+export const VERSION = '0.33.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', touchQuality: 1.5, drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
+  engineSound: 'auto', ghost: true, map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式とタイヤの幅は「車に合わせる」が初期値
 if (!settings.v8) { settings.drive = 'auto'; settings.tireWidth = 'auto'; settings.v8 = true; }
@@ -38,9 +38,8 @@ const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify
 // ---------- 準備 ----------
 // iPhone など画面で操作する端末（試す用）：軽くして、画面の操作を出す。?touch=1 でも試せる
 const TOUCH = isTouchDevice() || /[?&]touch=1/.test(location.search);
-const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH || settings.touchQuality > 1, powerPreference: 'high-performance' });
-// iPhone の画質（touchQuality）：1 軽い / 1.5 ふつう / 2 きれい。ふちのギザギザ取りは次に開いた時から変わる
-renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? settings.touchQuality : settings.quality === 'high' ? 2 : 1.25));
+const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : settings.quality === 'high' ? 2 : 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -86,7 +85,7 @@ $('credit').textContent = courseData.attribution || '';
 $('courseName').textContent = course.name + (settings.reverse ? '（逆走）' : '');
 
 const sky = new Sky(scene, renderer);
-if (TOUCH && settings.touchQuality < 2) sky.sun.shadow.mapSize.set(1024, 1024);
+if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
 sky.time = settings.time; sky.timeSpeed = settings.timeSpeed; sky.weather = settings.weather;
 course.setWeather(settings.weather);
 
@@ -321,9 +320,7 @@ $('mCar').onclick = $('tCar').onclick = pickCar;
 $('mCourse').onclick = $('tCourse').onclick = pickCourse;
 $('titleVer').textContent = 'v' + VERSION;
 $('mTitle').onclick = () => location.reload();
-$('mTouchRow').style.display = $('mTouchQRow').style.display = touch ? '' : 'none';
-$('mTouchQ').value = String(settings.touchQuality);
-$('mTouchQ').onchange = (e) => { settings.touchQuality = Number(e.target.value); saveSettings(); renderer.setPixelRatio(Math.min(devicePixelRatio, settings.touchQuality)); };
+$('mTouchRow').style.display = touch ? '' : 'none';
 if (touch) {
   $('mTouch').value = (touch.mode) + (touch.tiltFlip ? '-flip' : '');
   $('mTouch').onchange = (e) => {
