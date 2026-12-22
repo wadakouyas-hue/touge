@@ -9,7 +9,7 @@
 - 遊ぶ環境: Mac の Chrome + Logitech G29（iPad 対応は不要）。PS4 コントローラー・キーボードも可。
 - 視点: 運転席 / ボンネット / 3人称。
 - 遊ぶブラウザは Chrome のみ（Safari は入力が止まる・ハンコン非対応）。
-- iPhone は「試す用」（yas 2026-12-20）: js/touch.js の画面操作。ペダルは指を上に滑らせるほど強く、ハンドルは傾き／なぞる（メニュー、settings.touchSteer・tiltFlip）。main.js の TOUCH（指で操作する端末、または ?touch=1）で、変速は自動・画面の細かさ1・影1024・course.lowDetail（木 0.3倍）。確認は tools/shot_iphone.mjs。初期は「なぞる」（settings.touchVer=2 で一度だけ切り替え）。ハンドルは中央に遊び（傾き ±3.4°、なぞる 8%）と中央がゆるやかな曲がり方（shape）。全画面ボタン（toggleFullscreen、iPhone の Safari は非対応なので「ホーム画面に追加」の案内。manifest.json は display fullscreen）
+- iPhone は「試す用」（yas 2026-12-20）: js/touch.js の画面操作。ペダルは指を上に滑らせるほど強く、ハンドルは傾き／なぞる（メニュー、settings.touchSteer・tiltFlip）。main.js の TOUCH（指で操作する端末、または ?touch=1）で、変速は自動・画質は touchQuality（v0.33）・影1024・course.lowDetail（木 0.3倍）。確認は tools/shot_iphone.mjs。初期は「なぞる」（settings.touchVer=2 で一度だけ切り替え）。ハンドルは中央に遊び（傾き ±3.4°、なぞる 8%）と中央がゆるやかな曲がり方（shape）。全画面ボタン（toggleFullscreen、iPhone の Safari は非対応なので「ホーム画面に追加」の案内。manifest.json は display fullscreen）
 - 駆動方式はメニューの切り替え式（実車は後で1台ずつ追加）。
 - エンジン音: 直3・直4・直6・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
 - 車は実車の公表値を元に。推定値はコードに [推] と書く。
@@ -33,6 +33,7 @@
 - タイヤの始まりの温度（v0.32、yas）: 群サイ（course.circuit）は car.startTemp = 50℃、ほかは気温＋10℃。スタート前に止まっている間は冷めない。走行中に道へ戻した時は温度を保つ（place の keepTemps）
 - ディーゼル音（v0.32、すべて [推]）: exhaust.diesel（CX-5 0.6・キャンター 1）。engine-worklet.js の KNOCK＝燃焼の衝撃で鳴る3つの高さ。予備と本番の2回の衝撃、1回ごとに強さがばらつく。排気音は少し小さくする
 - 描く量（v0.32、iPhone の長いコースで約38FPS だった）: 木と地形を区画に分け（buildTrees の treeCells、splitMesh）、画面に入る区画だけ描く。カメラから treeNear（iPhone 150m・PC 450m）より遠い木は簡単な形・影なし。切り替えは course.updateDetail（毎コマ）。木の本数・地形・建物は減らしていない。戸隠で面の数 iPhone 343万→80万、PC 730万→94万。確認は `node tools/draw_load.mjs 8123 togakushi x`
+- iPhone の画質（v0.33、yas「もう少し画質上げると重くなる？」）: 設定の「画面」→「画質」、settings.touchQuality = 1 軽い（v0.32 まで）/ 1.5 ふつう（初期）/ 2 きれい（影も 2048）。画面の細かさはすぐ、ふちのギザギザ取りと影は次に開いた時から。PC は変わらない
 - iPhone の画面の配置（v0.32、yas）: 上の左からタイム（0.45倍）・全体マップ #minimap、下の真ん中（ハンドルとブレーキの間）にタイヤと G・車のまわりのマップ #minimapNear。PC は #minimap 1枚に両方
 - 滑った後の立て直し（v0.31、yas「グリップが戻るまで妙に長い」）: ①ffb.js は後輪が流れている間（vehicle.js slideInfo の k）、中央ではなく前輪の進む向きの半分へ戻す力にする（前は中央へ戻す力がカウンターの邪魔をしていた）②input.js widen = コントローラー・キーボード・iPhone の速度による切れ角の制限を、カウンターの向きだけ必要な角度まで広げる ③限界を越えた横滑りの落ち込みを小さく（vehicle.js 0.6）④熱くなりすぎた表面は数秒で冷め、熱ダレも半分（tires.js hotLoss・下限0.8）。限界までの感触は変えていない。すべて [推]。確認は `node tools/test_slide.mjs [タイヤ温度]`
 - vendor/addons/ … three.js の GLTFLoader と依存ファイル（r187）
