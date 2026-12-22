@@ -35,6 +35,7 @@
 - 描く量（v0.32、iPhone の長いコースで約38FPS だった）: 木と地形を区画に分け（buildTrees の treeCells、splitMesh）、画面に入る区画だけ描く。カメラから treeNear（iPhone 150m・PC 450m）より遠い木は簡単な形・影なし。切り替えは course.updateDetail（毎コマ）。木の本数・地形・建物は減らしていない。戸隠で面の数 iPhone 343万→80万、PC 730万→94万。確認は `node tools/draw_load.mjs 8123 togakushi x`
 - iPhone の画質は細かさ1のまま（v0.33.0 で画質の設定を足したが、yas の希望で v0.33.1 で元に戻した、2026-12-22）
 - iPhone の画面の配置（v0.32、yas）: 上の左からタイム（0.45倍）・全体マップ #minimap、下の真ん中（ハンドルとブレーキの間）にタイヤと G・車のまわりのマップ #minimapNear。PC は #minimap 1枚に両方
+- iPhone のリプレイ（v0.36.1、yas「操作を上に移して視界確保」）: #replayBar を画面のいちばん上に細く1列（高さ34px）。リプレイ中は左上のタイム・時刻などの行・fps・メニューのボタンを消し、マップ・高低図・メーターはその下（css の body.touchmode.replaying）。PC は前のまま
 - 滑った後の立て直し（v0.31、yas「グリップが戻るまで妙に長い」）: ①ffb.js は後輪が流れている間（vehicle.js slideInfo の k）、中央ではなく前輪の進む向きの半分へ戻す力にする（前は中央へ戻す力がカウンターの邪魔をしていた）②input.js widen = コントローラー・キーボード・iPhone の速度による切れ角の制限を、カウンターの向きだけ必要な角度まで広げる ③限界を越えた横滑りの落ち込みを小さく（vehicle.js 0.6）④熱くなりすぎた表面は数秒で冷め、熱ダレも半分（tires.js hotLoss・下限0.8）。限界までの感触は変えていない。すべて [推]。確認は `node tools/test_slide.mjs [タイヤ温度]`
 - vendor/addons/ … three.js の GLTFLoader と依存ファイル（r187）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
