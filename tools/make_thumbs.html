@@ -3,7 +3,7 @@
 // 車の選択画面の絵（img/cars/<id>.png）を撮るためのページ。tools/make_thumbs.mjs が使う
 import * as THREE from 'three';
 import { CARS } from '/js/car/cars.js';
-import { buildCarModel } from '/js/car/model.js';
+import { buildCarModel, restHeight } from '/js/car/model.js';
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 r.setSize(720, 400); r.outputColorSpace = THREE.SRGBColorSpace; document.body.append(r.domElement);
 window.ids = CARS.map((c) => c.id);
@@ -12,7 +12,7 @@ window.shoot = async (id) => {
   await m.glbReady; scene.add(m.root); m.root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m.body), gy = box.min.y;
   // 車輪：物理の無い所なので、前後の軸の位置に置く（車体の原点 = 重心）
-  const a = spec.wheelbase * (1 - spec.frontWeight), b = spec.wheelbase * spec.frontWeight, ground = -spec.cgHeight;
+  const a = spec.wheelbase * (1 - spec.frontWeight), b = spec.wheelbase * spec.frontWeight, ground = -restHeight(spec);
   m.wheels.forEach((w, i) => { const f = i < 2, sx = i % 2 ? 1 : -1; w.steerG.position.set(sx * (f ? spec.trackF : spec.trackR) / 2, ground + spec.tireRadius, f ? -a : b); scene.add(w.steerG); });
   scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x4a4a48, 1.7));
   const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-4, 6, -5); scene.add(sun);

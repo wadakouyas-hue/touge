@@ -14,6 +14,10 @@ const EP3_GLASS = [
   [1.26, 0.97], [1.97, 1.36], [3.40, 1.385], [3.80, 1.355], [3.98, 1.02], [3.96, 0.99], [1.30, 0.95],
 ];
 
+// 停車時に、物理の車体の原点が地面からどれだけ上にあるか（m）。取付点・ばね・タイヤの寸法から出す（tools/test_height.mjs で物理と比べる）。
+// 諸元の cgHeight は物理では使っていないので、ここに使うと背の高い車が沈む
+export const restHeight = (s) => s.tireRadius + s.suspF.rest - 0.08 - s.hardpointY - 0.016;
+
 function extrudeProfile(profile, width, frontZ, groundY, bevel = 0.06) {
   const shape = new THREE.Shape();
   profile.forEach(([d, h], i) => (i ? shape.lineTo(d, h) : shape.moveTo(d, h)));
@@ -45,7 +49,7 @@ export function buildCarModel(spec, color) {
   const a = spec.wheelbase * (1 - spec.frontWeight);
   const frontOverhang = spec.frontOverhang ?? 0.86; // [推]
   const frontZ = -(a + frontOverhang);
-  const groundY = -(spec.cgHeight ?? 0.46); // 重心から地面まで（停車時）
+  const groundY = -restHeight(spec);
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);

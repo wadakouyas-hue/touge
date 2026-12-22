@@ -36,7 +36,7 @@ export const SG9 = make({
   gears: [3.545, 0, 3.636, 2.235, 1.521, 1.137, 0.891, 0.707], finalDrive: 3.900, drive: 'AWD',
   awd: { split: 0.5, centerBias: 2.0, frontBias: 1.0 }, lsd: { type: 'torsen', bias: 2.0 }, cdA: 0.80,
   meter: { tachMax: 8, red: 6500, sweep: 220, speed: 'needle', speedMax: 180, face: '#111111', num: '#ffffff', needle: '#e02a1e', light: '#ff5a4a', boost: true },
-  frontOverhang: 0.92, color: 0x1f3f8f, spoiler: [4.15, 1.50, 1.2],
+  frontOverhang: 0.92, color: 0x1c44b0, spoiler: [4.15, 1.50, 1.2],
   profile: [[0, 0.28], [0.05, 0.62], [0.18, 0.82], [0.65, 0.92], [1.25, 1.02], [1.50, 1.06], [2.08, 1.50], [2.35, 1.55], [3.85, 1.54], [4.20, 1.48], [4.35, 1.25], [4.42, 0.95], [4.455, 0.65], [4.42, 0.32]],
   glass: [[1.52, 1.07], [2.10, 1.48], [3.82, 1.49], [4.18, 1.44], [4.32, 1.12], [4.28, 1.05], [1.56, 1.04]],
 });
