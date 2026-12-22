@@ -4,7 +4,7 @@
 //    terrain: { x0, z0, cell, nx, nz, h }, startIdx, finishIdx, attribution }
 // 座標: x = 東、z = 南（北が -z）、y = 標高 m
 import * as THREE from 'three';
-import { planRoadside, buildRoadside, asphaltTexture, gravelTexture } from './roadside.js';
+import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture } from './roadside.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -80,6 +80,7 @@ export class Course {
     this.startIdx = data.startIdx ?? 20;
     this.finishIdx = data.finishIdx ?? n - 20;
     this.setReverse(false);
+    this.setStations(false);
     // 道路の区間の空間インデックス（20m マス）
     this.cellSize = 20;
     this.grid = new Map();
@@ -123,6 +124,22 @@ export class Course {
   // 路肩にたまった落ち葉の帯が、道の端から内側へどこまで来ているか（m）。side: 0 左、1 右
   leafWidth(s, side) {
     return this.circuit ? Math.max(0, 0.45 + 1.7 * noise1(s / 19 + side * 57.3 + 3.1) + 0.5 * noise1(s / 5 + side * 31)) : 0;
+  }
+
+  // ---------- 測点（Pt.）：順走のスタートを 0 として、道に沿って測った m。逆走でも同じ場所は同じ番号 ----------
+  // ptFlip = データの逆向きを順走とするコース（main.js の COURSES の flip）
+  setStations(flip) {
+    this.ptFlip = !!flip;
+    this.ptS0 = this.s[flip ? Math.min(this.finishIdx, this.n - 26) : this.startIdx];
+    this.ptMax = this.loop ? this.lapLen : Math.abs(this.s[flip ? this.startIdx : this.finishIdx] - this.ptS0);
+  }
+  ptOf(s) {
+    const v = this.ptFlip ? this.ptS0 - s : s - this.ptS0;
+    return this.loop ? ((v % this.lapLen) + this.lapLen) % this.lapLen : v;
+  }
+  sOfPt(pt) {
+    const s = this.ptFlip ? this.ptS0 - pt : this.ptS0 + pt;
+    return this.loop ? ((s % this.lapLen) + this.lapLen) % this.lapLen : s;
   }
 
   // 走る向き。道の形・凹凸・まわりの物は同じまま、スタートとゴールと「走った距離」だけを逆にする（buildMeshes の前に呼ぶ）
@@ -583,6 +600,7 @@ export class Course {
     if (this.data.side && this.data.side.length) group.add(this.buildSideRoads());
     group.add(this.buildTrees());
     group.add(this.buildMarkers());
+    group.add(this.stationSigns = buildStations(this));
     group.add(buildRoadside(this, this.anisotropy || 8));
     scene.add(group);
     this.group = group;

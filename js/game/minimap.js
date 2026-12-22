@@ -39,6 +39,8 @@ export class MiniMap {
     c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 5.5); c.lineTo(0, 2.5); c.lineTo(-5, 5.5); c.closePath();
     c.fillStyle = '#ffc850'; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.lineWidth = 1; c.fill(); c.stroke(); c.restore();
   }
+  // 測点の番号（細いふち付きの字）
+  label(c, x, y, t, px = 9) { c.font = `600 ${px}px sans-serif`; c.textAlign = x > SZ * 0.72 ? 'right' : 'left'; c.textBaseline = 'middle'; const X = x + (c.textAlign === 'left' ? 6 : -6); c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(t, X, y); c.fillStyle = '#ffe9a8'; c.fillText(t, X, y); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; }
   // idx = 車のいる所の道の番号、ghost = ゴーストの位置（無ければ null）
   draw(car, idx, ghost) {
     if (!this.parts.length) return;
@@ -56,6 +58,10 @@ export class MiniMap {
   }
   drawAll(c, car, ghost) {
     c.drawImage(this.bg, 0, 0, SZ, SZ);
+    if (this.stations && this.course.stationIdx) { // 長いコースは 2km、短いコースは 500m ごと
+      const C = this.course, st = C.ptMax > 6000 ? 20 : 5;
+      for (let k = st; k < C.stationIdx.length; k += st) { const i = C.stationIdx[k], [x, y] = this.toMap(C.px[i], C.pz[i]); this.dot(c, x, y, 1.8, '#ffe9a8'); this.label(c, x, y, String(k * 100), 8); }
+    }
     if (ghost) this.dot(c, ...this.toMap(ghost.x, ghost.z), 3, '#9fd0ff');
     this.arrow(c, ...this.toMap(car.pos.x, car.pos.z), this.head || 0);
   }
@@ -70,6 +76,10 @@ export class MiniMap {
       for (let i = a; i <= b; i += 2) { const j = at(i), [x, y] = to(C.px[j], C.pz[j]); i === a ? c.moveTo(x, y) : c.lineTo(x, y); }
       c.stroke();
     }
+    if (this.stations && C.stationIdx) C.stationIdx.forEach((i, k) => {
+      const [x, y] = to(C.px[i], C.pz[i]);
+      if (k && x > 0 && x < SZ && y > 4 && y < SZ - 4) { this.dot(c, x, y, 2.5, '#ffe9a8'); this.label(c, x, y, String(k * 100)); }
+    });
     // スタートとゴールの線
     for (const [i, col] of [[C.lineFinish, '#e8443a'], [C.lineStart, '#4a9cf5']]) this.dot(c, ...to(C.px[i], C.pz[i]), 4, col);
     if (ghost) this.dot(c, ...to(ghost.x, ghost.z), 3.5, '#9fd0ff');

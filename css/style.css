@@ -123,3 +123,5 @@ body.touchmode #replayBar input[type=range] { width: 140px; }
 #minimap { position: absolute; right: 18px; top: 66px; pointer-events: none; }
 @media (max-height: 620px) { #minimap { transform: scale(0.75); transform-origin: right top; } }
 body.touchmode #minimap { top: 163px; right: 8px; transform: scale(0.44); transform-origin: right top; opacity: 0.85; }
+#pt { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+body.touchmode #pt { font-size: 16px; }

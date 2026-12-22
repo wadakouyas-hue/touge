@@ -19,14 +19,14 @@ import { AutoReturn } from './game/autoreturn.js';
 import { Meter } from './game/meter.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.22.0';
+export const VERSION = '0.23.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, map: 'both', autoReturn: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
+  engineSound: 'auto', ghost: true, map: 'both', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式とタイヤの幅は「車に合わせる」が初期値
 if (!settings.v8) { settings.drive = 'auto'; settings.tireWidth = 'auto'; settings.v8 = true; }
@@ -74,6 +74,7 @@ const course = new Course(courseData);
 // 走る向き。flip = 道のデータの逆向きを「順走」とするコース（群サイB、yas 2026-12-22）
 const curCourse = COURSES.find((c) => c.id === settings.course) || COURSES[0];
 course.setReverse(!!settings.reverse !== !!curCourse.flip);
+course.setStations(curCourse.flip); // 測点は順走のスタートが 0
 course.lowDetail = TOUCH; // 木を減らす
 course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
@@ -198,8 +199,10 @@ function updateCamera(dt) {
 // ---------- 画面表示 ----------
 const gpanel = new GPanel($('gpanel'), spec);
 const minimap = new MiniMap($('minimap'), course, settings.map, TOUCH);
-const hud = { speed: $('speed'), gear: $('gear'), rpmBar: $('rpmBar'), time: $('time'), best: $('best'), msg: $('msg'), info: $('info'), split: $('split') };
+const hud = { speed: $('speed'), gear: $('gear'), rpmBar: $('rpmBar'), time: $('time'), best: $('best'), msg: $('msg'), info: $('info'), split: $('split'), pt: $('pt') };
 const meter = new Meter($('meter'), spec);
+function showStations() { hud.pt.style.display = settings.stations ? '' : 'none'; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = settings.stations; }
+showStations();
 let meterT = performance.now();
 function updateHud(roadInfo) {
   const hudNow = performance.now(), hudDt = (hudNow - meterT) / 1000; meterT = hudNow;
@@ -226,6 +229,7 @@ function updateHud(roadInfo) {
     const lap = Math.min(ta.laps, Math.floor(prog * ta.laps) + 1);
     hud.split.textContent = ta.state === 'ready' ? `${ta.laps}周` : `${lap}/${ta.laps}周  ${((prog * ta.laps - lap + 1) * 100).toFixed(0)}%`;
   } else hud.split.textContent = `${(prog * 100).toFixed(0)}%`;
+  if (settings.stations && roadInfo) hud.pt.textContent = 'Pt.' + Math.round(course.ptOf(roadInfo.s));
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
   hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${WEATHERS[sky.weather].label}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
 }
@@ -249,7 +253,7 @@ function syncMenu() {
   $('mSound').value = settings.engineSound;
   $('mVol').value = sound.volume;
   $('mMuffle').value = settings.muffle; $('mPitch').value = settings.exPitch; showTune();
-  $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
+  $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
   $('mGhost').value = settings.ghost ? 'on' : 'off';
   $('mRange').value = String(input.wheelRange);
   $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
@@ -258,6 +262,7 @@ function syncMenu() {
 const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
 $('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time); saveSettings(); };
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; minimap.setMode(settings.map); saveSettings(); };
+$('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
 $('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
 $('mTimeSpeed').onchange = (e) => { sky.timeSpeed = Number(e.target.value); settings.timeSpeed = sky.timeSpeed; saveSettings(); };
 $('mWeather').onchange = (e) => { sky.weather = e.target.value; course.setWeather(sky.weather); settings.weather = sky.weather; saveSettings(); };

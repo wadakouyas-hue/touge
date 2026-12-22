@@ -60,14 +60,21 @@ export function carItems(cards) {
 }
 
 // コース図（北が上）と標高の線
-function mapSvg(c, big) {
+function mapSvg(c, big, fwd = true) {
   const W = big ? 420 : 120, H = big ? 250 : 76, pad = big ? 16 : 6;
   const xs = c.line.map((p) => p[0]), zs = c.line.map((p) => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
   const k = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (z1 - z0));
   const P = c.line.map(([x, z]) => [(W - (x1 - x0) * k) / 2 + (x - x0) * k, (H - (z1 - z0) * k) / 2 + (z - z0) * k]);
   const dot = (p, col) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${big ? 6 : 3}" fill="${col}"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}" class="${big ? 'pkMap' : 'pkMini'}"><polyline points="${P.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#f2f2ee" stroke-width="${big ? 4 : 2}" stroke-linejoin="round" stroke-linecap="round"/>${c.loop ? '' : dot(P[P.length - 1], '#e25555')}${dot(P[0], '#4a9cf5')}</svg>`;
+  // 測点（Pt.）：順走のスタートから。長いコースは 2km、短いコースは 500m ごと
+  let pts = '';
+  if (big) for (let v = c.length > 6000 ? 2000 : 500, st = v; v < c.length - (c.pt0 || 0); v += st) {
+    const f = (v + (c.pt0 || 0)) / c.length, q = (fwd ? f : 1 - f) * (P.length - 1), i = Math.min(P.length - 2, Math.floor(q)), t = q - i;
+    const x = P[i][0] + (P[i + 1][0] - P[i][0]) * t, y = P[i][1] + (P[i + 1][1] - P[i][1]) * t;
+    pts += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#ffe9a8" stroke="#1a1d20"/><text x="${(x + 7).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="12" fill="#ffe9a8" stroke="#14181b" stroke-width="3" paint-order="stroke">${v}</text>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" class="${big ? 'pkMap' : 'pkMini'}"><polyline points="${P.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#f2f2ee" stroke-width="${big ? 4 : 2}" stroke-linejoin="round" stroke-linecap="round"/>${c.loop ? '' : dot(P[P.length - 1], '#e25555')}${dot(P[0], '#4a9cf5')}${pts}</svg>`;
 }
 function profSvg(c) {
   const W = 420, H = 70, r = Math.max(40, c.max - c.min), n = c.prof.length - 1;
@@ -93,7 +100,7 @@ export function courseItems(courses, info, carName) {
       card: `${mapSvg(c)}<span class="pkName"><small>${esc(m.area)}</small>${esc(m.name)}<small>${c.loop ? '1周 ' : ''}${km}・標高差 ${c.max - c.min}m</small></span>`,
       detail: (rev) => {
         const d = rev ? flip(c) : c, rec = records(c, !!rev !== !!m.flip, carName);
-        return `${mapSvg(d, true)}<h3><small>${esc(m.area)}</small>${esc(m.name)}</h3><div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div><p class="pkText">${esc(m.text)}${rev ? '（逆走は、この反対の向きに走る）' : ''}</p>`
+        return `${mapSvg(d, true, !rev)}<h3><small>${esc(m.area)}</small>${esc(m.name)}</h3><div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div><p class="pkText">${esc(m.text)}${rev ? '（逆走は、この反対の向きに走る）' : ''}</p>`
           + `<p class="pkNote">標高（左がスタート）</p>${profSvg(d)}`
           + table([['長さ', (c.loop ? '1周 ' : '') + km], ['標高', `${c.min}〜${c.max}m（差 ${c.max - c.min}m）`], ['道幅（平均）', `${c.width}m`], ['形', c.loop ? '周回' : 'スタート → ゴール']])
           + `<p class="pkNote">ベスト記録（${rev ? '逆走' : '順走'}）</p>` + (rec.length ? table(rec.slice(0, 5).map(([t, n]) => [n, fmt(t)])) : '<p class="pkText">まだありません</p>');

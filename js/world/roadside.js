@@ -385,3 +385,38 @@ function buildLeafBand(c, g, at, edgeY, anis) {
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m);
   }
 }
+
+// 測点の札：100m ごとに、順走で進む向きの左側に立てる（両面とも読める）。番号は1枚の画像にまとめて描く
+export function buildStations(c) {
+  const g = new THREE.Group(), cnt = Math.floor((c.ptMax - (c.loop ? 20 : 0)) / 100) + 1, CW = 160, CH = 56, cols = 12, rows = Math.ceil(cnt / cols);
+  const cv = document.createElement('canvas'); cv.width = CW * cols; cv.height = CH * rows;
+  const x = cv.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const pos = [], uv = [], nor = [], pp = [], pi = [];
+  const quad = (a, b, y0, y1, n, u0, u1, v0, v1) => {
+    for (const [p, y, u, v] of [[a, y0, u0, v0], [b, y0, u1, v0], [b, y1, u1, v1], [a, y0, u0, v0], [b, y1, u1, v1], [a, y1, u0, v1]]) { pos.push(p[0], y, p[1]); uv.push(u, v); nor.push(n[0], 0, n[1]); }
+  };
+  for (let k = 0; k < cnt; k++) {
+    const cx = (k % cols) * CW, cy = Math.floor(k / cols) * CH, km = k % 10 === 0;
+    x.fillStyle = km ? '#1f5fae' : '#f4f4ee'; x.fillRect(cx, cy, CW, CH);
+    x.strokeStyle = km ? '#ffffff' : '#1f5fae'; x.lineWidth = 4; x.strokeRect(cx + 3, cy + 3, CW - 6, CH - 6);
+    x.fillStyle = km ? '#ffffff' : '#16324f'; x.font = 'bold 34px sans-serif'; x.fillText('Pt.' + k * 100, cx + CW / 2, cy + CH / 2 + 2, CW - 14);
+    const i = Math.max(1, Math.min(c.n - 2, c.idxAtS(c.sOfPt(k * 100)))), dx = c.px[i + 1] - c.px[i - 1], dz = c.pz[i + 1] - c.pz[i - 1], L = Math.hypot(dx, dz) || 1;
+    const f = c.ptFlip ? -1 : 1, fx = dx / L * f, fz = dz / L * f; // 順走で進む向き。左 = (fz, -fx)
+    const tun = c.kind[i] === 2, off = c.hw[i] + (tun ? 0.15 : 0.95), hw = c.hw[i];
+    const mx = c.px[i] + fz * off, mz = c.pz[i] - fx * off, y = c.py[i] + c.crossProfile(-f * hw, hw, c.bank[i]) + 1.2, w = 0.5;
+    const l = [mx + fz * w, mz - fx * w], r = [mx - fz * w, mz + fx * w];
+    const u0 = cx / cv.width + 0.0005, u1 = (cx + CW) / cv.width - 0.0005, v1 = 1 - cy / cv.height, v0 = 1 - (cy + CH) / cv.height;
+    quad(l, r, y, y + 0.35, [-fx, -fz], u0, u1, v0, v1); // 順走で来る車から見える面
+    quad(r, l, y, y + 0.35, [fx, fz], u0, u1, v0, v1);   // 逆走で来る車から見える面
+    pp.push([mx, y - 0.6, mz]); pi.push(i);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = c.anisotropy || 8;
+  g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex })));
+  const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), new THREE.MeshLambertMaterial({ color: 0xb8bcbc }), cnt), m = new THREE.Matrix4();
+  pp.forEach((p, k) => post.setMatrixAt(k, m.makeTranslation(p[0], p[1], p[2])));
+  g.add(post);
+  c.stationIdx = pi;
+  return g;
+}

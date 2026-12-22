@@ -2,6 +2,7 @@
 #   python3 tools/course_info.py
 import json, math
 FILES = {'asakawa': 'course', 'togakushi': 'togakushi', 'zenkoji': 'zenkoji', 'gunsai_a': 'gunsai_a', 'gunsai_b': 'gunsai_b'}
+FLIP = {'gunsai_b'}  # main.js の COURSES の flip と合わせる（データの逆向きが順走）
 out = {}
 for cid, f in FILES.items():
     d = json.load(open(f'data/{f}.json')); P = d['pts']; loop = bool(d.get('loop'))
@@ -13,8 +14,11 @@ for cid, f in FILES.items():
         t = s[-1] * k / N
         while j < len(s) - 2 and s[j + 1] < t: j += 1
         line.append([round(Q[j][0], 1), round(Q[j][1], 1)]); prof.append(round(Q[j][2], 1))
+    # pt0 = 図の線の順走側の端から、測点 Pt.0（スタートの線）までの m（course.js の setStations と同じ決め方）
+    seg = lambda a, b: sum(math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]) for k in range(a, b))
+    pt0 = seg(0, d['startIdx']) if loop else seg(min(d['finishIdx'], len(P) - 26), d['finishIdx']) if cid in FLIP else 0
     ys = [p[2] for p in Q]
     w = sorted(p[3] for p in Q)
-    out[cid] = {'dataId': d['id'], 'loop': loop, 'length': round(s[-1]), 'min': round(min(ys)), 'max': round(max(ys)), 'width': round(sum(w) / len(w), 1), 'line': line, 'prof': prof}
+    out[cid] = {'dataId': d['id'], 'loop': loop, 'length': round(s[-1]), 'pt0': round(pt0, 1), 'min': round(min(ys)), 'max': round(max(ys)), 'width': round(sum(w) / len(w), 1), 'line': line, 'prof': prof}
     print(cid, out[cid]['length'], out[cid]['min'], out[cid]['max'], out[cid]['width'])
 json.dump(out, open('data/courses_info.json', 'w'), separators=(',', ':'))
