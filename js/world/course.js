@@ -12,15 +12,16 @@ export const SURFACES = {
   asphalt: { name: '舗装', mu: 1.0, rough: 0.08, rolling: 0.0, bumpAmp: 0.003 },
   gravel: { name: '砂利', mu: 0.62, rough: 0.6, rolling: 0.03, bumpAmp: 0.012 },
   grass: { name: '草地', mu: 0.48, rough: 0.8, rolling: 0.06, bumpAmp: 0.025 },
+  leaves: { name: '落ち葉', mu: 0.78, rough: 0.12, rolling: 0.005, bumpAmp: 0.003 }, // 舗装の上にたまった落ち葉 [推]。リプレイが番号で覚えるので最後に足す
 };
 
 // 天気による路面の滑りやすさ
 export const WEATHER_GRIP = {
-  clear: { asphalt: 1.0, gravel: 1.0, grass: 1.0 },
-  cloudy: { asphalt: 1.0, gravel: 1.0, grass: 1.0 },
-  fog: { asphalt: 0.92, gravel: 0.95, grass: 0.9 },
-  rain: { asphalt: 0.72, gravel: 0.85, grass: 0.7 },
-  snow: { asphalt: 0.35, gravel: 0.4, grass: 0.35 },
+  clear: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0 },
+  cloudy: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0 },
+  fog: { asphalt: 0.92, gravel: 0.95, grass: 0.9, leaves: 0.85 },
+  rain: { asphalt: 0.72, gravel: 0.85, grass: 0.7, leaves: 0.6 },
+  snow: { asphalt: 0.35, gravel: 0.4, grass: 0.35, leaves: 0.35 },
 };
 
 // なめらかな疑似乱数ノイズ（路面の細かい凹凸用）
@@ -71,6 +72,8 @@ export class Course {
       this.hw[i] = (P[i][3] || defW) / 2; this.flag[i] = P[i][4] || 0;
       if (i > 0) this.s[i] = this.s[i - 1] + Math.hypot(this.px[i] - this.px[i - 1], this.pz[i] - this.pz[i - 1]);
     }
+    this.circuit = !!data.circuit; // 施設の中のコース（群サイ）
+    if (this.circuit) this.addSwell();
     this.halfW = this.hw.reduce((a, b) => Math.max(a, b), 0); // 最大の半幅（目安）
     this.length = this.s[n - 1];
     if (this.loop) this.lapLen = this.s[this.lapN];
@@ -104,6 +107,22 @@ export class Course {
       this.rail[side] = r; this.wallH[side] = w;
     }
     this.conformTerrain();
+  }
+
+  // 群サイの大きなうねり（走行記事「路面のうねりが大きく高低差も激しい」「ジャンピングスポットあり」）。大きさは [推]
+  // 道の高さそのものを変えるので、見た目にも波打って見える。地図上の位置で決めるので、A と B が同じ道を通る所は同じ形になる
+  addSwell() {
+    const o = this.data.origin || { lon: 138.94, lat: 36.71 };
+    const ox = (o.lon - 138.94) * 89250, oz = -(o.lat - 36.71) * 110950;
+    const sw = (x, z) => 0.40 * noise2(x / 37, z / 37) + 0.45 * noise2(x / 16 + 31, z / 16 + 7) + 0.07 * noise2(x / 7 + 5, z / 7 + 63);
+    for (let i = 0; i < this.n; i++) {
+      if (this.flag[i]) continue;
+      this.py[i] += sw(this.px[i] + ox, this.pz[i] + oz);
+    }
+  }
+  // 路肩にたまった落ち葉の帯が、道の端から内側へどこまで来ているか（m）。side: 0 左、1 右
+  leafWidth(s, side) {
+    return this.circuit ? Math.max(0, 0.45 + 1.7 * noise1(s / 19 + side * 57.3 + 3.1) + 0.5 * noise1(s / 5 + side * 31)) : 0;
   }
 
   // 走る向き。道の形・凹凸・まわりの物は同じまま、スタートとゴールと「走った距離」だけを逆にする（buildMeshes の前に呼ぶ）
@@ -157,7 +176,7 @@ export class Course {
     }
     // マンホール（90m ごとの区切りに 55% の確率で 1 つ）
     this.manholes = new Map();
-    this.circuit = !!(this.data && this.data.circuit); // サーキット：マンホール・水路のこぶ無し。群サイは「路面が荒れて凹凸と段差が多い」ので荒れは一般の道と同じ
+    // サーキット（this.circuit）：マンホール・水路のこぶ無し。群サイは「路面が荒れて凹凸と段差が多い」ので荒れは一般の道と同じ
     const cells = this.circuit ? 0 : Math.floor((this.loop ? this.lapLen - 20 : this.length) / 90);
     for (let c = 0; c < cells; c++) {
       if (hash(c * 31 + 7) > 0.55) continue;
@@ -213,12 +232,14 @@ export class Course {
   // 舗装の細かい凹凸（m）。sAl = 道に沿った位置、lat = 横の位置
   roadDetail(sAl, lat, hw) {
     if (this.loop && sAl >= this.lapLen) sAl -= this.lapLen; // 周回のつけ足し部分は1周目と同じ凹凸
-    const R = this.rough, K = R * 1.6; // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
+    const R = this.rough * (this.circuit ? 1.25 : 1), K = R * 1.6; // K = 窪み・沈下・補修跡の強さ（旧「多め」をふつうに）
     // 区間ごとの舗装の古さ（0.5 = 新しい舗装 〜 1.6 = 古くて荒れた舗装）[推]
     const age = 1.05 + 1.1 * noise1(sAl / 260 + 7.7);
     const ra = R * age;
     // 長い波のうねり（地盤の動き）。左右で少しずれるので車がゆっくり揺すられる
     let d = ra * (0.016 * noise1(sAl / 27 + lat * 0.04) + 0.009 * noise1(sAl / 11.3 + 17.1 + lat * 0.09) + 0.005 * noise1(sAl / 4.1 + lat * 0.25 + 5.3) + 0.0015 * noise1(sAl / 1.1 + lat * 0.8 + 2.2));
+    // 群サイ：左右の高さが入れかわる「ねじれ」。車体が左右に揺すられる [推]
+    if (this.circuit) d += R * 0.09 * noise1(sAl / 13 + 77.7) * lat / hw;
     // 舗装の打ちかえの継ぎ目（180m の区画ごとに1か所、高さの差 最大 6mm の段差）
     {
       const blk = Math.floor(sAl / 180), cut = blk * 180 + 20 + hash(blk * 29 + 3) * 140;
@@ -265,7 +286,7 @@ export class Course {
     // わだち（車輪がよく通る所がわずかに低い）
     const lane = Math.abs(lat) - hw * 0.5;
     const g = (x) => Math.exp(-(x * x) / 0.08);
-    d -= 0.007 * ra * (g(lane - 0.75) + g(lane + 0.75));
+    d -= (this.circuit ? 0.014 : 0.007) * ra * (g(lane - 0.75) + g(lane + 0.75));
     // マンホール（ふたは 1.2cm 沈み、まわりの補修跡が少し盛り上がる）
     const m = this.manholes.get(Math.floor((sAl - 10) / 90)) || this.manholes.get(Math.floor(sAl / 90));
     if (m) {
@@ -421,7 +442,7 @@ export class Course {
       const bank = this.bank ? this.bank[r.i] : 0;
       if (ad <= hw) {
         q.h = r.y + this.crossProfile(r.lat, hw, bank);
-        q.surfKey = 'asphalt';
+        q.surfKey = this.circuit && !bridge && hw - ad < this.leafWidth(r.s, r.lat > 0 ? 1 : 0) ? 'leaves' : 'asphalt';
         return q;
       }
       if (bridge) {
@@ -460,7 +481,7 @@ export class Course {
     o.onRoad = onRoad; o.idx = idx; o.lat = lat; o.s = sAl;
     // 細かい凹凸：道路は進行方向の位置で、その他は場所で決める
     const amp = SURFACES[sk].bumpAmp;
-    if (sk === 'asphalt') {
+    if (sk === 'asphalt' || sk === 'leaves') {
       o.bump = amp * (noise1(sAl * 0.35) * 1.2 + noise1(sAl * 1.7 + lat * 0.8) * 0.5 + noise2(sAl * 4, lat * 4) * 0.25);
       if (onRoad) o.bump += this.roadDetail(sAl, lat, c.hw);
     } else {
@@ -479,6 +500,7 @@ export class Course {
       let lim = null, top = 0;
       if (this.rail[side][r.i]) { lim = r.hw + 0.5; top = 1.0; }
       else if (this.wallH[side][r.i] > 0) { lim = r.hw + this.shoulder; top = this.wallH[side][r.i]; }
+      else if (this.fence && this.fence[side][r.i]) { lim = r.hw + this.shoulder + 0.05; top = 1.5; }
       if (lim === null) return null;
       const over = r.d - lim;
       if (over <= 0 || over > 1.5) return null;
@@ -757,7 +779,9 @@ export class Course {
       for (const a of this.patches.values()) for (const p of a) {
         const k0 = k;
         k = place(pm, k, p.s0 + p.len / 2, p.lat, p.len, p.wd, 0.011 + p.kind * -0.0005 + 0.001);
-        if (k > k0) pm.setColorAt(k0, col.setHex(0x232528).lerp(new THREE.Color(0x6a6c70), hash(Math.floor(p.s0 * 10)) * 0.8));
+        const hc = hash(Math.floor(p.s0 * 10));
+        // 群サイ：はがれた所にコンクリートを流して固めた跡（白っぽい）が混じる
+        if (k > k0) pm.setColorAt(k0, this.circuit && p.kind < 2 && hc < 0.45 ? col.setHex(0xb5b1a6) : col.setHex(0x232528).lerp(new THREE.Color(0x6a6c70), hc * 0.8));
       }
       for (const c of cuts) { const k0 = k; k = place(pm, k, c, 0, 0.06, this.hw[this.idxAtS(c)] * 2, 0.012); if (k > k0) pm.setColorAt(k0, col.setHex(0x2e3033)); }
       pm.count = k; pm.receiveShadow = true;
