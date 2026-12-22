@@ -1,0 +1,194 @@
+# 車ごとの数字（cars.py）から車体を組み立てる。EP3 だけは三面図から直接書いた ep3.py を使う
+# 線（横の並び 0〜12）: 0 床の中心, 1 床の端, 2 すそ, 3〜6 ドア, 7 肩の線, 8 窓の下, 9 屋根のふち（窓の上）, 10 屋根・前窓の端, 11 中間, 12 中心
+import numpy as np
+from shapely.geometry import LineString
+from carmesh import Mesh, refine
+
+F = lambda pts: (lambda x: np.interp(x, [p[0] for p in pts], [p[1] for p in pts]))
+FR = (0, 0, .13, .28, .47, .68, .89)              # 床から肩の線の下までの、線 0〜6 の高さの割合
+KW = (0, .815, .978, .973, .987, 1, 1)            # その線の幅の割合
+
+
+class Car:
+    """c に入れる物（mm）:
+    L W WB AF(前の車軸) RA(タイヤハウスの半径) R(タイヤの半径) gc(床の高さ)
+    top[(d,h)] 中心の屋根の線 / crease belt[(d,h)] 肩と窓の下 / wbody wbelt[(d,w)] / roofw[(d,w)] 屋根のふちの幅 / hoodw[(d,w)]
+    nose[8つの(h,off)] 前の顔の縦の形 / plan[(w,off)] 上から見た前の丸み / hs ボンネットの先の d / h0 幅いっぱいになる d
+    cowl header: ((端 d,h,w), (中心 d,h)) 前窓の下と上 / cd 屋根のふちが中心より低い量
+    後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで）。 planr[(w,off)]"""
+
+    def __init__(s, c):
+        s.c = c; g = c.get; s.top = F(c['top']); s.crease = F(c['crease']); s.belt = F(c['belt'])
+        s.wb = F(c['wbody']); s.wbelt = F(c['wbelt']); s.roofw = F(c['roofw']); s.hoodw = F(c['hoodw'])
+        plan, planr = F(c['plan']), F(c['planr']); hw = c['W'] / 2; L = c['L']; gc = c['gc']
+        hb = min(s.crease(np.linspace(c['h0'], L - c['h1'], 30))) - 35
+        kw = g('kw', KW)
+        side = lambda d: [(d, gc + f * (hb - gc), s.wb(d) * k) for f, k in zip(FR, kw)] + [(d, s.crease(d), s.wb(d) * g('kc', .993)), (d, s.belt(d), s.wbelt(d))]
+        A = np.array; P = []; s.hard = []
+        cS, cC = c['cowl']; hS, hC = c['header']
+        # --- 前の顔 ---
+        tilt = g('tilt', .62)
+        zt = lambda d, w: s.top(d - plan(w) * tilt) - g('crown', 14) * (w / 600)**2
+        ws = [0, .355 * hw, .613 * hw, .826 * hw, .932 * hw]; hs = c['hs']; room = cC[0] - hs
+        for w, f in zip(ws, (0, .055, .15, .27, .40)):
+            b = plan(w); hc = hs + f * min(room, 760); q = []
+            for j, (h, off) in enumerate(c['nose']):
+                q.append((b + off * (1 - (.6 * w / hw if j > 5 else 0)), h, w * (0 if j == 0 else .93 if j == 1 else 1 - g('lean', .03) * max(0, j - 5) / 2)))
+            e = hs + b * .68; we = w * .955; q.append((e, zt(e, we), we))
+            for k in (.22, .5, .77): d_, w_ = e + (hc - e) * k, we * (1 - k); q.append((d_, zt(d_, w_), w_))
+            q.append((hc, s.top(hc), 0)); P.append(q)
+        h1c = hs + .40 * min(room, 760)
+        H = np.linspace(c['h0'], cS[0] - (cS[0] - c['h0']) / 4.5, g('nh', 4))
+        for i, d in enumerate(H):
+            dc = h1c + (cC[0] - h1c) * (i + 1) / (len(H) + .8); hh = s.top(min(d, dc + 60)) - g('crown', 14)
+            P.append(side(d) + [(d, (s.belt(d) + hh) / 2 + 5, (s.wbelt(d) + s.hoodw(d)) / 2), (d, hh, s.hoodw(d)), ((d + dc) / 2, (hh + s.top(dc)) / 2 + 6, s.hoodw(d) * .5), (dc, s.top(dc), 0)])
+        # --- 窓（前と、段つきの後ろ）---
+        def glass(a0, b0, a1, b1, w0, w1):
+            for t in (0, 1 / 3, 2 / 3, 1):
+                bow = A([0, g('bow', 26) * np.sin(np.pi * t), 0])
+                a = A(a0) * (1 - t) + A(a1) * t + bow; b = A([b0[0], b0[1], 0]) * (1 - t) + A([b1[0], b1[1], 0]) * t + bow
+                m = a * .3 + b * .7; m[2] = a[2] * .55; m[1] = (a[1] + b[1]) / 2 + 6; r = w0 * (1 - t) + w1 * t; d = a[0]
+                P.append(side(d) + [(d, max(a[1] - 12, s.belt(d) + 22), min(a[2] + r, s.wbelt(d) - 8)), tuple(a), tuple(m), tuple(b)])
+        s.hard.append(len(P)); i0 = len(P); glass(cS, cC, hS, hC, 40, 68); s.hard.append(len(P) - 1); s.ws = [(i0, len(P) - 1)]
+        cd = g('cd', 78); notch = 'rbase' in c
+        d0, d1 = hS[0], (c['rtop'][0][0] if notch else c['roofend'])
+        for d in np.linspace(d0, d1, g('nr', 6) + 2)[1:-1 if notch else None]:
+            r = s.roofw(d); P.append(side(d) + [(d, s.top(d) - cd, r), (d, s.top(d) - cd * .33, r - 48), (d, s.top(d) - 6, (r - 48) * .55), (d, s.top(d), 0)])
+        hr = L - c['h1']
+        if notch:
+            (rS, rC), (bS, bC) = c['rtop'], c['rbase']; i0 = len(P); glass(rS, rC, bS, bC, 68, 40); s.hard += [i0, len(P) - 1]; s.ws.append((i0, len(P) - 1))
+            dw = c['deckw']; de = L - c['ds']; room = de - bC[0]; h1c = de - .40 * min(room, 760)
+            H = np.linspace(bS[0], hr, g('nd', 3) + 1)[1:]
+            for i, d in enumerate(H):
+                dc = bC[0] + (h1c - bC[0]) * (i + 1) / (len(H) + .3); hh = s.top(max(d, dc - 60)) - g('crownr', 12)
+                P.append(side(d) + [(d, (s.belt(d) + hh) / 2 + 4, (s.wbelt(d) + dw) / 2), (d, hh, dw), ((d + dc) / 2, (hh + s.top(dc)) / 2 + 4, dw * .5), (dc, s.top(dc), 0)])
+            zr = lambda d, w: s.top(d + planr(w) * tilt) - g('crownr', 12) * (w / 600)**2
+            for w, f in zip(ws[::-1], (.40, .27, .15, .055, 0)):
+                b = planr(w); hc = de - f * min(room, 760); q = []
+                for j, (h, off) in enumerate(c['tail']):
+                    q.append((L - b - off, h, w * (0 if j == 0 else .93 if j == 1 else 1 - g('leanr', .02) * max(0, j - 5) / 2)))
+                e = de - b * .85; we = w * .96; q.append((e, zr(e, we), we))
+                for k in (.22, .5, .77): d_, w_ = e + (hc - e) * k, we * (1 - k); q.append((d_, zr(d_, w_), w_))
+                q.append((hc, s.top(hc), 0)); P.append(q)
+        else:
+            s.hard.append(len(P) - 1); dt = c['roofend']; r = s.roofw(dt); T = c['tail']; ht = s.top(dt)
+            for w, k, kd in zip(ws[::-1], (.99, .92, .7, .42, 0), (12, 30, 42, 48, 50)):
+                b = planr(w); q = []
+                for j, (h, off) in enumerate(T):
+                    q.append((L - b * (1 if j < 6 else .92 if j == 6 else .8 if j == 7 else .6) - off, h, w * (0 if j == 0 else .93 if j == 1 else 1 - g('leanr', .055) * max(0, j - 6))))
+                q += [(dt + kd + 30, ht - cd * .75, r * k), (dt + kd, ht - cd * .33, (r - 48) * k), (dt + kd, ht - 8, (r - 48) * .55 * k), (dt + kd, ht - 2, 0)]; P.append(q)
+        s.P = P = refine(np.array(P, float), 3, hard=s.hard); s.m = Mesh()
+        inw = lambda i, j: j >= 10 and any(a * 3 <= i < b * 3 for a, b in s.ws)
+        s.m.grid(P, lambda i, j: 'glass' if inw(i, j) else 'dark' if j == 0 else 'body')
+        # 屋根のふちの高さ（横の窓の上の線）
+        k = [(p[9][0], p[9][1]) for p in P if cS[0] - 5 <= p[5][0] <= hr + 5]; s.cant = F(sorted(k))
+
+    def width(s, d, h):
+        """横から見た (d,h) での車体の幅"""
+        P = s.P; x = P[:, 5, 0]; n = len(P); k = [i for i in range(n) if P[i, 5, 2] > s.c['W'] * .3]
+        w = [np.interp(h, P[i, 1:9, 1], P[i, 1:9, 2]) for i in k]
+        return float(np.interp(d, x[k], w))
+
+    side_ = staticmethod(lambda c, n: c[2] > 380)
+
+    def window(s, a, b, lo=14, up=12, tail=(), mat='glass', top0=None):
+        """横の窓：窓の下の線の少し上から、屋根のふちの少し下まで。a,b = 前後の下の端、tail = 後ろの形（上から下へ）、top0 = 上の辺が始まる d"""
+        t0 = a if top0 is None else top0; e = tail[0][0] if len(tail) else b
+        X = np.linspace(t0, e, 16); Y = np.linspace(a, b, 10)
+        s.m.paint('side', [(d, max(s.cant(d) - up, s.belt(d) + lo + 1)) for d in X] + list(tail) + [(d, s.belt(d) + lo) for d in Y[::-1]], mat, s.side_)
+
+    def pillar(s, b, t, w=60, mat='dark'):
+        """窓の柱。b,t = 下と上の d"""
+        s.m.paint('side', [(b - w / 2, s.belt(b) + 5), (t - w / 2, s.cant(t) - 4), (t + w / 2, s.cant(t) - 4), (b + w / 2, s.belt(b) + 5)], mat, s.side_, src=('glass',))
+
+    def line(s, pts, w=11, mat='trim', view='side', only=None, src=('body',)):
+        g = LineString(pts).buffer(w / 2, cap_style='flat', join_style='mitre')
+        s.m.paint(view, list(g.exterior.coords), mat, only or s.side_, src=src)
+
+    def door(s, a, b, h0, a1=None, b1=None, rear_arch=False):
+        """ドアのすき間。a,b = 前後の d（窓の下の高さで）、h0 = 下の高さ"""
+        a1 = a if a1 is None else a1; b1 = b if b1 is None else b1; m = (s.belt(a) + h0) / 2
+        s.line([(a, s.belt(a) + 4), (a - 6, m), (a1, h0 + 50), (a1 + 26, h0), (b1 - 30, h0), (b1, h0 + 60), (b + 8, m + 60), (b, s.belt(b) + 4)])
+
+    def front(s, pts, mat, src=('body',), depth=None, nmin=.05):
+        d = depth or s.c['h0'] + 260; s.m.paint('front', pts, mat, lambda c, n: c[0] < d, src=src, nmin=nmin)
+
+    def rear(s, pts, mat, src=('body',), depth=None, nmin=.12):
+        d = s.c['L'] - (depth or 700); s.m.paint('rear', pts, mat, lambda c, n: c[0] > d, src=src, nmin=nmin)
+
+    def backglass(s, pts, mat='glass'):
+        """箱形の後ろの窓。角の面は塗らない"""
+        s.rear(pts, mat, nmin=.4)
+
+    def sidep(s, pts, mat, src=('body',), nmin=.05): s.m.paint('side', pts, mat, s.side_, src=src, nmin=nmin)
+
+    def arches(s, lip=10, mat='body', rear=None):
+        c = s.c
+        for k, x in enumerate((c["AF"], c["AF"] + c["WB"])):
+            if x > c["L"]: continue  # トラックの荷台の下は切り抜かない
+            n0 = len(s.m.t); s.m.arch(x, c['R'], c['RA'] if not (k and rear) else rear, 560 * c['W'] / 1695, s.width, lip=lip)
+            if mat != 'body': s.m.t = [(T, mat if g == 'arch' and i >= n0 - 0 and m == 'body' else m, g) for i, (T, m, g) in enumerate(s.m.t)]
+
+    def mirror(s, d, h, w=None, size=1.0, mat='body', glass='glass'):
+        """ドアミラー。d,h = 前の下のあたり、w = 付け根の横の位置"""
+        w = w or s.width(d, h) - 25; z = size
+        def q(o, x0, x1, h0, h1, c=.28):
+            a, b = (x1 - x0) * c, (h1 - h0) * c
+            return [(d + x * z, h + y * z, w + o * z) for x, y in ((x0 + a, h0), (x1 - a * .3, h0), (x1, h0 + b), (x1, h1 - b), (x1 - a * .3, h1), (x0 + a, h1), (x0, h1 - b), (x0, h0 + b))]
+        Q = [q(40, 28, 130, 12, 90), q(72, 0, 138, 0, 106), q(167, 14, 138, 14, 118), q(200, 50, 132, 40, 104)]
+        for a, b in zip(Q, Q[1:]): s.m.solid(a, b, mat)
+        f = lambda x: [(d + x * z, h + y * z, w + o * z) for o, y in ((57, 15), (172, 24), (170, 106), (57, 90))]
+        s.m.solid(f(139), f(142), glass)
+        s.m.solid([(d + x, h + y, w - 40) for x, y in ((10, -28), (100, -28), (100, 14), (10, 14))], [(d + x, h + y, w + 72 * z) for x, y in ((25, 2), (115, 2), (115, 40), (25, 40))], 'dark')
+
+    def handle(s, d, h, ln=150, mat='body'):
+        w = s.width(d + ln / 2, h); s.m.box((d, d + ln), (h, h + 42), (w - 12, w + 14), mat); s.m.box((d + 12, d + ln - 20), (h - 9, h), (w - 12, w + 9), 'trim')
+
+    def pipe(s, w, h, r, d1=None, side='part', ln=260, mat='metal'):
+        d1 = d1 or s.c['L'] - 25; O = lambda d, r: [(d, h + r * np.sin(a), w + r * np.cos(a)) for a in np.linspace(0, 2 * np.pi, 11)[:-1]]
+        s.m.solid(O(d1 - ln, r * .95), O(d1, r), mat, side); s.m.solid(O(d1 - 1, r * .8), O(d1 + 3, r * .8), 'dark', side)
+
+    def wing(s, secs, mat='body'):
+        """羽。secs = [(w, d前, d後, h前, h後, 厚み)] を中心から外へつなぐ"""
+        Q = [[(d0, h0, w), (d1, h1, w), (d1 - 5, h1 - th, w), (d0 + (d1 - d0) * .35, h0 - th, w), (d0, h0 - th * .6, w)] for w, d0, d1, h0, h1, th in secs]
+        for a, b in zip(Q, Q[1:]): s.m.solid(a, b, mat)
+
+    def roof(s, mat, d0=0, d1=9e9, up=20, pillars=True):
+        """屋根（窓より上）の色を変える"""
+        base = (lambda d: s.belt(d) + up) if pillars else (lambda d: s.cant(d) - up); X = np.linspace(max(d0, 0), min(d1, s.c['L']), 40)
+        s.m.paint('side', [(d, base(d)) for d in X] + [(X[-1], 3000), (X[0], 3000)], mat, None, nmin=.12)
+        s.m.t = [(T, mat if g == 'shell' and m == 'body' and d0 < T[:, 0].mean() < d1 and T[:, 1].mean() > s.cant(T[:, 0].mean()) - 5 and abs(np.cross(T[1] - T[0], T[2] - T[0])[2]) <= .12 * np.linalg.norm(np.cross(T[1] - T[0], T[2] - T[0])) else m, g) for T, m, g in s.m.t]
+
+    def pillars(s, d0, d1, mat='trim'):
+        """窓の柱だけを黒くする（屋根は車体の色のまま）"""
+        X = np.linspace(d0, d1, 24); s.m.paint('side', [(d, s.belt(d) + 14) for d in X] + [(d, max(s.cant(d) - 10, s.belt(d) + 15)) for d in X[::-1]], mat, s.side_)
+
+    def skirt(s, h, mat='trim', d0=0, d1=9e9):
+        """すその黒い樹脂。h = 高さ"""
+        a, b = max(d0, -9), min(d1, 9999)
+        s.m.paint('side', [(a, 0), (b, 0), (b, h), (a, h)], mat, None, nmin=.3)
+        for v in ('front', 'rear'): s.m.paint(v, [(-9, 0), (1500, 0), (1500, h), (-9, h)], mat, lambda c, n: a <= c[0] <= b, nmin=.02)
+
+    def fr(s, *q, mat='lens', src=('body',)):
+        s.front(list(q), mat, src)
+
+    def plate(s, h, d='rear', w=165, hh=165):
+        (s.rear if d == 'rear' else s.front)([(-1, h), (w, h), (w, h + hh), (-1, h + hh)], 'trim', src=('body', 'dark', 'glass'))
+
+    def look(s, bed=None):
+        """運転席・ボンネット視点と室内の位置に使う、横の輪郭と窓（m）。bed = 荷台の (始まり, 終わり, 高さ)"""
+        c = s.c; q = lambda p: [[round(float(v) / 1000, 3) for v in x] for x in p]; L = c['L']; e = c['rbase'][0][0] if 'rbase' in c else c['roofend']; X = np.linspace(c['header'][0][0], e, 5)
+        tail = [(bed[0], bed[2]), (bed[1], bed[2]), (bed[1], c['gc'])] if bed else [(L, c['gc'])]
+        return {'profile': q([(0, c['gc']), (15, c['nose'][4][0])] + [(d, s.top(d)) for d in np.linspace(c['hs'], L - 40, 20)] + tail),
+                'glass': q([c['cowl'][0][:2]] + [(d, s.cant(d)) for d in X] + [(d, s.belt(d) + 14) for d in X[::-1]])}
+
+    def save(s, path, note):
+        c = s.c; return s.m.save(path, c['WB'], c['AF'], {'source': note})
+
+
+def round_(W, d, k=(0, .037, .125, .30, .60, 1)):
+    """上から見た前後の丸み。d = 幅いっぱいになるまでの長さ"""
+    return [(q * W / 2, d * f) for q, f in zip((0, .355, .613, .826, .932, 1), k)]
+
+
+def circ(x, y, r, n=12): return [(x + r * np.cos(a), y + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, n + 1)[:-1]]

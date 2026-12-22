@@ -27,6 +27,8 @@
 - js/car/tires.js … タイヤの種類（コンフォート/スポーツラジアル/スポーツ）・幅・温度・キャンバーによるグリップの倍率（すべて [推]）
 - js/car/model.js … 車の3Dモデル。models/<id>.glb（yas が別のAIで作った6台、原点=ホイールベース中央の地面・前-Z、材質名 body/glass/dark/lamp_front/lamp_rear、タイヤ無し）を読み込んで外形を差し替える。無い時は横からの輪郭を押し出した形。室内（運転席視点）は輪郭の窓の点から作る
 - 車の形の作り直し（v0.26、yas 2026-12-22「A案」= 図面・写真から Claude が1台ずつ専用の形を作る。面の数は増やしてよい）: tools/car/carmesh.py（道具）＋車ごとの tools/car/<id>.py（数字）→ models/<id>.glb。EP3 が見本（約7,100面）。資料は /mnt/project-files/レースゲーム/車モデル資料/<id>/。手順: ①図・写真から px を読み mm に直す（全長・全幅・全高・軸距で合わせる）②列×線の格子 P を書く ③paint で窓・ライトなどを切り分ける ④`cd tools/car && python3 ep3.py /tmp/x.glb` → `node tools/car/shot_car.mjs ep3 /tmp/n /tmp/x.glb`（要 http.server 8123）⑤overlay.py で図と重ねる ⑥models/ に置き make_thumbs。材質名 body・glass・dark・lamp_front・lamp_rear 以外（trim・lens・amber・red・metal）は glb の色のまま。片側だけの部品は札 'right' / 'left'。ホイールは js/car/wheel.js、spec.rim = { spokes, color, width, double }（無い車は前の簡単な形）
+- EP3 以外の17台（v0.27）: tools/car/shape.py（数字から車体を組み立てる Car。箱形 = tail 9点、段つき = rtop/rbase と tail 8点）＋ tools/car/cars.py（1台 = 1つの関数の数字。寸法は公表値、形は写真なしで特徴から [推]。写真が来たらここの数字を直す）。作り直し: `cd tools/car && python3 cars.py <id> /tmp/gl` → `node tools/car/shots.mjs /tmp/gl <保存先> <id>` で見る → models/ に置く → 全車を作った後 `python3 cars.py looks ../../js/car/looks.js`（視点の位置とホイール RIMS の表。cars.js が諸元に上書きする）→ make_thumbs → test_picker。AF（前の張り出し）は諸元の frontOverhang とそろえる
+- 車体の高さは groundY = -spec.cgHeight（v0.26 までは -0.46 固定で、背の高い車が最大39cm浮いて見えていた）
 - vendor/addons/ … three.js の GLTFLoader と依存ファイル（r187）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
 - js/world/roadside.js … 道ばたの物（ガードレール・視線誘導標・擁壁・標識・トンネル照明・電柱と電線）の配置と見た目、路面などの模様（canvas で作る）

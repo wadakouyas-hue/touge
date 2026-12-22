@@ -5,6 +5,7 @@ import { EP3 } from './specs.js';
 
 import { make } from './make.js';
 import { CARS12 } from './cars12.js';
+import { LOOKS } from './looks.js';
 
 export const EK9 = make({
   id: 'ek9', name: 'Honda Civic Type R (EK9, 1997)', engineLayout: 'i4', cc: 1595,
@@ -92,4 +93,5 @@ export const ER34 = make({
 });
 
 export const CARS = [EP3, EK9, SG9, ZN8, GIULIA, ER34, ...CARS12];
+for (const c of CARS) if (LOOKS[c.id]) Object.assign(c, LOOKS[c.id]);
 export const carById = (id) => CARS.find((c) => c.id === id) || EP3;

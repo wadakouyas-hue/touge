@@ -45,7 +45,7 @@ export function buildCarModel(spec, color) {
   const a = spec.wheelbase * (1 - spec.frontWeight);
   const frontOverhang = spec.frontOverhang ?? 0.86; // [推]
   const frontZ = -(a + frontOverhang);
-  const groundY = -0.46;      // 重心から地面まで（停車時）
+  const groundY = -(spec.cgHeight ?? 0.46); // 重心から地面まで（停車時）
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -95,9 +95,11 @@ export function buildCarModel(spec, color) {
   const inMat = new THREE.MeshLambertMaterial({ color: 0x2c2e32, emissive: 0x16171a, flatShading: true });
   // 位置は窓の下端（前窓の根元 g0）と屋根（g1）から決める（EP3: g0 = 1.26,0.97）
   const [g0d, g0h] = GLASS[0], [g1d, g1h] = GLASS[1];
+  // 運転台の短い車（トラック）は、目とハンドルを前へ寄せて後ろの壁を越えないようにする
+  const kd = Math.min(1, (Math.max(...GLASS.map((q) => q[0])) - 0.17 - g0d) / 1.16);
   const roofH = topAt(PROFILE, (g1d + GLASS[2][0]) / 2);
   const dash = new THREE.Mesh(new THREE.BoxGeometry(spec.width - 0.2, 0.2, 0.5), inMat);
-  dash.position.set(0, groundY + g0h - 0.11, frontZ + g0d + 0.32);
+  dash.position.set(0, groundY + g0h - 0.11, frontZ + g0d + 0.32 * kd);
   interior.add(dash);
   const wheelGroup = new THREE.Group();
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.018, 6, 20), inMat);
@@ -106,12 +108,12 @@ export function buildCarModel(spec, color) {
   mark.position.y = 0.18;
   wheelGroup.add(rim, spoke, mark);
   const driverX = 0.37; // 右ハンドル
-  wheelGroup.position.set(driverX, groundY + g0h - 0.13, frontZ + g0d + 0.67);
+  wheelGroup.position.set(driverX, groundY + g0h - 0.13, frontZ + g0d + 0.67 * kd);
   wheelGroup.rotation.x = -0.35;
   interior.add(wheelGroup);
   // シフトノブ
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshLambertMaterial({ color: 0xaaaaaa }));
-  knob.position.set(0.02, groundY + g0h - 0.25, frontZ + g0d + 0.74);
+  knob.position.set(0.02, groundY + g0h - 0.25, frontZ + g0d + 0.74 * kd);
   interior.add(knob);
   // Aピラーとルーフの内側（視界の枠）
   const pillarMat = inMat;
@@ -156,7 +158,7 @@ export function buildCarModel(spec, color) {
   const m = {
     root, body, interior, wheels, steeringWheel: wheelGroup, lamps,
     // 視点の位置（車体座標）
-    eyeCockpit: new THREE.Vector3(driverX, groundY + g0h + 0.18, frontZ + g0d + 1.16),
+    eyeCockpit: new THREE.Vector3(driverX, groundY + g0h + 0.18, frontZ + g0d + 1.16 * kd),
     eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
     setColor(c) { paint.color.set(c); },
   };
