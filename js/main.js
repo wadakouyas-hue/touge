@@ -12,21 +12,24 @@ import { Sky, WEATHERS } from './world/sky.js';
 import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
 import { Sound } from './audio/sound.js';
-import { TimeAttack, fmt } from './game/timeattack.js';
+import { TimeAttack, fmt, sign } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
 import { MiniMap } from './game/minimap.js';
 import { AutoReturn } from './game/autoreturn.js';
 import { Meter } from './game/meter.js';
+import { BarMeter } from './game/barmeter.js';
+import { ProfileStrip } from './game/profile.js';
+import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.23.1';
+export const VERSION = '0.24.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, map: 'both', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
+  engineSound: 'auto', ghost: true, map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式とタイヤの幅は「車に合わせる」が初期値
 if (!settings.v8) { settings.drive = 'auto'; settings.tireWidth = 'auto'; settings.v8 = true; }
@@ -124,6 +127,7 @@ const roadHint = {};
 const autoRet = new AutoReturn(course);
 
 function placeAtStart() {
+  document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
   ta.reset();
@@ -147,6 +151,8 @@ function autoReturn(idx) {
   if (ta.state !== 'finished') ta.say('コースに戻しました', 2);
 }
 placeAtStart();
+// 開始画面で車が地面に立って見えるように、少しだけ物理を進めておく
+car.input.brake = 1; for (let k = 0; k < 400; k++) car.step(1 / PHYS_HZ); car.input.brake = 0;
 
 // ---------- 視点 ----------
 const VIEWS = ['cockpit', 'bonnet', 'chase'];
@@ -199,44 +205,47 @@ function updateCamera(dt) {
 // ---------- 画面表示 ----------
 const gpanel = new GPanel($('gpanel'), spec);
 const minimap = new MiniMap($('minimap'), course, settings.map, TOUCH);
-const hud = { speed: $('speed'), gear: $('gear'), rpmBar: $('rpmBar'), time: $('time'), best: $('best'), msg: $('msg'), info: $('info'), split: $('split'), pt: $('pt') };
-const meter = new Meter($('meter'), spec);
-function showStations() { hud.pt.style.display = settings.stations ? '' : 'none'; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = settings.stations; }
+const profile = new ProfileStrip($('profile'), course);
+const hud = { time: $('time'), msg: $('msg'), info: $('info'), split: $('split'), diffL: $('diffL'), diff: $('diff') };
+const meters = { bar: new BarMeter($('bar'), spec), dial: new Meter($('meter'), spec) };
+let meter;
+function showMeter() { if (!meters[settings.meter]) settings.meter = 'bar'; meter = meters[settings.meter]; $('bar').style.display = settings.meter === 'bar' ? '' : 'none'; $('meter').style.display = settings.meter === 'dial' ? '' : 'none'; }
+showMeter();
+function showStations() { profile.stations = settings.stations; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = settings.stations; }
 showStations();
 let meterT = performance.now();
 function updateHud(roadInfo) {
   const hudNow = performance.now(), hudDt = (hudNow - meterT) / 1000; meterT = hudNow;
   meter.draw(car, Math.min(0.1, hudDt));
-  hud.speed.textContent = Math.round(car.speed * 3.6);
   gpanel.draw(car, Math.min(0.1, hudDt));
   minimap.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
-  hud.gear.textContent = car.gearLabel;
-  const r = Math.min(1, car.rpm / 9000);
-  hud.rpmBar.style.width = (r * 100).toFixed(1) + '%';
-  hud.rpmBar.className = car.rpm > spec.redline - 400 ? 'red' : car.rpm > spec.redline - 2600 ? 'hi' : '';
   hud.time.textContent = player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.time);
-  hud.best.textContent = 'ベスト ' + (ta.best ? fmt(ta.best.time) : '--:--.--');
+  // 走っている間はベストとの差、それ以外はベストのタイム
+  const df = player ? null : ta.liveDiff();
+  hud.diffL.textContent = df === null ? 'ベスト' : 'ベスト差';
+  hud.diff.textContent = df === null ? (ta.best ? fmt(ta.best.time) : 'なし') : sign(df);
+  hud.diff.className = df === null ? '' : df <= 0 ? 'fast' : 'slow';
   if (started && (document.hidden || !document.hasFocus())) {
     hud.msg.textContent = '操作が画面から外れています。ゲーム画面をクリックすると戻ります';
     hud.msg.style.opacity = 1;
   } else {
     hud.msg.textContent = ta.messageT > 0 ? ta.message : '';
-    hud.msg.style.opacity = ta.messageT > 0 ? Math.min(1, ta.messageT) : 0;
+    hud.msg.style.opacity = ta.messageT > 0 && !resultOpen() && !player ? Math.min(1, ta.messageT) : 0;
   }
-  const curS = ta.curS ?? (roadInfo ? course.runS(roadInfo.s) : null);
+  const curS = (player ? null : ta.curS) ?? (roadInfo ? course.runS(roadInfo.s) : null);
   const prog = curS !== null ? Math.max(0, Math.min(1, (curS - ta.sStart) / (ta.sFinish - ta.sStart))) : 0;
-  if (ta.loop) {
-    const lap = Math.min(ta.laps, Math.floor(prog * ta.laps) + 1);
-    hud.split.textContent = ta.state === 'ready' ? `${ta.laps}周` : `${lap}/${ta.laps}周  ${((prog * ta.laps - lap + 1) * 100).toFixed(0)}%`;
-  } else hud.split.textContent = `${(prog * 100).toFixed(0)}%`;
-  if (settings.stations && roadInfo) hud.pt.textContent = Math.round(course.ptOf(roadInfo.s)) + 'm';
+  hud.split.textContent = player ? '' : !ta.loop ? `${Math.floor(prog * 100)}%` : ta.state === 'ready' ? `${ta.laps}周` : `${Math.min(ta.laps, Math.floor(prog * ta.laps) + 1)}/${ta.laps}周`;
+  profile.draw(ta.loop && (player || prog < 1) ? (prog * ta.laps) % 1 : prog, roadInfo ? Math.round(course.ptOf(roadInfo.s)) : null);
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
   hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${WEATHERS[sky.weather].label}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
 }
 
 // ---------- メニュー ----------
 const menu = $('menu');
-function openMenu(open) { menu.classList.toggle('open', open); paused = open; if (open) syncMenu(); }
+function openMenu(open, tab) { menu.classList.toggle('open', open); paused = open; if (open) { syncMenu(); if (tab) showTab(tab); $('mClose').textContent = started ? '走行に戻る' : 'もどる'; } else if (!started) syncTitle(); }
+const tabBtns = [...menu.querySelectorAll('[data-tab]')];
+function showTab(k) { for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; }
+for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
 function syncMenu() {
   $('mTime').value = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time);
   $('mTimeSpeed').value = String(sky.timeSpeed);
@@ -253,7 +262,7 @@ function syncMenu() {
   $('mSound').value = settings.engineSound;
   $('mVol').value = sound.volume;
   $('mMuffle').value = settings.muffle; $('mPitch').value = settings.exPitch; showTune();
-  $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
+  $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
   $('mGhost').value = settings.ghost ? 'on' : 'off';
   $('mRange').value = String(input.wheelRange);
   $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
@@ -262,6 +271,7 @@ function syncMenu() {
 const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
 $('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time); saveSettings(); };
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; minimap.setMode(settings.map); saveSettings(); };
+$('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); saveSettings(); };
 $('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
 $('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
 $('mTimeSpeed').onchange = (e) => { sky.timeSpeed = Number(e.target.value); settings.timeSpeed = sky.timeSpeed; saveSettings(); };
@@ -294,10 +304,12 @@ async function pickCourse() {
 $('mCar').textContent = carCard(spec).jp + '（変える）'; $('mCourse').textContent = curCourse.name + '（変える）';
 $('mDir').value = settings.reverse ? 'rev' : 'fwd';
 $('mDir').onchange = (e) => { settings.reverse = e.target.value === 'rev'; saveSettings(); location.reload(); };
-$('tCar').innerHTML = `<small>車</small>${carCard(spec).jp}`; $('tCourse').innerHTML = `<small>コース</small>${curCourse.name}${settings.reverse ? '・逆走' : ''}`;
+const barHtml = (a, b) => `<span>${a}</span><small>${b}</small>`;
+$('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML = barHtml('コース', `${curCourse.name} ${settings.reverse ? '逆走' : '順走'}`);
 $('mCar').onclick = $('tCar').onclick = pickCar;
 $('mCourse').onclick = $('tCourse').onclick = pickCourse;
 $('titleVer').textContent = 'v' + VERSION;
+$('mTitle').onclick = () => location.reload();
 $('mTouchRow').style.display = touch ? '' : 'none';
 if (touch) {
   $('mTouch').value = (touch.mode) + (touch.tiltFlip ? '-flip' : '');
@@ -361,19 +373,68 @@ $('mapCancel').onclick = () => { $('mapper').classList.remove('open'); mapper = 
 
 // ---------- 開始画面 ----------
 let started = false, paused = false;
-$('startBtn').onclick = async () => {
-  $('title').style.display = 'none';
-  started = true;
+async function begin(drive = true) {
+  $('title').style.display = 'none'; document.body.classList.remove('titling');
+  started = true; camera.clearViewOffset(); chaseInit = false;
   if (touch) { touch.show(true); if (touch.mode === 'tilt') touch.requestTilt(); }
   try { await sound.start(engineLayout()); applyEngineSound(); } catch (e) { console.warn('音が出せません', e); }
+  if (!drive) return;
   if (input.pads().some((p) => input.isWheel(p)) && !input.wheelMap) startMapping();
   if (!ffb.dev && ffb.supported && !(await ffb.autoConnect(input.wheelRange)) && input.pads().some((p) => input.isWheel(p))) {
     // はじめてのとき：ハンコンへの書き込みの許可をもらう（Chrome の選択画面が出る）
     await ffb.request(input.wheelRange);
   }
-};
+}
+$('startBtn').onclick = () => begin();
+document.body.classList.add('titling');
+function syncTitle() {
+  $('tSky').innerHTML = barHtml('天気・時刻', `${WEATHERS[sky.weather].label} ${timeLabel(sky.time)}`);
+  $('tInfo').innerHTML = `<small>${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${course.loop ? '1周' : '長さ'}</small><i>${((course.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${course.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
+}
+$('tSky').onclick = () => openMenu(true, 'road');
+$('tSet').onclick = () => openMenu(true, 'car');
+// 開始画面のリプレイ：直前の走り、無ければベスト
+let titleRep = null;
+$('tReplay').innerHTML = barHtml('リプレイ', ''); $('tReplay').disabled = true;
+async function syncTitleReplay() {
+  for (const k of ['last', 'best']) { const r = await loadReplay(rpKey(k)).catch(() => null); if (r && r.n >= 10) { titleRep = k; $('tReplay').innerHTML = barHtml('リプレイ', `${k === 'last' ? '直前の走り' : 'ベスト'} ${fmt(r.time)}`); $('tReplay').disabled = false; return; } }
+  $('tReplay').innerHTML = barHtml('リプレイ', 'まだありません'); $('tReplay').disabled = true;
+}
+$('tReplay').onclick = async () => { await begin(false); startReplay(titleRep); };
+// 開始画面のカメラ：車を斜め前から（車は画面の右寄り）
+function updateTitleCamera(now) {
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(car.quat); f.y = 0; f.normalize();
+  const a = 0.5 + Math.sin(now / 9000) * 0.16, d = 7.4, side = new THREE.Vector3(-f.z, 0, f.x);
+  camera.position.copy(car.pos).addScaledVector(f, Math.cos(a) * d).addScaledVector(side, -Math.sin(a) * d);
+  camera.position.y = Math.max(car.pos.y + 0.75, course.heightAt(camera.position.x, camera.position.z, null, car.pos.y).h + 0.5);
+  camera.up.set(0, 1, 0); camera.lookAt(car.pos.x, car.pos.y + 0.45, car.pos.z); camera.fov = 42;
+  camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, -innerHeight * 0.03, innerWidth, innerHeight);
+  model.interior.visible = false; for (const l of model.lamps) l.visible = true;
+}
+// ---------- ゴール後の結果画面 ----------
+const resultEl = $('result');
+function resultOpen() { return resultEl.classList.contains('open'); }
+function showResult() {
+  const R = ta.result; if (!R) return;
+  $('rsCourse').textContent = `${curCourse.name} ${settings.reverse ? '逆走' : '順走'}　${carCard(spec).jp}`;
+  $('rsTitle').textContent = R.isBest ? (R.prev ? 'ベスト更新' : '初めての記録') : 'ゴール';
+  $('rsTime').textContent = fmt(R.time);
+  const cls = (d) => (d <= 0 ? 'fast' : 'slow');
+  const d = R.prev ? R.time - R.prev.time : null;
+  $('rsDiff').innerHTML = d === null ? '' : `${R.isBest ? '前のベスト' : 'ベスト'} ${fmt(R.prev.time)} <b class="${cls(d)}">${sign(d)}</b>`;
+  // 区間ごと（周回は1周ごと）のタイムと、ベストの同じ区間との差
+  const parts = (t, sp) => [...sp, t].map((v, i, a) => v - (i ? a[i - 1] : 0));
+  const now = parts(R.time, R.splits), was = R.prev && R.prev.splits.length === R.splits.length ? parts(R.prev.time, R.prev.splits) : null;
+  $('rsTable').innerHTML = now.map((t, i) => `<tr><th>${ta.loop ? `${i + 1}周目` : `区間${i + 1}`}</th><td>${fmt(t)}</td><td class="${was ? cls(t - was[i]) : ''}">${was ? sign(t - was[i]) : ''}</td></tr>`).join('');
+  resultEl.classList.add('open');
+}
+function closeResult() { resultEl.classList.remove('open'); }
+$('rsAgain').onclick = () => placeAtStart();
+$('rsReplay').onclick = () => { closeResult(); startReplay('last'); };
+$('rsMenu').onclick = () => openMenu(true);
+$('rsClose').onclick = closeResult;
 $('mFull').onclick = () => toggleFullscreen();
-$('menuBtn').onclick = () => openMenu(!menu.classList.contains('open'));
+$('menuBtn').onclick = () => openMenu(!paused);
 
 // ---------- リプレイ ----------
 const recorder = new Recorder();
@@ -394,7 +455,7 @@ function recordStep(dt, steerDeg) {
         const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.time, date: new Date().toISOString() });
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
         if (ta.best && Math.abs(ta.best.time - ta.time) < 1e-6) saveReplay(rpKey('best'), rep).catch(() => {});
-        lastRep = rep;
+        lastRep = rep; showResult();
       }
     } else recorder.stop(); // やり直した時
   }
@@ -404,7 +465,7 @@ let lastRep = null;
 async function startReplay(kind) {
   const rep = kind === 'last' && lastRep ? lastRep : await loadReplay(rpKey(kind)).catch(() => null);
   if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
-  openMenu(false);
+  openMenu(false); closeResult();
   if (!trackCams) trackCams = new TrackCams(course);
   player = new Player(rep);
   document.body.classList.add('replaying');
@@ -430,7 +491,6 @@ $('rpSpeed').onclick = () => { player.speed = RP_SPEEDS[(RP_SPEEDS.indexOf(playe
 $('rpCam').onclick = () => { rpView = RP_VIEWS[(RP_VIEWS.indexOf(rpView) + 1) % RP_VIEWS.length]; chaseInit = false; syncReplayBar(); };
 $('rpSeek').oninput = (e) => { player.seek(player.t0 + player.length * e.target.value / 1000); };
 $('rpExit').onclick = () => endReplay();
-$('replayBtn').onclick = () => startReplay('last');
 $('mReplayLast').onclick = () => startReplay('last');
 $('mReplayBest').onclick = () => startReplay('best');
 const rpCamPos = new THREE.Vector3();
@@ -452,15 +512,18 @@ let acc = 0, last = performance.now();
 const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let fpsT = 0, fpsN = 0, wasAway = false;
+const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper ? null : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
+syncTitle(); syncTitleReplay();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (mapper && !mapper.done()) { if (mapper.pollButton()) showMapperStep(); }
 
   const inp = input.poll(dt, car.speed, spec.steeringLockDeg);
+  const inUi = nav.poll(dt); // 画面が開いている間は、選ぶ操作だけ受け付ける
   for (const ev of input.events) {
-    if (ev === 'menu') openMenu(!menu.classList.contains('open'));
-    if (paused || mapper) continue;
+    if (ev === 'menu' && !picker.opened && !mapper) { if (resultOpen() && !paused) closeResult(); else openMenu(!paused); }
+    if (inUi || paused || mapper) continue;
     if (player) { if (ev === 'camera') $('rpCam').onclick(); if (ev === 'reset' || ev === 'restart') endReplay(); continue; }
     if (ev === 'shiftUp') car.shiftUp();
     if (ev === 'shiftDown') car.shiftDown();
@@ -484,7 +547,8 @@ function frame(now) {
     $('rpTime').textContent = fmt(player.t);
     if (!player.playing) $('rpPlay').textContent = '▶';
   } else if (started && !paused && !mapper) {
-    if (away) { car.input.steer = 0; car.input.throttle = 0; car.input.brake = 0.3; car.input.clutch = 0; car.input.handbrake = 0; }
+    if (resultOpen()) { car.input.steer = inp.steer; car.input.throttle = 0; car.input.brake = 0.5; car.input.clutch = 0; car.input.handbrake = 0; } // 結果を見ている間は止まる
+    else if (away) { car.input.steer = 0; car.input.throttle = 0; car.input.brake = 0.3; car.input.clutch = 0; car.input.handbrake = 0; }
     else { car.input.steer = inp.steer; car.input.throttle = inp.throttle; car.input.brake = inp.brake;
     car.input.clutch = inp.clutch; car.input.handbrake = inp.handbrake; }
     // Hシフター：入っているギアをそのまま使う（変わった時だけ変速の時間をとる）
@@ -503,7 +567,6 @@ function frame(now) {
     if (back !== null) { autoReturn(back); roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y); }
   }
   if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }
-  $('replayBtn').style.display = !player && ta.state === 'finished' && !recorder.on && lastRep ? 'block' : 'none';
   // ハンドルの手ごたえ
   if (ffb.dev && inp.device === 'wheel' && player) ffb.setForce(0);
   else if (ffb.dev && inp.device === 'wheel') {
@@ -530,7 +593,8 @@ function frame(now) {
     ghost.root.position.copy(ghostPos); ghost.root.quaternion.copy(ghostQuat);
   }
 
-  if (player) { if (rpView === 'tv') updateReplayCamera(dt, roadInfo ? roadInfo.s : 0); else { const v0 = view; view = rpView; updateCamera(dt); view = v0; } }
+  if (!started) updateTitleCamera(now);
+  else if (player) { if (rpView === 'tv') updateReplayCamera(dt, roadInfo ? roadInfo.s : 0); else { const v0 = view; view = rpView; updateCamera(dt); view = v0; } }
   else updateCamera(dt);
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
   sky.update(paused ? 0 : dt, car.pos, course);
@@ -544,4 +608,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { startReplay, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };

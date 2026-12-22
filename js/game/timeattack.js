@@ -81,6 +81,7 @@ export class TimeAttack {
       if (prev < this.sFinish && s >= this.sFinish && Math.abs(s - prev) < 20) {
         this.state = 'finished';
         const isBest = !this.best || this.time < this.best.time;
+        this.result = { time: this.time, splits: [...this.splits], prev: this.best, isBest }; // 結果画面用（prev = 走る前のベスト）
         if (isBest) {
           this.best = { time: this.time, splits: this.splits, ghost: this.rec, date: new Date().toISOString() };
           try { localStorage.setItem(this.key, JSON.stringify(this.best)); } catch (e) { console.warn(e); }
@@ -88,6 +89,24 @@ export class TimeAttack {
         } else this.say(`ゴール！ ${fmt(this.time)}  (ベスト ${fmt(this.best.time)}、${sign(this.time - this.best.time)})`, 8);
       }
     }
+  }
+
+  // 今の場所での、ベストの走りとの差（秒、マイナス = 速い）。ゴーストの記録から求める
+  liveDiff() {
+    const g = this.best && this.best.ghost;
+    if (this.state !== 'running' || !g || g.length < 70 || this.time < 1) return null;
+    if (this.bestOf !== this.best) {
+      this.bestOf = this.best; const S = this.bestS = [], hint = {}; let raw = null, wraps = 0, top = -1e9;
+      for (let a = 0; a < g.length; a += 7) {
+        const r = this.course.nearestRoad(g[a], g[a + 2], hint, g[a + 1]);
+        if (r) { const s = this.course.runS(r.s); if (this.loop && raw !== null) { if (s - raw < -this.lapLen / 2) wraps++; else if (s - raw > this.lapLen / 2) wraps--; } raw = s; top = Math.max(top, s + (this.loop ? wraps * this.lapLen : 0)); }
+        S.push(top);
+      }
+    }
+    const S = this.bestS, s = this.curS; let a = 0, b = S.length - 1;
+    if (s <= S[0] || s >= S[b]) return null;
+    while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; }
+    return this.time - (a + (s - S[a]) / Math.max(1e-6, S[b] - S[a])) * 0.1;
   }
 
   say(m, t) { this.message = m; this.messageT = t; }
@@ -116,4 +135,4 @@ export function fmt(t) {
   const m = Math.floor(t / 60), s = t - m * 60;
   return `${m}:${s.toFixed(2).padStart(5, '0')}`;
 }
-function sign(d) { return (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2); }
+export function sign(d) { return (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2); }

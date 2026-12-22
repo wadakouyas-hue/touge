@@ -16,12 +16,13 @@ await p.screenshot({ path: out + '_title.png' });
 await p.click('#tCar'); console.log('車', await p.locator('.pkCard').count());
 await p.click('.pkCard:has-text("NSX")'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_car.png' });
 await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready(); console.log(await saved());
-if (!phone) { // メニューから矢印キーと Enter でも選べるか
+const fast = () => p.evaluate(() => { __game.renderer.render = () => {}; });
+if (!phone) { await fast(); // メニューから矢印キーと Enter でも選べるか
   await p.click('#startBtn'); await p.click('#menuBtn'); await p.click('#mCar'); await p.keyboard.press('ArrowRight');
-  await Promise.all([p.waitForNavigation(), p.keyboard.press('Enter')]); await ready(); console.log('キー', await saved());
+  await Promise.all([p.waitForNavigation(), p.keyboard.press('Enter')]); await ready(); console.log('キー', await saved()); await fast();
 }
 // 向きだけを変えても切り替わるか
-if (phone) { await p.click('#tCourse'); } else { await p.click('#startBtn'); await p.click('#menuBtn'); await p.click('#mCourse'); }
+if (phone) { await p.click('#tCourse'); } else { await p.click('#startBtn'); await p.click('#menuBtn'); await p.click('[data-tab="road"]'); await p.click('#mCourse'); }
 await p.click('.pkDir [data-rev="1"]'); await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready(); console.log('逆走に', await saved());
 await p.screenshot({ path: out + '_title_rev.png' });
 await b.close();

@@ -15,8 +15,8 @@ export class Picker {
     addEventListener('keydown', (e) => {
       if (!this.opened) return;
       e.stopImmediatePropagation();
-      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (d) { e.preventDefault(); this.select((this.i + d + this.items.length) % this.items.length, true); }
+      const d = { ArrowDown: [0, 1], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0] }[e.key];
+      if (d) { e.preventDefault(); this.move(...d); }
       else if (e.key === 'Enter') { e.preventDefault(); this.ok(); }
       else if (e.key === 'Escape') this.close();
     }, true);
@@ -41,6 +41,14 @@ export class Picker {
     this.q('.pkInfo').scrollTop = 0;
     this.q('.pkOk').textContent = this.items[i].id === this.current && this.rev === this.rev0 ? 'このまま使う' : this.okLabel;
   }
+  // 左右 = 1つ、上下 = 1段。端では止まる
+  move(dx, dy) {
+    if (!dx && !dy) return;
+    const cols = getComputedStyle(this.q('.pkList')).gridTemplateColumns.split(' ').length, n = this.items.length, j = this.i + dx + dy * cols;
+    if (j >= 0 && j < n) this.select(j, true);
+    else if (dy > 0 && Math.floor(this.i / cols) < Math.floor((n - 1) / cols)) this.select(n - 1, true);
+  }
+  flipRev() { if (this.q('[data-rev]')) { this.rev = !this.rev; this.select(this.i); } }
   ok() { const id = this.items[this.i].id; this.close(); if (id !== this.current || this.rev !== this.rev0) this.onPick(id, this.rev); }
   close() { this.el.classList.remove('open'); }
 }
@@ -67,19 +75,19 @@ function mapSvg(c, big, fwd = true) {
   const k = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (z1 - z0));
   const P = c.line.map(([x, z]) => [(W - (x1 - x0) * k) / 2 + (x - x0) * k, (H - (z1 - z0) * k) / 2 + (z - z0) * k]);
   const dot = (p, col) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${big ? 6 : 3}" fill="${col}"/>`;
-  // 測点（Pt.）：順走のスタートから。長いコースは 2km、短いコースは 500m ごと
+  // 測点（m）：順走のスタートから。長いコースは 2km、短いコースは 500m ごと
   let pts = '';
   if (big) for (let v = c.length > 6000 ? 2000 : 500, st = v; v < c.length - (c.pt0 || 0); v += st) {
     const f = (v + (c.pt0 || 0)) / c.length, q = (fwd ? f : 1 - f) * (P.length - 1), i = Math.min(P.length - 2, Math.floor(q)), t = q - i;
     const x = P[i][0] + (P[i + 1][0] - P[i][0]) * t, y = P[i][1] + (P[i + 1][1] - P[i][1]) * t;
-    pts += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#ffe9a8" stroke="#1a1d20"/><text x="${(x + 7).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="12" fill="#ffe9a8" stroke="#14181b" stroke-width="3" paint-order="stroke">${v}</text>`;
+    pts += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#cfe8d8" stroke="#1a1d20"/><text x="${(x + 7).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="12" fill="#cfe8d8" stroke="#14181b" stroke-width="3" paint-order="stroke">${v}</text>`;
   }
-  return `<svg viewBox="0 0 ${W} ${H}" class="${big ? 'pkMap' : 'pkMini'}"><polyline points="${P.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#f2f2ee" stroke-width="${big ? 4 : 2}" stroke-linejoin="round" stroke-linecap="round"/>${c.loop ? '' : dot(P[P.length - 1], '#e25555')}${dot(P[0], '#4a9cf5')}${pts}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="${big ? 'pkMap' : 'pkMini'}"><polyline points="${P.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#f2f2ee" stroke-width="${big ? 4 : 2}" stroke-linejoin="round" stroke-linecap="round"/>${c.loop ? '' : dot(P[P.length - 1], '#ff5a40')}${dot(P[0], '#2fe07a')}${pts}</svg>`;
 }
 function profSvg(c) {
   const W = 420, H = 70, r = Math.max(40, c.max - c.min), n = c.prof.length - 1;
   const P = c.prof.map((y, i) => `${(i / n * W).toFixed(1)},${(H - 6 - (y - c.min) / r * (H - 16)).toFixed(1)}`);
-  return `<svg viewBox="0 0 ${W} ${H}" class="pkProf"><polygon points="0,${H} ${P.join(' ')} ${W},${H}" fill="#4a9cf555" stroke="none"/><polyline points="${P.join(' ')}" fill="none" stroke="#8cc2ff" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="pkProf"><polygon points="0,${H} ${P.join(' ')} ${W},${H}" fill="#2fe07a33" stroke="none"/><polyline points="${P.join(' ')}" fill="none" stroke="#2fe07a" stroke-width="2"/></svg>`;
 }
 // そのコースの記録を車ごとに集める（timeattack.js の保存の形に合わせる）
 function records(c, back, carName) {

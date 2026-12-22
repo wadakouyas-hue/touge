@@ -19,9 +19,9 @@ export class MiniMap {
       for (let i = 0; i < n; i += 3) { const [x, y] = this.toMap(course.px[i], course.pz[i]); i ? c.lineTo(x, y) : c.moveTo(x, y); }
       const [ex, ey] = this.toMap(course.px[n - 1], course.pz[n - 1]); c.lineTo(ex, ey); c.stroke();
     }
-    if (!course.loop) this.dot(c, ...this.toMap(course.px[course.lineFinish], course.pz[course.lineFinish]), 3.5, '#e8443a');
-    this.dot(c, ...this.toMap(course.px[course.lineStart], course.pz[course.lineStart]), 3.5, '#4a9cf5');
-    c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '9px sans-serif'; c.fillText('北↑', 6, 13);
+    if (!course.loop) this.dot(c, ...this.toMap(course.px[course.lineFinish], course.pz[course.lineFinish]), 3.5, '#ff5a40');
+    this.dot(c, ...this.toMap(course.px[course.lineStart], course.pz[course.lineStart]), 3.5, '#2fe07a');
+    c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '9px sans-serif'; c.fillText('北↑', 17, 13);
     this.setMode(mode);
   }
   setMode(mode) {
@@ -37,10 +37,10 @@ export class MiniMap {
   arrow(c, x, y, ang) {
     c.save(); c.translate(x, y); c.rotate(ang);
     c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 5.5); c.lineTo(0, 2.5); c.lineTo(-5, 5.5); c.closePath();
-    c.fillStyle = '#ffc850'; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.lineWidth = 1; c.fill(); c.stroke(); c.restore();
+    c.fillStyle = '#2fe07a'; c.strokeStyle = 'rgba(0,0,0,0.7)'; c.lineWidth = 1; c.fill(); c.stroke(); c.restore();
   }
   // 測点の番号（細いふち付きの字）
-  label(c, x, y, t, px = 9) { c.font = `600 ${px}px sans-serif`; c.textAlign = x > SZ * 0.72 ? 'right' : 'left'; c.textBaseline = 'middle'; const X = x + (c.textAlign === 'left' ? 6 : -6); c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(t, X, y); c.fillStyle = '#ffe9a8'; c.fillText(t, X, y); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; }
+  label(c, x, y, t, px = 9) { c.font = `italic 700 ${px + 3}px BC, sans-serif`; c.textAlign = x > SZ * 0.72 ? 'right' : 'left'; c.textBaseline = 'middle'; const X = x + (c.textAlign === 'left' ? 6 : -6); c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,0.75)'; c.strokeText(t, X, y); c.fillStyle = '#cfe8d8'; c.fillText(t, X, y); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; }
   // idx = 車のいる所の道の番号、ghost = ゴーストの位置（無ければ null）
   draw(car, idx, ghost) {
     if (!this.parts.length) return;
@@ -51,16 +51,20 @@ export class MiniMap {
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
     this.parts.forEach((p, i) => {
       c.save(); if (i) c.translate(this.row ? (SZ + 8) * i : 0, this.row ? 0 : (SZ + 8) * i);
-      c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.roundRect(0, 0, SZ, SZ, 10); c.fill(); c.clip();
+      c.fillStyle = 'rgba(13,15,18,0.55)'; c.beginPath(); c.moveTo(14, 0); c.lineTo(SZ, 0); c.lineTo(SZ - 14, SZ); c.lineTo(0, SZ); c.closePath(); c.fill(); c.clip();
       if (p === 'all') this.drawAll(c, car, ghost); else this.drawNear(c, car, ghost);
       c.restore();
     });
   }
   drawAll(c, car, ghost) {
     c.drawImage(this.bg, 0, 0, SZ, SZ);
+    if (this.idx !== undefined) { // 走った所を緑に
+      const C = this.course, L = C.loop ? C.lapN : C.n, d = C.reverse ? -1 : 1, st = C.lineStart % L; let len = d * ((this.idx % L) - st); if (C.loop) len = (len + L) % L;
+      if (len > 0) { const e = Math.max(3, Math.round(L / 250)); c.lineWidth = 2.4; c.strokeStyle = '#2fe07a'; c.lineJoin = 'round'; c.beginPath(); for (let k = 0; k <= len; k += e) { const i = ((st + d * k) % L + L) % L; c.lineTo(...this.toMap(C.px[i], C.pz[i])); } c.lineTo(...this.toMap(car.pos.x, car.pos.z)); c.stroke(); }
+    }
     if (this.stations && this.course.stationIdx) { // 長いコースは 2km、短いコースは 500m ごと
       const C = this.course, st = C.ptMax > 6000 ? 20 : 5;
-      for (let k = st; k < C.stationIdx.length; k += st) { const i = C.stationIdx[k], [x, y] = this.toMap(C.px[i], C.pz[i]); this.dot(c, x, y, 1.8, '#ffe9a8'); this.label(c, x, y, String(k * 100), 8); }
+      for (let k = st; k < C.stationIdx.length; k += st) { const i = C.stationIdx[k], [x, y] = this.toMap(C.px[i], C.pz[i]); this.dot(c, x, y, 1.8, '#cfe8d8'); this.label(c, x, y, String(k * 100), 8); }
     }
     if (ghost) this.dot(c, ...this.toMap(ghost.x, ghost.z), 3, '#9fd0ff');
     this.arrow(c, ...this.toMap(car.pos.x, car.pos.z), this.head || 0);
@@ -78,10 +82,10 @@ export class MiniMap {
     }
     if (this.stations && C.stationIdx) C.stationIdx.forEach((i, k) => {
       const [x, y] = to(C.px[i], C.pz[i]);
-      if (k && x > 0 && x < SZ && y > 4 && y < SZ - 4) { this.dot(c, x, y, 2.5, '#ffe9a8'); this.label(c, x, y, String(k * 100)); }
+      if (k && x > 0 && x < SZ && y > 4 && y < SZ - 4) { this.dot(c, x, y, 2.5, '#cfe8d8'); this.label(c, x, y, String(k * 100)); }
     });
     // スタートとゴールの線
-    for (const [i, col] of [[C.lineFinish, '#e8443a'], [C.lineStart, '#4a9cf5']]) this.dot(c, ...to(C.px[i], C.pz[i]), 4, col);
+    for (const [i, col] of [[C.lineFinish, '#ff5a40'], [C.lineStart, '#2fe07a']]) this.dot(c, ...to(C.px[i], C.pz[i]), 4, col);
     if (ghost) this.dot(c, ...to(ghost.x, ghost.z), 3.5, '#9fd0ff');
     this.arrow(c, ox, oy, 0);
   }
