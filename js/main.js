@@ -19,7 +19,7 @@ import { AutoReturn } from './game/autoreturn.js';
 import { Meter } from './game/meter.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.23.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -229,7 +229,7 @@ function updateHud(roadInfo) {
     const lap = Math.min(ta.laps, Math.floor(prog * ta.laps) + 1);
     hud.split.textContent = ta.state === 'ready' ? `${ta.laps}周` : `${lap}/${ta.laps}周  ${((prog * ta.laps - lap + 1) * 100).toFixed(0)}%`;
   } else hud.split.textContent = `${(prog * 100).toFixed(0)}%`;
-  if (settings.stations && roadInfo) hud.pt.textContent = 'Pt.' + Math.round(course.ptOf(roadInfo.s));
+  if (settings.stations && roadInfo) hud.pt.textContent = Math.round(course.ptOf(roadInfo.s)) + 'm';
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
   hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${WEATHERS[sky.weather].label}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
 }

@@ -399,7 +399,7 @@ export function buildStations(c) {
     const cx = (k % cols) * CW, cy = Math.floor(k / cols) * CH, km = k % 10 === 0;
     x.fillStyle = km ? '#1f5fae' : '#f4f4ee'; x.fillRect(cx, cy, CW, CH);
     x.strokeStyle = km ? '#ffffff' : '#1f5fae'; x.lineWidth = 4; x.strokeRect(cx + 3, cy + 3, CW - 6, CH - 6);
-    x.fillStyle = km ? '#ffffff' : '#16324f'; x.font = 'bold 34px sans-serif'; x.fillText('Pt.' + k * 100, cx + CW / 2, cy + CH / 2 + 2, CW - 14);
+    x.fillStyle = km ? '#ffffff' : '#16324f'; x.font = 'bold 34px sans-serif'; x.fillText(k * 100 + 'm', cx + CW / 2, cy + CH / 2 + 2, CW - 14);
     const i = Math.max(1, Math.min(c.n - 2, c.idxAtS(c.sOfPt(k * 100)))), dx = c.px[i + 1] - c.px[i - 1], dz = c.pz[i + 1] - c.pz[i - 1], L = Math.hypot(dx, dz) || 1;
     const f = c.ptFlip ? -1 : 1, fx = dx / L * f, fz = dz / L * f; // 順走で進む向き。左 = (fz, -fx)
     const tun = c.kind[i] === 2, off = c.hw[i] + (tun ? 0.15 : 0.95), hw = c.hw[i];
