@@ -19,7 +19,12 @@ export class MiniMap {
       for (let i = 0; i < n; i += 3) { const [x, y] = this.toMap(course.px[i], course.pz[i]); i ? c.lineTo(x, y) : c.moveTo(x, y); }
       const [ex, ey] = this.toMap(course.px[n - 1], course.pz[n - 1]); c.lineTo(ex, ey); c.stroke();
     }
-    if (!course.loop) this.dot(c, ...this.toMap(course.px[course.lineFinish], course.pz[course.lineFinish]), 3.5, '#ff5a40');
+    if (course.section) { // 区間アタック：走る区間を太く、ほかは薄く
+      const a = Math.min(course.lineStart, course.lineFinish), b = Math.max(course.lineStart, course.lineFinish);
+      c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(70,76,82,0.75)'; c.fillRect(0, 0, SZ, SZ); c.globalCompositeOperation = 'source-over';
+      c.lineWidth = 3; c.strokeStyle = '#fff'; c.beginPath(); for (let i = a; i <= b; i++) c.lineTo(...this.toMap(course.px[i], course.pz[i])); c.stroke();
+    }
+    if (!course.loop || course.section) this.dot(c, ...this.toMap(course.px[course.lineFinish], course.pz[course.lineFinish]), 3.5, '#ff5a40');
     this.dot(c, ...this.toMap(course.px[course.lineStart], course.pz[course.lineStart]), 3.5, '#2fe07a');
     c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '9px sans-serif'; c.fillText('北↑', 17, 13);
     this.setMode(mode);
@@ -59,8 +64,8 @@ export class MiniMap {
   drawAll(c, car, ghost) {
     c.drawImage(this.bg, 0, 0, SZ, SZ);
     if (this.idx !== undefined) { // 走った所を緑に
-      const C = this.course, L = C.loop ? C.lapN : C.n, d = C.reverse ? -1 : 1, st = C.lineStart % L; let len = d * ((this.idx % L) - st); if (C.loop) len = (len + L) % L;
-      if (len > 0) { const e = Math.max(3, Math.round(L / 250)); c.lineWidth = 2.4; c.strokeStyle = '#2fe07a'; c.lineJoin = 'round'; c.beginPath(); for (let k = 0; k <= len; k += e) { const i = ((st + d * k) % L + L) % L; c.lineTo(...this.toMap(C.px[i], C.pz[i])); } c.lineTo(...this.toMap(car.pos.x, car.pos.z)); c.stroke(); }
+      const C = this.course, L = C.loop ? C.lapN : C.n, d = C.reverse ? -1 : 1, st = C.lineStart % L; let len = d * ((this.idx % L) - st), done = false; if (C.section) { const m = Math.abs(C.lineFinish - C.lineStart); done = len > m; len = Math.min(len, m); } else if (C.loop) len = (len + L) % L;
+      if (len > 0) { const e = Math.max(3, Math.round(L / 250)); c.lineWidth = 2.4; c.strokeStyle = '#2fe07a'; c.lineJoin = 'round'; c.beginPath(); for (let k = 0; k <= len; k += e) { const i = ((st + d * k) % L + L) % L; c.lineTo(...this.toMap(C.px[i], C.pz[i])); } if (!done) c.lineTo(...this.toMap(car.pos.x, car.pos.z)); c.stroke(); }
     }
     if (this.stations && this.course.stationIdx) { // 長いコースは 2km、短いコースは 500m ごと
       const C = this.course, st = C.ptMax > 6000 ? 20 : 5;

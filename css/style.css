@@ -183,3 +183,9 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 
 
 #mInput { white-space: pre-wrap; font-size: 12px; line-height: 1.6; color: var(--sub); flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* 区間アタックの選択 */
+.pkEnd { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.pkEnd span { width: 62px; flex: none; } .pkEnd input { flex: 1; min-width: 0; } .pkEnd button { flex: none; width: 40px; height: 36px; padding: 0; font-size: 18px; } .pkEnd b { width: 66px; text-align: right; }
+.pkSecs { display: flex; flex-wrap: wrap; gap: 6px; } .pkSecs button { padding: 6px 10px; font-size: 13px; } .pkSecs button.on { border-color: var(--ac); }
+.secRow > button[id$=Here] { flex: none; }
+@media (max-width: 950px) { .pkEnd { flex-wrap: wrap; } .pkEnd span { width: auto; } .pkEnd b { flex: 1; } .pkEnd b { order: 1; } .pkEnd button { order: 2; } .pkEnd input { order: 3; flex: 1 0 100%; height: 28px; } }

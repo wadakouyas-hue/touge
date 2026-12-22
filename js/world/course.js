@@ -176,6 +176,20 @@ export class Course {
     this.lineFinish = swap ? this.startIdx : this.finishIdx;
     this.spawnIdx = rev ? Math.min(this.n - 3, this.lineStart + 18) : Math.max(2, this.lineStart - 18);
   }
+  // 区間アタック：測点 a〜b（m、a < b）だけを走る。スタートとゴールの線を置きかえる（setReverse・setStations の後、buildMeshes の前に呼ぶ）
+  setSection(a, b) {
+    this.section = null;
+    if (!(b - a >= 200) || a < 0 || b > this.ptMax + 1) return;
+    const end = this.loop ? 50 : 0; // 周回コースは、1周のつなぎ目をまたがないように端を少しあける
+    a = Math.max(a, end); b = Math.min(b, this.ptMax - end);
+    const fwd = this.reverse === this.ptFlip, i0 = this.idxAtS(this.sOfPt(a)), i1 = this.idxAtS(this.sOfPt(b)); // fwd = 測点が増える向きに走る
+    const lo = !this.loop && a < 10 ? (fwd ? this.lineStart : this.lineFinish) : i0, hi = !this.loop && b > this.ptMax - 60 ? (fwd ? this.lineFinish : this.lineStart) : i1;
+    this.lineStart = fwd ? lo : hi; this.lineFinish = fwd ? hi : lo;
+    // 途中から始まる時は、スピードに乗ってから計測に入れるよう助走を 100m にする
+    const i = this.lineStart + (this.reverse ? 50 : -50);
+    this.spawnIdx = this.loop ? (i + this.lapN) % this.lapN : Math.max(2, Math.min(this.n - 3, i));
+    this.section = [Math.round(a), Math.round(b)];
+  }
   // 道に沿った距離 s → 走る向きに測った距離
   runS(s) { return !this.reverse ? s : this.loop ? this.lapLen - (s % this.lapLen) : this.length - s; }
   runYawAt(idx) { return this.yawAt(idx) + (this.reverse ? Math.PI : 0); }

@@ -2,11 +2,11 @@
 export class TimeAttack {
   constructor(course, carId, laps = 3) {
     this.course = course;
-    this.loop = !!course.loop;
+    this.loop = !!course.loop && !course.section; // 区間アタックは周回コースでも1本の道として測る
     this.laps = this.loop ? laps : 1;
     // 周回コースは周回数ごとに記録を分ける
     // 逆走は「コースの id-rev」で分ける（data.flip のコースも、道のデータの向きで決める）
-    this.key = `touge.best.${course.data.id || course.name}${course.reverse ? '-rev' : ''}.${carId}` + (this.loop ? `.${laps}laps` : '');
+    this.key = `touge.best.${course.data.id || course.name}${course.reverse ? '-rev' : ''}.${carId}` + (this.loop ? `.${laps}laps` : '') + (course.section ? `.sec${course.section.join('-')}` : '');
     this.sStart = course.runS(course.s[course.lineStart]);
     if (this.loop) {
       // 周回：1周ごとに区切り、決めた周回数でゴール

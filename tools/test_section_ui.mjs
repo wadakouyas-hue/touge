@@ -1,0 +1,30 @@
+// 区間アタックの画面の確認：コース選択と設定から区間を選び、切り替わり・記録・逆走・全区間へ戻す、まで（要 http.server 8123）
+import pw from '/opt/node-tools/node_modules/playwright/index.js';
+const out = process.argv[2] || '/tmp/sec', phone = process.argv[3] === 'phone';
+const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage(phone ? { ...pw.devices['iPhone 13 landscape'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } });
+p.on('pageerror', (e) => console.log('ERR', e.message));
+let bad = 0; const ok = (n, v, x) => { if (!v) bad++; console.log(v ? 'OK ' : 'NG ', n, JSON.stringify(x)); };
+let quick = false; // 写真を撮り終えたら絵を描かない（速くするため）
+const ready = async () => { await p.waitForFunction('window.__game', null, { timeout: 60000 }); if (quick) await p.evaluate(() => { __game.renderer.render = () => {}; }); };
+const st = () => p.evaluate(() => { const g = __game, c = g.course; return { id: c.data.id, sec: c.section, key: g.ta.key, at: Math.round(c.ptOf(c.s[c.lineStart])), to: Math.round(c.ptOf(c.s[c.lineFinish])), bar: document.querySelector('#tCourse').innerText }; });
+const go = async (sel) => { await Promise.all([p.waitForNavigation(), p.click(sel)]); await ready(); };
+const slide = (w, v) => p.evaluate(([w, v]) => { const e = document.querySelector(`[data-end=${w}]`); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, [w, v]);
+await p.goto('http://localhost:8123/index.html'); await ready();
+await p.click('#tCourse'); await p.click('.pkCard:has-text("406")'); await p.click('[data-sec="on"]'); await slide('go', 10500); await slide('to', 11600);
+await p.click('[data-step="go,50"]');
+await p.screenshot({ path: out + '_pick.png' }); await go('.pkOk'); let s = await st();
+ok('区間で切り替わる', s.id === 'r406_kinasa_v2' && String(s.sec) === '10550,11600' && Math.abs(s.at - 10550) < 4 && Math.abs(s.to - 11600) < 4, s);
+await p.waitForTimeout(500); await p.screenshot({ path: out + '_title.png' });
+await p.evaluate(() => { const t = __game.ta; localStorage.setItem(t.key, JSON.stringify({ time: 61.2, splits: [], ghost: [] })); });
+await p.click('#startBtn'); await p.waitForTimeout(1500); await p.screenshot({ path: out + '_drive.png' });
+await p.click('#menuBtn'); await p.click('[data-tab="road"]'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_menu.png' }); quick = true;
+await p.evaluate(() => { __game.renderer.render = () => {}; }); await p.click('#mSecToHere'); ok('今いる所', true, await p.evaluate(() => [mSecGoV.textContent, mSecToV.textContent, mSecOk.textContent]));
+await p.evaluate(() => { mSecTo.value = 11000; mSecTo.dispatchEvent(new Event('input')); mSecGo.value = 10800; mSecGo.dispatchEvent(new Event('input')); }); await go('#mSecOk'); s = await st();
+ok('設定から区間', String(s.sec) === '10800,11000', s);
+await p.click('#tCourse'); await p.click('[data-rev="1"]'); ok('逆走の表示', (await p.innerText('[data-part=go]')) === '11000m', await p.innerText('[data-part=go]'));
+await go('.pkOk'); s = await st(); ok('逆走の区間', s.at > s.to && Math.abs(s.at - 11000) < 4 && s.key.includes('-rev'), s);
+await p.click('#tCourse'); await p.click('[data-rev="0"]'); await p.click('.pkSecs button'); ok('記録のある区間を選ぶ', (await p.innerText('[data-part=go]')) === '10550m' && (await p.innerText('[data-part=rec]')).includes('1:01.20'), await p.innerText('[data-part=rec]')); await p.screenshot({ path: out + '_rec.png' });
+await p.click('[data-sec="all"]'); ok('全区間に区間の記録を混ぜない', (await p.innerText('[data-part=rec]')).includes('まだありません'), 0);
+await go('.pkOk'); s = await st(); ok('全区間に戻る', !s.sec && s.at === 0 && !s.key.includes('sec'), s);
+console.log(bad ? 'NG あり' : '全部 OK'); await b.close();

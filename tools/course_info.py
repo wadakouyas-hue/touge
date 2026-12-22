@@ -9,7 +9,7 @@ for cid, f in FILES.items():
     Q = P + [P[0]] if loop else P[d['startIdx']:d['finishIdx'] + 1]
     s = [0]
     for a, b in zip(Q, Q[1:]): s.append(s[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
-    N = 260; line = []; prof = []; j = 0
+    N = 800 if s[-1] > 6000 else 300; line = []; prof = []; j = 0
     for k in range(N + 1):
         t = s[-1] * k / N
         while j < len(s) - 2 and s[j + 1] < t: j += 1

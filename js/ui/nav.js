@@ -92,7 +92,7 @@ export class UiNav {
       const n = e.options.length, k = wrap ? (e.selectedIndex + d + n) % n : Math.max(0, Math.min(n - 1, e.selectedIndex + d));
       if (k !== e.selectedIndex) { e.selectedIndex = k; e.dispatchEvent(new Event('change')); }
     } else {
-      const v = e.value, step = Math.max(Number(e.step) || 1, (e.max - e.min) / 24);
+      const v = e.value, step = Number(e.dataset.step) || Math.max(Number(e.step) || 1, (e.max - e.min) / 24);
       e.value = String(Number(v) + d * step); if (e.value !== v) e.dispatchEvent(new Event('input'));
     }
   }

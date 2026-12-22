@@ -4,9 +4,9 @@ export class ProfileStrip {
   constructor(canvas, course) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = W * dpr; canvas.height = H * dpr; this.g = canvas.getContext('2d'); this.g.scale(dpr, dpr);
-    this.stations = true; this.loop = course.loop;
-    const N = 200, a = course.lineStart, d = course.reverse ? -1 : 1, len = course.loop ? course.lapN : Math.abs(course.lineFinish - a);
-    const y = []; for (let k = 0; k <= N; k++) { let i = a + d * Math.round(k / N * len); if (course.loop) i = ((i % len) + len) % len; y.push(course.py[i]); }
+    this.stations = true; this.loop = course.loop && !course.section;
+    const N = 200, a = course.lineStart, d = course.reverse ? -1 : 1, len = this.loop ? course.lapN : Math.abs(course.lineFinish - a);
+    const y = []; for (let k = 0; k <= N; k++) { let i = a + d * Math.round(k / N * len); if (this.loop) i = ((i % len) + len) % len; y.push(course.py[i]); }
     const lo = Math.min(...y), r = Math.max(30, Math.max(...y) - lo); this.y = y.map((v) => (v - lo) / r);
   }
   // p = 進み具合 0〜1（周回は1周の中で）、m = 測点

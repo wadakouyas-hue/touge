@@ -62,6 +62,7 @@
   - たくさんの部品でできた動かない物は scenery.js の bake() で材質ごとに1つの形にまとめる（描く回数を減らす）
 - 浅川の 9300m から先の幅は最小 6.4m（data を直接直した。yas「現実は狭くなっていない」）。apply_edges.py をやり直すと戻るので注意
 - 路面に貼る物（補修跡・目地・ひび・マンホール）は course.roadPoint(s, 横, true) で坂と横の傾きに合わせる。大きい面は buildRoadMesh の drape。路面の見た目は横4分割。確認は `node tools/test_patches.mjs togakushi`（すき間 mm、マイナスは埋まり）
+- 区間アタック（v0.35、yas 2026-12-23）: settings.sect = { コースid: { on, a, b } }（a<b は測点、順走・逆走で共通）。main.js が setReverse・setStations の後に course.setSection(a, b) を呼び、lineStart / lineFinish / spawnIdx（助走 約100m [Claude が決めた]）を置きかえる。最短 200m、50m 刻み。区間を選んだ周回コースは1本の道として測る（ta.loop = false、つなぎ目の前後50mは選べない）。記録のキーは末尾に .sec始-終 が付き、ゴースト・リプレイ・途中のタイム（4等分）も区間ごと。選ぶ所は picker.js（コース選択、記録のある区間のボタンも）と設定の「道」（#mSec、「今いる所」、コントローラーでも操作可）。確認は `node tools/test_section.mjs`（全コース両向き）と `node tools/test_section_ui.mjs /tmp/x [phone]`
 - 測点を指定して画面を撮る: `node tools/shot_at.mjs togakushi /tmp/x '[{"m":8172,"h":2.5,"pitch":12}]'`
 - 群サイだけの作り（circuit:true、v0.22、強さ・配置は [推]）: addSwell = 道の高さ py そのものを地図の位置のノイズで上下させる（A と B の重なる道でほぼ同じ形、メニューの「路面の荒れ」では変わらない）、roadDetail は 1.25倍＋左右のねじれ＋わだち2倍、コンクリートで埋めた補修跡、leafWidth = 路肩の落ち葉の帯（見た目 buildLeafBand と滑りやすさ SURFACES.leaves 0.78 が同じ幅）、course.fence = 金網（谷側の落差1.2m以上とカーブ外側、当たると止まる。実物の種類・位置は資料が無く仮）。揺れの強さは `node tools/test_bumps.mjs gunsai_b [rev] [車]` で測る
 - course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）。家・店（450m²未満で四角に近い形）は切妻屋根（棟は外接長方形の長い向き）、大きな建物・堅ろう建物・複雑な形は平ら。種類 9001〜9003 は寺（本堂・2階建ての門・堂）で入母屋の大屋根（tools/course/zenkoji_temple.py で善光寺の5棟に付ける）。data.sacred = 境内の円 [x,z,半径]（大木と石敷きの地面）

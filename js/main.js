@@ -22,7 +22,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.34.1';
+export const VERSION = '0.35.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -79,11 +79,17 @@ const course = new Course(courseData);
 const curCourse = COURSES.find((c) => c.id === settings.course) || COURSES[0];
 course.setReverse(!!settings.reverse !== !!curCourse.flip);
 course.setStations(curCourse.flip); // 測点は順走のスタートが 0
+// 区間アタック（yas 2026-12-23）：settings.sect = { コースのid: { on, a, b } }。a・b は測点
+const sectOf = (id) => { const s = (settings.sect || {})[id]; return s && s.on ? [s.a, s.b] : null; };
+const setSect = (id, v) => { const o = settings.sect || (settings.sect = {}); if (v) o[id] = { on: true, a: v[0], b: v[1] }; else if (o[id]) o[id].on = false; };
+if (sectOf(curCourse.id)) course.setSection(...sectOf(curCourse.id));
+// 走る向きと区間の表示：「順走」「逆走 2400→1200m」
+const runLabel = () => (settings.reverse ? '逆走' : '順走') + (course.section ? ' ' + (settings.reverse ? [...course.section].reverse() : course.section).join('→') + 'm' : '');
 course.lowDetail = TOUCH; // 木を減らす
 course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
 $('credit').textContent = courseData.attribution || '';
-$('courseName').textContent = course.name + (settings.reverse ? '（逆走）' : '');
+$('courseName').textContent = course.name + (settings.reverse || course.section ? `（${runLabel()}）` : '');
 
 const sky = new Sky(scene, renderer);
 if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
@@ -310,13 +316,32 @@ let coursesInfo = null;
 async function pickCourse() {
   coursesInfo ||= await fetch('data/courses_info.json', { cache: 'no-cache' }).then((r) => r.json());
   const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
-  picker.open({ title: 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName), current: curCourse.id, rev: !!settings.reverse, okLabel: 'このコースにする', onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); location.reload(); } });
+  picker.open({ title: 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName), current: curCourse.id, rev: !!settings.reverse, okLabel: 'このコースにする',
+    secs: Object.fromEntries(COURSES.map((c) => [c.id, sectOf(c.id)])), kept: Object.fromEntries(Object.entries(settings.sect || {}).map(([k, s]) => [k, [s.a, s.b]])),
+    onPick: (id, rev, sec) => { settings.course = id; setSect(id, sec); settings.reverse = rev; saveSettings(); location.reload(); } });
 }
 $('mCar').textContent = carCard(spec).jp + '（変える）'; $('mCourse').textContent = curCourse.name + '（変える）';
+// メニューの「道」：いまのコースの区間。コントローラーでも選べる。「今いる所」= 走っている場所の測点
+{
+  const max = Math.floor((course.loop ? course.ptMax - 50 : course.ptMax) / 50) * 50, q = Math.round(max / 150) * 50, old = (settings.sect || {})[curCourse.id];
+  let v = course.section ? [...sectOf(curCourse.id)] : old ? [old.a, old.b] : [q, Math.min(max, Math.max(q + 200, q * 2))];
+  const kGo = settings.reverse ? 1 : 0, el = { 0: kGo ? $('mSecTo') : $('mSecGo'), 1: kGo ? $('mSecGo') : $('mSecTo') };
+  const show = () => {
+    const on = $('mSec').value === 'on'; for (const e of document.querySelectorAll('.secRow')) e.style.display = on ? '' : 'none';
+    for (const k of [0, 1]) { el[k].value = v[k]; $(el[k].id + 'V').textContent = v[k] + 'm'; }
+    $('mSecOk').textContent = `${v[kGo]}→${v[1 - kGo]}m（${((v[1] - v[0]) / 1000).toFixed(2)}km）を走る`;
+  };
+  const set = (k, x) => { v[k] = Math.max(k ? 200 : 0, Math.min(k ? max : max - 200, x)); if (v[1] - v[0] < 200) v[1 - k] = v[k] + (k ? -200 : 200); show(); };
+  for (const k of [0, 1]) { el[k].max = max; el[k].oninput = () => set(k, Number(el[k].value)); $(el[k].id + 'Here').onclick = () => { const r = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y); if (r) set(k, Math.round(course.ptOf(r.s) / 50) * 50); }; }
+  $('mSec').value = course.section ? 'on' : 'all';
+  $('mSec').onchange = () => { if ($('mSec').value === 'all' && course.section) { setSect(curCourse.id, null); saveSettings(); location.reload(); } else show(); };
+  $('mSecOk').onclick = () => { setSect(curCourse.id, v); saveSettings(); location.reload(); };
+  show();
+}
 $('mDir').value = settings.reverse ? 'rev' : 'fwd';
 $('mDir').onchange = (e) => { settings.reverse = e.target.value === 'rev'; saveSettings(); location.reload(); };
 const barHtml = (a, b) => `<span>${a}</span><small>${b}</small>`;
-$('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML = barHtml('コース', `${curCourse.name} ${settings.reverse ? '逆走' : '順走'}`);
+$('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML = barHtml('コース', `${curCourse.name} ${runLabel()}`);
 $('mCar').onclick = $('tCar').onclick = pickCar;
 $('mCourse').onclick = $('tCourse').onclick = pickCourse;
 $('titleVer').textContent = 'v' + VERSION;
@@ -330,7 +355,7 @@ if (touch) {
     if (touch.mode === 'tilt') touch.requestTilt();
   };
 }
-$('mLapsRow').style.display = course.loop ? '' : 'none';
+$('mLapsRow').style.display = ta.loop ? '' : 'none';
 course.rough = settings.rough ?? 1;
 $('mRough').value = String(course.rough);
 $('mRough').onchange = (e) => { settings.rough = Number(e.target.value); course.rough = settings.rough; saveSettings(); };
@@ -400,7 +425,7 @@ $('startBtn').onclick = () => begin();
 document.body.classList.add('titling');
 function syncTitle() {
   $('tSky').innerHTML = barHtml('天気・時刻', `${WEATHERS[sky.weather].label} ${timeLabel(sky.time)}`);
-  $('tInfo').innerHTML = `<small>${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${course.loop ? '1周' : '長さ'}</small><i>${((course.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${course.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
+  $('tInfo').innerHTML = `<small>${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : course.section ? '区間の長さ' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
 }
 $('tSky').onclick = () => openMenu(true, 'road');
 $('tSet').onclick = () => openMenu(true, 'car');
@@ -427,7 +452,7 @@ const resultEl = $('result');
 function resultOpen() { return resultEl.classList.contains('open'); }
 function showResult() {
   const R = ta.result; if (!R) return;
-  $('rsCourse').textContent = `${curCourse.name} ${settings.reverse ? '逆走' : '順走'}　${carCard(spec).jp}`;
+  $('rsCourse').textContent = `${curCourse.name} ${runLabel()}　${carCard(spec).jp}`;
   $('rsTitle').textContent = R.isBest ? (R.prev ? 'ベスト更新' : '初めての記録') : 'ゴール';
   $('rsTime').textContent = fmt(R.time);
   const cls = (d) => (d <= 0 ? 'fast' : 'slow');
