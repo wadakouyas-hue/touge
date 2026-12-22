@@ -556,6 +556,9 @@ export class Course {
     return o;
   }
 
+  // 一番近い橋までの点の数（8以上は 8）
+  bridgeDist(i) { for (let d = 1; d < 8; d++) if (this.kind[i + d] === 1 || this.kind[i - d] === 1) return d - 1; return 8; }
+
   // 橋の欄干（車が落ちないように押し戻す）。戻り値: 押し戻す向きと量
   barrier(x, z, hint, yRef) {
     const r = this.nearestRoad(x, z, hint, yRef);
@@ -569,6 +572,9 @@ export class Course {
       else if (this.wallH[side][r.i] > 0) { lim = r.hw + this.shoulder; top = this.wallH[side][r.i]; }
       else if (this.fence && this.fence[side][r.i]) { lim = r.hw + this.shoulder + 0.05; top = 1.5; }
       if (lim === null) return null;
+      // 橋の手前15mで、橋の欄干の位置までなめらかに寄せる（急に0.35m内側へ変わると、こすっていた車がはね上げられて転ぶ）
+      const bd = this.bridgeDist(r.i);
+      if (bd < 8) lim = Math.min(lim, r.hw + 0.15 + (lim - r.hw - 0.15) * bd / 8);
       const over = r.d - lim;
       if (over <= 0 || over > 1.5) return null;
       if (yRef !== undefined && yRef > r.y + top) return null;

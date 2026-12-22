@@ -90,6 +90,15 @@ for q in d['facade']: q[0] -= q[0] > k
 i = int(road.query(G.mean(0))[1]); yaw = math.atan2(-(P[i + 2, 0] - P[i - 2, 0]), -(P[i + 2, 1] - P[i - 2, 1]))
 d['gasStand'] = [[round(float(G[:, 0].mean()), 1), round(float(G[:, 1].mean()), 1), round(yaw, 3), 21, 11]]
 print('ガソリンスタンド 測点 %.0f' % S[i])
+# 西長野のガソリンスタンド（yas 2026-12-22）：道ぎわのキャノピーだけ作り直し、後ろの建物は地図の形のまま（最後の 1 = 事務所なし・敷地は道に出さない）。場所は航空写真で判断、色は [推]
+cen = np.array([[np.mean(b[2::2]), np.mean(b[3::2])] for b in B])
+k = bi(14934, 2294); G = np.array(list(zip(B[k][2::2], B[k][3::2]))); B.pop(k)
+for q in d['facade']: q[0] -= q[0] > k
+i = int(road.query(G.mean(0))[1]); yaw = math.atan2(-(P[i + 2, 0] - P[i - 2, 0]), -(P[i + 2, 1] - P[i - 2, 1]))
+d['gasStand'].append([round(float(G[:, 0].mean()), 1), round(float(G[:, 1].mean()), 1), round(yaw, 3), 13, 10.5, 1])
+X0, Z0, W0 = d['gasStand'][-1][:3]
+d['clear'] = [[round(X0 - math.sin(W0) * 16, 1), round(Z0 - math.cos(W0) * 16, 1), round(X0 + math.sin(W0) * 16, 1), round(Z0 + math.cos(W0) * 16, 1), 8]] # 店の前後に木を置かない
+print('西長野のガソリンスタンド 測点 %.0f' % S[i])
 # 歩道橋：[点の番号]（長野県の一覧の緯度経度 36.658333, 138.174722 は 1秒＝約30m きざみなので、航空写真で見えた位置を使う）
 i = int(road.query((15211, 2576))[1]); d['footbridge'] = [i]; print('歩道橋 測点 %.0f' % S[i]) # 航空写真の位置
 # グラウンド：[色, 外形...]、走路：[色, 幅, 線...]
@@ -101,7 +110,9 @@ d['field'] = [
     [SOIL, 15334, 2875, 15400, 2878, 15440, 2905, 15436, 2945, 15328, 2945]]                                                    # 長野商業の校内
 d['track'] = [[0xb0564a, 5, 15603, 2650, 15588, 2774]]
 # 裾花大橋：赤い高欄の鋼アーチ橋（航空写真の影から上路式アーチ）。[始まりの番号, 終わりの番号, 色]
-a, b, _ = min((q for q in d['kinds'] if q[2] == 1), key=lambda q: abs((q[0] + q[1]) / 2 * 2 - 11668)); d['arch'] = [[a, b, 0xb23a32]]
-d['id'] = 'r406_kinasa'; d['name'] = '国道406号（鬼無里〜西長野）'
+a, b, _ = min((q for q in d['kinds'] if q[2] == 1), key=lambda q: np.hypot(*(P[(q[0] + q[1]) // 2, :2] - (9788, 1427)))); d['arch'] = [[a, b, 0xb23a32]]
+# トンネルの中はコンクリート舗装（yas 2026-12-22。洞門はアスファルトのまま）
+d['concrete'] = [[round(float(S[a]), 1), round(float(S[b]), 1)] for a, b, k in d['kinds'] if k == 2]
+d['id'] = 'r406_kinasa_v2'; d['name'] = '国道406号（鬼無里〜西長野）'
 d['attribution'] = '標高・道路の形・建物・水面：国土地理院（数値標高モデル 5mメッシュ、道路中心線、ベクトルタイル、航空写真）を加工して作成'
 json.dump(d, open(CJ, 'w'), ensure_ascii=False, separators=(',', ':'))

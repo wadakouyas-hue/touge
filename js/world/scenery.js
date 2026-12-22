@@ -186,17 +186,18 @@ function buildKinasa(c, D, g, lam, mesh) {
   for (const [col, p] of [...walls, ...roofs]) { const m = new THREE.Mesh(geoOf(p), lam(col, DS)); m.castShadow = m.receiveShadow = true; g.add(m); }
   if (glass.length) g.add(new THREE.Mesh(geoOf(glass), lam(0x54697a, DS)));
   // ガソリンスタンド：キャノピー・計量機・事務所・看板（会社の印は入れない）
-  for (const [x, z, yaw, L, W] of D.gasStand || []) {
-    const t = new THREE.Group(), wh = lam(0xf1f0ea), gr = lam(0x2f8a57), gy = lam(0x8f9192);
-    t.add(mesh(new THREE.BoxGeometry(W + 6, 0.16, L + 8), lam(0xb2b0a8), 0, 0.05, 0), mesh(new THREE.BoxGeometry(W, 0.7, L), wh, 0, 5.1, 0), mesh(new THREE.BoxGeometry(W + 0.12, 0.3, L + 0.12), gr, 0, 5.1, 0));
+  for (const [x, z, yaw, L, W, tight] of D.gasStand || []) { // tight = 道ぎわの狭い店（事務所は地図の建物を使う）
+    const t = new THREE.Group(), wh = lam(0xf1f0ea), gr = lam(tight ? 0x2f6fb5 : 0x2f8a57), gy = lam(0x8f9192);
+    t.add(mesh(new THREE.BoxGeometry(W + (tight ? 0.6 : 6), 0.16, L + (tight ? 5 : 8)), lam(0xb2b0a8), 0, 0.05, 0), mesh(new THREE.BoxGeometry(W, 0.7, L), wh, 0, 5.1, 0), mesh(new THREE.BoxGeometry(W + 0.12, 0.3, L + 0.12), gr, 0, 5.1, 0));
     for (const a of [-1, 1]) {
       t.add(mesh(new THREE.BoxGeometry(0.35, 4.8, 0.35), wh, -W * 0.2, 2.4, a * L * 0.3), mesh(new THREE.BoxGeometry(1.1, 0.25, 4), gy, -W * 0.2, 0.2, a * L * 0.22));
       for (const k of [-1, 1]) t.add(mesh(new THREE.BoxGeometry(0.6, 1.6, 0.9), wh, -W * 0.2, 1.1, a * L * 0.22 + k), mesh(new THREE.BoxGeometry(0.64, 0.4, 0.94), gr, -W * 0.2, 1.7, a * L * 0.22 + k));
     }
     // 事務所は道から遠い側（道は +x か -x のどちらか）
     const i = c.nearestRoad(x, z, null), away = i && ((c.px[i.i] - x) * Math.cos(yaw) - (c.pz[i.i] - z) * Math.sin(yaw)) > 0 ? -1 : 1;
-    t.add(mesh(new THREE.BoxGeometry(5, 3.4, 9), wh, away * (W / 2 - 1.5), 1.7, 0), mesh(new THREE.BoxGeometry(0.1, 1.7, 7.4), lam(0x54697a), away * (W / 2 - 4.05), 1.6, 0));
-    t.add(mesh(new THREE.BoxGeometry(0.25, 6.5, 0.25), gy, -away * (W / 2 + 1.5), 3.25, L / 2 + 2.5), mesh(new THREE.BoxGeometry(1.8, 1.8, 0.3), gr, -away * (W / 2 + 1.5), 6.6, L / 2 + 2.5), mesh(new THREE.BoxGeometry(1.4, 0.5, 0.34), wh, -away * (W / 2 + 1.5), 6.6, L / 2 + 2.5));
+    if (!tight) t.add(mesh(new THREE.BoxGeometry(5, 3.4, 9), wh, away * (W / 2 - 1.5), 1.7, 0), mesh(new THREE.BoxGeometry(0.1, 1.7, 7.4), lam(0x54697a), away * (W / 2 - 4.05), 1.6, 0));
+    const sx = -away * (W / 2 + (tight ? -1 : 1.5)), sz = tight ? 1.5 : 2.5;
+    t.add(mesh(new THREE.BoxGeometry(0.25, 6.5, 0.25), gy, sx, 3.25, L / 2 + sz), mesh(new THREE.BoxGeometry(1.8, 1.8, 0.3), gr, sx, 6.6, L / 2 + sz), mesh(new THREE.BoxGeometry(1.4, 0.5, 0.34), wh, sx, 6.6, L / 2 + sz));
     if (away > 0) t.children.forEach((m) => { if (m.position.x === -W * 0.2) m.position.x = -W * 0.2; }); else t.children.forEach((m) => { if (m.position.x === -W * 0.2) m.position.x = W * 0.2; });
     t.position.set(x, i ? c.py[i.i] - 0.1 : c.terrainRaw(x, z), z); t.rotation.y = yaw; g.add(bake(t));
   }
