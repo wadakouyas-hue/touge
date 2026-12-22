@@ -741,6 +741,7 @@ export class Course {
         if (vg === 1 || vg === 2) c.lerp(cForest, 0.55); // 森の地面は暗く
         else if (vg === 3) c.lerp(cField, 0.5); // 田畑は明るい黄緑
         for (const [sx, sz, sr] of [...(this.data.sacred || []), ...(this.data.yard || [])]) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) c.lerp(cStone, 0.7); // 境内は石敷き・砂利
+        for (const [sx, sz, sr] of this.data.thin || []) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) { c.lerp(cField, 0.45); break; } // 木を減らした所は明るい草地
         const tn = this.townAt(cxm, czm);
         if (tn >= 12) c.lerp(cTown, Math.min(0.75, (tn - 12) / 30 + 0.4)); // 街の地面は灰色（舗装・砂利）
         if (ny < 0.8) c.lerp(c3, clamp((0.8 - ny) * 3, 0, 1));
@@ -1492,7 +1493,11 @@ export class Course {
       }
       return !!(r && this.data.openView && r.d < 45 && inR(this.data.openView, r.s));
     };
+    // 見晴らしのために木を減らす範囲（data.thin = [x, z, 半径, 残す割合]）。残す木も低い広葉樹にする
+    const thinAt = (x, z) => { let k = 1; for (const [a, b, r, q] of this.data.thin || []) if ((x - a) ** 2 + (z - b) ** 2 < r * r) k = Math.min(k, q); return k; };
     const add = (x, z, v, near) => {
+      const th = thinAt(x, z);
+      if (th < 1) { if (rnd() > th) return; spots[1].push([x, this.terrainRaw(x, z), z, 3.5 + rnd() * 4, rnd()]); return; }
       let k = kindAt(v, x, z);
       if (near && this.data.birch && k === 1 && rnd() < 0.4) { const r = this.nearestRoad(x, z, null); if (r && inR(this.data.birch, r.s)) k = 2; }
       const H = k === 0 ? 14 + rnd() * 12 : k === 2 ? 11 + rnd() * 6 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]

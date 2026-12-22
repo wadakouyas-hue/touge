@@ -3,7 +3,7 @@ import fs from 'fs';
 globalThis.localStorage = { m: {}, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; }, removeItem(k) { delete this.m[k]; } };
 const { Course } = await import('../js/world/course.js'); const { TimeAttack } = await import('../js/game/timeattack.js');
 let ng = 0;
-for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'zenkoji', 'gunsai_a', 'gunsai_b']) {
+for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'zenkoji', 'gunsai_a', 'gunsai_b']) {
   const d = JSON.parse(fs.readFileSync(`data/${f}.json`)); d.terrain.h = Float32Array.from(d.terrain.h); const c = new Course(d), flip = f === 'gunsai_b';
   for (const user of [false, true]) {
     const M = Math.floor(f === 'zenkoji' ? 1800 : 1e9), base = () => { c.section = null; c.setReverse(user !== flip); c.setStations(flip); };

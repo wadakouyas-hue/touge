@@ -101,6 +101,7 @@ export function buildScenery(c) {
   }
   buildKinasa(c, D, g, lam, mesh);
   buildNana(c, D, g, lam, mesh);
+  buildSanada(c, D, g, lam, mesh);
   return g;
 }
 
@@ -152,12 +153,19 @@ function buildKinasa(c, D, g, lam, mesh) {
   }
   // グラウンドと走路：地面にそわせた面（4m ごとに区切る）
   const drape = (xz, color, up) => {
-    const X = xz.map((p) => p[0]), Z = xz.map((p) => p[1]), pos = [], S = 3, ins = (x, z) => { let r = false; for (let i = 0, j = X.length - 1; i < X.length; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) r = !r; return r; };
+    const X = xz.map((p) => p[0]), Z = xz.map((p) => p[1]), pos = [], S = 3;
     const y = (x, z) => c.terrainRaw(x, z) + up;
-    for (let x = Math.min(...X); x < Math.max(...X); x += S) for (let z = Math.min(...Z); z < Math.max(...Z); z += S) {
-      if (!ins(x + S / 2, z + S / 2)) continue;
-      const q = [[x, z], [x, z + S], [x + S, z + S], [x + S, z]];
-      for (const k of [0, 1, 2, 0, 2, 3]) pos.push(q[k][0], y(...q[k]), q[k][1]);
+    // マスごとに形を切り取る（ふちがぎざぎざにならないように）
+    const cut = (P, k, v, sg) => { const o = []; P.forEach((a, n) => { const b = P[(n + 1) % P.length], da = (a[k] - v) * sg, db = (b[k] - v) * sg; if (da >= 0) o.push(a); if (da >= 0 !== db >= 0) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }); return o; };
+    for (let x = Math.min(...X); x < Math.max(...X); x += S) {
+      const col = cut(cut(xz, 0, x, 1), 0, x + S, -1); if (col.length < 3) continue;
+      for (let z = Math.min(...Z); z < Math.max(...Z); z += S) {
+        const q = cut(cut(col, 1, z, 1), 1, z + S, -1); if (q.length < 3) continue;
+        for (const t of tris(q)) {
+          const [a, b, e] = t.map((k) => q[k]), w = (b[1] - a[1]) * (e[0] - a[0]) - (b[0] - a[0]) * (e[1] - a[1]); if (Math.abs(w) < 1e-6) continue;
+          for (const p of w > 0 ? [a, b, e] : [a, e, b]) pos.push(p[0], y(...p), p[1]);
+        }
+      }
     }
     const m = new THREE.Mesh(geoOf(pos), lam(color)); m.receiveShadow = true; g.add(m);
   };
@@ -265,4 +273,84 @@ function buildNana(c, D, g, lam, mesh) {
     t.add(mesh(new THREE.CylinderGeometry(3.2, 3.4, 1.4, 16), wh, 0, 0.6, 0), mesh(new THREE.SphereGeometry(2.6, 16, 8, 0, 6.2832, 0, 1.571), wh, 0, 1.3, 0), mesh(new THREE.BoxGeometry(0.9, 0.7, 0.9), wh, 0, 4.1, 0), mesh(new THREE.ConeGeometry(0.35, 2.4, 8), lam(0xc9a13c), 0, 5.6, 0));
     t.position.set(x, c.terrainRaw(x, z), z); g.add(bake(t));
   }
+}
+
+// 真田線 地蔵峠（tools/course/sanada/town.py）：信号・横断歩道・待避所・公衆トイレと小屋・車や丸太などの箱。形と大きさの多くは [推]
+function buildSanada(c, D, g, lam, mesh) {
+  const S0 = c.s[c.startIdx], mats = new Map(), M = (col) => { if (!mats.has(col)) mats.set(col, lam(col, { side: THREE.DoubleSide })); return mats.get(col); };
+  const all = new THREE.Group();
+  // 横長の信号機：運転する人から見て左から青・黄・赤。柱は道の左、腕が車線の上へのびる（data.signals = [x, z, 向かってくる車の進む向き, 腕の長さ, 色]）
+  for (const [x, z, yaw, arm, col] of D.signals || []) {
+    const t = new THREE.Group(), R = c.nearestRoad(x, z, null), gy = M(0xb9bcbd), blk = M(0x1c1e20);
+    t.add(mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.4, 8), gy, 0, 3.2, 0), mesh(new THREE.CylinderGeometry(0.06, 0.06, arm + 0.6, 6).rotateZ(Math.PI / 2), gy, arm / 2, 5.95, 0));
+    t.add(mesh(new THREE.BoxGeometry(1.3, 0.42, 0.2), M(0xd6d8d8), arm, 5.5, 0));
+    ['g', 'y', 'r'].forEach((k, i) => {
+      const on = k === col, hue = { g: 0x1fd8a8, y: 0xe8b62a, r: 0xe8402c }[k];
+      const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.15, 14), on ? new THREE.MeshBasicMaterial({ color: hue }) : blk); lamp.position.set(arm - 0.4 + i * 0.4, 5.5, 0.115);
+      const hood = mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.26, 10, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2), gy, arm - 0.4 + i * 0.4, 5.52, 0.22);
+      t.add(lamp, hood);
+    });
+    t.position.set(x, R ? R.y - 0.1 : c.terrainRaw(x, z), z); t.rotation.y = yaw; g.add(t);
+  }
+  // 路面の白線：横断歩道（data.zebra = 測点）と停止線（[測点, 左 -1／右 1]）
+  const paint = [], put = (s, lat, w, len) => {
+    const q = [[s, lat - w / 2], [s, lat + w / 2], [s + len, lat + w / 2], [s + len, lat - w / 2]].map(([a, b]) => { const p = c.roadPoint(S0 + a, b).pos; return [p.x, p.y + 0.02, p.z]; });
+    for (const k of [0, 1, 2, 0, 2, 3]) paint.push(...q[k]);
+  };
+  for (const s of D.zebra || []) { const h = c.hw[c.idxAtS(S0 + s)] - 0.5; for (let v = -h + 0.3; v < h; v += 0.9) put(s, v, 0.45, 3); }
+  for (const [s, sd] of D.stops || []) { const h = c.hw[c.idxAtS(S0 + s)]; put(s, sd * h / 2, h - 0.6, 0.45); }
+  // 待避所：道の左側の舗装。道の縁から外へ w m、地面にそわせる（data.lot = [始まり, 終わり, 幅]）
+  for (const [a, b, w] of D.lot || []) {
+    const pos = [], i0 = c.idxAtS(S0 + a), i1 = c.idxAtS(S0 + b), at = (i, off, up) => {
+      const y = c.yawAt(i), rx = Math.cos(y), rz = -Math.sin(y), x = c.px[i] - rx * (c.hw[i] + off), z = c.pz[i] - rz * (c.hw[i] + off);
+      return [x, off < 0.1 ? c.py[i] + c.crossProfile(-c.hw[i], c.hw[i], c.bank[i]) + up : Math.max(c.terrainRaw(x, z), off < 2.5 ? c.ground(x, z).h : -1e9) + 0.05 + up, z];
+    };
+    const fade = (i) => w * Math.min(1, (i - i0) / 5, (i1 - i) / 5);
+    const strip = (out, i, u0, u1, up) => { const p = [at(i, u0(i), up), at(i, u1(i), up), at(i + 1, u1(i + 1), up), at(i + 1, u0(i + 1), up)]; for (const k of [0, 2, 1, 0, 3, 2]) out.push(...p[k]); };
+    const N = 7; for (let i = i0; i < i1; i++) for (let k = 0; k < N; k++) strip(pos, i, (j) => fade(j) * k / N, (j) => fade(j) * (k + 1) / N, 0);
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.computeVertexNormals();
+    const m = new THREE.Mesh(G, M(0x77787a)); m.receiveShadow = true; g.add(m);
+    for (let i = i0 + 8; i < i1 - 8; i += 1) if ((i - i0) % 2 === 0) for (let k = 0; k < 4; k++) { // 駐車の区切り線（約 4m ごと、奥の側）
+      const p0 = at(i, w * (0.58 + k * 0.1), 0.02), p1 = at(i, w * (0.58 + (k + 1) * 0.1), 0.02), y = c.yawAt(i), fx = -Math.sin(y) * 0.06, fz = -Math.cos(y) * 0.06;
+      const q = [[p0[0] - fx, p0[1], p0[2] - fz], [p1[0] - fx, p1[1], p1[2] - fz], [p1[0] + fx, p1[1], p1[2] + fz], [p0[0] + fx, p0[1], p0[2] + fz]];
+      for (const j of [0, 1, 2, 0, 2, 3]) paint.push(...q[j]);
+    }
+  }
+  if (paint.length) { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(paint, 3)); const N = new Float32Array(paint.length); for (let i = 1; i < N.length; i += 3) N[i] = 1; G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); const m = new THREE.Mesh(G, new THREE.MeshLambertMaterial({ color: 0xe9e9e4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; g.add(m); }
+  const board = (s, bg, fg, W, H) => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * H / W); const k = cv.getContext('2d');
+    k.fillStyle = bg; k.fillRect(0, 0, cv.width, cv.height); k.fillStyle = fg; k.textAlign = 'center'; k.textBaseline = 'middle';
+    k.font = `bold ${Math.min(cv.height * 0.66, 470 / s.length)}px sans-serif`; k.fillText(s, 256, cv.height / 2 + 4);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    return new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshLambertMaterial({ map: tx }));
+  };
+  // 小屋：切妻屋根（棟は長い向き）。正面は -Z
+  for (const [x, z, yaw, w, d, h, wc, rc, kind] of D.hut || []) {
+    const t = new THREE.Group(), y = Math.min(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => c.terrainRaw(x + a * w / 2, z + b * d / 2))), top = Math.max(c.terrainRaw(x, z), y) - y;
+    const along = w > d, L = Math.max(w, d) + 0.9, B = Math.min(w, d) / 2 + 0.5, rise = Math.min(w, d) * 0.22, H = h + top;
+    t.add(mesh(new THREE.BoxGeometry(w, H, d), M(wc), 0, H / 2, 0));
+    const sh = new THREE.Shape([new THREE.Vector2(-B, 0), new THREE.Vector2(B, 0), new THREE.Vector2(0, rise + 0.15)]), rf = new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false }).translate(0, 0, -L / 2);
+    if (along) rf.rotateY(Math.PI / 2);
+    t.add(mesh(rf, M(rc), 0, H, 0));
+    const dark = M(0x3f4a52);
+    if (kind === 1) { // 公衆トイレ：入口2つ
+      for (const s of [-1, 1]) t.add(mesh(new THREE.BoxGeometry(1.1, 2.1, 0.08), dark, s * w * 0.25, top + 1.05, -d / 2 - 0.02));
+      const b1 = board('公衆トイレ', '#2c6fa8', '#ffffff', 2.2, 0.5); b1.position.set(0, top + 2.5, -d / 2 - 0.05); b1.rotation.y = Math.PI; const o = new THREE.Group(); o.add(b1); o.position.set(x, y, z); o.rotation.y = yaw; g.add(o);
+    } else for (const s of [-1, 1]) { t.add(mesh(new THREE.BoxGeometry(w * 0.7, 1.1, d + 0.06), dark, 0, top + 1.55, 0)); if (s > 0) t.add(mesh(new THREE.BoxGeometry(w + 0.06, 1.1, d * 0.6), dark, 0, top + 1.55, 0)); }
+    if (kind === 2) { const b2 = board('食堂', '#f3efe2', '#a8332c', 3.6, 1.1); b2.position.set(w / 2 + 0.1, top + 3.3, d * 0.2); b2.rotation.y = Math.PI / 2; const o = new THREE.Group(); o.add(b2); o.position.set(x, y, z); o.rotation.y = yaw; g.add(o); }
+    t.position.set(x, y, z); t.rotation.y = yaw; all.add(t);
+  }
+  for (const [col, x, z, w, h, d, yaw] of D.boxes || []) { const m = mesh(new THREE.BoxGeometry(w, h + 0.6, d), M(col), x, c.terrainRaw(x, z) + h / 2 - 0.05, z); m.rotation.y = yaw; all.add(m); }
+  for (const [x, z, yaw] of D.bench || []) {
+    const t = new THREE.Group(), wd = M(0x8a6a48);
+    t.add(mesh(new THREE.BoxGeometry(1.8, 0.08, 0.45), wd, 0, 0.45, 0), mesh(new THREE.BoxGeometry(1.8, 0.4, 0.06), wd, 0, 0.8, 0.22));
+    for (const s of [-0.7, 0.7]) t.add(mesh(new THREE.BoxGeometry(0.1, 0.6, 0.4), M(0x9c9a94), s, 0.15, 0));
+    t.position.set(x, c.terrainRaw(x, z), z); t.rotation.y = yaw; all.add(t);
+  }
+  for (const [x, z, yaw] of D.passSign || []) { // 峠の名前の看板
+    const t = new THREE.Group(), y = c.terrainRaw(x, z), b = board('新地蔵峠', '#5b3f2a', '#f4ecd8', 3.4, 0.95); b.rotation.y = Math.PI; b.position.set(0, 1.9, -0.07);
+    for (const s of [-1.4, 1.4]) all.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.6, 7), M(0x4d3524), x + Math.cos(yaw) * s, y + 1.2, z - Math.sin(yaw) * s));
+    t.add(mesh(new THREE.BoxGeometry(3.5, 1.05, 0.1), M(0x4d3524), 0, 1.9, 0), b); t.position.set(x, y, z); t.rotation.y = yaw; g.add(t);
+  }
+  if (all.children.length) g.add(bake(all));
 }

@@ -3,7 +3,7 @@ import fs from 'fs';
 const { Course } = await import('../js/world/course.js');
 const { AutoReturn } = await import('../js/game/autoreturn.js');
 let bad = 0;
-for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'zenkoji', 'gunsai_a', 'gunsai_b']) {
+for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'zenkoji', 'gunsai_a', 'gunsai_b']) {
   const d = JSON.parse(fs.readFileSync(`data/${f}.json`)); d.terrain.h = Float32Array.from(d.terrain.h);
   const c = new Course(d);
   for (const rev of [false, true]) {
@@ -12,14 +12,15 @@ for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'zenkoji', 'gunsai_a',
     const q = { x: 0, y: 0, z: 0, w: 1 }, a = new AutoReturn(c), h = { _ri: c.spawnIdx }; let falseHit = 0, off = 0, offBad = 0, maxT = 0;
     const put = (i, lat) => { const j = at(i), k = Math.min(c.n - 1, j + 1), dx = c.px[k] - c.px[j], dz = c.pz[k] - c.pz[j], L = Math.hypot(dx, dz) || 1; return { x: c.px[j] - dz / L * lat, y: c.py[j] + 0.4, z: c.pz[j] + dx / L * lat }; };
     const go = (pos, dt) => a.update(dt, { pos, quat: q, speed: 20 }, c.nearestRoad(pos.x, pos.z, h, pos.y));
-    const steps = c.loop ? N * 2 : N - 60; let i = c.spawnIdx;
+    const steps = c.loop ? N * 2 : (rev ? c.spawnIdx : N - c.spawnIdx) - 30; // 道のデータの端まで（助走の長さはコースごとに違う）
+    let i = c.spawnIdx;
     for (let s = 0; s < steps; s++) { // ① 路肩の外 3m までふらつきながら1区間ずつ
       i = at(i + D); if (go(put(i, Math.sin(s / 9) * (c.hw[i] + 3)), 0.05) !== null) falseHit++;
     }
     for (let t = 60; t < N - 60; t += 97) for (const sg of [-1, 1]) { // ② 横へ 20m/s で出ていく
       a.reset(null); h._ri = t; go(put(t, 0), 0.02); let back = null, T = 0, outT = null;
       for (let lat = 0; back === null && T < 6; T += 0.02) { lat += 0.4; const p = put(t, sg * lat); p.y -= Math.max(0, lat - c.hw[t]) * 0.3; if (lat > c.hw[t] + 10 && outT === null) outT = T; back = go(p, 0.02); }
-      off++; if (back === null || a.gap(back, t) > 45) offBad++; else maxT = Math.max(maxT, T - (outT ?? T));
+      off++; if (back === null || a.gap(back, t) > 45) { offBad++; console.log('  失敗', f, '測点', Math.round((t - c.startIdx) * 2), sg < 0 ? '左' : '右', '道幅の半分', c.hw[t].toFixed(1), '戻り先', back, '元', t); } else maxT = Math.max(maxT, T - (outT ?? T));
     }
     // ③ 200m 以上先の区間へ 1フレームで 40m ずつ近づいて飛び移る代わりに、道の情報だけ別の区間にする
     a.reset(null); const p = put(300, 0), r = c.nearestRoad(p.x, p.z, { _ri: 300 }, p.y); a.update(0.02, { pos: p, quat: q, speed: 20 }, r);
