@@ -173,7 +173,7 @@ class Car:
         s.front(list(q), mat, src)
 
     def plate(s, h, d='rear', w=165, hh=165):
-        (s.rear if d == 'rear' else s.front)([(-1, h), (w, h), (w, h + hh), (-1, h + hh)], 'trim', src=('body', 'dark', 'glass'))
+        (s.rear if d == 'rear' else s.front)([(-1, h), (w, h), (w, h + hh), (-1, h + hh)], 'plate', src=('body', 'dark', 'glass'))
 
     def look(s, bed=None):
         """運転席・ボンネット視点と室内の位置に使う、横の輪郭と窓（m）。bed = 荷台の (始まり, 終わり, 高さ)"""
