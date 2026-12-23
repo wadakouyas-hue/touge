@@ -1,11 +1,13 @@
-# 長野最速伝説（旧称 峠タイムアタック、リポジトリ名 touge）技術メモ
+# 信州ドライブシミュレーター（旧称 長野最速伝説・峠タイムアタック、リポジトリ名 touge）技術メモ
 
-実在の道（国土地理院データ）を走るタイムアタック専用のレースゲーム。オーナー yas 用。プログラマーではないので説明は短く平易に。
+実在の道（国土地理院データ）を走るドライブシミュレーター。オーナー yas 用。プログラマーではないので説明は短く平易に。
 
 ## 方針（オーナー決定）
 - 見た目はシンプル（面ごとの単色・ローポリ）。光・影・時刻・天気で風景を変える。
 - 挙動はできる限り実車に近く（タイヤ・サスペンション・路面）。
-- タイムアタックのみ。ライバル・賞金は無し。
+- 一人で走って時間を測るだけ。ライバル・賞金は無し。
+- **言葉づかい（yas 2026-12-23）**: 公道での危険運転を助長しないよう、画面・説明文に「タイムアタック・ドリフト・最速・攻める・レース」などを使わない。公道のコース=「ドライブコース」、群サイ・エムウェーブ=「練習コース」（main.js kindOf）。ドリフト練習→車両コントロール練習、ドリフト角→横滑り角。開始画面に安全運転の注意書き（#tNote）。タイム・ベストとの差・ゴーストは公道でも今まで通り表示（yas）。コードの中の名前（timeattack.js など）と記録のキーはそのまま
+- 群サイAコースは v0.41 で削除（yas、B だけ）。作り直す時は git の履歴の data/gunsai_a.json。garage.js が開放済みならチケットを1枚返す
 - 遊ぶ環境: Mac の Chrome + Logitech G29（iPad 対応は不要）。PS4 コントローラー・キーボードも可。
 - 視点: 運転席 / ボンネット / 3人称。
 - 遊ぶブラウザは Chrome のみ（Safari は入力が止まる・ハンコン非対応）。
@@ -61,7 +63,8 @@
 - js/game/minimap.js … 走行中のマップ。全体（北が上）と車のまわり 320m（進む向きが上）。settings.map = both/all/near/off。iPhone は2枚に分ける
 - js/game/autoreturn.js … 大きく外れた時の自動復帰（settings.autoReturn）。道の端から10m以上が1秒続く／25m以上／2m間隔の番号で60以上とんだ所（近道・下の道へ落下）が1秒／裏返しで2秒 → 最後に道にいた所の少し手前へ。計測は止めない。値は Claude が決めた。確認は `node tools/test_autoreturn.mjs`（全コース・両向き）
 - js/game/replay.js … リプレイ。Recorder（計測中＋ゴール後3秒、1秒30回、Float32 で車の状態・車輪・メーター用の値、並びはファイル先頭）、Player（記録を補間して car に書き込む。物理は止める）、TrackCams（道ばたのカメラ、90〜140m ごと左右交互、遠いほど望遠）、IndexedDB 'touge'/'replays' に ta.key + '.last' / '.best' で保存。main.js: recordStep・startReplay・endReplay、上の #replayBar、ゴール後の結果画面、開始画面、メニューの「リプレイ（直前／ベスト）」
-- js/ui/picker.js … 車とコースの選択画面（開始画面の #tCar・#tCourse、設定の「車」#mCar・「道」#mCourse から開く）。車の表示名・注意書きは js/car/info.js、性能は spec.info（make.js が作る）、絵は img/cars/<id>.png。**車を足したら** cars に追加 → info.js に名前 → `node tools/make_thumbs.mjs`（要 http.server 8123）。**コースを足したら** main.js の COURSES（area・name・text）→ `python3 tools/course_info.py`（data/courses_info.json）。どちらも最後に `node tools/test_picker.mjs`（実際に押して選べるか。v0.18 は一覧に足しただけでメニューに出ていなかった）
+- js/ui/picker.js … 車とコースの選択画面（開始画面の #tCar・#tCourse、設定の「車」#mCar・「道」#mCourse から開く）。車の表示名・注意書きは js/car/info.js、性能は spec.info（make.js が作る）、絵は img/cars/<id>.png。**車を足したら** cars に追加 → info.js に名前 → `node tools/make_thumbs.mjs`（要 http.server 8123）。**コースを足したら** main.js の COURSES（area・name・text）→ `python3 tools/course_info.py`（data/courses_info.json）。どちらも最後に `node tools/test_picker.mjs`（実際に押して選べるか。末尾に `pc pick` と `pc lock` を付けた2つを同時に走らせると早い。v0.18 は一覧に足しただけでメニューに出ていなかった）
+- js/game/ranking.js … コースごとの走行記録ランキング（v0.41、yas「車種は混ぜて大丈夫」）。ゴールごとに1件、コース・向き・周回数・区間ごとに速い順で50件（localStorage touge.rank.*、端末ごと、自分の記録だけ）。前からのベスト記録も混ぜて出す。画面は picker.js の courseItems(…, rank=true)、開始画面 #tRank・設定の「道」#mRank・結果画面に順位。確認は `node tools/test_ranking_ui.mjs [phone]`
 - js/game/timeattack.js … 計測、区間、ベスト、ゴースト（localStorage）
 - data/course.json … 浅川ループライン、data/togakushi.json … 戸隠（バードライン）（大座法師池→奥社入口 12.2km、id は togakushi_birdline）、data/zenkoji.json … 善光寺周回（1周 1.9km、loop:true）、data/gunsai_a.json / gunsai_b.json … 群馬サイクルスポーツセンター A コース 3.4km・B コース 2.5km（yas「A の終わり・B の終わりで止めて2コースに」、場内の道は地理院の「庭園路」。circuit:true = 標識・電柱・マンホール・水路のこぶ・中央線・視線誘導標・擁壁無し、ガードレールは少なめ（落差4m以上か急カーブの外側）、立ち木が近い、外側線はかすれ、落ち葉と小枝（roadside.js buildLitter）、荒れは一般の道と同じ（走行記事の「荒れている・凹凸と段差が多い・車線なし・落ち葉」による、v0.19）。作り方の経由点は tools/course/gunsai/README）。tools/course/ の Python で作る。main.js の COURSES に足すとメニューで選べる（選ぶと読み直し、ベスト記録はコースの id ごと）
 - UI（v0.24、yas 2026-12-22「A案・アクセントは緑系」、見本と経緯は /mnt/project-files/レースゲーム/UI案/）: 黒の斜めの帯＋緑 --ac #2fe07a（速い=緑、遅い・レッドゾーン=赤）。字は fonts/（BC = Barlow Condensed の数字、NJ = Noto Sans JP をゲームに出る文字だけに減らした物、tools/make_font.py で作り直す）。画面は .layer（#title 開始・#menu 設定・#result 結果）、大きなボタンは .bar。設定はタブ（data-tab / data-sec = car・road・view・snd・ctl）。js/ui/nav.js UiNav = PS4・G29・矢印キーで選ぶ（getLayer が今の画面を返す。開いている間はゲームの操作を受け付けない。G29 の十字キー・×・○ の番号は [推] 実機未確認、パドルは割り当て済みの番号）。js/game/barmeter.js 横棒の回転計（settings.meter = bar/dial、dial は前の丸いメーター meter.js）、js/game/profile.js 上の高低図と測点、timeattack.js liveDiff() = 走行中のベストとの差（ゴーストの記録から）、ta.result → main.js showResult()。確認は `node tools/test_ui.mjs /tmp/u pad gunsai_b` と `… wheel zenkoji`。**次の段階（yas と相談してから）: 各車の実際のメーターデザインの特徴を取り入れる**

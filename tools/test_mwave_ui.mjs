@@ -26,5 +26,5 @@ const d1 = await down(R.time), d0 = await down(0.1), d2 = await down(R.time * 0.
 console.log('倒れている本数 終わり・初め・途中', d1, d0, d2); ok(d1 >= R.cones && d0 === 0 && d2 > 0 && d2 < d1, 'リプレイでパイロンが時刻に合う');
 await p.click('#rpExit'); await p.waitForTimeout(300); ok(await p.evaluate(() => __game.cones.hit.every((h) => !h) && __game.ta.pen === 0), 'やり直しで元どおり');
 await p.evaluate(() => document.querySelector('#menuBtn').click()); await p.click('[data-tab=road]'); ok(await p.isVisible('#mGuide') && !(await p.isVisible('#mSec')), 'メニューに道筋の表示'); await p.selectOption('#mGuide', 'off'); ok(await p.evaluate(() => !__game.course.guide.visible), '道筋を消せる'); await p.screenshot({ path: out + '_menu.png' });
-await p.click('#mCourse'); await p.waitForTimeout(500); await p.locator('.pkCard').nth(11).click(); await p.waitForTimeout(200); await p.screenshot({ path: out + '_pick.png' }); ok(await p.locator('.pkCard').count() === 13, 'コース13'); 
+await p.click('#mCourse'); await p.waitForTimeout(500); await p.locator('.pkCard').nth(11).click(); await p.waitForTimeout(200); await p.screenshot({ path: out + '_pick.png' }); ok(await p.locator('.pkCard').count() === 12, 'コース12'); 
 console.log(bad ? `NG ${bad}` : '全部 OK'); await b.close(); process.exit(bad ? 1 : 0);

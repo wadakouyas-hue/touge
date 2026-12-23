@@ -1,7 +1,8 @@
-// タイムアタック：スタート〜ゴールの計測、区間タイム、ベスト記録、ゴースト（自分のベスト走行）
+import { addRank, clearRank } from './ranking.js';
+// 走行の計測：スタート〜ゴールの計測、区間タイム、ベスト記録、ゴースト（自分のベスト走行）
 export class TimeAttack {
   constructor(course, carId, laps = 3) {
-    this.course = course;
+    this.course = course; this.carId = carId;
     this.loop = !!course.loop && !course.section; // 区間アタックは周回コースでも1本の道として測る
     this.laps = this.loop ? laps : 1;
     // 周回コースは周回数ごとに記録を分ける
@@ -102,7 +103,7 @@ export class TimeAttack {
         this.state = 'finished';
         for (; this.gi < this.gates.length; this.gi++) { this.miss++; this.penalty(10, '通り間違い'); }
         const T = this.total, isBest = !this.best || T < this.best.time;
-        this.result = { time: T, splits: [...this.splits], prev: this.best, isBest, cones: this.cones, miss: this.miss }; // 結果画面用（prev = 走る前のベスト）
+        this.result = { time: T, splits: [...this.splits], prev: this.best, isBest, cones: this.cones, miss: this.miss, rank: addRank(this, this.carId, T) }; // 結果画面用（prev = 走る前のベスト）
         if (isBest) {
           this.best = { time: T, splits: this.splits, ghost: this.rec, h: car.spec.cgHeight, date: new Date().toISOString() };
           if (this.penLog.length) this.best.pens = this.penLog;
@@ -151,7 +152,7 @@ export class TimeAttack {
     return true;
   }
 
-  clearBest() { localStorage.removeItem(this.key); this.best = null; }
+  clearBest() { localStorage.removeItem(this.key); this.best = null; clearRank(this, this.carId); }
 }
 
 export function fmt(t) {

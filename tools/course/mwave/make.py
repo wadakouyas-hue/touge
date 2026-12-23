@@ -186,7 +186,7 @@ for a, b, r in ((201, 9, 3.2), (209, 9, 3.2)): x, z = at(MAIN, a, b); base['pole
 for j in range(12): line(MAIN, [(152 + j * 5.5, 22), (152 + j * 5.5, 27)], 0.1)   # 待機場所の白線
 base['hall'] = {'c': [-122, -13], 'w': 228, 'yaw': round(math.radians(-1.6), 4)}
 base.update(pads=PADS, cones=cones, paint=paint, attribution='標高・道路の形・建物：国土地理院（数値標高モデル 5mメッシュ、道路中心線、ベクトルタイル）を加工して作成。走行練習施設は架空のものです')
-NAME = {'sc': ('mwave_circle_s', '定常円 小'), 'lc': ('mwave_circle_l', '定常円 大'), 'sl': ('mwave_slalom', 'パイロンスラローム'), 'gy': ('mwave_gymkhana', 'ジムカーナ'), 'dr': ('mwave_drift', 'ドリフト練習')}
+NAME = {'sc': ('mwave_circle_s', '定常円 小'), 'lc': ('mwave_circle_l', '定常円 大'), 'sl': ('mwave_slalom', 'パイロンスラローム'), 'gy': ('mwave_gymkhana', 'ジムカーナ'), 'dr': ('mwave_drift', '車両コントロール練習')}
 base.pop('pts'); base.pop('id'); base.pop('name')
 json.dump(base, open(f'{OUT}/mwave.json', 'w'), ensure_ascii=False, separators=(',', ':'))  # 5つのコースに共通の部分（main.js が base を読んで合わせる）
 for k, e in ev.items():

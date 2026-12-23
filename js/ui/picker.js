@@ -1,4 +1,5 @@
 // 車とコースの選択画面。左に一覧、右に選んだもののくわしい内容。決めると onPick(id)
+import { rankings } from '../game/ranking.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
@@ -134,39 +135,38 @@ function profSvg(c, x0 = 0, x1 = 0) { // x0〜x1 = 選んだ区間（左端か�
   const P = c.prof.map((y, i) => `${(i / n * W).toFixed(1)},${(H - 6 - (y - c.min) / r * (H - 16)).toFixed(1)}`);
   return `<svg viewBox="0 0 ${W} ${H}" class="pkProf"><polygon points="0,${H} ${P.join(' ')} ${W},${H}" fill="#2fe07a33" stroke="none"/>${x1 > x0 ? `<rect x="${(x0 * W).toFixed(1)}" y="0" width="${((x1 - x0) * W).toFixed(1)}" height="${H}" fill="#2fe07a44"/>` : ''}<polyline points="${P.join(' ')}" fill="none" stroke="#2fe07a" stroke-width="2"/></svg>`;
 }
-// そのコースの記録を車ごとに集める（timeattack.js の保存の形に合わせる）
-// sec = [a, b] ならその区間の記録、無しなら全区間の記録。secs = 記録のある区間の一覧も返す
-function records(c, back, carName, sec) {
-  const pre = `touge.best.${c.dataId}${back ? '-rev' : ''}.`, out = [], secs = new Set(), want = sec ? 'sec' + sec.join('-') : '';
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i); if (!k.startsWith(pre)) continue;
-    try { const [car, ...x] = k.slice(pre.length).split('.'), s = x.find((v) => v.startsWith('sec')) || '', laps = x.find((v) => v.endsWith('laps')); if (s) secs.add(s.slice(3)); if (s !== want) continue; const b = JSON.parse(localStorage.getItem(k)); if (b && b.time) out.push([b.time, carName(car) + (laps ? `（${parseInt(laps, 10)}周）` : '')]); } catch (e) { /* 読めない記録は出さない */ }
-  }
-  return { list: out.sort((a, b) => a[0] - b[0]), secs: [...secs].sort((a, b) => parseInt(a, 10) - parseInt(b, 10)) };
+// 走行記録（game/ranking.js）。車種を混ぜて速い順。sec = [a, b] ならその区間、無しなら全区間
+const day = (d) => { const t = new Date(d || NaN); return isNaN(t) ? '' : `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; };
+function rankHtml(all, sec, carName, n) {
+  const G = all.filter((g) => g.sec === (sec ? sec.join('-') : ''));
+  return G.map((g) => `${g.laps ? `<p class="pkNote">${g.laps}周</p>` : ''}<table class="pkRank">${g.list.slice(0, n).map((e, i) => `<tr class="${i < 3 ? 'top' : ''}"><th>${i + 1}</th><td>${fmt(e.t)}</td><td>${esc(carName(e.c))}</td><td>${day(e.d)}</td></tr>`).join('')}</table>`).join('') || '<p class="pkText">まだ記録がありません。ゴールすると残ります。</p>';
 }
 const STEP = 50; // 区間の端を動かす単位 m
-export function courseItems(courses, info, carName) {
+// rank = true はランキングの画面（記録だけを長く出す）
+export function courseItems(courses, info, carName, rank = false) {
   return courses.filter((c) => info[c.id]).map((m) => {
     // 道のデータの向き → 順走の向きにそろえる（flip のコースは逆にする）。逆走の時はさらに逆
     const flip = (c) => ({ ...c, line: [...c.line].reverse(), prof: [...c.prof].reverse() });
     const c = m.flip ? flip(info[m.id]) : info[m.id], km = (c.length / 1000).toFixed(1) + 'km', secMax = Math.floor((c.loop ? c.length - 50 : c.length - (c.pt0 || 0)) / STEP) * STEP;
     return {
       id: m.id,
-      card: `${mapSvg(c)}<span class="pkName"><small>${esc(m.area)}</small>${esc(m.name)}<small>${c.pad ? `${c.length}m・パイロン ${c.cones}本` : `${c.loop ? '1周 ' : ''}${km}・標高差 ${c.max - c.min}m`}</small></span>`,
+      card: `${mapSvg(c)}<span class="pkName"><small>${esc(m.kind)}</small>${esc(m.name)}<small>${c.pad ? `${c.length}m・パイロン ${c.cones}本` : `${c.loop ? '1周 ' : ''}${km}・標高差 ${c.max - c.min}m`}</small></span>`,
       secMax, secInit: () => { const q = Math.round(secMax / 3 / STEP) * STEP; return [q, Math.max(q + 200, Math.min(secMax, q * 2))]; },
       parts: (rev, sec) => {
-        const d = rev ? flip(c) : c, rec = records(c, !!rev !== !!m.flip, carName, sec), name = rev ? '逆走' : '順走';
+        const d = rev ? flip(c) : c, all = rankings(c.dataId, !!rev !== !!m.flip), secs = [...new Set(all.map((g) => g.sec).filter(Boolean))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10)), name = rev ? '逆走' : '順走';
         const fr = (v) => { const f = (v + (c.pt0 || 0)) / c.length; return rev ? 1 - f : f; }, x = sec ? [fr(sec[0]), fr(sec[1])].sort((a, b) => a - b) : [0, 0];
         return {
           map: mapSvg(d, true, !rev, sec), prof: profSvg(d, x[0], x[1]), go: sec ? `${sec[rev ? 1 : 0]}m` : '', to: sec ? `${sec[rev ? 0 : 1]}m` : '', len: sec ? `区間の長さ ${((sec[1] - sec[0]) / 1000).toFixed(2)}km。スタートの約100m手前から走り出す` : '',
-          rec: `<p class="pkNote">ベスト記録（${name}${sec ? '・この区間' : ''}）</p>` + (rec.list.length ? table(rec.list.slice(0, 5).map(([t, n]) => [n, fmt(t)])) : '<p class="pkText">まだありません</p>'),
-          old: rec.secs.length ? `<p class="pkNote">記録のある区間</p><div class="pkSecs">${rec.secs.map((v) => { const [a, b] = v.split('-'); return `<button data-sec="${v}"${sec && sec.join('-') === v ? ' class="on"' : ''}>${rev ? b : a}→${rev ? a : b}m</button>`; }).join('')}</div>` : '',
+          rec: `<p class="pkNote">走行記録ランキング（${name}${sec ? `・区間 ${sec[rev ? 1 : 0]}→${sec[rev ? 0 : 1]}m` : ''}・全車種）</p>` + rankHtml(all, sec, carName, rank ? 50 : 5),
+          old: secs.length ? `<p class="pkNote">記録のある区間</p><div class="pkSecs">${secs.map((v) => { const [a, b] = v.split('-'); return `<button data-sec="${v}"${sec && sec.join('-') === v ? ' class="on"' : ''}>${rev ? b : a}→${rev ? a : b}m</button>`; }).join('')}</div>` : '',
         };
       },
       detail(rev, sec) {
         const P = this.parts(rev, sec), part = (k, tag = 'div') => `<${tag} data-part="${k}">${P[k]}</${tag}>`;
+        if (rank) return `<h3><small>${esc(m.kind)}・${esc(m.area)}</small>${esc(m.name)}</h3><div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div>`
+          + part('rec') + (P.old ? `<div class="pkDir"><button data-sec="all" class="${sec ? '' : 'on'}">全区間</button></div>${part('old')}` : '') + '<p class="pkNote">この端末のブラウザに残っている自分の記録です。</p>';
         const end = (w, label) => `<div class="pkEnd"><span>${label}</span><button data-step="${w},-${STEP}">−</button><input type="range" data-end="${w}" min="0" max="${secMax}" step="${STEP}" value="${sec[(w === 'go') === !rev ? 0 : 1]}"><button data-step="${w},${STEP}">＋</button>${part(w, 'b')}</div>`;
-        return `${part('map')}<h3><small>${esc(m.area)}</small>${esc(m.name)}</h3><div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div>`
+        return `${part('map')}<h3><small>${esc(m.kind)}・${esc(m.area)}</small>${esc(m.name)}</h3><div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div>`
           + (c.pad ? '' : `<div class="pkDir"><button data-sec="all" class="${sec ? '' : 'on'}">全区間</button><button data-sec="on" class="${sec ? 'on' : ''}">区間を選ぶ</button></div>`)
           + (sec ? end('go', 'スタート') + end('to', 'ゴール') + `<p class="pkNote" data-part="len">${P.len}</p>` : '')
           + `<p class="pkText">${esc(m.text)}${rev ? '（逆走は、この反対の向きに走る）' : ''}</p>`

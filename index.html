@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="長野最速伝説">
+<meta name="apple-mobile-web-app-title" content="信州ドライブシミュレーター">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>長野最速伝説</title>
+<title>信州ドライブシミュレーター</title>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
@@ -34,8 +34,8 @@
 </div>
 
 <div id="title" class="layer">
-  <h1>長野<b>最速</b>伝説</h1>
-  <p class="sub">NAGANO TIME ATTACK <span id="titleVer"></span></p>
+  <h1>信州<b>ドライブ</b>シミュレーター</h1>
+  <p class="sub">SHINSHU DRIVE SIMULATOR <span id="titleVer"></span></p>
   <p id="tTicket"></p>
   <div class="bars">
     <button id="startBtn" class="bar" data-first>スタート</button>
@@ -43,8 +43,10 @@
     <button id="tCourse" class="bar"></button>
     <button id="tSky" class="bar"></button>
     <button id="tReplay" class="bar"></button>
+    <button id="tRank" class="bar"></button>
     <button id="tSet" class="bar">設定</button>
   </div>
+  <p id="tNote">このゲームは架空の走行を楽しむドライブシミュレーターです。実際の道路では交通ルールを守り、安全運転をお願いします。</p>
   <div id="tInfo"></div>
 </div>
 
@@ -103,6 +105,7 @@
       <div class="row"><label>路面の荒れ</label><select id="mRough"><option value="0.5">少なめ</option><option value="1">ふつう</option><option value="1.6">多め</option><option value="2.3">かなり荒れた道</option></select></div>
       <div class="row" id="mGuideRow"><label>走る道筋（緑の線）</label><select id="mGuide"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>コースを外れた時</label><select id="mAutoRet"><option value="on">自動で道に戻す</option><option value="off">戻さない</option></select></div>
+      <div class="row"><label>ランキング</label><button id="mRank">コースごとの走行記録を見る</button></div>
       <div class="row"><label>ベスト</label><span id="mBest"></span><button id="mClearBest">記録を消す</button></div>
     </section>
     <section data-sec="view">

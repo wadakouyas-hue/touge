@@ -47,9 +47,9 @@ h2 { margin: 0 0 14px; font: 900 24px NJ, sans-serif; }
 .bar.foc { color: var(--ink); } .bar.foc::before { background: var(--ac); }
 .bar:disabled { opacity: .5; cursor: default; }
 #title { background: linear-gradient(90deg, #000b, #0000 62%); padding: 6.5vh 5vw; overflow: hidden; }
-h1 { margin: 0; font: 900 clamp(38px, 11.5vh, 88px)/1.05 NJ, sans-serif; letter-spacing: -.03em; transform: skewX(-10deg); transform-origin: 0 100%; white-space: nowrap; }
+h1 { margin: 0; font: 900 clamp(28px, min(8.6vh, 6vw), 68px)/1.1 NJ, sans-serif; letter-spacing: -.03em; transform: skewX(-10deg); transform-origin: 0 100%; white-space: nowrap; }
 h1 b { font-weight: 900; color: var(--ac); }
-.sub { margin: 10px 0 4.5vh; font: italic 700 23px BC, sans-serif; letter-spacing: .2em; } .sub span { font-size: 16px; letter-spacing: .05em; opacity: .6; margin-left: 8px; }
+.sub { margin: 8px 0 2.5vh; font: italic 700 21px BC, sans-serif; letter-spacing: .2em; } .sub span { font-size: 16px; letter-spacing: .05em; opacity: .6; margin-left: 8px; }
 .bars { width: min(500px, 60vw); }
 #startBtn { font-weight: 900; font-size: 23px; }
 #tInfo { position: absolute; right: 0; bottom: 5vh; padding: 16px 40px 16px 44px; isolation: isolate; }
@@ -202,3 +202,8 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 .pkOk.off { opacity: 0.55; }
 .row .buy { flex: none; background: var(--ac); color: #08130c; font-weight: 700; }
 .row .buy:disabled { background: #2a2f34; color: #b8bec4; }
+#title .bar { min-height: min(56px, 7.6vh); }
+#tNote { position: absolute; right: 2.5vw; top: 19vh; width: min(330px, 30vw); margin: 0; padding: 10px 14px; background: var(--bg); font-size: 12px; line-height: 1.6; }
+.pkRank th { width: 2.2em; font: italic 700 18px BC, sans-serif; opacity: .8; } .pkRank td { text-align: left; } .pkRank td:nth-child(2) { font: italic 700 18px BC, sans-serif; white-space: nowrap; } .pkRank td:last-child { text-align: right; font-size: 11px; opacity: .65; white-space: nowrap; } .pkRank .top th, .pkRank .top td:nth-child(2) { color: var(--ac); opacity: 1; }
+@media (max-height: 480px) { #title .bar { min-height: 30px; } #title .sub { margin: 2px 0 1vh; } #tTicket { margin: 0 0 4px; font-size: 12px; } #tNote { top: 17vh; font-size: 10px; padding: 6px 10px; } }
+#rsDiff small.rk { color: inherit; font-size: 14px; }

@@ -27,7 +27,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.40.1';
+export const VERSION = '0.41.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -55,21 +55,23 @@ const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 3
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 // コースの一覧（メニューで選ぶ。選ぶとページを読み直す）
+// 公道は「ドライブコース」、閉鎖された施設（群サイ・エムウェーブ）は「練習コース」と呼ぶ（yas 2026-12-23）
+const kindOf = (id) => (/^(gunsai|mw)_/.test(id) ? '練習コース' : 'ドライブコース');
 const COURSES = [
-  { id: 'asakawa', file: 'data/course.json', area: '長野市', name: '浅川ループライン', text: 'ループ橋とトンネルを抜けて飯綱高原へ一気に上る、県道506号の山道。' },
+  { id: 'asakawa', file: 'data/course.json', area: '長野市', name: '浅川ループライン', text: 'ループ橋とトンネルを抜けて飯綱高原へ上っていく、県道506号の山道。' },
   { id: 'togakushi', file: 'data/togakushi.json', area: '長野市 戸隠', name: '戸隠（バードライン）', text: '大座法師池から中社を通り、奥社入口まで。森の中を抜ける長いコース。' },
   { id: 'kinasa', file: 'data/kinasa.json', area: '長野市 鬼無里', name: '国道406号（鬼無里〜西長野）', text: '鬼無里から裾花川の谷を下り、西長野の街まで。トンネルと洞門が続く、いちばん長いコース。' },
   { id: 'nanamagari', file: 'data/nana.json', area: '長野市', name: '善光寺〜七曲り', text: '善光寺の北から雲上殿の前を通り、スノーシェッドにおおわれた急坂のつづら折り「七曲り」を上りきる。' },
-  { id: 'sanada', file: 'data/sanada.json', area: '長野市 松代町', name: '真田線 地蔵峠', text: '県道35号。豊栄の信号から標高差 約590m を一気に上り、折り返しの続く森を抜けて、見晴らしのよい新地蔵峠の待避所へ。' },
+  { id: 'sanada', file: 'data/sanada.json', area: '長野市 松代町', name: '真田線 地蔵峠', text: '県道35号。豊栄の信号から標高差 約590m を上り、折り返しの続く森を抜けて、見晴らしのよい新地蔵峠の待避所へ。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。周回数はメニューで選べる。' },
-  { id: 'gunsai_a', file: 'data/gunsai_a.json', area: '群馬県みなかみ町', name: '群サイ Aコース', text: '群馬サイクルスポーツセンター。スタートからヘアピンを抜けて下りきるまで。荒れた路面と、逃げ場のない林の中の道。' },
-  { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。A コースと同じスタート地点から折り返しを回り、A コースのゴール地点まで。ホットバージョンの撮影で使われたとされる側。' },
+  { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
   { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },
-  { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: 'エムウェーブ練習場（架空）', name: '定常円 大', text: '半径25mの円を5周。小より速く、ドリフトの維持の練習にも使える。順走は左回り、逆走は右回り。' },
+  { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: 'エムウェーブ練習場（架空）', name: '定常円 大', text: '半径25mの円を5周。小より速く、横滑りを保つ練習にも使える。順走は左回り、逆走は右回り。' },
   { id: 'mw_slalom', file: 'data/mwave_slalom.json', area: 'エムウェーブ練習場（架空）', name: 'パイロンスラローム', text: '18mおきの12本を、左右交互にぬって走る。東側の細長い駐車場。' },
   { id: 'mw_gymkhana', file: 'data/mwave_gymkhana.json', area: 'エムウェーブ練習場（架空）', name: 'ジムカーナ', text: 'スラローム、180度ターン、360度ターン、8の字、折り返しをつないだコース。緑の線が走る道筋。' },
-  { id: 'mw_drift', file: 'data/mwave_drift.json', area: 'エムウェーブ練習場（架空）', name: 'ドリフト練習', text: '長い直線から大きな左、切り返して右、もう一度左。白線の間を通り、内側の3本並んだパイロンに寄せる。' },
+  { id: 'mw_drift', file: 'data/mwave_drift.json', area: 'エムウェーブ練習場（架空）', name: '車両コントロール練習', text: '長い直線から大きな左、切り返して右、もう一度左。白線の間を通り、内側の3本並んだパイロンに寄せる。' },
 ];
+for (const c of COURSES) c.kind = kindOf(c.id);
 async function loadCourseData() {
   // 実在の道のデータがあればそれを使う。無ければ試験コース
   const c = COURSES.find((c) => c.id === settings.course) || COURSES[0];
@@ -370,10 +372,10 @@ for (const [k, t] of [['down', '1サイズ下'], ['auto', '純正'], ['up', '1�
 const picker = new Picker($('picker'));
 const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
 let coursesInfo = null;
-async function pickCourse() {
+async function pickCourse(rank = false) {
   coursesInfo ||= await fetch('data/courses_info.json', { cache: 'no-cache' }).then((r) => r.json());
   const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
-  picker.open({ title: 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
+  picker.open({ title: rank ? '走行記録ランキング' : 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName, rank), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
     secs: Object.fromEntries(COURSES.map((c) => [c.id, sectOf(c.id)])), kept: Object.fromEntries(Object.entries(settings.sect || {}).map(([k, s]) => [k, [s.a, s.b]])),
     onPick: (id, rev, sec) => { settings.course = id; setSect(id, sec); settings.reverse = rev; saveSettings(); location.reload(); } });
 }
@@ -400,7 +402,8 @@ $('mDir').onchange = (e) => { settings.reverse = e.target.value === 'rev'; saveS
 const barHtml = (a, b) => `<span>${a}</span><small>${b}</small>`;
 $('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML = barHtml('コース', `${curCourse.name} ${runLabel()}`);
 $('mCar').onclick = $('tCar').onclick = pickCar;
-$('mCourse').onclick = $('tCourse').onclick = pickCourse;
+$('mCourse').onclick = $('tCourse').onclick = () => pickCourse();
+$('tRank').innerHTML = barHtml('ランキング', 'コースごとの記録'); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
 $('titleVer').textContent = 'v' + VERSION;
 $('mTitle').onclick = () => location.reload();
 $('mTouchRow').style.display = touch ? '' : 'none';
@@ -431,7 +434,7 @@ $('mGhost').onchange = (e) => { settings.ghost = e.target.value === 'on'; saveSe
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
 $('mRestart').onclick = () => { placeAtStart(); openMenu(false); };
-$('mClearBest').onclick = () => { if (confirm('このコースのベスト記録とゴーストを消します。よろしいですか？')) { ta.clearBest(); deleteReplay(rpKey('best')).catch(() => {}); syncMenu(); } };
+$('mClearBest').onclick = () => { if (confirm('このコースの、今の車の記録（ベスト・ゴースト・ランキング）を消します。よろしいですか？')) { ta.clearBest(); deleteReplay(rpKey('best')).catch(() => {}); syncMenu(); } };
 $('mMap').onclick = () => startMapping();
 const engineLayout = () => (settings.engineSound === 'auto' ? spec.engineLayout : settings.engineSound);
 
@@ -478,7 +481,7 @@ document.body.classList.add('titling');
 function syncTitle() {
   syncParts();
   $('tSky').innerHTML = barHtml('天気・時刻', `${WEATHERS[sky.weather].label} ${timeLabel(sky.time)}`);
-  $('tInfo').innerHTML = `<small>${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : course.section ? '区間の長さ' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
+  $('tInfo').innerHTML = `<small>${curCourse.kind}・${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : course.section ? '区間の長さ' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
 }
 $('tSky').onclick = () => openMenu(true, 'road');
 $('tSet').onclick = () => openMenu(true, 'car');
@@ -511,11 +514,11 @@ function showResult() {
   const cls = (d) => (d <= 0 ? 'fast' : 'slow');
   const d = R.prev ? R.time - R.prev.time : null;
   $('rsDiff').innerHTML = d === null ? '' : `${R.isBest ? '前のベスト' : 'ベスト'} ${fmt(R.prev.time)} <b class="${cls(d)}">${sign(d)}</b>`;
-  const notes = [];
+  const notes = [`ランキング ${R.rank.place}位（${R.rank.of}件中・全車種）`];
   if (R.cones) notes.push(`パイロン ${R.cones}本 +${R.cones * 5}秒`);
   if (R.miss) notes.push(`通り間違い ${R.miss}か所 +${R.miss * 10}秒`);
-  if (drift && drift.max >= 10) notes.push(`ドリフト角 最大${Math.round(drift.max)}°・10°以上 ${drift.time.toFixed(1)}秒`);
-  $('rsDiff').innerHTML += (notes.length && d !== null ? '<br>' : '') + notes.map((t) => `<small>${t}</small>`).join('<br>');
+  if (drift && drift.max >= 10) notes.push(`横滑り角 最大${Math.round(drift.max)}°・10°以上 ${drift.time.toFixed(1)}秒`);
+  $('rsDiff').innerHTML += (notes.length && d !== null ? '<br>' : '') + notes.map((t, i) => `<small${i ? '' : ' class="rk"'}>${t}</small>`).join('<br>');
   // 区間ごと（周回は1周ごと）のタイムと、ベストの同じ区間との差
   const parts = (t, sp) => [...sp, t].map((v, i, a) => v - (i ? a[i - 1] : 0));
   const now = parts(R.time, R.splits), was = R.prev && R.prev.splits.length === R.splits.length ? parts(R.prev.time, R.prev.splits) : null;

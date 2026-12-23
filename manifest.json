@@ -1,6 +1,6 @@
 {
- "name": "長野最速伝説",
- "short_name": "長野最速伝説",
+ "name": "信州ドライブシミュレーター",
+ "short_name": "信州ドライブ",
  "start_url": "./",
  "display": "fullscreen",
  "orientation": "landscape",

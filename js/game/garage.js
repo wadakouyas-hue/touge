@@ -14,7 +14,10 @@ export class Garage {
     this.store = store; let d = null;
     try { d = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { /* 壊れていたら作り直す */ }
     this.d = d && d.v === 1 ? d : { v: 1, m: 0, used: 0, cars: [...new Set([FREE.car, cur.car])], courses: [...new Set([FREE.course, cur.course])], parts: {}, fit: {} };
-    this.saved = this.d.m; if (!d) this.save();
+    // v0.41 で無くした群サイAコース：開放していたらチケットを1枚返す
+    const old = this.d.courses.indexOf('gunsai_a');
+    if (old >= 0) { this.d.courses.splice(old, 1); if (this.d.used > 0) this.d.used--; }
+    this.saved = this.d.m; if (!d || old >= 0) this.save();
   }
   save() { this.saved = this.d.m; try { this.store.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.warn(e); } }
   get tickets() { return Math.floor(this.d.m / TICKET_M) - this.d.used; }
