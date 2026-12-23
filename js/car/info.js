@@ -32,17 +32,18 @@ export const CAR_INFO = {
 };
 const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒' };
 // 表示用にまとめる
+const kg = (spec) => spec.stockMass ?? spec.mass; // 一覧には純正の重さを出す（いまの車だけ軽量化で変わるため）
 export function carCard(spec) {
   const c = CAR_INFO[spec.id] || { maker: '', jp: spec.name, sub: '' }, p = spec.info;
   const n = spec.gears.length - 2;
   return {
-    ...c, id: spec.id, ps: p.ps, nm: p.nm, mass: spec.mass, pwr: spec.mass / p.ps, drive: spec.drive,
+    ...c, id: spec.id, ps: p.ps, nm: p.nm, mass: kg(spec), pwr: kg(spec) / p.ps, drive: spec.drive,
     rows: [
       ['エンジン', `${ENGINE[spec.engineLayout]}${spec.turbo ? ' ターボ' : ''} ${spec.cc.toLocaleString()}cc`],
       ['最高出力', `${p.ps}PS / ${p.psRpm.toLocaleString()}rpm`],
       ['最大トルク', `${p.nm}N·m / ${p.nmRpm.toLocaleString()}rpm`],
-      ['車両重量', `${spec.mass.toLocaleString()}kg`],
-      ['1馬力あたり', `${(spec.mass / p.ps).toFixed(1)}kg`],
+      ['車両重量', `${kg(spec).toLocaleString()}kg`],
+      ['1馬力あたり', `${(kg(spec) / p.ps).toFixed(1)}kg`],
       ['駆動方式', spec.drive === 'AWD' ? '4WD' : spec.drive],
       ['変速機', c.gear || `${n}速${spec.automatic ? (spec.id === 'a45_amg' ? 'DCT' : 'AT') : 'MT'}`],
       ['タイヤ', p.tire],

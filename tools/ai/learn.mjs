@@ -13,7 +13,10 @@ let seed = 12345; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0
 const flat = (v) => new Float64Array(n).fill(v), v0 = speedPlan(T, car, flat(0.8), flat(0.8), P.acc), cut = [0], minL = T.pads ? 5 : 15;
 for (let k = 3; k < n - 3; k++) if (v0[k] >= v0[k - 1] && v0[k] > v0[k + 1] && k - cut.at(-1) >= minL) { let lo = 1e9; for (let j = cut.at(-1); j < k; j++) lo = Math.min(lo, v0[j]); if (lo < v0[k] - 0.7) cut.push(k); }
 cut.push(n - 1); const S = cut.length - 1, name = `${out}/${file}-${dir}.json`;
-const old = fs.existsSync(name) ? JSON.parse(fs.readFileSync(name)) : null, reuse = old && old.set && old.set.length === S;
+const old = fs.existsSync(name) ? JSON.parse(fs.readFileSync(name)) : null;
+// 部品を変えて区間の数が変わった時は、前の区間の設定を同じ場所に当てはめる
+if (old && old.set && old.cut && old.set.length !== S) { old.set = Array.from({ length: S }, (_, i) => { const m = (cut[i] + cut[i + 1]) / 2; let j = 0; while (j < old.set.length - 1 && old.cut[j + 1] < m) j++; return old.set[j]; }); old.total = null; }
+const reuse = old && old.set && old.set.length === S;
 if (reuse && (old.Pset || old.P)) { P = { ...P0, ...(old.Pset || old.P) }; T = line(P); }
 let baseT = null; const badN = new Array(S).fill(0); // baseT = 試さない走りの時間、badN = 続けて失敗した回数
 const corr = reuse && old.corr ? Float64Array.from(old.corr) : flat(0), lap = T.loop ? c.lapN : 0; let sinceOk = 0;
@@ -48,7 +51,7 @@ while (Date.now() - t0 < secs * 1000) {
     for (let k = 3; k < n - 3; k++) { if (Number.isNaN(R.tk[k]) || R.fails.some((q) => k > q[0] - 15 && k < q[0] + 40)) continue; const lag = Math.round(Math.min(8, Math.max(1, R.vv[k] * 0.2))); let e = 0, q = 0; for (let j = -3; j <= 3; j++) if (k + j + lag < n) { e += R.err[k + j + lag]; q++; } corr[k] = Math.max(-0.9, Math.min(0.9, corr[k] + (age < 0.55 ? 0.35 : 0.12) * Math.max(-0.5, Math.min(0.5, e / q)))); }
   }
   log.push(R.ok && !R.outK.length ? R.total.toFixed(2) : `x${R.fails.length}+${R.outK.length ? 1 : 0}`);
-  fs.writeFileSync(name, JSON.stringify({ ...best, total: Number.isFinite(best.total) ? best.total : null, set, Pset: P, corr: Array.from(corr, (v) => +v.toFixed(3)) })); it++;
+  fs.writeFileSync(name, JSON.stringify({ ...best, total: Number.isFinite(best.total) ? best.total : null, cut, set, Pset: P, corr: Array.from(corr, (v) => +v.toFixed(3)) })); it++;
   if (process.env.V) console.log(it, log.at(-1), R.fails.map((q) => q.join(':')).join(' ').slice(0, 150), R.temps.join('/'), 'out', [...new Set(R.outK)].map((k) => k + ':' + R.err[k].toFixed(2) + ':' + (use[seg(k)][0]).toFixed(2)).join(' ').slice(0, 400));
 }
 if (process.env.V) console.log(JSON.stringify(P)); console.log(file, dir, '区間', S, '回数', it, 'いちばん', best.total.toFixed(2), '経過', log.slice(0, 3).join(' '), '…', log.slice(-6).join(' '));

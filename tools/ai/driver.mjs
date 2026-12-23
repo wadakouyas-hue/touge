@@ -20,7 +20,7 @@ export function makeCar(c, fit) {
   W.ground = (x, z, h) => { if (!h || h !== car._hullHint) return c.ground(x, z, h); if (W.skip) return far; const y = h._y, g = c.ground(x, z, h); if (y - g.h < 0.1) W.near = true; return g; };
   W.barrier = (x, z, h, y) => { if (W.skip) return null; const b = c.barrier(x, z, h, y); if (b) W.near = true; return b; };
   car.tick = () => { for (let j = 0; j < 5; j++) { W.skip = j && !W.near; if (!j) W.near = false; car.step(0.002); } };
-  car.setTire(fit.tire, widthFor(spec, fit.width)); car.setSuspension(fit.susp); applyEngineParts(spec, fit);
+  car.setTire(fit.tire, widthFor(spec, fit.width)); car.setWeight(fit.weight || 'stock'); car.setSuspension(fit.susp); applyEngineParts(spec, fit);
   car.autoShift = false; car.autoClutch = true; car.ambient = 22; if (c.circuit) car.startTemp = 50;
   return car;
 }

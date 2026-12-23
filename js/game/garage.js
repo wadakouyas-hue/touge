@@ -4,7 +4,7 @@ export const TICKET_M = 10000;
 export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える車とコース [Claude が決めた]
 // パーツの種類。free = 開放しなくても選べるもの（1つ目が純正）
 export const PARTS = {
-  tire: { free: ['sportRadial', 'comfort'] }, susp: { free: ['stock'] }, muffler: { free: ['stock'] }, ecu: { free: ['stock'] }, intake: { free: ['stock'] },
+  tire: { free: ['sportRadial', 'comfort'] }, susp: { free: ['stock'] }, muffler: { free: ['stock'] }, ecu: { free: ['stock'] }, intake: { free: ['stock'] }, weight: { free: ['stock'] },
 };
 const KEY = 'touge.garage';
 // デベロッパーモード（yas が試す用、2026-12-23）：入っている間は、りんごチケットなしで全部の車・コース・パーツを使える。

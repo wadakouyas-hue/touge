@@ -3,7 +3,7 @@
 // 座標: Y 上、車の前方 = -Z、右 = +X（three.js と同じ）。単位は m, kg, s, N。
 import * as THREE from 'three';
 import { makeTire, tempGrip, camberGripY, camberGripX } from './tires.js';
-import { SUSPENSIONS, tuneSuspension } from './suspension.js';
+import { SUSPENSIONS, tuneSuspension, weightCut } from './suspension.js';
 
 const G = 9.81;
 const V3 = THREE.Vector3;
@@ -143,12 +143,21 @@ export class Vehicle {
     for (const w of this.wheels) w.hp.z = w.front ? -this.a : this.b;
     this.setHardpoints();
   }
+  // 軽量化：type = stock / light。車体（ばね上）だけが軽くなり、回りにくさ（慣性）も同じ割合で減る。重心の高さと前後の配分は変えない [推]
+  setWeight(type) {
+    const s = this.spec; s.stockMass ??= s.mass; s.weightType = type;
+    s.mass = s.stockMass - (type === 'light' ? weightCut(s.stockMass) : 0);
+    this.sprungMass = s.mass - 4 * s.wheelMass;
+    const k = this.sprungMass / (s.stockMass - 4 * s.wheelMass), I = s.inertia;
+    this.inertiaBody.set(I.pitch, I.yaw, I.roll).multiplyScalar(k); this.invInertia.set(1 / this.inertiaBody.x, 1 / this.inertiaBody.y, 1 / this.inertiaBody.z);
+    this.setSuspension(s.suspType || 'stock');
+  }
   // サスペンションの種類を変える（純正の値 spec.suspF / suspR は残す）。車高を下げた分だけ重心も下がる
   setSuspension(type) {
     const s = this.spec, T = SUSPENSIONS[type] || SUSPENSIONS.stock;
     s.stockCgHeight ??= s.cgHeight;
     s.cgHeight = s.stockCgHeight - (T.lower || 0); s.suspType = type;
-    for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2);
+    for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2, s.weightType === 'light');
     s.stockCamber ??= [s.camberF, s.camberR];
     s.camberF = s.stockCamber[0] + (T.camF || 0); s.camberR = s.stockCamber[1] + (T.camR || 0);
     this.setHardpoints();
@@ -296,7 +305,7 @@ export class Vehicle {
         w.slipRatio = kappa; w.slipAngle = Math.atan(tanA);
 
         // 摩擦係数（路面・荷重）
-        const fz0 = s.mass * G / 4;
+        const fz0 = (s.stockMass ?? s.mass) * G / 4; // タイヤの基準の荷重は純正の重さ（軽くすると、重さあたりのグリップが少し上がる）
         // キャンバー：取付の角度 + 車体の傾き（左右の縮みの差）- 縮んだ時に戻る量
         const comp_i = su.rest - w.ext, comp_o = comp[i ^ 1];
         const track = w.front ? s.trackF : s.trackR;

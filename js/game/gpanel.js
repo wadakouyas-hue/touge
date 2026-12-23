@@ -46,7 +46,7 @@ export class GPanel {
     // --- タイヤ4本 ---
     // 枠の中の棒 = グリップをどれだけ使っているか（100% で限界、赤は限界を越えて滑っている）
     // 枠の色 = 温度、幅 = 荷重（重さがかかるほど太く）
-    const opt = this.spec.tire.tempOpt, fz0 = this.spec.mass * G / 4;
+    const opt = this.spec.tire.tempOpt, fz0 = (this.spec.stockMass ?? this.spec.mass) * G / 4;
     const x0 = 132, gap = 50;
     for (let i = 0; i < 4; i++) {
       const w = car.wheels[i];

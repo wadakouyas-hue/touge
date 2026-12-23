@@ -3,14 +3,17 @@ export const SUSPENSIONS = {
   stock: { label: '純正' },
   sport: { label: 'スポーツ（硬め・車高 -20mm・キャンバー付き）', camF: -1.5, camR: -0.8, k: 1.4, arb: 1.25, bump: 1.3, reb: 1.35, lower: 0.02 },
 };
+// 軽量化（yas 2026-12-24）：内装・座席・ガラスなどを軽くした想定で、車両重量の8%（最大100kg）を減らす [推]。減らす重さ kg
+export const weightCut = (mass) => Math.min(100, Math.round(mass * 0.08));
 const G = 9.807, SAG = 0.08; // 停車時の縮み m（vehicle.js の setHardpoints と同じ約束）
 const spring = (su, c) => su.preload + su.kMin * c + (su.kMax - su.kMin) * c * c / (2 * su.travel);
 
+// light = 軽量化で純正より軽い（純正の足回りでも初期荷重を合わせて、車高が上がらないようにする）
 // su = 純正の値、mass = その車輪が支えるばね上の重さ kg。ばねを硬くしても停車時の縮みが変わらないよう、初期荷重を減らして合わせる。
 // 初期荷重を 0 にしても余る時は、停車時の縮み sag の方を小さくする
-export function tuneSuspension(su, type, mass) {
-  const T = SUSPENSIONS[type];
-  if (!T || !T.k) return su;
+export function tuneSuspension(su, type, mass, light = false) {
+  const T = { k: 1, arb: 1, bump: 1, reb: 1, ...SUSPENSIONS[type] };
+  if (T.k === 1 && !light) return su;
   const load = Math.min(spring(su, SAG), mass * G);
   const o = { ...su, kMin: su.kMin * T.k, kMax: su.kMax * T.k, arb: su.arb * T.arb, cBump: su.cBump * T.bump, cReb: su.cReb * T.reb, preload: 0, sag: SAG };
   const rest = load - spring(o, SAG);

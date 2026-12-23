@@ -5,7 +5,7 @@ import { carCard } from './car/info.js';
 import { Picker, carItems, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES } from './car/tires.js';
-import { SUSPENSIONS } from './car/suspension.js';
+import { SUSPENSIONS, weightCut } from './car/suspension.js';
 import { applyEngineParts, enginePower } from './car/engineparts.js';
 import { Garage, FREE, checkDevPassword } from './game/garage.js';
 import { FFB } from './ffb.js';
@@ -28,7 +28,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.50.0';
+export const VERSION = '0.51.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -124,7 +124,7 @@ car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch 
 if (spec.automatic) settings.hShifter = false;
 car.setLayout(driveOf());
 car.setTire(fit.tire, widthOf());
-car.setSuspension(fit.susp);
+car.setWeight(fit.weight); car.setSuspension(fit.susp);
 applyEngineParts(spec, fit);
 const ffb = new FFB();
 const model = buildCarModel(spec);
@@ -346,6 +346,7 @@ $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { 
 const FIT = {
   tire: () => { car.setTire(fit.tire, widthOf()); car.resetTireTemps(); },
   susp: () => { const h = spec.cgHeight; car.setSuspension(fit.susp); car.pos.y += spec.cgHeight - h; },
+  weight: () => car.setWeight(fit.weight),
   muffler: () => { applyEngineParts(spec, fit); applyEngineSound(); }, ecu: () => applyEngineParts(spec, fit), intake: () => { applyEngineParts(spec, fit); applyEngineSound(); },
 };
 FIT.width = FIT.tire;
@@ -356,6 +357,7 @@ const PART_UI = {
   tire: ['mTire', Object.entries(TIRE_TYPES).map(([k, t]) => [k, t.label])], susp: ['mSusp', Object.entries(SUSPENSIONS).map(([k, t]) => [k, t.label])],
   muffler: ['mMuffler', [['stock', '純正'], ['sport', 'スポーツ（低めの音・高回転が少し伸びる）'], ['straight', '直管（大きい音・高回転が伸び、低回転は細い）']]],
   ecu: ['mEcu', [['stock', '純正'], ['sport', spec.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
+  weight: ['mWeight', [['stock', `純正 ${spec.stockMass.toLocaleString()}kg`], ['light', `軽量化 ${(spec.stockMass - weightCut(spec.stockMass)).toLocaleString()}kg（-${weightCut(spec.stockMass)}kg）`]]],
 };
 const ticketText = () => garage.dev ? '不要（デベロッパーモード）' : `${garage.tickets}枚（次の1枚まで あと ${garage.nextKm.toFixed(1)}km）`;
 function syncPart(k) {
