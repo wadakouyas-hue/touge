@@ -27,7 +27,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.41.0';
+export const VERSION = '0.41.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -353,12 +353,12 @@ const ticketText = () => `${garage.tickets}枚（次の1枚まで あと ${garag
 function syncPart(k) {
   const el = $(PART_UI[k][0]), v = el.value, buy = el.parentNode.querySelector('.buy'), own = garage.hasPart(spec.id, k, v);
   buy.style.display = own ? 'none' : ''; buy.disabled = garage.tickets < 1;
-  buy.textContent = garage.tickets < 1 ? `チケット不足（あと ${garage.nextKm.toFixed(1)}km）` : `1枚で開放（残り ${garage.tickets}枚）`;
+  buy.textContent = garage.tickets < 1 ? `りんごチケット不足（あと ${garage.nextKm.toFixed(1)}km）` : `1枚で開放（残り ${garage.tickets}枚）`;
 }
 function syncParts() {
-  for (const [k, [id, list]] of Object.entries(PART_UI)) { $(id).innerHTML = list.map(([v, t]) => `<option value="${v}">${t}${garage.hasPart(spec.id, k, v) ? '' : ' ※チケット1枚'}</option>`).join(''); $(id).value = fit[k]; syncPart(k); }
+  for (const [k, [id, list]] of Object.entries(PART_UI)) { $(id).innerHTML = list.map(([v, t]) => `<option value="${v}">${t}${garage.hasPart(spec.id, k, v) ? '' : ' ※りんごチケット1枚'}</option>`).join(''); $(id).value = fit[k]; syncPart(k); }
   const p = enginePower(spec), q = spec.info; $('mPower').textContent = `${p.ps}PS / ${p.nm}Nm` + (p.ps !== q.ps || p.nm !== q.nm ? `（純正 ${q.ps}PS / ${q.nm}Nm）` : '');
-  $('mTicket').textContent = ticketText(); $('tTicket').textContent = `チケット ${ticketText()}`;
+  $('mTicket').textContent = ticketText(); $('tTicket').textContent = `りんごチケット ${ticketText()}`;
 }
 for (const [k, [id]] of Object.entries(PART_UI)) {
   $(id).onchange = (e) => { if (garage.hasPart(spec.id, k, e.target.value)) { setPart(k, e.target.value); syncParts(); } else syncPart(k); };
@@ -660,7 +660,7 @@ function frame(now) {
     let n = 0;
     while (acc >= h && n < 40) { car.step(h); acc -= h; n++; }
     if (n >= 40) acc = 0;
-    if (car.speed > 1 && garage.drive(car.speed * dt)) { ta.message = `チケットを1枚もらいました（残り ${garage.tickets}枚）`; ta.messageT = 4; }
+    if (car.speed > 1 && garage.drive(car.speed * dt)) { ta.message = `りんごチケットを1枚もらいました（残り ${garage.tickets}枚）`; ta.messageT = 4; }
   }
   let roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
   if (car.startTemp && ta.state === 'ready' && car.speed < 1) car.resetTireTemps(); // スタート前に止まっている間は冷めない

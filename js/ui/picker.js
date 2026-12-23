@@ -35,7 +35,7 @@ export class Picker {
     this.secs = { ...this.secs }; this.kept = { ...this.secs, ...o.kept }; this.sec0 = String(this.secs[o.current] || '');
     this.q('h2').textContent = o.title;
     const list = this.q('.pkList');
-    list.innerHTML = o.items.map((it) => `<button class="pkCard">${it.card}${it.id === o.current ? '<span class="pkNow">使用中</span>' : this.locked(it.id) ? '<span class="pkLock">チケット1枚</span>' : ''}</button>`).join('');
+    list.innerHTML = o.items.map((it) => `<button class="pkCard">${it.card}${it.id === o.current ? '<span class="pkNow">使用中</span>' : this.locked(it.id) ? '<span class="pkLock">りんごチケット1枚</span>' : ''}</button>`).join('');
     [...list.children].forEach((b, i) => { b.onclick = () => this.select(i); });
     this.el.classList.add('open');
     this.select(Math.max(0, o.items.findIndex((it) => it.id === o.current)), true);
@@ -54,7 +54,7 @@ export class Picker {
   okText() {
     const it = this.items[this.i], s = this.secs[it.id], lock = this.locked(it.id), n = lock ? this.lock.tickets() : 0;
     this.q('.pkOk').classList.toggle('off', lock && n < 1);
-    if (lock) { this.q('.pkOk').textContent = n < 1 ? `チケット不足（次の1枚まで あと ${this.lock.nextKm().toFixed(1)}km）` : this.sure === it.id ? 'もう一度押すと開放して使う' : `チケット1枚で開放（残り ${n}枚）`; return; }
+    if (lock) { this.q('.pkOk').textContent = n < 1 ? `りんごチケット不足（次の1枚まで あと ${this.lock.nextKm().toFixed(1)}km）` : this.sure === it.id ? 'もう一度押すと開放して使う' : `りんごチケット1枚で開放（残り ${n}枚）`; return; }
     this.q('.pkOk').textContent = it.id === this.current && this.rev === this.rev0 && String(s || '') === this.sec0 ? 'このまま使う' : s ? 'この区間で走る' : this.okLabel;
   }
   select(i, scroll, keep) {
