@@ -91,7 +91,7 @@ body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) 
   #title { padding: 4vh max(5vw, env(safe-area-inset-left)); } .sub { font-size: 14px; margin: 5px 0 2.5vh; } .bars { width: 46vw; }
   #tInfo { padding: 8px 24px 8px 30px; bottom: 7vh; } #tInfo i { font-size: 24px; } #tInfo b { font-size: 14px; } #tInfo div { font-size: 14px; gap: 18px; margin-top: 2px; } #tInfo small, #tInfo div small { font-size: 10px; }
   #menu { padding: 3vh max(3vw, env(safe-area-inset-left)); } .mnL { width: 200px; } .tabs button { min-height: 34px; font-size: 14px; } .row { min-height: 36px; } .row label { width: 130px; font-size: 13px; } h2 { font-size: 18px; margin-bottom: 8px; }
-  #result { padding-top: 3vh; padding-bottom: 3vh; padding-left: max(5vw, env(safe-area-inset-left)); } #rsTitle { font-size: 18px; margin: 0; } #rsTime { font-size: 46px; } #rsDiff { font-size: 13px; min-height: 20px; } #rsDiff b { font-size: 19px; } #rsTable { margin: 4px 0 8px; } #rsTable th { font-size: 12px; padding: 2px 0; } #rsTable td { font-size: 16px; }
+  #result { padding-top: 3vh; padding-bottom: 3vh; padding-left: max(5vw, env(safe-area-inset-left)); } #rsTitle { font-size: 18px; margin: 0; } #rsTime { font-size: 40px; } #rsDiff { font-size: 12px; line-height: 1.25; min-height: 20px; } #rsDiff b { font-size: 16px; line-height: 1; } #rsDiff small.rk { font-size: 12px; } #rsTable { margin: 4px 0 8px; } #rsTable th { font-size: 12px; padding: 1px 0; } #rsTable td { font-size: 15px; padding: 1px; } .hz .bar { min-height: 34px; }
 }
 
 /* ---------- 画面の操作（iPhone など、試す用） ---------- */
@@ -190,12 +190,6 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 
 
 #mInput { white-space: pre-wrap; font-size: 12px; line-height: 1.6; color: var(--sub); flex: 1; min-width: 0; overflow-wrap: anywhere; }
-/* 区間アタックの選択 */
-.pkEnd { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
-.pkEnd span { width: 62px; flex: none; } .pkEnd input { flex: 1; min-width: 0; } .pkEnd button { flex: none; width: 40px; height: 36px; padding: 0; font-size: 18px; } .pkEnd b { width: 66px; text-align: right; }
-.pkSecs { display: flex; flex-wrap: wrap; gap: 6px; } .pkSecs button { padding: 6px 10px; font-size: 13px; } .pkSecs button.on { border-color: var(--ac); }
-.secRow > button[id$=Here] { flex: none; }
-@media (max-width: 950px) { .pkEnd { flex-wrap: wrap; } .pkEnd span { width: auto; } .pkEnd b { flex: 1; } .pkEnd b { order: 1; } .pkEnd button { order: 2; } .pkEnd input { order: 3; flex: 1 0 100%; height: 28px; } }
 /* チケットと開放 */
 #tTicket { margin: 2px 0 10px; font-size: 13px; font-weight: 700; color: var(--ac); }
 .pkLock { position: absolute; left: 8px; top: 5px; font-size: 10px; font-weight: 700; color: #f0b030; }
@@ -205,8 +199,8 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 #title .bar { min-height: min(56px, 7.6vh); }
 #tNote { position: absolute; right: 2.5vw; top: 19vh; width: min(330px, 30vw); margin: 0; padding: 10px 14px; background: var(--bg); font-size: 12px; line-height: 1.6; }
 .pkRank th { width: 2.2em; font: italic 700 18px BC, sans-serif; opacity: .8; } .pkRank td { text-align: left; } .pkRank td:nth-child(2) { font: italic 700 18px BC, sans-serif; white-space: nowrap; } .pkRank td:last-child { text-align: right; font-size: 11px; opacity: .65; white-space: nowrap; } .pkRank .top th, .pkRank .top td:nth-child(2) { color: var(--ac); opacity: 1; }
-@media (max-height: 480px) { #title .bar { min-height: 30px; } #title .sub { margin: 2px 0 1vh; } #tTicket { margin: 0 0 4px; font-size: 12px; } #tNote { top: 17vh; font-size: 10px; padding: 6px 10px; } }
-#rsDiff small.rk { color: inherit; font-size: 14px; }
+@media (max-height: 480px) { #title .bar { min-height: min(30px, 7.6vh); margin-bottom: 2px; } #title .bar small { font-size: 11px; } #title .sub { margin: 2px 0 1vh; } #tTicket { margin: 0 0 4px; font-size: 12px; } #tNote { top: 17vh; font-size: 10px; padding: 6px 10px; } }
+#rsDiff small.rk { color: inherit; }
 
 #mDevPw { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font-size: 16px; color: inherit; background: #0006; border: 1px solid #ffffff30; } #mDevMsg { flex: none; font-size: 13px; } #mDevPw.foc { border-color: var(--ac); }
 .row #mDevBtn { flex: none; margin-left: auto; }

@@ -42,6 +42,7 @@
     <button id="tCar" class="bar"></button>
     <button id="tCourse" class="bar"></button>
     <button id="tSky" class="bar"></button>
+    <button id="tGhost" class="bar"></button>
     <button id="tReplay" class="bar"></button>
     <button id="tRank" class="bar"></button>
     <button id="tSet" class="bar">設定</button>
@@ -95,10 +96,6 @@
     <section data-sec="road">
       <div class="row"><label>コース</label><button id="mCourse"></button></div>
       <div class="row"><label>走る向き</label><select id="mDir"><option value="fwd">順走</option><option value="rev">逆走</option></select></div>
-      <div class="row" id="mSecRow"><label>走る区間</label><select id="mSec"><option value="all">全区間</option><option value="on">区間を選ぶ</option></select></div>
-      <div class="row secRow"><label>　スタート</label><input id="mSecGo" type="range" min="0" step="50" data-step="100"><span id="mSecGoV"></span><button id="mSecGoHere">今いる所</button></div>
-      <div class="row secRow"><label>　ゴール</label><input id="mSecTo" type="range" min="0" step="50" data-step="100"><span id="mSecToV"></span><button id="mSecToHere">今いる所</button></div>
-      <div class="row secRow"><label></label><button id="mSecOk"></button></div>
       <div class="row" id="mLapsRow"><label>周回数</label><select id="mLaps"><option value="1">1周</option><option value="2">2周</option><option value="3">3周</option><option value="5">5周</option><option value="10">10周</option></select></div>
       <div class="row"><label>時刻</label><input id="mTime" type="range" min="0" max="23.99" step="0.05"><span id="mTimeLabel"></span></div>
       <div class="row"><label>時間の流れ</label><select id="mTimeSpeed"><option value="0">止める</option><option value="1">ゆっくり（1秒で1分）</option><option value="10">はやい（1秒で10分）</option><option value="60">とてもはやい（1秒で1時間）</option></select></div>
@@ -114,7 +111,7 @@
       <div class="row"><label>メーター</label><select id="mMeter"><option value="bar">横棒</option><option value="dial">車ごとの丸いメーター</option></select></div>
       <div class="row"><label>マップ</label><select id="mMiniMap"><option value="both">全体とまわり</option><option value="all">コース全体だけ</option><option value="near">車のまわりだけ</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>測点（スタートからの m）</label><select id="mStations"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
-      <div class="row"><label>ゴースト</label><select id="mGhost"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
+      <div class="row"><label>ゴースト</label><select id="mGhost"><option value="best">自分のベスト</option><option value="ai">AI（黒いNSX）</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>全画面</label><button id="mFull">全画面にする／戻す</button></div>
     </section>
     <section data-sec="snd">

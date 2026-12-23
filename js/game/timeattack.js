@@ -3,11 +3,11 @@ import { addRank, clearRank } from './ranking.js';
 export class TimeAttack {
   constructor(course, carId, laps = 3) {
     this.course = course; this.carId = carId;
-    this.loop = !!course.loop && !course.section; // 区間アタックは周回コースでも1本の道として測る
+    this.loop = !!course.loop;
     this.laps = this.loop ? laps : 1;
     // 周回コースは周回数ごとに記録を分ける
     // 逆走は「コースの id-rev」で分ける（data.flip のコースも、道のデータの向きで決める）
-    this.key = `touge.best.${course.data.id || course.name}${course.reverse ? '-rev' : ''}.${carId}` + (this.loop ? `.${laps}laps` : '') + (course.section ? `.sec${course.section.join('-')}` : '');
+    this.key = `touge.best.${course.data.id || course.name}${course.reverse ? '-rev' : ''}.${carId}` + (this.loop ? `.${laps}laps` : '');
     this.sStart = course.runS(course.s[course.lineStart]);
     if (this.loop) {
       // 周回：1周ごとに区切り、決めた周回数でゴール
@@ -22,6 +22,7 @@ export class TimeAttack {
     // 通る所の決まり（施設のコース）：順番に横切る線。通らずに 8m 先へ進んだら「通り間違い」
     this.gates = (course.data.gates || []).map(([i, ax, az, bx, bz]) => ({ s: course.runS(course.s[i]), ax, az, bx, bz })).sort((a, b) => a.s - b.s);
     this.best = JSON.parse(localStorage.getItem(this.key) || 'null'); // { time, splits, ghost: [..] }
+    this.rival = null; // AI の記録（main.js が入れる）
     this.reset();
   }
 
@@ -39,6 +40,8 @@ export class TimeAttack {
     this.lastSplitDiff = null;
   }
 
+  // 走行中に比べる相手：AI に挑戦している時は AI の記録、ふだんは自分のベスト
+  get ref() { return this.rival || this.best; }
   get total() { return this.time + this.pen; }
   penalty(sec, text) { this.pen += sec; this.penLog.push(+this.time.toFixed(2), sec); this.say(`${text}  +${sec}秒`, 2.5); }
   // 今の種目のパイロンに当たった（1本 +5秒）
@@ -94,8 +97,8 @@ export class TimeAttack {
       const now = this.total, nm = this.course.data.splitNames, k = this.splits.length, lab = this.loop ? (k + 1) + '周目' : nm ? nm[k] : '区間' + (k + 1);
       if (k < this.splitS.length && prev < this.splitS[k] && s >= this.splitS[k] && Math.abs(s - prev) < 20) {
         this.splits.push(now);
-        if (this.best && this.best.splits[k] !== undefined) {
-          this.lastSplitDiff = now - this.best.splits[k];
+        if (this.ref && this.ref.splits[k] !== undefined) {
+          this.lastSplitDiff = now - this.ref.splits[k];
           this.say(`${lab}  ${fmt(now)}  (${sign(this.lastSplitDiff)})`, 3);
         } else this.say(`${lab}  ${fmt(now)}`, 3);
       }
@@ -103,7 +106,7 @@ export class TimeAttack {
         this.state = 'finished';
         for (; this.gi < this.gates.length; this.gi++) { this.miss++; this.penalty(10, '通り間違い'); }
         const T = this.total, isBest = !this.best || T < this.best.time;
-        this.result = { time: T, splits: [...this.splits], prev: this.best, isBest, cones: this.cones, miss: this.miss, rank: addRank(this, this.carId, T) }; // 結果画面用（prev = 走る前のベスト）
+        this.result = { time: T, splits: [...this.splits], prev: this.best, ai: this.rival || null, isBest, cones: this.cones, miss: this.miss, rank: addRank(this, this.carId, T) }; // 結果画面用（prev = 走る前のベスト）
         if (isBest) {
           this.best = { time: T, splits: this.splits, ghost: this.rec, h: car.spec.cgHeight, date: new Date().toISOString() };
           if (this.penLog.length) this.best.pens = this.penLog;
@@ -114,12 +117,12 @@ export class TimeAttack {
     }
   }
 
-  // 今の場所での、ベストの走りとの差（秒、マイナス = 速い）。ゴーストの記録から求める
+  // 今の場所での、比べる相手（自分のベスト／AI）の走りとの差（秒、マイナス = 速い）。ゴーストの記録から求める
   liveDiff() {
-    const g = this.best && this.best.ghost;
+    const ref = this.ref, g = ref && ref.ghost;
     if (this.state !== 'running' || !g || g.length < 70 || this.time < 1) return null;
-    if (this.bestOf !== this.best) {
-      this.bestOf = this.best; const S = this.bestS = [], hint = {}; let raw = null, wraps = 0, top = -1e9;
+    if (this.bestOf !== ref) {
+      this.bestOf = ref; const S = this.bestS = [], hint = {}; let raw = null, wraps = 0, top = -1e9;
       for (let a = 0; a < g.length; a += 7) {
         const r = this.course.nearestRoad(g[a], g[a + 2], hint, g[a + 1]);
         if (r) { const s = this.course.runS(r.s); if (this.loop && raw !== null) { if (s - raw < -this.lapLen / 2) wraps++; else if (s - raw > this.lapLen / 2) wraps--; } raw = s; top = Math.max(top, s + (this.loop ? wraps * this.lapLen : 0)); }
@@ -129,8 +132,8 @@ export class TimeAttack {
     const S = this.bestS, s = this.curS; let a = 0, b = S.length - 1;
     if (s <= S[0] || s >= S[b]) return null;
     while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; }
-    const tb = (a + (s - S[a]) / Math.max(1e-6, S[b] - S[a])) * 0.1, L = this.best.pens || [];
-    let pb = 0; for (let k = 0; k < L.length; k += 2) if (L[k] <= tb) pb += L[k + 1]; // ベストの走りの、そこまでの加算
+    const tb = (a + (s - S[a]) / Math.max(1e-6, S[b] - S[a])) * 0.1, L = ref.pens || [];
+    let pb = 0; for (let k = 0; k < L.length; k += 2) if (L[k] <= tb) pb += L[k + 1]; // 相手の走りの、そこまでの加算
     return this.total - tb - pb;
   }
 
@@ -138,7 +141,7 @@ export class TimeAttack {
 
   // ゴーストの位置（time 秒時点）
   ghostAt(t, outPos, outQuat) {
-    const g = this.best && this.best.ghost;
+    const g = this.ref && this.ref.ghost;
     if (!g || g.length < 14) return false;
     const n = g.length / 7;
     const f = t / 0.1;

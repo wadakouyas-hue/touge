@@ -16,6 +16,7 @@ import { Sky, WEATHERS } from './world/sky.js';
 import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
 import { Sound } from './audio/sound.js';
+import { AI, loadAi, aiRecord } from './game/rival.js';
 import { TimeAttack, fmt, sign } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
 import { MiniMap } from './game/minimap.js';
@@ -27,14 +28,14 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.47.1';
+export const VERSION = '0.48.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
+  engineSound: 'auto', map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式は「車に合わせる」が初期値
 if (!settings.v8) { settings.drive = 'auto'; settings.v8 = true; }
@@ -95,17 +96,13 @@ const course = new Course(courseData);
 const curCourse = COURSES.find((c) => c.id === settings.course) || COURSES[0];
 course.setReverse(!!settings.reverse !== !!curCourse.flip);
 course.setStations(curCourse.flip); // 測点は順走のスタートが 0
-// 区間アタック（yas 2026-12-23）：settings.sect = { コースのid: { on, a, b } }。a・b は測点
-const sectOf = (id) => { const s = (settings.sect || {})[id]; return s && s.on ? [s.a, s.b] : null; };
-const setSect = (id, v) => { const o = settings.sect || (settings.sect = {}); if (v) o[id] = { on: true, a: v[0], b: v[1] }; else if (o[id]) o[id].on = false; };
-if (sectOf(curCourse.id)) course.setSection(...sectOf(curCourse.id));
-// 走る向きと区間の表示：「順走」「逆走 2400→1200m」
-const runLabel = () => (settings.reverse ? '逆走' : '順走') + (course.section ? ' ' + (settings.reverse ? [...course.section].reverse() : course.section).join('→') + 'm' : '');
+delete settings.sect; // v0.47 までの区間選択（v0.48 で削除）
+const runLabel = () => (settings.reverse ? '逆走' : '順走');
 course.lowDetail = TOUCH; // 木を減らす
 course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
 $('credit').textContent = courseData.attribution || '';
-$('courseName').textContent = course.name + (settings.reverse || course.section ? `（${runLabel()}）` : '');
+$('courseName').textContent = course.name + (settings.reverse ? `（${runLabel()}）` : '');
 
 const sky = new Sky(scene, renderer);
 if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
@@ -138,12 +135,18 @@ const headL = new THREE.SpotLight(0xfff2d8, 0, 150, 0.45, 0.5, 1.0);
 headL.position.set(0, 0.2, -1.6); headL.target.position.set(0, -0.6, -20);
 model.root.add(headL, headL.target);
 
-// ゴースト
-const ghost = buildCarModel(spec, 0x9fd0ff);
-const ghostStyle = () => ghost.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false; } o.castShadow = false; });
-ghostStyle(); ghost.glbReady.then(ghostStyle);
-ghost.root.visible = false;
-scene.add(ghost.root);
+// ゴースト：自分のベスト（今の車・うすい水色）と、AI の黒いNSX。使う方だけ作る
+const ghosts = {};
+function ghostOf(ai) {
+  const k = ai ? 'ai' : 'best'; if (ghosts[k]) return ghosts[k];
+  const sp = ai ? carById(AI.car) : spec, m = buildCarModel(sp, ai ? AI.color : 0x9fd0ff), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, root: m.root, wheels: m.wheels, mats: new Set() };
+  m.interior.visible = false;
+  m.wheels.forEach((w, i) => { w.steerG.position.set((i % 2 ? 1 : -1) * (i < 2 ? sp.trackF : sp.trackR) / 2, 0, i < 2 ? -a : sp.wheelbase - a); m.root.add(w.steerG); });
+  const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } o.castShadow = false; }); G.fade(G.op); };
+  G.op = 0.35; G.fade = (v) => { G.op = v; for (const q of G.mats) q.opacity = v; };
+  style(); m.glbReady.then(style); m.root.visible = false; scene.add(m.root);
+  return (ghosts[k] = G);
+}
 
 const input = new Input();
 if (TOUCH && settings.touchVer !== 2) { settings.touchSteer = 'swipe'; settings.touchVer = 2; saveSettings(); } // v0.15.2 で初期を「なぞる」に
@@ -153,7 +156,12 @@ const sound = new Sound();
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
 const lapsOf = () => settings.laps || 3;
-let ta = new TimeAttack(course, taKey(), lapsOf());
+// ゴースト：settings.rival = best 自分のベスト／ai 黒いNSX／off 無し（v0.47 までは settings.ghost のあり・なし）
+if (!settings.rival) settings.rival = settings.ghost === false ? 'off' : 'best';
+delete settings.ghost;
+let aiData = null;
+const newTA = () => { const t = new TimeAttack(course, taKey(), lapsOf()); t.rival = settings.rival === 'ai' ? aiRecord(aiData, t.laps) : null; return t; };
+let ta = newTA();
 const roadHint = {};
 const cones = course.pads ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
 const showGuide = () => { if (course.guide) course.guide.visible = settings.guide !== false; };
@@ -261,13 +269,13 @@ function updateHud(roadInfo) {
   gpanel.draw(car, Math.min(0.1, hudDt));
   // iPhone では、2つのマップを1コマおきに交互に描いて軽くする
   hudN ^= 1;
-  if (!TOUCH || hudN) minimap.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
-  if (!TOUCH || !hudN) minimapNear.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
+  if (!TOUCH || hudN) minimap.draw(car, roadInfo ? roadInfo.i : null, ghostSeen ? ghostPos : null);
+  if (!TOUCH || !hudN) minimapNear.draw(car, roadInfo ? roadInfo.i : null, ghostSeen ? ghostPos : null);
   hud.time.textContent = player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.total);
   // 走っている間はベストとの差、それ以外はベストのタイム
   const df = player ? null : ta.liveDiff();
-  hud.diffL.textContent = df === null ? 'ベスト' : 'ベスト差';
-  hud.diff.textContent = df === null ? (ta.best ? fmt(ta.best.time) : 'なし') : sign(df);
+  hud.diffL.textContent = ta.rival ? (df === null ? 'AI' : 'AIとの差') : df === null ? 'ベスト' : 'ベスト差';
+  hud.diff.textContent = df === null ? (ta.ref ? fmt(ta.ref.time) : 'なし') : sign(df);
   hud.diff.className = df === null ? '' : df <= 0 ? 'fast' : 'slow';
   if (started && (document.hidden || !document.hasFocus())) {
     hud.msg.textContent = '操作が画面から外れています。ゲーム画面をクリックすると戻ります';
@@ -305,7 +313,7 @@ function syncMenu() {
   $('mSound').value = settings.engineSound;
   $('mVol').value = sound.volume;
   $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
-  $('mGhost').value = settings.ghost ? 'on' : 'off';
+  $('mGhost').value = settings.rival;
   $('mRange').value = String(input.wheelRange);
   $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
   $('mVersion').textContent = 'v' + VERSION;
@@ -315,7 +323,7 @@ $('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time =
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settings.map).forEach((m, i) => [minimap, minimapNear][i].setMode(m)); saveSettings(); };
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); saveSettings(); };
 $('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
-$('mGuideRow').style.display = course.pads ? '' : 'none'; $('mSecRow').style.display = course.pads ? 'none' : '';
+$('mGuideRow').style.display = course.pads ? '' : 'none';
 $('mGuide').value = settings.guide === false ? 'off' : 'on';
 $('mGuide').onchange = (e) => { settings.guide = e.target.value === 'on'; showGuide(); saveSettings(); };
 $('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
@@ -331,7 +339,7 @@ $('mShift').onchange = (e) => {
 $('mDrive').onchange = (e) => {
   settings.drive = e.target.value; saveSettings();
   car.setLayout(driveOf());
-  ta = new TimeAttack(course, taKey(), lapsOf());
+  ta = newTA();
   placeAtStart(); syncMenu();
 };
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
@@ -387,34 +395,27 @@ for (const [k, t] of [['down', '1サイズ下'], ['auto', '純正'], ['up', '1�
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker'));
 const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
-let coursesInfo = null;
+let coursesInfo = null, aiTimes = null;
 async function pickCourse(rank = false) {
-  coursesInfo ||= await fetch('data/courses_info.json', { cache: 'no-cache' }).then((r) => r.json());
+  const get = (f) => fetch(f, { cache: 'no-cache' }).then((r) => r.json());
+  if (!coursesInfo) [coursesInfo, aiTimes] = await Promise.all([get('data/courses_info.json'), get('data/ai/index.json').catch(() => ({}))]);
   const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
-  picker.open({ title: rank ? '走行記録ランキング' : 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName, rank), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
-    secs: Object.fromEntries(COURSES.map((c) => [c.id, sectOf(c.id)])), kept: Object.fromEntries(Object.entries(settings.sect || {}).map(([k, s]) => [k, [s.a, s.b]])),
-    onPick: (id, rev, sec) => { settings.course = id; setSect(id, sec); settings.reverse = rev; saveSettings(); location.reload(); } });
+  picker.open({ title: rank ? '走行記録ランキング' : 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
+    onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); location.reload(); } });
 }
 $('mCar').textContent = carCard(spec).jp + '（変える）'; $('mCourse').textContent = curCourse.name + '（変える）';
-// メニューの「道」：いまのコースの区間。コントローラーでも選べる。「今いる所」= 走っている場所の測点
-{
-  const max = Math.floor((course.loop ? course.ptMax - 50 : course.ptMax) / 50) * 50, q = Math.round(max / 150) * 50, old = (settings.sect || {})[curCourse.id];
-  let v = course.section ? [...sectOf(curCourse.id)] : old ? [old.a, old.b] : [q, Math.min(max, Math.max(q + 200, q * 2))];
-  const kGo = settings.reverse ? 1 : 0, el = { 0: kGo ? $('mSecTo') : $('mSecGo'), 1: kGo ? $('mSecGo') : $('mSecTo') };
-  const show = () => {
-    const on = $('mSec').value === 'on'; for (const e of document.querySelectorAll('.secRow')) e.style.display = on ? '' : 'none';
-    for (const k of [0, 1]) { el[k].value = v[k]; $(el[k].id + 'V').textContent = v[k] + 'm'; }
-    $('mSecOk').textContent = `${v[kGo]}→${v[1 - kGo]}m（${((v[1] - v[0]) / 1000).toFixed(2)}km）を走る`;
-  };
-  const set = (k, x) => { v[k] = Math.max(k ? 200 : 0, Math.min(k ? max : max - 200, x)); if (v[1] - v[0] < 200) v[1 - k] = v[k] + (k ? -200 : 200); show(); };
-  for (const k of [0, 1]) { el[k].max = max; el[k].oninput = () => set(k, Number(el[k].value)); $(el[k].id + 'Here').onclick = () => { const r = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y); if (r) set(k, Math.round(course.ptOf(r.s) / 50) * 50); }; }
-  $('mSec').value = course.section ? 'on' : 'all';
-  $('mSec').onchange = () => { if ($('mSec').value === 'all' && course.section) { setSect(curCourse.id, null); saveSettings(); location.reload(); } else show(); };
-  $('mSecOk').onclick = () => { setSect(curCourse.id, v); saveSettings(); location.reload(); };
-  show();
-}
 $('mDir').value = settings.reverse ? 'rev' : 'fwd';
 $('mDir').onchange = (e) => { settings.reverse = e.target.value === 'rev'; saveSettings(); location.reload(); };
+// ゴーストの相手を選ぶ（開始画面のボタンと、設定「画面」の「ゴースト」）
+const aiLabel = () => (aiData ? `${AI.name} ${fmt(aiRecord(aiData, ta.laps).time)}` : `${AI.name} 記録なし`);
+async function setRival(v) {
+  settings.rival = v; saveSettings();
+  if (v === 'ai') { aiData ||= await loadAi(curCourse.file, course.reverse); if (aiData) ghostOf(true); }
+  ta.rival = settings.rival === 'ai' ? aiRecord(aiData, ta.laps) : null;
+  $('mGhost').value = settings.rival;
+  $('tGhost').innerHTML = barHtml('ゴースト', settings.rival === 'ai' ? aiLabel() : settings.rival === 'off' ? 'なし' : `自分のベスト${ta.best ? ' ' + fmt(ta.best.time) : '（まだなし）'}`);
+}
+$('tGhost').onclick = () => setRival({ best: 'ai', ai: 'off', off: 'best' }[settings.rival]);
 const barHtml = (a, b) => `<span>${a}</span><small>${b}</small>`;
 $('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML = barHtml('コース', `${curCourse.name} ${runLabel()}`);
 $('mCar').onclick = $('tCar').onclick = pickCar;
@@ -436,7 +437,7 @@ course.rough = settings.rough ?? 1;
 $('mRough').value = String(course.rough);
 $('mRough').onchange = (e) => { settings.rough = Number(e.target.value); course.rough = settings.rough; saveSettings(); };
 $('mLaps').value = String(lapsOf());
-$('mLaps').onchange = (e) => { settings.laps = Number(e.target.value); saveSettings(); ta = new TimeAttack(course, taKey(), lapsOf()); placeAtStart(); };
+$('mLaps').onchange = (e) => { settings.laps = Number(e.target.value); saveSettings(); ta = newTA(); placeAtStart(); };
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
 $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
@@ -446,7 +447,7 @@ $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs =
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
 const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake }); };
-$('mGhost').onchange = (e) => { settings.ghost = e.target.value === 'on'; saveSettings(); };
+$('mGhost').onchange = (e) => setRival(e.target.value);
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
 $('mRestart').onclick = () => { placeAtStart(); openMenu(false); };
@@ -495,9 +496,10 @@ async function begin(drive = true) {
 $('startBtn').onclick = () => begin();
 document.body.classList.add('titling');
 function syncTitle() {
+  setRival(settings.rival);
   syncParts();
   $('tSky').innerHTML = barHtml('天気・時刻', `${WEATHERS[sky.weather].label} ${timeLabel(sky.time)}`);
-  $('tInfo').innerHTML = `<small>${curCourse.kind}・${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : course.section ? '区間の長さ' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
+  $('tInfo').innerHTML = `<small>${curCourse.kind}・${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
 }
 $('tSky').onclick = () => openMenu(true, 'road');
 $('tSet').onclick = () => openMenu(true, 'car');
@@ -535,9 +537,13 @@ function showResult() {
   if (R.miss) notes.push(`通り間違い ${R.miss}か所 +${R.miss * 10}秒`);
   if (drift && drift.max >= 10) notes.push(`横滑り角 最大${Math.round(drift.max)}°・10°以上 ${drift.time.toFixed(1)}秒`);
   $('rsDiff').innerHTML += (notes.length && d !== null ? '<br>' : '') + notes.map((t, i) => `<small${i ? '' : ' class="rk"'}>${t}</small>`).join('<br>');
-  // 区間ごと（周回は1周ごと）のタイムと、ベストの同じ区間との差
+  if (R.ai) { // AI（黒いNSX）との勝ち負け
+    const g = R.time - R.ai.time; if (g < 0) $('rsTitle').textContent = 'AIより速くゴール';
+    $('rsDiff').innerHTML = `${AI.name} ${fmt(R.ai.time)} <b class="${cls(g)}">${sign(g)}</b><br>` + $('rsDiff').innerHTML;
+  }
+  // 区間ごと（周回は1周ごと）のタイムと、ベスト（または AI）の同じ区間との差
   const parts = (t, sp) => [...sp, t].map((v, i, a) => v - (i ? a[i - 1] : 0));
-  const now = parts(R.time, R.splits), was = R.prev && R.prev.splits.length === R.splits.length ? parts(R.prev.time, R.prev.splits) : null;
+  const now = parts(R.time, R.splits), ref = R.ai || R.prev, was = ref && ref.splits.length === R.splits.length ? parts(ref.time, ref.splits) : null; // AI に挑戦している時は AI との差
   $('rsTable').innerHTML = now.map((t, i) => `<tr><th>${ta.loop ? `${i + 1}周目` : course.data.splitNames ? course.data.splitNames[i] : `区間${i + 1}`}</th><td>${fmt(t)}</td><td class="${was ? cls(t - was[i]) : ''}">${was ? sign(t - was[i]) : ''}</td></tr>`).join('');
   resultEl.classList.add('open');
 }
@@ -622,6 +628,7 @@ function updateReplayCamera(dt, sCar) {
 
 // ---------- ループ ----------
 let acc = 0, last = performance.now();
+let ghostSeen = false;
 const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 // 滑っている時にカウンターに必要な切れ角（-1..1）。コントローラーなどの切れ角の制限をここまで広げる
 const slideSteer = () => { const s = car.slideInfo(); return s.k * s.dir / spec.maxSteer; };
@@ -714,10 +721,15 @@ function frame(now) {
   headL.intensity = sky.darkness > 0.1 || sky.weather === 'fog' || sky.weather === 'rain' ? 400 : 0;
 
   // ゴースト
-  ghost.root.visible = false;
-  if (!player && settings.ghost && ta.state === 'running' && ta.ghostAt(ta.time, ghostPos, ghostQuat)) {
-    ghost.root.visible = true;
-    ghost.root.position.copy(ghostPos).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(ghostQuat), recordLift(spec, ta.best)); ghost.root.quaternion.copy(ghostQuat);
+  for (const g of Object.values(ghosts)) g.root.visible = false;
+  ghostSeen = false;
+  if (!player && settings.rival !== 'off' && ta.ref && ta.state === 'running' && ta.ghostAt(ta.time, ghostPos, ghostQuat)) {
+    const ai = !!ta.rival, G = ghostOf(ai), lift = ai ? 0 : recordLift(spec, ta.best), ground = ai ? ta.rival.h : spec.cgHeight;
+    ghostSeen = true; G.root.visible = true;
+    const v = G.last ? Math.hypot(ghostPos.x - G.last.x, ghostPos.z - G.last.z) : 0; G.last = ghostPos.clone();
+    for (const w of G.wheels) { w.steerG.position.y = G.spec.tireRadius - ground; if (v < 5) w.spinG.rotation.x -= v / G.spec.tireRadius; }
+    G.root.position.copy(ghostPos).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(ghostQuat), lift); G.root.quaternion.copy(ghostQuat);
+    if (ai) G.fade(Math.max(0.3, Math.min(1, (ghostPos.distanceTo(car.pos) - 5) / 9))); // 重なっている時は前が見えるように、うすくする
   }
 
   if (!started) updateTitleCamera(now);
@@ -736,4 +748,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
