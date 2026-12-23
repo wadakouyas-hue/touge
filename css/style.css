@@ -207,3 +207,6 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 .pkRank th { width: 2.2em; font: italic 700 18px BC, sans-serif; opacity: .8; } .pkRank td { text-align: left; } .pkRank td:nth-child(2) { font: italic 700 18px BC, sans-serif; white-space: nowrap; } .pkRank td:last-child { text-align: right; font-size: 11px; opacity: .65; white-space: nowrap; } .pkRank .top th, .pkRank .top td:nth-child(2) { color: var(--ac); opacity: 1; }
 @media (max-height: 480px) { #title .bar { min-height: 30px; } #title .sub { margin: 2px 0 1vh; } #tTicket { margin: 0 0 4px; font-size: 12px; } #tNote { top: 17vh; font-size: 10px; padding: 6px 10px; } }
 #rsDiff small.rk { color: inherit; font-size: 14px; }
+
+#mDevPw { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font-size: 16px; color: inherit; background: #0006; border: 1px solid #ffffff30; } #mDevMsg { flex: none; font-size: 13px; } #mDevPw.foc { border-color: var(--ac); }
+.row #mDevBtn { flex: none; margin-left: auto; }

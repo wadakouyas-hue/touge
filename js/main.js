@@ -7,7 +7,7 @@ import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES } from './car/tires.js';
 import { SUSPENSIONS } from './car/suspension.js';
 import { applyEngineParts, enginePower } from './car/engineparts.js';
-import { Garage } from './game/garage.js';
+import { Garage, FREE, checkDevPassword } from './game/garage.js';
 import { FFB } from './ffb.js';
 import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
@@ -27,7 +27,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.43.0';
+export const VERSION = '0.44.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -349,7 +349,7 @@ const PART_UI = {
   muffler: ['mMuffler', [['stock', '純正'], ['sport', 'スポーツ（低めの音・高回転が少し伸びる）'], ['straight', '直管（大きい音・高回転が伸び、低回転は細い）']]],
   ecu: ['mEcu', [['stock', '純正'], ['sport', spec.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
 };
-const ticketText = () => `${garage.tickets}枚（次の1枚まで あと ${garage.nextKm.toFixed(1)}km）`;
+const ticketText = () => garage.dev ? '不要（デベロッパーモード）' : `${garage.tickets}枚（次の1枚まで あと ${garage.nextKm.toFixed(1)}km）`;
 function syncPart(k) {
   const el = $(PART_UI[k][0]), v = el.value, buy = el.parentNode.querySelector('.buy'), own = garage.hasPart(spec.id, k, v);
   buy.style.display = own ? 'none' : ''; buy.disabled = garage.tickets < 1;
@@ -364,6 +364,21 @@ for (const [k, [id]] of Object.entries(PART_UI)) {
   $(id).onchange = (e) => { if (garage.hasPart(spec.id, k, e.target.value)) { setPart(k, e.target.value); syncParts(); } else syncPart(k); };
   $(id).parentNode.querySelector('.buy').onclick = () => { const v = $(id).value; if (garage.openPart(spec.id, k, v)) { setPart(k, v); syncParts(); } };
 }
+// デベロッパーモード（garage.js）。終わる時は、開放していない車・コースを使っていたら初めの物に戻す
+const showDev = (msg = '') => { $('mDevPw').style.display = garage.dev ? 'none' : ''; $('mDevPw').value = ''; $('mDevBtn').textContent = garage.dev ? '終わる' : '入る'; $('mDevMsg').textContent = garage.dev ? '使用中' : msg; };
+const devGo = async () => {
+  if (garage.dev) {
+    garage.setDev(false);
+    if (!garage.has('cars', spec.id)) settings.car = FREE.car;
+    if (!garage.has('courses', curCourse.id)) settings.course = FREE.course;
+    saveSettings(); location.reload(); return;
+  }
+  if (!await checkDevPassword($('mDevPw').value)) { showDev('パスワードが違います'); return; }
+  garage.setDev(true); fit = garage.fit(spec.id); for (const k of Object.keys(PART_UI)) FIT[k](); syncParts(); showDev();
+};
+$('mDevBtn').onclick = devGo;
+$('mDevPw').onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') devGo(); }; // 打った数字がゲームの操作にならないように
+showDev();
 // 車とコースの選択画面で使う鍵
 const lockOf = (kind) => ({ has: (id) => garage.has(kind, id), tickets: () => garage.tickets, nextKm: () => garage.nextKm, open: (id) => garage.open(kind, id) });
 addEventListener('pagehide', () => garage.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) garage.save(); });

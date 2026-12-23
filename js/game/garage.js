@@ -7,11 +7,18 @@ export const PARTS = {
   tire: { free: ['sportRadial', 'comfort'] }, susp: { free: ['stock'] }, muffler: { free: ['stock'] }, ecu: { free: ['stock'] }, intake: { free: ['stock'] },
 };
 const KEY = 'touge.garage';
+// デベロッパーモード（yas が試す用、2026-12-23）：入っている間は、りんごチケットなしで全部の車・コース・パーツを使える。
+//   開放の記録とチケットの枚数は変えないので、終わると元の状態に戻る。ここにあるのはパスワードそのものではなくハッシュ（SHA-256）
+const DEV_KEY = 'touge.dev', DEV_HASH = '85e63bcfdcfcf1a63ccef788e46665211b53eb6a1f1da18149ab69715516df06';
+export async function checkDevPassword(t) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t.normalize('NFKC').trim())); // 全角の数字でもよい
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('') === DEV_HASH;
+}
 
 export class Garage {
   // cur = { car, course }：初めて作る時に使っていた車とコースは、そのまま使えるようにする
   constructor(cur, store = localStorage) {
-    this.store = store; let d = null;
+    this.store = store; this.dev = store.getItem(DEV_KEY) === '1'; let d = null;
     try { d = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { /* 壊れていたら作り直す */ }
     this.d = d && d.v === 1 ? d : { v: 1, m: 0, used: 0, cars: [...new Set([FREE.car, cur.car])], courses: [...new Set([FREE.course, cur.course])], parts: {}, fit: {} };
     // v0.41 で無くした群サイAコース：開放していたらチケットを1枚返す
@@ -28,8 +35,9 @@ export class Garage {
     if (n || this.d.m - this.saved > 200) this.save();
     return n;
   }
-  has(kind, id) { return this.d[kind].includes(id); } // kind = 'cars' | 'courses'
-  hasPart(car, kind, id) { return PARTS[kind].free.includes(id) || (this.d.parts[car] || []).includes(`${kind}:${id}`); }
+  setDev(on) { this.dev = on; if (on) this.store.setItem(DEV_KEY, '1'); else this.store.removeItem(DEV_KEY); }
+  has(kind, id) { return this.dev || this.d[kind].includes(id); } // kind = 'cars' | 'courses'
+  hasPart(car, kind, id) { return this.dev || PARTS[kind].free.includes(id) || (this.d.parts[car] || []).includes(`${kind}:${id}`); }
   spend(add) { if (this.tickets < 1) return false; this.d.used++; add(); this.save(); return true; }
   open(kind, id) { return !this.has(kind, id) && this.spend(() => this.d[kind].push(id)); }
   openPart(car, kind, id) { return !this.hasPart(car, kind, id) && this.spend(() => (this.d.parts[car] ||= []).push(`${kind}:${id}`)); }
