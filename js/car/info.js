@@ -22,6 +22,11 @@ export const CAR_INFO = {
   m3_e36: { maker: 'BMW', jp: 'M3 クーペ 3.2', sub: 'E36・1996年' },
   legacy_bpe: { maker: 'スバル', jp: 'レガシィ B4 3.0R', sub: 'BLE・2006年' },
   alto_ha36s: { maker: 'スズキ', jp: 'アルト ターボRS', sub: 'HA36S・2015年', gear: '5速AGS' },
+  skyline_rv37: { maker: '日産', jp: 'スカイライン 400R', sub: 'RV37・2020年' },
+  pajero_v55w: { maker: '三菱', jp: 'パジェロ エボリューション', sub: 'V55W・1997年' },
+  prelude_bf1: { maker: 'ホンダ', jp: 'プレリュード e:HEV', sub: 'BF1・2025年', gear: '電気式CVT', check: '出力はモーターの値。変速は近似' },
+  kizashi_re91s: { maker: 'スズキ', jp: 'キザシ', sub: 'RE91S・2009年 2WD', gear: 'CVT', check: '変速は近似' },
+  elise_111r: { maker: 'ロータス', jp: 'エリーゼ 111R', sub: 'シリーズ2・2004年' },
   canter_dump: { maker: '三菱ふそう', jp: 'キャンター 2t ダンプ', sub: 'FBA60・2010年', gear: '6速DUONIC', check: '変速比は推定' },
 };
 const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒' };

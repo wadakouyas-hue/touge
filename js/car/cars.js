@@ -6,6 +6,7 @@ import { EP3 } from './specs.js';
 import { make } from './make.js';
 import { CARS12 } from './cars12.js';
 import { CARS5 } from './cars5.js';
+import { CARS6 } from './cars6.js';
 import { LOOKS } from './looks.js';
 
 export const EK9 = make({
@@ -93,6 +94,6 @@ export const ER34 = make({
   glass: [[1.68, 0.94], [2.38, 1.28], [3.42, 1.29], [3.82, 1.22], [4.18, 1.01], [3.85, 0.94], [1.72, 0.92]],
 });
 
-export const CARS = [EP3, EK9, SG9, ZN8, GIULIA, ER34, ...CARS12, ...CARS5];
+export const CARS = [EP3, EK9, SG9, ZN8, GIULIA, ER34, ...CARS12, ...CARS5, ...CARS6];
 for (const c of CARS) if (LOOKS[c.id]) Object.assign(c, LOOKS[c.id]);
 export const carById = (id) => CARS.find((c) => c.id === id) || EP3;
