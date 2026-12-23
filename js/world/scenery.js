@@ -347,10 +347,38 @@ function buildSanada(c, D, g, lam, mesh) {
     for (const s of [-0.7, 0.7]) t.add(mesh(new THREE.BoxGeometry(0.1, 0.6, 0.4), M(0x9c9a94), s, 0.15, 0));
     t.position.set(x, c.terrainRaw(x, z), z); t.rotation.y = yaw; all.add(t);
   }
-  for (const [x, z, yaw] of D.passSign || []) { // 峠の名前の看板
-    const t = new THREE.Group(), y = c.terrainRaw(x, z), b = board('新地蔵峠', '#5b3f2a', '#f4ecd8', 3.4, 0.95); b.rotation.y = Math.PI; b.position.set(0, 1.9, -0.07);
+  for (const [x, z, yaw, name = '新地蔵峠'] of D.passSign || []) { // 峠や高原の名前の看板
+    const t = new THREE.Group(), y = c.terrainRaw(x, z), b = board(name, '#5b3f2a', '#f4ecd8', 3.4, 0.95); b.rotation.y = Math.PI; b.position.set(0, 1.9, -0.07);
     for (const s of [-1.4, 1.4]) all.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.6, 7), M(0x4d3524), x + Math.cos(yaw) * s, y + 1.2, z - Math.sin(yaw) * s));
-    t.add(mesh(new THREE.BoxGeometry(3.5, 1.05, 0.1), M(0x4d3524), 0, 1.9, 0), b); t.position.set(x, y, z); t.rotation.y = yaw; g.add(t);
+    t.add(mesh(new THREE.BoxGeometry(3.5, 1.05, 0.1), M(0x4d3524), 0, 1.9, 0), b); if (name !== '新地蔵峠') { const b2 = b.clone(); b2.rotation.set(0, 0, 0); b2.position.z = 0.07; t.add(b2); } t.position.set(x, y, z); t.rotation.y = yaw; g.add(t);
+  }
+  // ---- ビーナスライン（tools/course/venus/town.py）。形と大きさは [推] ----
+  if (D.dome) { // 車山の頂上の気象レーダー：四角い塔の上に白い丸いドーム
+    const [x, z] = D.dome, y = c.terrainRaw(x, z), t = new THREE.Group();
+    t.add(mesh(new THREE.BoxGeometry(9, 9, 9), M(0xe4e3dd), 0, 4, 0), mesh(new THREE.BoxGeometry(10.2, 0.6, 10.2), M(0xc9c9c4), 0, 8.6, 0), mesh(new THREE.IcosahedronGeometry(4.2, 2), M(0xf6f7f7), 0, 12.2, 0), mesh(new THREE.BoxGeometry(7, 3.2, 6), M(0xdad8d0), -7, 1.4, 0));
+    t.position.set(x, y, z); all.add(t);
+  }
+  for (const [x0, z0, x1, z1] of D.lift || []) { // リフト：柱（T字）と2本の索、いす
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L / 55)), yaw = Math.atan2(-(x1 - x0), -(z1 - z0)), rx = Math.cos(yaw), rz = -Math.sin(yaw), gy = M(0x8d979c), top = [];
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n, y = c.terrainRaw(x, z), a = mesh(new THREE.BoxGeometry(5, 0.3, 0.4), gy, x, y + 8, z); a.rotation.y = yaw;
+      all.add(mesh(new THREE.CylinderGeometry(0.22, 0.32, 8.6, 7), gy, x, y + 4, z), a); top.push([x, y + 8.2, z]);
+    }
+    for (let k = 0; k < n; k++) for (const s of [-2.3, 2.3]) {
+      const a = new THREE.Vector3(top[k][0] + rx * s, top[k][1], top[k][2] + rz * s), b = new THREE.Vector3(top[k + 1][0] + rx * s, top[k + 1][1], top[k + 1][2] + rz * s), len = a.distanceTo(b);
+      const w = mesh(new THREE.BoxGeometry(0.06, 0.06, len), M(0x3b4043)); w.position.copy(a).add(b).multiplyScalar(0.5); w.lookAt(b); all.add(w);
+      for (const u of [0.2, 0.5, 0.8]) { const p = a.clone().lerp(b, u), h = mesh(new THREE.BoxGeometry(1.9, 0.5, 0.5), M(0x3f6f9a), p.x, p.y - 2.6, p.z); h.rotation.y = yaw; all.add(h, mesh(new THREE.BoxGeometry(0.06, 2.4, 0.06), gy, p.x, p.y - 1.2, p.z)); }
+    }
+  }
+  if (D.bell) { // 霧鐘塔：アーチ形の塔と鐘
+    const [x, z, yaw] = D.bell, t = new THREE.Group(), st = M(0xb9b0a0);
+    for (const s of [-1, 1]) t.add(mesh(new THREE.BoxGeometry(0.9, 4.6, 1.3), st, s * 1.5, 2, 0));
+    t.add(mesh(new THREE.TorusGeometry(1.5, 0.5, 6, 12, Math.PI).scale(1, 1, 1.3), st, 0, 4.2, 0), mesh(new THREE.CylinderGeometry(0.2, 0.42, 0.7, 10), M(0x6d5a35), 0, 4.4, 0), mesh(new THREE.CylinderGeometry(3, 3.2, 0.5, 10), M(0x9d968a), 0, 0, 0));
+    t.position.set(x, c.terrainRaw(x, z), z); t.rotation.y = yaw; all.add(t);
+  }
+  if (D.tower) { // 池の平ホテルの前の白い塔
+    const [x, z] = D.tower, y = c.terrainRaw(x, z);
+    all.add(mesh(new THREE.CylinderGeometry(4, 4.2, 0.7, 14), M(0x9aa58a), x, y + 0.2, z), mesh(new THREE.BoxGeometry(1.5, 9, 1.5), M(0xf1f0ea), x, y + 4.8, z), mesh(new THREE.BoxGeometry(1.8, 0.4, 1.8), M(0xd7d5cd), x, y + 7.2, z), mesh(new THREE.ConeGeometry(1.15, 1.8, 4).rotateY(Math.PI / 4), M(0xe6e4dc), x, y + 10.1, z));
   }
   if (all.children.length) g.add(bake(all));
 }

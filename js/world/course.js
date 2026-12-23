@@ -728,7 +728,7 @@ export class Course {
     const geo = new THREE.BufferGeometry();
     const pos = [], col = [];
     const c1 = new THREE.Color(0x7c9a58), c2 = new THREE.Color(0x4a6a3c), c3 = new THREE.Color(0x8a8064), c = new THREE.Color();
-    const cForest = new THREE.Color(0x34492c), cField = new THREE.Color(0x9aab62), cTown = new THREE.Color(0x8e8b84), cStone = new THREE.Color(0xb3ab9a);
+    const cForest = new THREE.Color(0x34492c), cField = new THREE.Color(0x9aab62), cMeadow = new THREE.Color(0x9fae5c), cTown = new THREE.Color(0x8e8b84), cStone = new THREE.Color(0xb3ab9a);
     let hmin = 1e9, hmax = -1e9;
     for (const v of T.h) { hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
     for (let iz = 0; iz < T.nz - 1; iz++) for (let ix = 0; ix < T.nx - 1; ix++) {
@@ -748,6 +748,7 @@ export class Course {
         const vg = this.vegAt(cxm, czm);
         if (vg === 1 || vg === 2) c.lerp(cForest, 0.55); // 森の地面は暗く
         else if (vg === 3) c.lerp(cField, 0.5); // 田畑は明るい黄緑
+        else if (vg === 4 && this.data.meadow) c.lerp(cMeadow, 0.72); // 高原の草原（ビーナスライン）
         for (const [sx, sz, sr] of [...(this.data.sacred || []), ...(this.data.yard || [])]) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) c.lerp(cStone, 0.7); // 境内は石敷き・砂利
         for (const [sx, sz, sr] of this.data.thin || []) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) { c.lerp(cField, 0.45); break; } // 木を減らした所は明るい草地
         const tn = this.townAt(cxm, czm);
@@ -782,6 +783,7 @@ export class Course {
       for (const p of [[x0, a, z0, x0, cc, z1, x1, b, z0], [x1, d, z1, x1, b, z0, x0, cc, z1]]) {
         const hh = (p[1] + p[4] + p[7]) / 3;
         if (hh < 700) c.copy(cLow); else if (hh < 1500) c.copy(cLow).lerp(cMid, (hh - 700) / 800);
+        else if (this.data.meadow && hh < 1950) c.copy(cMid).lerp(cLow, (hh - 1500) / 450 * 0.8); // 霧ヶ峰のまわりは高い所も草原
         else if (hh < 1900) c.copy(cMid).lerp(cRock, (hh - 1500) / 400); else c.copy(cRock).lerp(cSnow, Math.min(1, (hh - 1900) / 250));
         c.multiplyScalar(0.95 + hash(ix * 31 + iz * 977 + p.length) * 0.08);
         for (let k = 0; k < 9; k++) pos.push(p[k]);
@@ -1509,12 +1511,12 @@ export class Course {
       let k = kindAt(v, x, z);
       if (near && this.data.birch && k === 1 && rnd() < 0.4) { const r = this.nearestRoad(x, z, null); if (r && inR(this.data.birch, r.s)) k = 2; }
       const H = k === 0 ? 14 + rnd() * 12 : k === 2 ? 11 + rnd() * 6 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
-      spots[k].push([x, this.terrainRaw(x, z), z, (v === 4 ? 0.5 : near ? 0.8 + rnd() * 0.25 : 1) * H, rnd()]);
+      spots[k].push([x, this.terrainRaw(x, z), z, (v === 4 ? (mead ? 0.35 : 0.5) : near ? 0.8 + rnd() * 0.25 : 1) * H, rnd()]);
     };
     // 1) 遠くの森（地形の上にばらまく）
     const W = (T.nx - 1) * T.cell, D = (T.nz - 1) * T.cell;
     const tries = (this.pads ? 0.25 : 1) * Math.min(90000, Math.floor(W * D / 220)) * (this.lowDetail ? 0.3 : 1) | 0; // iPhone などは少なく
-    const keep = [0.75, 0.9, 0.8, 0.02, 0.15];
+    const mead = !!this.data.meadow, keep = [0.75, 0.9, 0.8, 0.02, mead ? 0.012 : 0.15]; // 草原には、ぽつんと立つ低い木だけ
     for (let k = 0; k < tries; k++) {
       const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D;
       const v = this.vegAt(x, z);
@@ -1536,7 +1538,7 @@ export class Course {
         const sg = side ? 1 : -1;
         const base = this.hw[i] + this.shoulder + (this.rail && this.rail[side][i] ? 3.2 : this.circuit ? 0.7 : 2.0);
         const v = this.vegAt(this.px[i] + (-dz / L) * sg * 15, this.pz[i] + (dx / L) * sg * 15);
-        let dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? 0.1 : 0.02;
+        let dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? (mead ? 0.006 : 0.1) : 0.02;
         if (this.circuit && v !== 3) dens = Math.max(dens, 0.45 + sect * 0.5); // 群サイ：立ち木が道のすぐそばまで迫る
         if (town(this.px[i], this.pz[i])) dens = 0.03;
         for (let row = 0; row < (this.lowDetail ? 3 : 6); row++) {

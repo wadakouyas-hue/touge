@@ -27,7 +27,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.46.0';
+export const VERSION = '0.47.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -63,6 +63,7 @@ const COURSES = [
   { id: 'kinasa', file: 'data/kinasa.json', area: '長野市 鬼無里', name: '国道406号（鬼無里〜西長野）', text: '鬼無里から裾花川の谷を下り、西長野の街まで。トンネルと洞門が続く、いちばん長いコース。' },
   { id: 'nanamagari', file: 'data/nana.json', area: '長野市', name: '善光寺〜七曲り', text: '善光寺の北から雲上殿の前を通り、スノーシェッドにおおわれた急坂のつづら折り「七曲り」を上りきる。' },
   { id: 'sanada', file: 'data/sanada.json', area: '長野市 松代町', name: '真田線 地蔵峠', text: '県道35号。豊栄の信号から標高差 約590m を上り、折り返しの続く森を抜けて、見晴らしのよい新地蔵峠の待避所へ。' },
+  { id: 'venus', file: 'data/venus.json', area: '諏訪市・茅野市', name: 'ビーナスライン（霧ヶ峰〜白樺湖）', text: '県道40号。霧ヶ峰の草原を上って車山肩へ。富士見台、車山高原を通り、白樺湖のほとりの池の平まで下る、見晴らしのよいコース。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。周回数はメニューで選べる。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
   { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },

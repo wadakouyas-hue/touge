@@ -12,7 +12,7 @@ ll = lambda x, zz: (o['lon'] + x / kx, o['lat'] - zz / ky)
 def tile(lon, lat): return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n)
 def t2ll(tx, ty):
     lon = tx / n * 360 - 180; lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * ty / n)))); return lon, lat
-RANGE = 500
+RANGE = int(os.environ.get("VEG_R", "500"))  # 見晴らしのよいコースは広く
 CODES = {6311, 6312, 6313, 6314, 6321, 6322, 6323, 6324, 6326, 6327}
 tiles = set()
 for x, zz in P[::10]:
