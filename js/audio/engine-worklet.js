@@ -118,7 +118,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.mufLP.lowpass(Math.min(sr * 0.45, 3500 * 2 ** (dM * 4)), 0.7, sr);
     this.outGain = Math.min(1.1, 0.9 + 0.3 * dM) / 0.9 * (kit.gain || 1);
     this.ind.bandpass(1700 + rpm * 0.15, 3.0, sr);
-    const D = X.diesel || 0;
+    const D = X.diesel || 0, indK = this.tune.intake === 'sport' ? 2 : 1; // スポーツ吸気は吸い込む音が大きい [推]
     // ガラガラの強さ：低い回転ほど目立つ。踏むと強く、戻している間は軽いカチカチだけ
     const low = Math.max(0, Math.min(1, (3600 - rpm) / 2800));
     const knockAmp = D * (load < 0 && rpm > 1100 ? 0.12 : (0.6 + 0.4 * pos) * (0.45 + 0.55 * low));
@@ -181,7 +181,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         kn = Math.tanh(kn * 11) * 0.4;
       }
       // 吸気音（アクセルを踏んでいる時の「シュー」とVTEC域の伸び）
-      y += this.ind.run(noise * noiseEnv) * (0.1 + 0.6 * pos * (0.4 + vtec));
+      y += this.ind.run(noise * noiseEnv) * (0.1 + 0.6 * pos * (0.4 + vtec)) * indK;
       y = this.lp.run(y);
       y = this.hp.run(y);
       // やわらかく頭打ち

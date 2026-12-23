@@ -40,8 +40,12 @@
 - 車の設定（v0.39、yas 2026-12-23、数値はすべて [推] = Claude が決めた）:
   - タイヤの幅は純正と1サイズ上・下だけ（10mm。settings.tireWidth = down/auto/up、tires.js widthFor、純正の幅は spec.stockTireWidth）。外径は変えない。種類に flagship（最上位、mu 1.23、適温85℃、冷えていると落ちが大きい）を追加
   - サスペンション settings.susp = stock/sport。js/car/suspension.js SUSPENSIONS が車ごとの純正の値に倍率（ばね1.4・スタビ1.25・減衰1.3/1.35、車高と重心 -20mm）。停車時の縮みがそろうよう初期荷重を減らす。vehicle.js setSuspension()。見た目は純正の重心の高さ stockCgHeight で作るので、車体だけ下がる
-  - マフラー settings.muffler = stock/sport/straight。engine-worklet.js MUFFLERS が車ごとの排気系に、タイコの量・管の太さ・響きの高さ・音量の倍率を掛ける。替えると下の2つのつまみ（タイコ・高さ）は標準に戻り、そこから微調整できる
+  - マフラー settings.muffler = stock/sport/straight。engine-worklet.js MUFFLERS が車ごとの排気系に、タイコの量・管の太さ・響きの高さ・音量の倍率を掛ける。つまみ（タイコ・高さ）は v0.40 で削除
   - 記録は設定ごとに分けていない（車・駆動方式ごと）。確認は `node tools/test_setup.mjs [0〜2]`（全車、3つに分けて同時に走らせる）、`node tools/test_setup_ui.mjs /tmp/x [phone]`、`node tools/test_exhaust.mjs`、test_real.js は TIRE=flagship SUSP=sport を付けられる
+- チケットと開放（v0.40、yas 2026-12-23）: js/game/garage.js。15km 走るごとに1枚（全車共通、走った距離は main.js の物理ループで足す）。車・コース・パーツ（タイヤの種類・サスペンション・マフラー・ECU・吸気の、純正以外の選択肢1つ）を1枚で開放。パーツの開放と付けている物（fit）は車ごと。保存は localStorage touge.garage（ブラウザごと）。Claude が決めた点: 初めから使えるのは EP3・浅川ループラインと、更新した時に選んでいた車・コース、コンフォートタイヤとタイヤの幅は無料、エムウェーブも1種目1枚。選んだだけでは使わず、ボタンを押して開放（車・コースは2回押し）
+  - 出力の変化は js/car/engineparts.js（低回転・高回転の倍率、ターボは立ち上がりも、数値はすべて [推]）。キャンバーの任意調整とタイコ・高さのつまみは削除し、スポーツ足に角度（前 -1.5°・後 -0.8° を純正に足す [推]）を含めた。G センサーは体が押される向き（ブレーキ＝上、右旋回＝左）
+  - 同時に直した誤り: クラッチの伝える力が全車 450Nm で、500Nm の車（スープラ・A45 S）が加速中ずっと滑っていた → 最大トルクの1.3倍。自動変速が続けて何段も上がることがあった → 駆動輪の回転も見る
+  - 確認は `node tools/test_garage.mjs`、`test_picker.mjs`、`test_setup_ui.mjs`。**画面の試験で車・コースを選ぶ時は tools/garage_open.mjs の openAll で全部開放してから**。記録（ベスト）はパーツごとに分けていない
 - vendor/addons/ … three.js の GLTFLoader と依存ファイル（r187）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
 - js/world/roadside.js … 道ばたの物（ガードレール・視線誘導標・擁壁・標識・トンネル照明・電柱と電線）の配置と見た目、路面などの模様（canvas で作る）

@@ -149,6 +149,8 @@ export class Vehicle {
     s.stockCgHeight ??= s.cgHeight;
     s.cgHeight = s.stockCgHeight - (T.lower || 0); s.suspType = type;
     for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2);
+    s.stockCamber ??= [s.camberF, s.camberR];
+    s.camberF = s.stockCamber[0] + (T.camF || 0); s.camberR = s.stockCamber[1] + (T.camR || 0);
     this.setHardpoints();
   }
   // タイヤの種類と幅を変える
@@ -485,7 +487,9 @@ export class Vehicle {
     if (this.shiftTimer > 0) this.shiftTimer -= dt;
     if (this.autoShift && this.shiftTimer <= 0) {
       if (this.gear >= 2) {
-        if (this.rpm > s.redline - 200 && this.gear < s.gears.length - 1) this.shiftUp();
+        // 変速の直後はエンジンの回転がまだ下がりきっていないので、駆動輪の回転から見ても高い時だけ上げる（続けて何段も上がるのを防ぐ）
+        const dw = this.driveWheels(), wheelRpm = dw.reduce((a, i) => a + W[i].spin, 0) / dw.length * s.gears[this.gear] * s.finalDrive * 30 / Math.PI;
+        if (this.rpm > s.redline - 200 && wheelRpm > s.redline - 700 && this.gear < s.gears.length - 1) this.shiftUp();
         else if (this.gear > 2) {
           const ratioDown = s.gears[this.gear - 1] * s.finalDrive;
           const wheelW = (W[0].spin + W[1].spin) / 2;
@@ -549,7 +553,9 @@ export class Vehicle {
 
     const transW = wheelAvg * ratio; // エンジン側に換算した角速度
     const slip = this.engW - transW;
-    const clutchCap = 450 * engage;
+    // クラッチが伝えられる力：最大トルクの1.3倍（450Nm より小さくはしない）。前は全車 450Nm で、500Nm の車は加速中ずっと滑っていた
+    if (this.capFor !== s.torqueCurve) { this.capFor = s.torqueCurve; this.clutchMax = Math.max(450, 1.3 * Math.max(...s.torqueCurve.map((v) => v[1]))); }
+    const clutchCap = this.clutchMax * engage;
     if (engage > 0.95 && Math.abs(slip) < 8) this.clutchLocked = true;
     if (engage < 0.9) this.clutchLocked = false;
 

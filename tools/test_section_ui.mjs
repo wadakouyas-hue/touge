@@ -1,5 +1,6 @@
 // 区間アタックの画面の確認：コース選択と設定から区間を選び、切り替わり・記録・逆走・全区間へ戻す、まで（要 http.server 8123）
 import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import { openAll } from './garage_open.mjs';
 const out = process.argv[2] || '/tmp/sec', phone = process.argv[3] === 'phone';
 const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(phone ? { ...pw.devices['iPhone 13 landscape'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } });
@@ -10,7 +11,7 @@ const ready = async () => { await p.waitForFunction('window.__game', null, { tim
 const st = () => p.evaluate(() => { const g = __game, c = g.course; return { id: c.data.id, sec: c.section, key: g.ta.key, at: Math.round(c.ptOf(c.s[c.lineStart])), to: Math.round(c.ptOf(c.s[c.lineFinish])), bar: document.querySelector('#tCourse').innerText }; });
 const go = async (sel) => { await Promise.all([p.waitForNavigation(), p.click(sel)]); await ready(); };
 const slide = (w, v) => p.evaluate(([w, v]) => { const e = document.querySelector(`[data-end=${w}]`); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, [w, v]);
-await p.goto('http://localhost:8123/index.html'); await ready();
+await openAll(p); await p.goto('http://localhost:8123/index.html'); await ready();
 await p.click('#tCourse'); await p.click('.pkCard:has-text("406")'); await p.click('[data-sec="on"]'); await slide('go', 10500); await slide('to', 11600);
 await p.click('[data-step="go,50"]');
 await p.screenshot({ path: out + '_pick.png' }); await go('.pkOk'); let s = await st();

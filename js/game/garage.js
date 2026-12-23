@@ -1,0 +1,40 @@
+// チケットと開放（yas 2026-12-23）：15km 走るごとにチケットが1枚。車・コース・パーツは1つにつき1枚で開放する。チケットは全車種共通
+//   パーツの開放と、いま付けているパーツは車ごと。保存は localStorage 'touge.garage'（ブラウザごと）
+export const TICKET_M = 15000;
+export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える車とコース [Claude が決めた]
+// パーツの種類。free = 開放しなくても選べるもの（1つ目が純正）
+export const PARTS = {
+  tire: { free: ['sportRadial', 'comfort'] }, susp: { free: ['stock'] }, muffler: { free: ['stock'] }, ecu: { free: ['stock'] }, intake: { free: ['stock'] },
+};
+const KEY = 'touge.garage';
+
+export class Garage {
+  // cur = { car, course }：初めて作る時に使っていた車とコースは、そのまま使えるようにする
+  constructor(cur, store = localStorage) {
+    this.store = store; let d = null;
+    try { d = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { /* 壊れていたら作り直す */ }
+    this.d = d && d.v === 1 ? d : { v: 1, m: 0, used: 0, cars: [...new Set([FREE.car, cur.car])], courses: [...new Set([FREE.course, cur.course])], parts: {}, fit: {} };
+    this.saved = this.d.m; if (!d) this.save();
+  }
+  save() { this.saved = this.d.m; try { this.store.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.warn(e); } }
+  get tickets() { return Math.floor(this.d.m / TICKET_M) - this.d.used; }
+  get nextKm() { return (TICKET_M - this.d.m % TICKET_M) / 1000; } // 次のチケットまで
+  // 走った距離を足す。戻り値 = 新しくもらったチケットの数
+  drive(m) {
+    const a = Math.floor(this.d.m / TICKET_M); this.d.m += m; const n = Math.floor(this.d.m / TICKET_M) - a;
+    if (n || this.d.m - this.saved > 200) this.save();
+    return n;
+  }
+  has(kind, id) { return this.d[kind].includes(id); } // kind = 'cars' | 'courses'
+  hasPart(car, kind, id) { return PARTS[kind].free.includes(id) || (this.d.parts[car] || []).includes(`${kind}:${id}`); }
+  spend(add) { if (this.tickets < 1) return false; this.d.used++; add(); this.save(); return true; }
+  open(kind, id) { return !this.has(kind, id) && this.spend(() => this.d[kind].push(id)); }
+  openPart(car, kind, id) { return !this.hasPart(car, kind, id) && this.spend(() => (this.d.parts[car] ||= []).push(`${kind}:${id}`)); }
+  // いま付けているパーツ。開放していない物は純正に戻す
+  fit(car) {
+    const f = this.d.fit[car] || {}, o = { width: f.width || 'auto' };
+    for (const k of Object.keys(PARTS)) o[k] = f[k] && this.hasPart(car, k, f[k]) ? f[k] : PARTS[k].free[0];
+    return o;
+  }
+  setFit(car, k, v) { (this.d.fit[car] ||= {})[k] = v; this.save(); }
+}

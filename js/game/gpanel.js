@@ -16,7 +16,7 @@ export class GPanel {
     this.q.copy(car.quat).invert();
     this.v.copy(car.accNG).applyQuaternion(this.q);
     const k = 1 - Math.exp(-dt / 0.08); // 少しならす
-    this.gx += (this.v.x / G - this.gx) * k;           // 左右（右へ押される向きが正…表示では車の中心から見た向き）
+    this.gx += (this.v.x / G - this.gx) * k;           // 左右の加速度（右が正）
     this.gy += (-this.v.z / G - this.gy) * k;          // 前後（加速が正）
     this.trail.push([this.gx, this.gy]); if (this.trail.length > 40) this.trail.shift();
     const tot = Math.hypot(this.gx, this.gy);
@@ -32,8 +32,8 @@ export class GPanel {
     c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
     c.fillStyle = 'rgba(255,255,255,0.5)'; c.font = 'italic 600 11px BC, NJ, sans-serif'; c.textAlign = 'left';
     c.fillText('1G', cx + S + 2, cy - 2);
-    // 点の動き（体が押される向きではなく、車にかかる加速度の向き。加速＝上、右旋回＝右）
-    const P = ([x, y]) => [cx + Math.max(-1.25, Math.min(1.25, x)) * S, cy - Math.max(-1.25, Math.min(1.25, y)) * S];
+    // 点の動き＝体や荷重が押される向き（yas 2026-12-23）。ブレーキ＝上（前へ）、加速＝下（後ろへ）、右旋回＝左
+    const P = ([x, y]) => [cx - Math.max(-1.25, Math.min(1.25, x)) * S, cy + Math.max(-1.25, Math.min(1.25, y)) * S];
     c.strokeStyle = 'rgba(47,224,122,0.6)'; c.beginPath();
     this.trail.forEach((p, i) => { const [x, y] = P(p); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke();
     const [dx, dy] = P([this.gx, this.gy]);

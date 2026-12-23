@@ -1,7 +1,7 @@
-// サスペンションの種類。純正（車ごとの値）を元に倍率で作る。倍率と車高はすべて [推]
+// サスペンションの種類。純正（車ごとの値）を元に倍率で作る。倍率・車高・キャンバー（camF / camR = 純正に足す角度 °）はすべて [推]
 export const SUSPENSIONS = {
   stock: { label: '純正' },
-  sport: { label: 'スポーツ（硬め・車高 -20mm）', k: 1.4, arb: 1.25, bump: 1.3, reb: 1.35, lower: 0.02 },
+  sport: { label: 'スポーツ（硬め・車高 -20mm・キャンバー付き）', camF: -1.5, camR: -0.8, k: 1.4, arb: 1.25, bump: 1.3, reb: 1.35, lower: 0.02 },
 };
 const G = 9.807, SAG = 0.08; // 停車時の縮み m（vehicle.js の setHardpoints と同じ約束）
 const spring = (su, c) => su.preload + su.kMin * c + (su.kMax - su.kMin) * c * c / (2 * su.travel);

@@ -30,11 +30,11 @@ export class Picker {
   get opened() { return this.el.classList.contains('open'); }
   // o: { title, items: [{ id, card, detail(rev) }], current, okLabel, onPick(id, rev), rev = 逆走か（コースだけ） }
   open(o) {
-    Object.assign(this, { rev: false, secs: {} }, o); this.rev0 = this.rev;
+    Object.assign(this, { rev: false, secs: {}, lock: null }, o); this.sure = null; this.rev0 = this.rev;
     this.secs = { ...this.secs }; this.kept = { ...this.secs, ...o.kept }; this.sec0 = String(this.secs[o.current] || '');
     this.q('h2').textContent = o.title;
     const list = this.q('.pkList');
-    list.innerHTML = o.items.map((it) => `<button class="pkCard">${it.card}${it.id === o.current ? '<span class="pkNow">使用中</span>' : ''}</button>`).join('');
+    list.innerHTML = o.items.map((it) => `<button class="pkCard">${it.card}${it.id === o.current ? '<span class="pkNow">使用中</span>' : this.locked(it.id) ? '<span class="pkLock">チケット1枚</span>' : ''}</button>`).join('');
     [...list.children].forEach((b, i) => { b.onclick = () => this.select(i); });
     this.el.classList.add('open');
     this.select(Math.max(0, o.items.findIndex((it) => it.id === o.current)), true);
@@ -48,11 +48,16 @@ export class Picker {
     for (const e of this.q('.pkInfo').querySelectorAll('[data-end]')) e.value = s[(e.dataset.end === 'go') === !this.rev ? 0 : 1];
     this.okText();
   }
+  // まだ開放していないか。lock = { has(id), tickets(), nextKm(), open(id) }
+  locked(id) { return !!this.lock && !this.lock.has(id); }
   okText() {
-    const it = this.items[this.i], s = this.secs[it.id];
+    const it = this.items[this.i], s = this.secs[it.id], lock = this.locked(it.id), n = lock ? this.lock.tickets() : 0;
+    this.q('.pkOk').classList.toggle('off', lock && n < 1);
+    if (lock) { this.q('.pkOk').textContent = n < 1 ? `チケット不足（次の1枚まで あと ${this.lock.nextKm().toFixed(1)}km）` : this.sure === it.id ? 'もう一度押すと開放して使う' : `チケット1枚で開放（残り ${n}枚）`; return; }
     this.q('.pkOk').textContent = it.id === this.current && this.rev === this.rev0 && String(s || '') === this.sec0 ? 'このまま使う' : s ? 'この区間で走る' : this.okLabel;
   }
   select(i, scroll, keep) {
+    if (i !== this.i) this.sure = null;
     this.i = i;
     const cards = [...this.q('.pkList').children];
     cards.forEach((b, k) => b.classList.toggle('on', k === i));
@@ -69,7 +74,15 @@ export class Picker {
     else if (dy > 0 && Math.floor(this.i / cols) < Math.floor((n - 1) / cols)) this.select(n - 1, true);
   }
   flipRev() { if (this.q('[data-rev]')) { this.rev = !this.rev; this.select(this.i); } }
-  ok() { const id = this.items[this.i].id; this.close(); if (id !== this.current || this.rev !== this.rev0 || String(this.secs[id] || '') !== this.sec0) this.onPick(id, this.rev, this.secs[id] || null); }
+  ok() {
+    const id = this.items[this.i].id;
+    if (this.locked(id)) { // 押し間違いで使わないよう、2回押して開放する
+      if (this.lock.tickets() < 1) return;
+      if (this.sure !== id) { this.sure = id; this.okText(); return; }
+      if (!this.lock.open(id)) return;
+    }
+    this.close(); if (id !== this.current || this.rev !== this.rev0 || String(this.secs[id] || '') !== this.sec0) this.onPick(id, this.rev, this.secs[id] || null);
+  }
   close() { this.el.classList.remove('open'); }
 }
 

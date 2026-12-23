@@ -4,7 +4,10 @@ import { CARS, carById } from './car/cars.js';
 import { carCard } from './car/info.js';
 import { Picker, carItems, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
-import { widthFor } from './car/tires.js';
+import { widthFor, TIRE_TYPES } from './car/tires.js';
+import { SUSPENSIONS } from './car/suspension.js';
+import { applyEngineParts, enginePower } from './car/engineparts.js';
+import { Garage } from './game/garage.js';
 import { FFB } from './ffb.js';
 import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
@@ -24,17 +27,17 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.39.0';
+export const VERSION = '0.40.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1, muffler: 'stock', susp: 'stock',
+  engineSound: 'auto', ghost: true, map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
-// v0.8 から：駆動方式とタイヤの幅は「車に合わせる」が初期値
-if (!settings.v8) { settings.drive = 'auto'; settings.tireWidth = 'auto'; settings.v8 = true; }
+// v0.8 から：駆動方式は「車に合わせる」が初期値
+if (!settings.v8) { settings.drive = 'auto'; settings.v8 = true; }
 const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify(settings));
 
 // ---------- 準備 ----------
@@ -110,15 +113,19 @@ const spec = carById(settings.car);
 const car = new Vehicle(spec, course);
 const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? spec.drive : settings.drive);
 spec.stockTireWidth = spec.tireWidth; // 純正の幅（setTire が tireWidth を書き換えるので取っておく）
-// v0.38 までは幅を mm で覚えていた → 今の車の純正より広い・狭いで 1サイズ上・下に置きかえる
-if (typeof settings.tireWidth === 'number') { const d = settings.tireWidth - spec.tireWidth; settings.tireWidth = d > 0 ? 'up' : d < 0 ? 'down' : 'auto'; saveSettings(); }
-const widthOf = () => widthFor(spec, settings.tireWidth);
+// チケットと開放、車ごとに付けているパーツ（game/garage.js）
+const garage = new Garage({ car: spec.id, course: curCourse.id });
+if (['down', 'up'].includes(settings.tireWidth)) garage.setFit(spec.id, 'width', settings.tireWidth); // v0.39 の幅の設定を引き継ぐ
+for (const k of ['tireType', 'tireWidth', 'susp', 'muffler', 'camberF', 'camberR', 'muffle', 'exPitch']) delete settings[k];
+saveSettings();
+let fit = garage.fit(spec.id);
+const widthOf = () => widthFor(spec, fit.width);
 car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
 if (spec.automatic) settings.hShifter = false;
 car.setLayout(driveOf());
-car.setTire(settings.tireType, widthOf());
-car.setSuspension(settings.susp);
-spec.camberF = settings.camberF; spec.camberR = settings.camberR;
+car.setTire(fit.tire, widthOf());
+car.setSuspension(fit.susp);
+applyEngineParts(spec, fit);
 const ffb = new FFB();
 const model = buildCarModel(spec);
 scene.add(model.root);
@@ -287,15 +294,13 @@ function syncMenu() {
   $('mView').value = view;
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
-  $('mTire').value = settings.tireType; $('mWidth').value = settings.tireWidth; $('mSusp').value = settings.susp; $('mMuffler').value = settings.muffler;
-  $('mCamF').value = String(settings.camberF); $('mCamR').value = String(settings.camberR);
+  $('mWidth').value = fit.width; syncParts();
   $('mFfbStr').value = ffb.strength; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
   $('mClutch').value = car.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound;
   $('mVol').value = sound.volume;
-  $('mMuffle').value = settings.muffle; $('mPitch').value = settings.exPitch; showTune();
   $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
   $('mGhost').value = settings.ghost ? 'on' : 'off';
   $('mRange').value = String(input.wheelRange);
@@ -327,18 +332,48 @@ $('mDrive').onchange = (e) => {
   placeAtStart(); syncMenu();
 };
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
-$('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
-$('mWidth').onchange = (e) => { settings.tireWidth = e.target.value; saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
+// パーツを付け替える
+const FIT = {
+  tire: () => { car.setTire(fit.tire, widthOf()); car.resetTireTemps(); },
+  susp: () => { const h = spec.cgHeight; car.setSuspension(fit.susp); car.pos.y += spec.cgHeight - h; },
+  muffler: () => { applyEngineParts(spec, fit); applyEngineSound(); }, ecu: () => applyEngineParts(spec, fit), intake: () => { applyEngineParts(spec, fit); applyEngineSound(); },
+};
+FIT.width = FIT.tire;
+const setPart = (k, v) => { garage.setFit(spec.id, k, v); fit = garage.fit(spec.id); FIT[k](); };
+$('mWidth').onchange = (e) => setPart('width', e.target.value);
+// 開放が要るパーツ：選ぶと右に「チケット1枚で開放」のボタンが出て、押すまでは付かない
+const PART_UI = {
+  tire: ['mTire', Object.entries(TIRE_TYPES).map(([k, t]) => [k, t.label])], susp: ['mSusp', Object.entries(SUSPENSIONS).map(([k, t]) => [k, t.label])],
+  muffler: ['mMuffler', [['stock', '純正'], ['sport', 'スポーツ（低めの音・高回転が少し伸びる）'], ['straight', '直管（大きい音・高回転が伸び、低回転は細い）']]],
+  ecu: ['mEcu', [['stock', '純正'], ['sport', spec.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
+};
+const ticketText = () => `${garage.tickets}枚（次の1枚まで あと ${garage.nextKm.toFixed(1)}km）`;
+function syncPart(k) {
+  const el = $(PART_UI[k][0]), v = el.value, buy = el.parentNode.querySelector('.buy'), own = garage.hasPart(spec.id, k, v);
+  buy.style.display = own ? 'none' : ''; buy.disabled = garage.tickets < 1;
+  buy.textContent = garage.tickets < 1 ? `チケット不足（あと ${garage.nextKm.toFixed(1)}km）` : `1枚で開放（残り ${garage.tickets}枚）`;
+}
+function syncParts() {
+  for (const [k, [id, list]] of Object.entries(PART_UI)) { $(id).innerHTML = list.map(([v, t]) => `<option value="${v}">${t}${garage.hasPart(spec.id, k, v) ? '' : ' ※チケット1枚'}</option>`).join(''); $(id).value = fit[k]; syncPart(k); }
+  const p = enginePower(spec), q = spec.info; $('mPower').textContent = `${p.ps}PS / ${p.nm}Nm` + (p.ps !== q.ps || p.nm !== q.nm ? `（純正 ${q.ps}PS / ${q.nm}Nm）` : '');
+  $('mTicket').textContent = ticketText(); $('tTicket').textContent = `チケット ${ticketText()}`;
+}
+for (const [k, [id]] of Object.entries(PART_UI)) {
+  $(id).onchange = (e) => { if (garage.hasPart(spec.id, k, e.target.value)) { setPart(k, e.target.value); syncParts(); } else syncPart(k); };
+  $(id).parentNode.querySelector('.buy').onclick = () => { const v = $(id).value; if (garage.openPart(spec.id, k, v)) { setPart(k, v); syncParts(); } };
+}
+// 車とコースの選択画面で使う鍵
+const lockOf = (kind) => ({ has: (id) => garage.has(kind, id), tickets: () => garage.tickets, nextKm: () => garage.nextKm, open: (id) => garage.open(kind, id) });
+addEventListener('pagehide', () => garage.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) garage.save(); });
 for (const [k, t] of [['down', '1サイズ下'], ['auto', '純正'], ['up', '1サイズ上']]) $('mWidth').querySelector(`[value=${k}]`).textContent = `${t} ${widthFor(spec, k)}mm`;
-$('mSusp').onchange = (e) => { settings.susp = e.target.value; saveSettings(); const h = spec.cgHeight; car.setSuspension(settings.susp); car.pos.y += spec.cgHeight - h; };
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker'));
-const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
+const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
 let coursesInfo = null;
 async function pickCourse() {
   coursesInfo ||= await fetch('data/courses_info.json', { cache: 'no-cache' }).then((r) => r.json());
   const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
-  picker.open({ title: 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName), current: curCourse.id, rev: !!settings.reverse, okLabel: 'このコースにする',
+  picker.open({ title: 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
     secs: Object.fromEntries(COURSES.map((c) => [c.id, sectOf(c.id)])), kept: Object.fromEntries(Object.entries(settings.sect || {}).map(([k, s]) => [k, [s.a, s.b]])),
     onPick: (id, rev, sec) => { settings.course = id; setSect(id, sec); settings.reverse = rev; saveSettings(); location.reload(); } });
 }
@@ -383,8 +418,6 @@ $('mRough').value = String(course.rough);
 $('mRough').onchange = (e) => { settings.rough = Number(e.target.value); course.rough = settings.rough; saveSettings(); };
 $('mLaps').value = String(lapsOf());
 $('mLaps').onchange = (e) => { settings.laps = Number(e.target.value); saveSettings(); ta = new TimeAttack(course, taKey(), lapsOf()); placeAtStart(); };
-$('mCamF').onchange = (e) => { settings.camberF = Number(e.target.value); spec.camberF = settings.camberF; saveSettings(); };
-$('mCamR').onchange = (e) => { settings.camberR = Number(e.target.value); spec.camberR = settings.camberR; saveSettings(); };
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
 $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
@@ -393,12 +426,7 @@ $('mClutch').onchange = (e) => { car.autoClutch = e.target.value === 'auto'; set
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
-const showTune = () => { $('mMuffleV').textContent = (settings.muffle > 0 ? '+' : '') + Number(settings.muffle).toFixed(1); $('mPitchV').textContent = '×' + Number(settings.exPitch).toFixed(2); };
-const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffle: Number(settings.muffle), pitch: Number(settings.exPitch), muffler: settings.muffler }); };
-// マフラーを替えたら、下の2つのつまみは標準に戻す（種類ごとの違いがそのまま聞こえるように）
-$('mMuffler').onchange = (e) => { settings.muffler = e.target.value; settings.muffle = 0; settings.exPitch = 1; $('mMuffle').value = 0; $('mPitch').value = 1; showTune(); applyEngineSound(); saveSettings(); };
-$('mMuffle').oninput = (e) => { settings.muffle = Number(e.target.value); showTune(); applyEngineSound(); saveSettings(); };
-$('mPitch').oninput = (e) => { settings.exPitch = Number(e.target.value); showTune(); applyEngineSound(); saveSettings(); };
+const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake }); };
 $('mGhost').onchange = (e) => { settings.ghost = e.target.value === 'on'; saveSettings(); };
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
@@ -448,6 +476,7 @@ async function begin(drive = true) {
 $('startBtn').onclick = () => begin();
 document.body.classList.add('titling');
 function syncTitle() {
+  syncParts();
   $('tSky').innerHTML = barHtml('天気・時刻', `${WEATHERS[sky.weather].label} ${timeLabel(sky.time)}`);
   $('tInfo').innerHTML = `<small>${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : course.section ? '区間の長さ' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
 }
@@ -628,6 +657,7 @@ function frame(now) {
     let n = 0;
     while (acc >= h && n < 40) { car.step(h); acc -= h; n++; }
     if (n >= 40) acc = 0;
+    if (car.speed > 1 && garage.drive(car.speed * dt)) { ta.message = `チケットを1枚もらいました（残り ${garage.tickets}枚）`; ta.messageT = 4; }
   }
   let roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
   if (car.startTemp && ta.state === 'ready' && car.speed < 1) car.resetTireTemps(); // スタート前に止まっている間は冷めない
@@ -687,4 +717,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };
