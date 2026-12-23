@@ -37,6 +37,11 @@
 - iPhone の画面の配置（v0.32、yas）: 上の左からタイム（0.45倍）・全体マップ #minimap、下の真ん中（ハンドルとブレーキの間）にタイヤと G・車のまわりのマップ #minimapNear。PC は #minimap 1枚に両方
 - iPhone のリプレイ（v0.36.1、yas「操作を上に移して視界確保」）: #replayBar を画面のいちばん上に細く1列（高さ34px）。リプレイ中は左上のタイム・時刻などの行・fps・メニューのボタンを消し、マップ・高低図・メーターはその下（css の body.touchmode.replaying）。PC は前のまま
 - 滑った後の立て直し（v0.31、yas「グリップが戻るまで妙に長い」）: ①ffb.js は後輪が流れている間（vehicle.js slideInfo の k）、中央ではなく前輪の進む向きの半分へ戻す力にする（前は中央へ戻す力がカウンターの邪魔をしていた）②input.js widen = コントローラー・キーボード・iPhone の速度による切れ角の制限を、カウンターの向きだけ必要な角度まで広げる ③限界を越えた横滑りの落ち込みを小さく（vehicle.js 0.6）④熱くなりすぎた表面は数秒で冷め、熱ダレも半分（tires.js hotLoss・下限0.8）。限界までの感触は変えていない。すべて [推]。確認は `node tools/test_slide.mjs [タイヤ温度]`
+- 車の設定（v0.39、yas 2026-12-23、数値はすべて [推] = Claude が決めた）:
+  - タイヤの幅は純正と1サイズ上・下だけ（10mm。settings.tireWidth = down/auto/up、tires.js widthFor、純正の幅は spec.stockTireWidth）。外径は変えない。種類に flagship（最上位、mu 1.23、適温85℃、冷えていると落ちが大きい）を追加
+  - サスペンション settings.susp = stock/sport。js/car/suspension.js SUSPENSIONS が車ごとの純正の値に倍率（ばね1.4・スタビ1.25・減衰1.3/1.35、車高と重心 -20mm）。停車時の縮みがそろうよう初期荷重を減らす。vehicle.js setSuspension()。見た目は純正の重心の高さ stockCgHeight で作るので、車体だけ下がる
+  - マフラー settings.muffler = stock/sport/straight。engine-worklet.js MUFFLERS が車ごとの排気系に、タイコの量・管の太さ・響きの高さ・音量の倍率を掛ける。替えると下の2つのつまみ（タイコ・高さ）は標準に戻り、そこから微調整できる
+  - 記録は設定ごとに分けていない（車・駆動方式ごと）。確認は `node tools/test_setup.mjs [0〜2]`（全車、3つに分けて同時に走らせる）、`node tools/test_setup_ui.mjs /tmp/x [phone]`、`node tools/test_exhaust.mjs`、test_real.js は TIRE=flagship SUSP=sport を付けられる
 - vendor/addons/ … three.js の GLTFLoader と依存ファイル（r187）
 - js/world/course.js … コースデータ → 地面の高さ・路面・橋/トンネル・見た目
 - js/world/roadside.js … 道ばたの物（ガードレール・視線誘導標・擁壁・標識・トンネル照明・電柱と電線）の配置と見た目、路面などの模様（canvas で作る）

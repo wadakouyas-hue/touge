@@ -1,0 +1,20 @@
+// サスペンションの種類。純正（車ごとの値）を元に倍率で作る。倍率と車高はすべて [推]
+export const SUSPENSIONS = {
+  stock: { label: '純正' },
+  sport: { label: 'スポーツ（硬め・車高 -20mm）', k: 1.4, arb: 1.25, bump: 1.3, reb: 1.35, lower: 0.02 },
+};
+const G = 9.807, SAG = 0.08; // 停車時の縮み m（vehicle.js の setHardpoints と同じ約束）
+const spring = (su, c) => su.preload + su.kMin * c + (su.kMax - su.kMin) * c * c / (2 * su.travel);
+
+// su = 純正の値、mass = その車輪が支えるばね上の重さ kg。ばねを硬くしても停車時の縮みが変わらないよう、初期荷重を減らして合わせる。
+// 初期荷重を 0 にしても余る時は、停車時の縮み sag の方を小さくする
+export function tuneSuspension(su, type, mass) {
+  const T = SUSPENSIONS[type];
+  if (!T || !T.k) return su;
+  const load = Math.min(spring(su, SAG), mass * G);
+  const o = { ...su, kMin: su.kMin * T.k, kMax: su.kMax * T.k, arb: su.arb * T.arb, cBump: su.cBump * T.bump, cReb: su.cReb * T.reb, preload: 0, sag: SAG };
+  const rest = load - spring(o, SAG);
+  if (rest >= 0) o.preload = rest;
+  else { const q = (o.kMax - o.kMin) / (2 * o.travel); o.sag = q > 0 ? (-o.kMin + Math.sqrt(o.kMin ** 2 + 4 * q * load)) / (2 * q) : load / o.kMin; }
+  return o;
+}

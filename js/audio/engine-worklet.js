@@ -34,6 +34,13 @@ export const EXHAUST_DEFAULTS = {
 //    軽油が一気に燃える時の衝撃でエンジンの鉄の塊が鳴る音。排気管は通らない。止まっている時と低い回転で目立ち、
 //    燃料を切っている間（アクセルを戻した時）は、噴射と動弁の軽いカチカチだけが残る
 const KNOCK = [[950, 9, 1.0], [1750, 11, 0.8], [2900, 12, 0.5]]; // 鳴る高さ Hz・響きの長さ・強さ [推]
+// マフラーの種類（yas 2026-12-23）。車ごとの純正の排気系を元に、タイコの量（center・rear）と響きの高さ pitch を変える。数値は [推]
+//  sport: リアを筒抜けのタイコに。低めで太い。straight（直管）: タイコ無し。高い音まで抜けて大きい
+export const MUFFLERS = {
+  stock: {},
+  sport: { center: 0.7, rear: 'straight', dia: 1.1, pitch: 0.93, gain: 1.08 },
+  straight: { center: 0, rear: 'none', dia: 1.2, pitch: 1.1, gain: 1.3 },
+};
 const REAR_MUFFLE = { chamber: 0.65, straight: 0.3, none: 0 };
 
 class Biquad {
@@ -89,7 +96,9 @@ class EngineProcessor extends AudioWorkletProcessor {
     const fireHz = rpm / 60 / 2 * L.fire.length;
     // 排気系：管の長さ → 響きの高さ（高温の排気の中の音速 約480m/s、両端開きの管の基本の響き c/2L）
     const X = Object.assign({}, EXHAUST_DEFAULTS[this.layoutName] || EXHAUST_DEFAULTS.i4, this.ex || {});
-    const pipeHz = 480 / (2 * X.pipeLen) * (this.tune.pitch || 1);
+    const kit = MUFFLERS[this.tune.muffler] || MUFFLERS.stock;
+    if (kit.rear) { X.center *= kit.center; X.rear = kit.rear; X.pipeDia *= kit.dia; }
+    const pipeHz = 480 / (2 * X.pipeLen) * (this.tune.pitch || 1) * (kit.pitch || 1);
     const dia = X.pipeDia / 55;
     // タイコの量：中間＋リア＋調整つまみ。多いほど高い音が消え、響きが弱まる
     const M = this.M = Math.max(0, Math.min(1.3, X.center * 0.35 + (REAR_MUFFLE[X.rear] ?? 0.65) + (this.tune.muffle || 0) * 0.35));
@@ -107,7 +116,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.diffLP.lowpass(600, 0.7, sr);
     // タイコの最後の効き：純正で約3.5kHz から上を削る。タイコが無いほど高い音が残り、少し大きくなる
     this.mufLP.lowpass(Math.min(sr * 0.45, 3500 * 2 ** (dM * 4)), 0.7, sr);
-    this.outGain = Math.min(1.1, 0.9 + 0.3 * dM) / 0.9;
+    this.outGain = Math.min(1.1, 0.9 + 0.3 * dM) / 0.9 * (kit.gain || 1);
     this.ind.bandpass(1700 + rpm * 0.15, 3.0, sr);
     const D = X.diesel || 0;
     // ガラガラの強さ：低い回転ほど目立つ。踏むと強く、戻している間は軽いカチカチだけ

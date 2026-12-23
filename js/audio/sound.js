@@ -139,7 +139,7 @@ export class Sound {
     const side = this.exhaust ? this.exhaust.side : 'center';
     this.engPan.pan.setTargetAtTime(inside ? 0 : (side === 'right' ? 0.25 : side === 'left' ? -0.25 : 0), t, 0.1);
     // ロードノイズ
-    const tireLoud = { comfort: 0.75, sportRadial: 1.0, sport: 1.3 }[car.spec.tireType] || 1;
+    const tireLoud = { comfort: 0.75, sportRadial: 1.0, sport: 1.3, flagship: 1.45 }[car.spec.tireType] || 1;
     const wetRoad = weather === 'rain' || weather === 'snow';
     const onPave = car.wheels.some((w) => w.contact && w.surface && w.surface.rough < 0.3);
     const rr = car.surfaceRumble || 0;

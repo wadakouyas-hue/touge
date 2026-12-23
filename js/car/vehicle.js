@@ -3,6 +3,7 @@
 // 座標: Y 上、車の前方 = -Z、右 = +X（three.js と同じ）。単位は m, kg, s, N。
 import * as THREE from 'three';
 import { makeTire, tempGrip, camberGripY, camberGripX } from './tires.js';
+import { SUSPENSIONS, tuneSuspension } from './suspension.js';
 
 const G = 9.81;
 const V3 = THREE.Vector3;
@@ -117,7 +118,7 @@ export class Vehicle {
     this.pos.set(x, g.h + this.spec.cgHeight + 0.01, z);
     this.quat.setFromAxisAngle(new V3(0, 1, 0), yaw);
     this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
-    for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - 0.08; }
+    for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - (w.susp.sag ?? 0.08); }
     this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30;
     this.odometer = 0;
     if (!keepTemps) this.resetTireTemps();
@@ -129,7 +130,7 @@ export class Vehicle {
     const s = this.spec;
     for (const w of this.wheels) {
       const load = s.mass * G * (w.front ? s.frontWeight : 1 - s.frontWeight) / 2;
-      w.hp.y = s.tireRadius - load / s.tire.vertStiff + w.susp.rest - 0.08 - s.cgHeight;
+      w.hp.y = s.tireRadius - load / s.tire.vertStiff + w.susp.rest - (w.susp.sag ?? 0.08) - s.cgHeight;
     }
   }
 
@@ -140,6 +141,14 @@ export class Vehicle {
     s.frontWeight = drive === this.baseDrive ? this.baseFrontWeight : (L.frontWeight ?? 0.62);
     this.a = s.wheelbase * (1 - s.frontWeight); this.b = s.wheelbase * s.frontWeight;
     for (const w of this.wheels) w.hp.z = w.front ? -this.a : this.b;
+    this.setHardpoints();
+  }
+  // サスペンションの種類を変える（純正の値 spec.suspF / suspR は残す）。車高を下げた分だけ重心も下がる
+  setSuspension(type) {
+    const s = this.spec, T = SUSPENSIONS[type] || SUSPENSIONS.stock;
+    s.stockCgHeight ??= s.cgHeight;
+    s.cgHeight = s.stockCgHeight - (T.lower || 0); s.suspType = type;
+    for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2);
     this.setHardpoints();
   }
   // タイヤの種類と幅を変える

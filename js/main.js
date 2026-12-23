@@ -4,6 +4,7 @@ import { CARS, carById } from './car/cars.js';
 import { carCard } from './car/info.js';
 import { Picker, carItems, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
+import { widthFor } from './car/tires.js';
 import { FFB } from './ffb.js';
 import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
@@ -23,14 +24,14 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.38.0';
+export const VERSION = '0.39.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
   time: 14.0, timeSpeed: 0, weather: 'clear', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
-  engineSound: 'auto', ghost: true, map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1,
+  engineSound: 'auto', ghost: true, map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, tireType: 'sportRadial', tireWidth: 'auto', car: 'ep3', camberF: 0, camberR: -1, muffle: 0, exPitch: 1, muffler: 'stock', susp: 'stock',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式とタイヤの幅は「車に合わせる」が初期値
 if (!settings.v8) { settings.drive = 'auto'; settings.tireWidth = 'auto'; settings.v8 = true; }
@@ -108,11 +109,15 @@ course.setWeather(settings.weather);
 const spec = carById(settings.car);
 const car = new Vehicle(spec, course);
 const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? spec.drive : settings.drive);
-const widthOf = () => (settings.tireWidth === 'auto' ? spec.tireWidth : Number(settings.tireWidth));
+spec.stockTireWidth = spec.tireWidth; // 純正の幅（setTire が tireWidth を書き換えるので取っておく）
+// v0.38 までは幅を mm で覚えていた → 今の車の純正より広い・狭いで 1サイズ上・下に置きかえる
+if (typeof settings.tireWidth === 'number') { const d = settings.tireWidth - spec.tireWidth; settings.tireWidth = d > 0 ? 'up' : d < 0 ? 'down' : 'auto'; saveSettings(); }
+const widthOf = () => widthFor(spec, settings.tireWidth);
 car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
 if (spec.automatic) settings.hShifter = false;
 car.setLayout(driveOf());
 car.setTire(settings.tireType, widthOf());
+car.setSuspension(settings.susp);
 spec.camberF = settings.camberF; spec.camberR = settings.camberR;
 const ffb = new FFB();
 const model = buildCarModel(spec);
@@ -282,7 +287,7 @@ function syncMenu() {
   $('mView').value = view;
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
-  $('mTire').value = settings.tireType; $('mWidth').value = String(settings.tireWidth);
+  $('mTire').value = settings.tireType; $('mWidth').value = settings.tireWidth; $('mSusp').value = settings.susp; $('mMuffler').value = settings.muffler;
   $('mCamF').value = String(settings.camberF); $('mCamR').value = String(settings.camberR);
   $('mFfbStr').value = ffb.strength; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
@@ -323,7 +328,9 @@ $('mDrive').onchange = (e) => {
 };
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
 $('mTire').onchange = (e) => { settings.tireType = e.target.value; saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
-$('mWidth').onchange = (e) => { settings.tireWidth = e.target.value === 'auto' ? 'auto' : Number(e.target.value); saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
+$('mWidth').onchange = (e) => { settings.tireWidth = e.target.value; saveSettings(); car.setTire(settings.tireType, widthOf()); car.resetTireTemps(); };
+for (const [k, t] of [['down', '1サイズ下'], ['auto', '純正'], ['up', '1サイズ上']]) $('mWidth').querySelector(`[value=${k}]`).textContent = `${t} ${widthFor(spec, k)}mm`;
+$('mSusp').onchange = (e) => { settings.susp = e.target.value; saveSettings(); const h = spec.cgHeight; car.setSuspension(settings.susp); car.pos.y += spec.cgHeight - h; };
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker'));
 const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
@@ -387,7 +394,9 @@ $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs =
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
 const showTune = () => { $('mMuffleV').textContent = (settings.muffle > 0 ? '+' : '') + Number(settings.muffle).toFixed(1); $('mPitchV').textContent = '×' + Number(settings.exPitch).toFixed(2); };
-const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffle: Number(settings.muffle), pitch: Number(settings.exPitch) }); };
+const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffle: Number(settings.muffle), pitch: Number(settings.exPitch), muffler: settings.muffler }); };
+// マフラーを替えたら、下の2つのつまみは標準に戻す（種類ごとの違いがそのまま聞こえるように）
+$('mMuffler').onchange = (e) => { settings.muffler = e.target.value; settings.muffle = 0; settings.exPitch = 1; $('mMuffle').value = 0; $('mPitch').value = 1; showTune(); applyEngineSound(); saveSettings(); };
 $('mMuffle').oninput = (e) => { settings.muffle = Number(e.target.value); showTune(); applyEngineSound(); saveSettings(); };
 $('mPitch').oninput = (e) => { settings.exPitch = Number(e.target.value); showTune(); applyEngineSound(); saveSettings(); };
 $('mGhost').onchange = (e) => { settings.ghost = e.target.value === 'on'; saveSettings(); };

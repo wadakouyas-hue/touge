@@ -26,7 +26,7 @@ for (const sAt of [1130, 1506, 5402, 5698].filter((v) => v / 2 < course.n - 2)) 
   console.log('at s', sAt, 'roadY', course.py[i].toFixed(1), 'hint->', r.s.toFixed(0), 'noHint->', r2.s.toFixed(0), 'groundH', g.h.toFixed(2), 'kind', course.kind[i]);
 }
 // 自動運転で全区間
-const car = new Vehicle(EP3, course);
+const car = new Vehicle(EP3, course); if (process.env.TIRE) car.setTire(process.env.TIRE, car.spec.tireWidth); if (process.env.SUSP) car.setSuspension(process.env.SUSP); // 例 TIRE=flagship SUSP=sport
 const si = course.spawnIdx;
 car.place(course.px[si], course.pz[si], course.runYawAt(si));
 const dt = 1 / 500; let t = 0; const rh = {};

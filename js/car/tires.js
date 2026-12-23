@@ -20,8 +20,17 @@ export const TIRE_TYPES = {
     relaxX: 0.09, relaxY: 0.25, trail: 0.032, rolling: 0.014,
     tempOpt: 75, coldLoss: 0.16, hotLoss: 0.18,
   },
+  // yas 2026-12-23「ハイグリップよりさらに上」。温まった時のグリップがいちばん高い代わりに、冷えていると落ち方が大きい
+  flagship: {
+    label: 'フラッグシップ（最上位）',
+    mu: 1.23, loadSens: 0.06, peakSlipRatio: 0.08, peakSlipAngle: 0.10, shapeC: 1.50,
+    relaxX: 0.08, relaxY: 0.22, trail: 0.030, rolling: 0.016,
+    tempOpt: 85, coldLoss: 0.18, hotLoss: 0.20,
+  },
 };
-export const TIRE_WIDTHS = [195, 205, 215, 225];
+// 幅は車の純正から1サイズ（10mm）上か下まで（yas 2026-12-23）
+export const WIDTH_STEP = 10;
+export const widthFor = (spec, choice) => spec.stockTireWidth + ({ up: WIDTH_STEP, down: -WIDTH_STEP }[choice] || 0);
 
 // 種類と幅から、計算に使うタイヤの値を作る。base = 車の元のタイヤ（縦ばねなど種類に関係ない値を引き継ぐ）
 //   幅が広いほど：限界が少し高い、反応が速い（最大グリップの滑り角が小さい）、転がり抵抗と温まりにくさが増える

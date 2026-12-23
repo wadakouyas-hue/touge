@@ -49,7 +49,7 @@ export function buildCarModel(spec, color) {
   const a = spec.wheelbase * (1 - spec.frontWeight);
   const frontOverhang = spec.frontOverhang ?? 0.86; // [推]
   const frontZ = -(a + frontOverhang);
-  const groundY = -spec.cgHeight;
+  const groundY = -(spec.stockCgHeight ?? spec.cgHeight); // 車高を下げた時は、純正の形のまま車体だけが下がる
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
