@@ -14,7 +14,7 @@ export const SKYLINE400R = make({
   gears: [3.858, 0, 4.783, 3.102, 1.984, 1.371, 1.0, 0.87, 0.775], finalDrive: 3.133, drive: 'FR',
   lsd: { type: 'open', bias: 1 }, cdA: 0.6, automatic: true, tcs: true,
   meter: { tachMax: 9, red: 7000, sweep: 230, speed: 'needle', speedMax: 260, face: '#101114', num: '#ffffff', needle: '#ff3a2a', light: '#e8ecff', boost: true },
-  frontOverhang: 0.845, color: 0x8a1420, spoiler: null,
+  frontOverhang: 0.845, color: 0x47626f, spoiler: null,
 });
 
 export const PAJEROEVO = make({
@@ -29,7 +29,7 @@ export const PAJEROEVO = make({
   gears: [3.553, 0, 3.952, 2.238, 1.398, 1.0, 0.819], finalDrive: 4.636, drive: 'AWD',
   awd: { split: 0.33, centerBias: 1.8, frontBias: 1.6 }, lsd: { type: 'torsen', bias: 2.0 }, cdA: 1.25,
   meter: { tachMax: 8, red: 7000, sweep: 220, speed: 'needle', speedMax: 180, face: '#111214', num: '#ffffff', needle: '#ff5a2a', light: '#ff9a5a' },
-  frontOverhang: 0.735, color: 0xe9eae6, spoiler: null,
+  frontOverhang: 0.735, color: 0xc8141c, spoiler: null,
 });
 
 export const PRELUDEBF1 = make({
@@ -44,7 +44,7 @@ export const PRELUDEBF1 = make({
   gears: [2.6, 0, 2.62, 2.05, 1.65, 1.36, 1.15, 0.98, 0.85, 0.74], finalDrive: 3.2, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.6, automatic: true, tcs: true,
   meter: { tachMax: 7, red: 6000, sweep: 240, speed: 'digital', face: '#0c0e12', num: '#ffffff', needle: '#3aa0ff', light: '#9fd0ff' },
-  frontOverhang: 0.955, color: 0xe6e9ec, spoiler: null,
+  frontOverhang: 0.955, color: 0xeef0f1, spoiler: null,
 });
 
 export const KIZASHI = make({
@@ -59,7 +59,7 @@ export const KIZASHI = make({
   gears: [1.75, 0, 2.349, 1.72, 1.27, 0.95, 0.71, 0.53, 0.394], finalDrive: 5.798, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.67, automatic: true, tcs: true,
   meter: { tachMax: 8, red: 6500, sweep: 230, speed: 'needle', speedMax: 180, face: '#121316', num: '#ffffff', needle: '#ff3a2a', light: '#e6ecff' },
-  frontOverhang: 0.93, color: 0xa9adb2, spoiler: null,
+  frontOverhang: 0.93, color: 0x85878b, spoiler: null,
 });
 
 export const ELISE111R = make({
@@ -74,7 +74,7 @@ export const ELISE111R = make({
   gears: [3.25, 0, 3.166, 2.05, 1.481, 1.166, 0.916, 0.815], finalDrive: 4.529, drive: 'MR',
   lsd: { type: 'open', bias: 1 }, cdA: 0.65,
   meter: { tachMax: 10, red: 8000, sweep: 240, speed: 'needle', speedMax: 260, face: '#e9ebec', num: '#15171a', needle: '#e02a1e', light: '#c9e0ff' },
-  frontOverhang: 0.74, color: 0xf2c200, spoiler: null,
+  frontOverhang: 0.74, color: 0x6e0f1e, spoiler: null,
 });
 
 export const CARS6 = [SKYLINE400R, PAJEROEVO, PRELUDEBF1, KIZASHI, ELISE111R];
