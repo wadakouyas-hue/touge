@@ -13,7 +13,7 @@ for (const [car, old, want, txt] of [['zn8', 'up', 'up', '1サイズ下 205mm|�
   const G = () => p.evaluate(() => JSON.parse(localStorage['touge.garage']));
   const buy = (id) => p.locator(`.row:has(#${id}) .buy`), a = await S();
   await p.selectOption('#mTire', 'flagship'); const l = await S(); ok(l.type === a.type && await buy('mTire').isVisible() && await buy('mTire').isDisabled(), 'チケット0枚：選んでも付かず、開放もできない ' + await buy('mTire').innerText());
-  await p.evaluate(() => { __game.garage.drive(15000 * 5); }); await p.selectOption('#mTire', 'sport'); await p.selectOption('#mTire', 'flagship'); await p.screenshot({ path: `${out}_${car}_lock.png` });
+  await p.evaluate(() => { __game.garage.drive(10000 * 5); }); await p.selectOption('#mTire', 'sport'); await p.selectOption('#mTire', 'flagship'); await p.screenshot({ path: `${out}_${car}_lock.png` });
   for (const [id, v] of [['mTire', 'flagship'], ['mSusp', 'sport'], ['mMuffler', 'straight'], ['mEcu', 'sport'], ['mIntake', 'sport']]) { await p.selectOption('#' + id, v); await buy(id).click(); if (await buy(id).isVisible()) ok(false, id + ' のボタンが残る'); }
   await p.selectOption('#mWidth', 'down'); const c = await S(), g1 = await G(); console.log(await p.innerText('#mPower'), '|', await p.innerText('#mTicket'));
   ok(g1.used === 5 && c.type === 'flagship' && c.w === a.w - (want === 'up' ? 20 : 10) && Math.abs(a.cg - c.cg - 0.02) < 1e-9 && Math.abs(c.k / a.k - 1.4) < 1e-9 && c.cam[0] === a.cam[0] - 1.5, '5枚で5つ開放・車に効く'); await p.screenshot({ path: `${out}_${car}_car.png` });
