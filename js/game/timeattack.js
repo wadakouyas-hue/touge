@@ -16,8 +16,10 @@ export class TimeAttack {
     } else {
       this.sFinish = course.runS(course.s[course.lineFinish]);
       const L = this.sFinish - this.sStart;
-      this.splitS = [0.25, 0.5, 0.75].map((f) => this.sStart + L * f);
+      this.splitS = course.data.splitIdx ? course.data.splitIdx.map((i) => course.runS(course.s[i])).sort((a, b) => a - b) : [0.25, 0.5, 0.75].map((f) => this.sStart + L * f); // 定常円は1周ごと
     }
+    // 通る所の決まり（施設のコース）：順番に横切る線。通らずに 8m 先へ進んだら「通り間違い」
+    this.gates = (course.data.gates || []).map(([i, ax, az, bx, bz]) => ({ s: course.runS(course.s[i]), ax, az, bx, bz })).sort((a, b) => a.s - b.s);
     this.best = JSON.parse(localStorage.getItem(this.key) || 'null'); // { time, splits, ghost: [..] }
     this.reset();
   }
@@ -25,6 +27,7 @@ export class TimeAttack {
   reset() {
     this.state = 'ready';
     this.time = 0;
+    this.pen = 0; this.cones = 0; this.miss = 0; this.penLog = []; this.gi = 0; this.lastP = null; // 加算（秒）
     this.splits = [];
     this.lastS = null;
     this.wraps = 0; this.rawS = null;
@@ -33,6 +36,22 @@ export class TimeAttack {
     this.message = 'スタートラインを越えると計測が始まります';
     this.messageT = 4;
     this.lastSplitDiff = null;
+  }
+
+  get total() { return this.time + this.pen; }
+  penalty(sec, text) { this.pen += sec; this.penLog.push(+this.time.toFixed(2), sec); this.say(`${text}  +${sec}秒`, 2.5); }
+  // 今の種目のパイロンに当たった（1本 +5秒）
+  addCone(n) { if (this.state === 'running') { this.cones += n; this.penalty(5 * n, 'パイロン接触'); } }
+  checkGates(p, s) {
+    const a = this.lastP;
+    if (a) while (this.gi < this.gates.length) {
+      const g = this.gates[this.gi]; if (s < g.s - 14) break;
+      const side = (x0, z0, x1, z1, x, z) => (x1 - x0) * (z - z0) - (z1 - z0) * (x - x0);
+      if (side(g.ax, g.az, g.bx, g.bz, a.x, a.z) * side(g.ax, g.az, g.bx, g.bz, p.x, p.z) <= 0 && side(a.x, a.z, p.x, p.z, g.ax, g.az) * side(a.x, a.z, p.x, p.z, g.bx, g.bz) <= 0 && (a.x !== p.x || a.z !== p.z)) { this.gi++; continue; }
+      if (s <= g.s + 8) break;
+      this.gi++; this.miss++; this.penalty(10, '通り間違い');
+    }
+    this.lastP = { x: p.x, z: p.z };
   }
 
   update(dt, car, roadInfo) {
@@ -56,7 +75,7 @@ export class TimeAttack {
     if (roadInfo.d > 30) return;
     if (this.state === 'ready') {
       if (prev < this.sStart && s >= this.sStart && Math.abs(s - prev) < 20) {
-        this.state = 'running'; this.time = 0; this.rec = []; this.recT = 0;
+        this.state = 'running'; this.time = 0; this.rec = []; this.recT = 0; this.lastP = { x: car.pos.x, z: car.pos.z };
         this.say('スタート！', 1.5);
       }
       return;
@@ -70,23 +89,26 @@ export class TimeAttack {
         const p = car.pos, q = car.quat;
         this.rec.push(+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +q.x.toFixed(4), +q.y.toFixed(4), +q.z.toFixed(4), +q.w.toFixed(4));
       }
-      const k = this.splits.length;
+      if (this.gates.length) this.checkGates(car.pos, s);
+      const now = this.total, nm = this.course.data.splitNames, k = this.splits.length, lab = this.loop ? (k + 1) + '周目' : nm ? nm[k] : '区間' + (k + 1);
       if (k < this.splitS.length && prev < this.splitS[k] && s >= this.splitS[k] && Math.abs(s - prev) < 20) {
-        this.splits.push(this.time);
+        this.splits.push(now);
         if (this.best && this.best.splits[k] !== undefined) {
-          this.lastSplitDiff = this.time - this.best.splits[k];
-          this.say(`${this.loop ? (k + 1) + '周目' : '区間' + (k + 1)}  ${fmt(this.time)}  (${sign(this.lastSplitDiff)})`, 3);
-        } else this.say(`${this.loop ? (k + 1) + '周目' : '区間' + (k + 1)}  ${fmt(this.time)}`, 3);
+          this.lastSplitDiff = now - this.best.splits[k];
+          this.say(`${lab}  ${fmt(now)}  (${sign(this.lastSplitDiff)})`, 3);
+        } else this.say(`${lab}  ${fmt(now)}`, 3);
       }
       if (prev < this.sFinish && s >= this.sFinish && Math.abs(s - prev) < 20) {
         this.state = 'finished';
-        const isBest = !this.best || this.time < this.best.time;
-        this.result = { time: this.time, splits: [...this.splits], prev: this.best, isBest }; // 結果画面用（prev = 走る前のベスト）
+        for (; this.gi < this.gates.length; this.gi++) { this.miss++; this.penalty(10, '通り間違い'); }
+        const T = this.total, isBest = !this.best || T < this.best.time;
+        this.result = { time: T, splits: [...this.splits], prev: this.best, isBest, cones: this.cones, miss: this.miss }; // 結果画面用（prev = 走る前のベスト）
         if (isBest) {
-          this.best = { time: this.time, splits: this.splits, ghost: this.rec, h: car.spec.cgHeight, date: new Date().toISOString() };
+          this.best = { time: T, splits: this.splits, ghost: this.rec, h: car.spec.cgHeight, date: new Date().toISOString() };
+          if (this.penLog.length) this.best.pens = this.penLog;
           try { localStorage.setItem(this.key, JSON.stringify(this.best)); } catch (e) { console.warn(e); }
-          this.say(`ゴール！ ${fmt(this.time)}  ベスト更新`, 8);
-        } else this.say(`ゴール！ ${fmt(this.time)}  (ベスト ${fmt(this.best.time)}、${sign(this.time - this.best.time)})`, 8);
+          this.say(`ゴール！ ${fmt(T)}  ベスト更新`, 8);
+        } else this.say(`ゴール！ ${fmt(T)}  (ベスト ${fmt(this.best.time)}、${sign(T - this.best.time)})`, 8);
       }
     }
   }
@@ -106,7 +128,9 @@ export class TimeAttack {
     const S = this.bestS, s = this.curS; let a = 0, b = S.length - 1;
     if (s <= S[0] || s >= S[b]) return null;
     while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; }
-    return this.time - (a + (s - S[a]) / Math.max(1e-6, S[b] - S[a])) * 0.1;
+    const tb = (a + (s - S[a]) / Math.max(1e-6, S[b] - S[a])) * 0.1, L = this.best.pens || [];
+    let pb = 0; for (let k = 0; k < L.length; k += 2) if (L[k] <= tb) pb += L[k + 1]; // ベストの走りの、そこまでの加算
+    return this.total - tb - pb;
   }
 
   say(m, t) { this.message = m; this.messageT = t; }

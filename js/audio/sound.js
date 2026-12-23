@@ -95,6 +95,14 @@ export class Sound {
   // exhaust: 車の排気系の設定（null ならエンジン形式ごとの初期値）
   setLayout(layout, exhaust = null) { this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
   setTune(tune) { if (this.engine) this.engine.port.postMessage({ tune }); }
+  // パイロンに当たった音：短い「ポコン」
+  knock(v) {
+    if (!this.ready) return;
+    const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
+    g.gain.setValueAtTime(Math.min(0.5, 0.15 + v * 0.02), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.2);
+  }
   setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master) this.master.gain.value = v; }
 
   update(car, view, weather) {

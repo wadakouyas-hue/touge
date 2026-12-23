@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
 import { buildScenery, bake } from './scenery.js';
+import { setupPads, padMethods, buildPads } from './pads.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -131,6 +132,7 @@ export class Course {
     this.setWeather('clear');
     this.classify();
     this.buildProfile();
+    if (data.pads) { setupPads(this); return; } // 広い舗装面を自由に走る施設（エムウェーブ練習場）。道の代わりに pads.js の作りを使う
     this.withLap(() => planRoadside(this));
     if (this.loop) for (const side of [0, 1]) {
       const r = new Uint8Array(n), w = new Float32Array(n);
@@ -180,6 +182,10 @@ export class Course {
   // 走る向き。道の形・凹凸・まわりの物は同じまま、スタートとゴールと「走った距離」だけを逆にする（buildMeshes の前に呼ぶ）
   setReverse(rev) {
     this.reverse = rev;
+    if (this.data.pads) { // 施設：短い助走（約12m）から
+      this.lineStart = rev ? this.finishIdx : this.startIdx; this.lineFinish = rev ? this.startIdx : this.finishIdx;
+      this.spawnIdx = Math.max(2, Math.min(this.n - 3, this.lineStart + (rev ? 6 : -6))); return;
+    }
     const swap = rev && !this.loop;
     this.lineStart = swap ? Math.min(this.finishIdx, this.n - 26) : this.startIdx; // 逆走は助走 36m が取れる所をスタートに
     this.lineFinish = swap ? this.startIdx : this.finishIdx;
@@ -188,6 +194,7 @@ export class Course {
   // 区間アタック：測点 a〜b（m、a < b）だけを走る。スタートとゴールの線を置きかえる（setReverse・setStations の後、buildMeshes の前に呼ぶ）
   setSection(a, b) {
     this.section = null;
+    if (this.data.pads) return;
     if (!(b - a >= 200) || a < 0 || b > this.ptMax + 1) return;
     const end = this.loop ? 50 : 0; // 周回コースは、1周のつなぎ目をまたがないように端を少しあける
     a = Math.max(a, end); b = Math.min(b, this.ptMax - end);
@@ -691,6 +698,7 @@ export class Course {
   // ---------- 見た目 ----------
   buildMeshes(scene) { return this.withLap(() => this._buildMeshes(scene)); }
   _buildMeshes(scene) {
+    if (this.pads) return buildPads(this, scene);
     const group = new THREE.Group();
     group.add(this.buildTerrainMesh());
     if (this.data.far) group.add(this.buildFarMesh());
@@ -1505,7 +1513,7 @@ export class Course {
     };
     // 1) 遠くの森（地形の上にばらまく）
     const W = (T.nx - 1) * T.cell, D = (T.nz - 1) * T.cell;
-    const tries = Math.min(90000, Math.floor(W * D / 220)) * (this.lowDetail ? 0.3 : 1) | 0; // iPhone などは少なく
+    const tries = (this.pads ? 0.25 : 1) * Math.min(90000, Math.floor(W * D / 220)) * (this.lowDetail ? 0.3 : 1) | 0; // iPhone などは少なく
     const keep = [0.75, 0.9, 0.8, 0.02, 0.15];
     for (let k = 0; k < tries; k++) {
       const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D;
@@ -1513,12 +1521,13 @@ export class Course {
       const forest = noise2(x * 0.008, z * 0.008);
       if (rnd() > keep[v] * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1) * (town(x, z) ? 0.04 : 1)) continue;
       const r = this.nearestRoad(x, z, null);
-      if (r && r.d < r.hw + 9) continue;
+      if (this.pads ? this.padOut(x, z) < 45 : r && r.d < r.hw + 9) continue;
       if (nearBld(x, z) || blocked(x, z, r)) continue;
       add(x, z, v, false);
     }
     // 2) 道ぞいの森。区間ごとに密度を変え、森の区間は道の両側に何列も並べる（木のトンネル）
-    for (let i = 2; i < this.n - 2; i += 2) {
+    for (const [x, z, h] of this.data.trees || []) spots[1].push([x, this.terrainRaw(x, z), z, h, rnd()]); // 場所の決まった立ち木
+    for (let i = 2; i < this.n - 2 && !this.pads; i += 2) {
       if (this.kind[i] !== 0) continue;
       const dx = this.px[i + 1] - this.px[i - 1], dz = this.pz[i + 1] - this.pz[i - 1], L = Math.hypot(dx, dz) || 1;
       const sect = noise1(i * 0.004 + 11) + 0.5; // 0〜1：区間ごとの密さ
@@ -1654,3 +1663,4 @@ export class Course {
     return Math.atan2(-dx, -dz);
   }
 }
+Object.assign(Course.prototype, { padOut: padMethods.padOut });

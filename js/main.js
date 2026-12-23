@@ -16,13 +16,14 @@ import { TimeAttack, fmt, sign } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
 import { MiniMap } from './game/minimap.js';
 import { AutoReturn } from './game/autoreturn.js';
+import { Cones, DriftMeter } from './game/cones.js';
 import { Meter } from './game/meter.js';
 import { BarMeter } from './game/barmeter.js';
 import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.37.0';
+export const VERSION = '0.38.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -59,6 +60,11 @@ const COURSES = [
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。周回数はメニューで選べる。' },
   { id: 'gunsai_a', file: 'data/gunsai_a.json', area: '群馬県みなかみ町', name: '群サイ Aコース', text: '群馬サイクルスポーツセンター。スタートからヘアピンを抜けて下りきるまで。荒れた路面と、逃げ場のない林の中の道。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。A コースと同じスタート地点から折り返しを回り、A コースのゴール地点まで。ホットバージョンの撮影で使われたとされる側。' },
+  { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },
+  { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: 'エムウェーブ練習場（架空）', name: '定常円 大', text: '半径25mの円を5周。小より速く、ドリフトの維持の練習にも使える。順走は左回り、逆走は右回り。' },
+  { id: 'mw_slalom', file: 'data/mwave_slalom.json', area: 'エムウェーブ練習場（架空）', name: 'パイロンスラローム', text: '18mおきの12本を、左右交互にぬって走る。東側の細長い駐車場。' },
+  { id: 'mw_gymkhana', file: 'data/mwave_gymkhana.json', area: 'エムウェーブ練習場（架空）', name: 'ジムカーナ', text: 'スラローム、180度ターン、360度ターン、8の字、折り返しをつないだコース。緑の線が走る道筋。' },
+  { id: 'mw_drift', file: 'data/mwave_drift.json', area: 'エムウェーブ練習場（架空）', name: 'ドリフト練習', text: '長い直線から大きな左、切り返して右、もう一度左。白線の間を通り、内側の3本並んだパイロンに寄せる。' },
 ];
 async function loadCourseData() {
   // 実在の道のデータがあればそれを使う。無ければ試験コース
@@ -66,7 +72,8 @@ async function loadCourseData() {
   try {
     const r = await fetch(c.file, { cache: 'no-cache' });
     if (r.ok) {
-      const d = await r.json();
+      let d = await r.json();
+      if (d.base) d = { ...(await (await fetch(`data/${d.base}.json`, { cache: 'no-cache' })).json()), ...d }; // 同じ場所を使うコースの共通部分
       d.terrain.h = Float32Array.from(d.terrain.h);
       d.isReal = true;
       return d;
@@ -133,6 +140,9 @@ const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
 const lapsOf = () => settings.laps || 3;
 let ta = new TimeAttack(course, taKey(), lapsOf());
 const roadHint = {};
+const cones = course.pads ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
+const showGuide = () => { if (course.guide) course.guide.visible = settings.guide !== false; };
+showGuide();
 const autoRet = new AutoReturn(course);
 
 // 群サイ（サーキット扱いのコース）は、タイヤを温めてから走り出したことにして 50℃ で始める（yas 2026-12-22）
@@ -142,7 +152,7 @@ function placeAtStart() {
   document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
-  ta.reset();
+  ta.reset(); cones?.reset(); drift?.reset();
   roadHint._ri = i;
   autoRet.reset(i);
 }
@@ -151,7 +161,7 @@ function placeOnRoad() {
   const i = !r ? course.lineStart : course.reverse ? Math.min(course.n - 3, r.i + 4) : Math.max(2, r.i - 3);
   const keepTime = ta.state === 'running';
   car.place(course.px[i], course.pz[i], course.runYawAt(i), keepTime);
-  if (!keepTime) ta.reset();
+  if (!keepTime) { ta.reset(); cones?.reset(); drift?.reset(); }
   roadHint._ri = i; autoRet.reset(i);
 }
 // 大きく外れた時の自動復帰。最後に道にいた所の少し手前へ戻す（計測は止めない）
@@ -238,7 +248,7 @@ function updateHud(roadInfo) {
   hudN ^= 1;
   if (!TOUCH || hudN) minimap.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
   if (!TOUCH || !hudN) minimapNear.draw(car, roadInfo ? roadInfo.i : null, ghost.root.visible ? ghost.root.position : null);
-  hud.time.textContent = player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.time);
+  hud.time.textContent = player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.total);
   // 走っている間はベストとの差、それ以外はベストのタイム
   const df = player ? null : ta.liveDiff();
   hud.diffL.textContent = df === null ? 'ベスト' : 'ベスト差';
@@ -253,7 +263,7 @@ function updateHud(roadInfo) {
   }
   const curS = (player ? null : ta.curS) ?? (roadInfo ? course.runS(roadInfo.s) : null);
   const prog = curS !== null ? Math.max(0, Math.min(1, (curS - ta.sStart) / (ta.sFinish - ta.sStart))) : 0;
-  hud.split.textContent = player ? '' : !ta.loop ? `${Math.floor(prog * 100)}%` : ta.state === 'ready' ? `${ta.laps}周` : `${Math.min(ta.laps, Math.floor(prog * ta.laps) + 1)}/${ta.laps}周`;
+  hud.split.textContent = player ? '' : !ta.loop ? `${Math.floor(prog * 100)}%${drift && Math.abs(drift.now) >= 5 ? `・${Math.round(Math.abs(drift.now))}°` : ''}` : ta.state === 'ready' ? `${ta.laps}周` : `${Math.min(ta.laps, Math.floor(prog * ta.laps) + 1)}/${ta.laps}周`;
   profile.draw(ta.loop && (player || prog < 1) ? (prog * ta.laps) % 1 : prog, roadInfo ? Math.round(course.ptOf(roadInfo.s)) : null);
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
   hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${WEATHERS[sky.weather].label}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
@@ -292,6 +302,9 @@ $('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time =
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settings.map).forEach((m, i) => [minimap, minimapNear][i].setMode(m)); saveSettings(); };
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); saveSettings(); };
 $('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
+$('mGuideRow').style.display = course.pads ? '' : 'none'; $('mSecRow').style.display = course.pads ? 'none' : '';
+$('mGuide').value = settings.guide === false ? 'off' : 'on';
+$('mGuide').onchange = (e) => { settings.guide = e.target.value === 'on'; showGuide(); saveSettings(); };
 $('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
 $('mTimeSpeed').onchange = (e) => { sky.timeSpeed = Number(e.target.value); settings.timeSpeed = sky.timeSpeed; saveSettings(); };
 $('mWeather').onchange = (e) => { sky.weather = e.target.value; course.setWeather(sky.weather); settings.weather = sky.weather; saveSettings(); };
@@ -460,10 +473,15 @@ function showResult() {
   const cls = (d) => (d <= 0 ? 'fast' : 'slow');
   const d = R.prev ? R.time - R.prev.time : null;
   $('rsDiff').innerHTML = d === null ? '' : `${R.isBest ? '前のベスト' : 'ベスト'} ${fmt(R.prev.time)} <b class="${cls(d)}">${sign(d)}</b>`;
+  const notes = [];
+  if (R.cones) notes.push(`パイロン ${R.cones}本 +${R.cones * 5}秒`);
+  if (R.miss) notes.push(`通り間違い ${R.miss}か所 +${R.miss * 10}秒`);
+  if (drift && drift.max >= 10) notes.push(`ドリフト角 最大${Math.round(drift.max)}°・10°以上 ${drift.time.toFixed(1)}秒`);
+  $('rsDiff').innerHTML += (notes.length && d !== null ? '<br>' : '') + notes.map((t) => `<small>${t}</small>`).join('<br>');
   // 区間ごと（周回は1周ごと）のタイムと、ベストの同じ区間との差
   const parts = (t, sp) => [...sp, t].map((v, i, a) => v - (i ? a[i - 1] : 0));
   const now = parts(R.time, R.splits), was = R.prev && R.prev.splits.length === R.splits.length ? parts(R.prev.time, R.prev.splits) : null;
-  $('rsTable').innerHTML = now.map((t, i) => `<tr><th>${ta.loop ? `${i + 1}周目` : `区間${i + 1}`}</th><td>${fmt(t)}</td><td class="${was ? cls(t - was[i]) : ''}">${was ? sign(t - was[i]) : ''}</td></tr>`).join('');
+  $('rsTable').innerHTML = now.map((t, i) => `<tr><th>${ta.loop ? `${i + 1}周目` : course.data.splitNames ? course.data.splitNames[i] : `区間${i + 1}`}</th><td>${fmt(t)}</td><td class="${was ? cls(t - was[i]) : ''}">${was ? sign(t - was[i]) : ''}</td></tr>`).join('');
   resultEl.classList.add('open');
 }
 function closeResult() { resultEl.classList.remove('open'); }
@@ -490,22 +508,22 @@ function recordStep(dt, steerDeg) {
       recPost += dt; recorder.capture(ta.time + recPost, car, steerDeg);
       if (recPost > 3) {
         recorder.stop();
-        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.time, h: spec.cgHeight, date: new Date().toISOString() });
+        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, h: spec.cgHeight, date: new Date().toISOString() });
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
-        if (ta.best && Math.abs(ta.best.time - ta.time) < 1e-6) saveReplay(rpKey('best'), rep).catch(() => {});
+        if (ta.result && ta.result.isBest) saveReplay(rpKey('best'), rep).catch(() => {});
         lastRep = rep; showResult();
       }
     } else recorder.stop(); // やり直した時
   }
   recPrev = ta.state;
 }
-let lastRep = null;
+let lastRep = null, lastPlayed = null;
 async function startReplay(kind) {
   const rep = kind === 'last' && lastRep ? lastRep : await loadReplay(rpKey(kind)).catch(() => null);
   if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
   openMenu(false); closeResult();
   if (!trackCams) trackCams = new TrackCams(course);
-  player = new Player(rep);
+  player = new Player(rep); lastPlayed = rep; roadHint._ri = undefined;
   document.body.classList.add('replaying');
   $('replayBar').classList.add('on');
   $('rpTitle').textContent = 'リプレイ ' + (kind === 'best' ? 'ベスト ' : '') + fmt(rep.time);
@@ -524,10 +542,10 @@ function syncReplayBar() {
   $('rpCam').textContent = 'カメラ：' + RP_NAMES[rpView];
 }
 $('rpPlay').onclick = () => { if (player.t >= player.t1) player.seek(player.t0); player.playing = !player.playing; syncReplayBar(); };
-$('rpBack').onclick = () => { player.seek(player.t - 10); syncReplayBar(); };
+$('rpBack').onclick = () => { player.seek(player.t - 10); roadHint._ri = undefined; syncReplayBar(); };
 $('rpSpeed').onclick = () => { player.speed = RP_SPEEDS[(RP_SPEEDS.indexOf(player.speed) + 1) % RP_SPEEDS.length]; syncReplayBar(); };
 $('rpCam').onclick = () => { rpView = RP_VIEWS[(RP_VIEWS.indexOf(rpView) + 1) % RP_VIEWS.length]; chaseInit = false; syncReplayBar(); };
-$('rpSeek').oninput = (e) => { player.seek(player.t0 + player.length * e.target.value / 1000); };
+$('rpSeek').oninput = (e) => { player.seek(player.t0 + player.length * e.target.value / 1000); roadHint._ri = undefined; };
 $('rpExit').onclick = () => endReplay();
 $('mReplayLast').onclick = () => startReplay('last');
 $('mReplayBest').onclick = () => startReplay('best');
@@ -608,6 +626,15 @@ function frame(now) {
     const back = autoRet.update(dt, car, roadInfo);
     if (back !== null) { autoReturn(back); roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y); }
   }
+  if (cones) {
+    if (player) cones.replay(lastPlayed && lastPlayed.hits, player.t);
+    else if (started && !paused) {
+      const n = cones.update(dt, car, ta.state === 'running' ? ta.time : null);
+      for (let k = 0; k < n.all; k++) sound.knock(car.speed);
+      if (n.own) ta.addCone(n.own);
+      drift.update(dt, car, ta.state);
+    }
+  }
   if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }
   // ハンドルの手ごたえ
   if (ffb.dev && inp.device === 'wheel' && player) ffb.setForce(0);
@@ -651,4 +678,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, ta, input, camera, setView: (v) => (view = v), renderer, scene, sound };

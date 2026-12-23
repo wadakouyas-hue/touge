@@ -75,12 +75,12 @@ export class MiniMap {
     this.arrow(c, ...this.toMap(car.pos.x, car.pos.z), this.head || 0);
   }
   drawNear(c, car, ghost) {
-    const C = this.course, k = SZ / SPAN, h = this.head || 0, cs = Math.cos(h), sn = Math.sin(h), ox = SZ / 2, oy = SZ * 0.72;
+    const C = this.course, k = SZ / (C.pads ? 110 : SPAN), h = this.head || 0, cs = Math.cos(h), sn = Math.sin(h), ox = SZ / 2, oy = SZ * 0.72;
     const to = (x, z) => { const dx = (x - car.pos.x) * k, dz = (z - car.pos.z) * k; return [ox + dx * cs + dz * sn, oy - dx * sn + dz * cs]; };
     const at = (i) => (C.loop ? ((i % C.lapN) + C.lapN) % C.lapN : i);
     const mid = this.idx || 0, a = C.loop ? mid - 300 : Math.max(0, mid - 300), b = C.loop ? mid + 300 : Math.min(C.n - 1, mid + 300);
     c.lineJoin = c.lineCap = 'round';
-    for (const [w, col] of [[8, 'rgba(0,0,0,0.55)'], [5, '#fff']]) {
+    for (const [w, col] of C.pads ? [[3, 'rgba(47,224,122,0.6)']] : [[8, 'rgba(0,0,0,0.55)'], [5, '#fff']]) {
       c.lineWidth = w; c.strokeStyle = col; c.beginPath();
       for (let i = a; i <= b; i += 2) { const j = at(i), [x, y] = to(C.px[j], C.pz[j]); i === a ? c.moveTo(x, y) : c.lineTo(x, y); }
       c.stroke();
@@ -89,6 +89,7 @@ export class MiniMap {
       const [x, y] = to(C.px[i], C.pz[i]);
       if (k && x > 0 && x < SZ && y > 4 && y < SZ - 4) { this.dot(c, x, y, 2.5, '#cfe8d8'); this.label(c, x, y, String(k * 100)); }
     });
+    if (C.pads) for (const [x, z, e] of C.data.cones) if (e === C.data.event) { const [X, Y] = to(x, z); if (X > 0 && X < SZ && Y > 0 && Y < SZ) this.dot(c, X, Y, 2, '#ff7a3c'); }
     // スタートとゴールの線
     for (const [i, col] of [[C.lineFinish, '#ff5a40'], [C.lineStart, '#2fe07a']]) this.dot(c, ...to(C.px[i], C.pz[i]), 4, col);
     if (ghost) this.dot(c, ...to(ghost.x, ghost.z), 3.5, '#9fd0ff');

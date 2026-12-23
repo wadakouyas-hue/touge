@@ -1,0 +1,76 @@
+// 練習施設のパイロン。車が当たると、はね飛ばされて倒れる。動きは「当たってからの時間」だけで決まる式なので、リプレイで前後に動かしても同じになる
+// data.cones = [x, z, 持ち主の種目]、data.event = 今の種目。今の種目は赤、ほかの種目は黄色（黄色は当たっても加算なし）
+import * as THREE from 'three';
+const H = 0.7, R = 0.17, DEC = 6; // 高さ・根元の半径 m、すべる時の減速 m/s² [推]
+
+export class Cones {
+  constructor(course, scene) {
+    this.c = course; this.L = course.data.cones; this.own = this.L.map((q) => q[2] === course.data.event);
+    const pos = [], col = [], geo = new THREE.BufferGeometry(), C = new THREE.Color();
+    const add = (q, hex) => { const n = q.toNonIndexed(); C.setHex(hex); for (let i = 0; i < n.attributes.position.count; i++) { pos.push(...[0, 1, 2].map((k) => n.attributes.position.array[i * 3 + k])); col.push(C.r, C.g, C.b); } };
+    const part = (y0, y1, hex) => { const r = (y) => 0.03 + (R - 0.03) * (1 - y / H); add(new THREE.CylinderGeometry(r(y1), r(y0), y1 - y0, 10).translate(0, (y0 + y1) / 2, 0), hex); };
+    // 色はインスタンスの色と掛け合わせる：白（帯）はそのまま見えるよう、本体を暗めの1色にせず別の形にする
+    part(0.05, 0.3, 0xffffff); part(0.42, H, 0xffffff); add(new THREE.BoxGeometry(0.42, 0.05, 0.42).translate(0, 0.025, 0), 0xcccccc);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const r = (y) => 0.03 + (R - 0.03) * (1 - y / H), band = new THREE.CylinderGeometry(r(0.42) + 0.002, r(0.3) + 0.002, 0.12, 10).translate(0, 0.36, 0);
+    this.body = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), this.L.length);
+    this.band = new THREE.InstancedMesh(band, new THREE.MeshLambertMaterial({ color: 0xf6f6f2 }), this.L.length);
+    this.band.instanceMatrix = this.body.instanceMatrix;
+    this.own.forEach((o, i) => this.body.setColorAt(i, C.setHex(o ? 0xf0401c : 0xe8b420)));
+    for (const m of [this.body, this.band]) { m.castShadow = true; m.frustumCulled = false; scene.add(m); }
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.ax = new THREE.Vector3();
+    this.reset();
+  }
+  reset() { this.hit = new Array(this.L.length).fill(null); this.t = 0; this.t0 = null; this.L.forEach((_, i) => this.pose(i, null, 0)); this.body.instanceMatrix.needsUpdate = true; }
+  // e = [当たった時刻, 向きx, 向きz, 速さ, 回る速さ]。tau 秒後の姿にする
+  pose(i, e, tau) {
+    const [x, z] = this.L[i];
+    if (!e || tau < 0) { this.v.set(x, this.c.heightAt(x, z).h, z); this.q.identity(); }
+    else {
+      const te = Math.min(tau, e[3] / DEC), d = e[3] * te - DEC * te * te / 2, X = x + e[1] * d, Z = z + e[2] * d, k = Math.min(1, tau / 0.22);
+      const hop = tau < 0.45 ? 0.12 * Math.min(1, e[3] / 6) * Math.sin(Math.PI * tau / 0.45) : 0;
+      this.v.set(X, this.c.heightAt(X, Z).h + R * 0.9 * k + hop, Z);
+      this.q.setFromAxisAngle(this.ax.set(e[2], 0, -e[1]), k * Math.PI / 2 * 1.08); // 進む向きへ倒れる
+      this.q.premultiply(this.q2.setFromAxisAngle(this.ax.set(0, 1, 0), e[4] * te));
+    }
+    this.body.setMatrixAt(i, this.m.compose(this.v, this.q, this.one));
+  }
+  // taTime = 計測中の時刻（計測していない時は null）。戻り値 = 新しく当たった本数（all 全部、own 今の種目）
+  update(dt, car, taTime) {
+    this.t += dt; if (taTime !== null) this.t0 = this.t - taTime; // リプレイの時刻に合わせるための差
+    if (!this.box) { const X = car.hullPts.map((h) => h.x), Z = car.hullPts.map((h) => h.z); this.box = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]; }
+    const [x0, x1, z0, z1] = this.box, iq = this.q2.copy(car.quat).invert(), out = { all: 0, own: 0 }; let moved = false;
+    for (let i = 0; i < this.L.length; i++) {
+      const e = this.hit[i];
+      if (e) { const tau = this.t - e[0]; if (tau < e[3] / DEC + 0.6) { this.pose(i, e, tau); iq.copy(car.quat).invert(); moved = true; } continue; }
+      const dx = this.L[i][0] - car.pos.x, dz = this.L[i][1] - car.pos.z; if (dx * dx + dz * dz > 25) continue;
+      const p = this.v.set(dx, 0, dz).applyQuaternion(iq), cx = Math.max(x0, Math.min(x1, p.x)), cz = Math.max(z0, Math.min(z1, p.z));
+      if (Math.hypot(p.x - cx, p.z - cz) > R) continue;
+      // 当たった所の車体の速さと、車の中心から離れる向きを合わせた方へ飛ぶ
+      const wx = car.vel.x + car.angVel.y * dz, wz = car.vel.z - car.angVel.y * dx, s = Math.hypot(wx, wz), L = Math.hypot(dx, dz) || 1;
+      let ux = wx + dx / L * (0.3 * s + 0.5), uz = wz + dz / L * (0.3 * s + 0.5); const U = Math.hypot(ux, uz) || 1; ux /= U; uz /= U;
+      this.hit[i] = [this.t, ux, uz, Math.min(11, 0.6 + s * 0.75), ((i % 5) - 2) * 2.2]; out.all++; if (this.own[i]) out.own++;
+    }
+    if (moved || out.all) this.body.instanceMatrix.needsUpdate = true;
+    return out;
+  }
+  // リプレイに入れる記録：[番号, 計測の時刻, 向きx, 向きz, 速さ, 回る速さ]
+  hits() { const o = []; this.hit.forEach((e, i) => { if (e) o.push([i, e[0] - (this.t0 || 0), ...e.slice(1)]); }); return o; }
+  replay(hits, t) {
+    const by = new Map((hits || []).map((h) => [h[0], h.slice(1)]));
+    this.L.forEach((_, i) => { const e = by.get(i); this.pose(i, e || null, e ? t - e[0] : 0); });
+    this.body.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// ドリフト角（車の向きと進む向きの差、度）
+export class DriftMeter {
+  constructor() { this.reset(); }
+  reset() { this.now = 0; this.max = 0; this.time = 0; }
+  update(dt, car, state) {
+    const v = car.vel.clone().applyQuaternion(car.quat.clone().invert());
+    this.now = car.speed > 4 && v.z < 0 ? Math.atan2(v.x, -v.z) * 180 / Math.PI : 0;
+    if (state !== 'running') return;
+    const a = Math.abs(this.now); if (a < 90) this.max = Math.max(this.max, a); if (a >= 10) this.time += dt;
+  }
+}

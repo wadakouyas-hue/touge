@@ -2,10 +2,9 @@ import { Vehicle } from '../js/car/vehicle.js';
 import { carById } from '../js/car/cars.js';
 const EP3 = carById(process.argv[2] || 'ep3'); // 車: node tools/test_real.js er34
 import { Course } from '../js/world/course.js';
-import fs from 'fs';
+import { loadCourse } from './load_course.mjs';
 let t0 = Date.now();
-const data = JSON.parse(fs.readFileSync(process.env.COURSE ? 'data/' + process.env.COURSE + '.json' : 'data/course.json'));
-data.terrain.h = Float32Array.from(data.terrain.h);
+const data = loadCourse(process.env.COURSE || 'course');
 const course = new Course(data);
 const REV = !!process.env.REV, D = REV ? -1 : 1; course.setReverse(REV); // REV=1 で道のデータと逆向きに走る
 const GL = +(process.env.G || 0.55); // カーブで使う横G。背の高い車や滑りやすい車は G=0.3 などで試す（曲がる手前をよく見て、早めにブレーキ）

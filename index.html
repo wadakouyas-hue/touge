@@ -86,7 +86,7 @@
     <section data-sec="road">
       <div class="row"><label>コース</label><button id="mCourse"></button></div>
       <div class="row"><label>走る向き</label><select id="mDir"><option value="fwd">順走</option><option value="rev">逆走</option></select></div>
-      <div class="row"><label>走る区間</label><select id="mSec"><option value="all">全区間</option><option value="on">区間を選ぶ</option></select></div>
+      <div class="row" id="mSecRow"><label>走る区間</label><select id="mSec"><option value="all">全区間</option><option value="on">区間を選ぶ</option></select></div>
       <div class="row secRow"><label>　スタート</label><input id="mSecGo" type="range" min="0" step="50" data-step="100"><span id="mSecGoV"></span><button id="mSecGoHere">今いる所</button></div>
       <div class="row secRow"><label>　ゴール</label><input id="mSecTo" type="range" min="0" step="50" data-step="100"><span id="mSecToV"></span><button id="mSecToHere">今いる所</button></div>
       <div class="row secRow"><label></label><button id="mSecOk"></button></div>
@@ -95,6 +95,7 @@
       <div class="row"><label>時間の流れ</label><select id="mTimeSpeed"><option value="0">止める</option><option value="1">ゆっくり（1秒で1分）</option><option value="10">はやい（1秒で10分）</option><option value="60">とてもはやい（1秒で1時間）</option></select></div>
       <div class="row"><label>天気</label><select id="mWeather"><option value="clear">晴れ</option><option value="cloudy">くもり</option><option value="rain">雨</option><option value="fog">霧</option><option value="snow">雪</option></select></div>
       <div class="row"><label>路面の荒れ</label><select id="mRough"><option value="0.5">少なめ</option><option value="1">ふつう</option><option value="1.6">多め</option><option value="2.3">かなり荒れた道</option></select></div>
+      <div class="row" id="mGuideRow"><label>走る道筋（緑の線）</label><select id="mGuide"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>コースを外れた時</label><select id="mAutoRet"><option value="on">自動で道に戻す</option><option value="off">戻さない</option></select></div>
       <div class="row"><label>ベスト</label><span id="mBest"></span><button id="mClearBest">記録を消す</button></div>
     </section>

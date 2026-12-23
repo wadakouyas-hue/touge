@@ -139,7 +139,7 @@ export function courseItems(courses, info, carName) {
     const c = m.flip ? flip(info[m.id]) : info[m.id], km = (c.length / 1000).toFixed(1) + 'km', secMax = Math.floor((c.loop ? c.length - 50 : c.length - (c.pt0 || 0)) / STEP) * STEP;
     return {
       id: m.id,
-      card: `${mapSvg(c)}<span class="pkName"><small>${esc(m.area)}</small>${esc(m.name)}<small>${c.loop ? '1周 ' : ''}${km}・標高差 ${c.max - c.min}m</small></span>`,
+      card: `${mapSvg(c)}<span class="pkName"><small>${esc(m.area)}</small>${esc(m.name)}<small>${c.pad ? `${c.length}m・パイロン ${c.cones}本` : `${c.loop ? '1周 ' : ''}${km}・標高差 ${c.max - c.min}m`}</small></span>`,
       secMax, secInit: () => { const q = Math.round(secMax / 3 / STEP) * STEP; return [q, Math.max(q + 200, Math.min(secMax, q * 2))]; },
       parts: (rev, sec) => {
         const d = rev ? flip(c) : c, rec = records(c, !!rev !== !!m.flip, carName, sec), name = rev ? '逆走' : '順走';
@@ -154,11 +154,11 @@ export function courseItems(courses, info, carName) {
         const P = this.parts(rev, sec), part = (k, tag = 'div') => `<${tag} data-part="${k}">${P[k]}</${tag}>`;
         const end = (w, label) => `<div class="pkEnd"><span>${label}</span><button data-step="${w},-${STEP}">−</button><input type="range" data-end="${w}" min="0" max="${secMax}" step="${STEP}" value="${sec[(w === 'go') === !rev ? 0 : 1]}"><button data-step="${w},${STEP}">＋</button>${part(w, 'b')}</div>`;
         return `${part('map')}<h3><small>${esc(m.area)}</small>${esc(m.name)}</h3><div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div>`
-          + `<div class="pkDir"><button data-sec="all" class="${sec ? '' : 'on'}">全区間</button><button data-sec="on" class="${sec ? 'on' : ''}">区間を選ぶ</button></div>`
+          + (c.pad ? '' : `<div class="pkDir"><button data-sec="all" class="${sec ? '' : 'on'}">全区間</button><button data-sec="on" class="${sec ? 'on' : ''}">区間を選ぶ</button></div>`)
           + (sec ? end('go', 'スタート') + end('to', 'ゴール') + `<p class="pkNote" data-part="len">${P.len}</p>` : '')
           + `<p class="pkText">${esc(m.text)}${rev ? '（逆走は、この反対の向きに走る）' : ''}</p>`
-          + `<p class="pkNote">標高（左がスタート）</p>${part('prof')}`
-          + table([['長さ', (c.loop ? '1周 ' : '') + km], ['標高', `${c.min}〜${c.max}m（差 ${c.max - c.min}m）`], ['道幅（平均）', `${c.width}m`], ['形', c.loop ? '周回' : 'スタート → ゴール']])
+          + (c.pad ? '' : `<p class="pkNote">標高（左がスタート）</p>${part('prof')}`)
+          + table(c.pad ? [['長さ', c.length + 'm'], ['パイロン', `${c.cones}本（当たると1本 +5秒）`], ['通り間違い', '1か所 +10秒'], ['場所', '架空の施設（舗装は実際の敷地の位置）']] : [['長さ', (c.loop ? '1周 ' : '') + km], ['標高', `${c.min}〜${c.max}m（差 ${c.max - c.min}m）`], ['道幅（平均）', `${c.width}m`], ['形', c.loop ? '周回' : 'スタート → ゴール']])
           + part('rec') + part('old');
       },
     };
