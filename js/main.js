@@ -27,7 +27,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.42.0';
+export const VERSION = '0.43.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;

@@ -15,11 +15,11 @@ export function buildWheel(spec) {
   const R = spec.tireRadius, W = (spec.tireWidth || 205) / 1000 / 2, r = spec.rim, rr = r.radius || R * 0.7, N = 24;
   // タイヤ：角を落とした断面
   const tire = geo(lathe([[-W + 0.006, rr], [-W, rr + (R - rr) * 0.45], [-W + 0.012, R - 0.012], [-W + 0.035, R], [W - 0.035, R], [W - 0.012, R - 0.012], [W, rr + (R - rr) * 0.45], [W - 0.006, rr]].reverse(), N));
-  const rim = [], back = [];
+  const rim = [], back = [], lip = r.lip ? [] : rim; // lip = ふちの輪だけ別の色
   for (const s of [-1, 1]) {
     const flip = (T) => (s > 0 ? T : T.map((t) => [t[2], t[1], t[0]].map((p) => [-p[0], p[1], p[2]])));
     // ふちの輪、奥の暗い皿、中心
-    rim.push(...flip(lathe([[W - 0.055, rr - 0.016], [W - 0.004, rr - 0.012], [W - 0.002, rr + 0.004], [W - 0.012, rr + 0.006]], N)));
+    lip.push(...flip(lathe([[W - 0.055, rr - 0.016], [W - 0.004, rr - 0.012], [W - 0.002, rr + 0.004], [W - 0.012, rr + 0.006]], N)));
     back.push(...flip(lathe([[W - 0.06, 0], [W - 0.055, rr - 0.014]].reverse(), N)).map((t) => [t[2], t[1], t[0]]));
     const hub = 0.062, xf = W - 0.012, xb = W - 0.055;
     rim.push(...flip(lathe([[xb, hub], [xf - 0.006, hub], [xf, hub * 0.72], [xf, 0.001]], 14)).map((t) => [t[2], t[1], t[0]]));
@@ -35,5 +35,5 @@ export function buildWheel(spec) {
       rim.push(...flip(F));
     }
   }
-  return { tire, rim: geo(rim), back: geo(back) };
+  return { tire, rim: geo(rim), back: geo(back), lip: r.lip ? geo(lip) : null };
 }

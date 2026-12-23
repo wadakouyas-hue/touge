@@ -15,7 +15,7 @@ export const CX60 = make({
   gears: [4.034, 0, 5.258, 3.303, 2.129, 1.705, 1.300, 1.000, 0.822, 0.628], finalDrive: 3.307, drive: 'FR',
   lsd: { type: 'open', bias: 1 }, cdA: 0.87, automatic: true, tcs: true,
   meter: { tachMax: 6, red: 4800, sweep: 240, speed: 'needle', speedMax: 240, face: '#101012', num: '#ffffff', needle: '#e8e8e8', light: '#ffffff' },
-  frontOverhang: 0.845, color: 0x54585d, spoiler: null,
+  frontOverhang: 0.845, color: 0x1b2f63, spoiler: null,
 });
 
 export const YARIS15 = make({
@@ -29,7 +29,7 @@ export const YARIS15 = make({
   gears: [3.333, 0, 3.538, 2.045, 1.392, 1.029, 0.818, 0.658], finalDrive: 4.214, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.65, tcs: true,
   meter: { tachMax: 8, red: 6800, sweep: 230, speed: 'digital', face: '#0e0f12', num: '#ffffff', needle: '#ff5a3a', light: '#d8ecff' },
-  frontOverhang: 0.815, color: 0xd8543c, spoiler: null,
+  frontOverhang: 0.815, color: 0xeeeeea, spoiler: null,
 });
 
 export const M3E36 = make({
@@ -44,22 +44,23 @@ export const M3E36 = make({
   gears: [3.746, 0, 4.227, 2.528, 1.669, 1.226, 1.000, 0.828], finalDrive: 3.23, drive: 'FR',
   lsd: { type: 'mechanical', bias: 1.7, preload: 40 }, cdA: 0.65,
   meter: { tachMax: 9, red: 7600, sweep: 240, speed: 'needle', speedMax: 280, face: '#0f0f0f', num: '#f4f4f4', needle: '#e8402a', light: '#ff8a2a' },
-  frontOverhang: 0.76, color: 0x3f3a86, spoiler: null,
+  frontOverhang: 0.76, color: 0x2a4c9c, spoiler: null,
 });
 
+// yas 2026-12-23「ワゴンではなくセダンのB4」。id は記録と開放を残すため legacy_bpe のまま（実車の型式は BLE）
 export const LEGACY30R = make({
-  id: 'legacy_bpe', name: 'Subaru Legacy Touring Wagon 3.0R (BPE, 2004, 5AT)', engineLayout: 'b6', cc: 2999,
+  id: 'legacy_bpe', name: 'Subaru Legacy B4 3.0R (BLE, 2006, 5AT)', engineLayout: 'b6', cc: 2999,
   exhaust: { spread: 0.4, merge: 'dual', pipeLen: 2.3, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
-  length: 4.68, width: 1.73, height: 1.47, wheelbase: 2.67, trackF: 1.495, trackR: 1.485,
-  mass: 1480, frontWeight: 0.57, cgHeight: 0.52, wheelMass: 19, tireSize: [215, 45, 17],
+  length: 4.635, width: 1.73, height: 1.425, wheelbase: 2.67, trackF: 1.495, trackR: 1.485,
+  mass: 1470, frontWeight: 0.58, cgHeight: 0.50, wheelMass: 19, tireSize: [215, 45, 17],
   hz: [1.4, 1.5], arb: [0.9, 0.5], turnR: 5.4, steerRatio: 15.0,
   idleRpm: 700, redline: 7000, limiter: 7200, engineInertia: 0.18,
   power: { ps: 250, psRpm: 6600, nm: 304, nmRpm: 4200 },
   gears: [2.370, 0, 3.540, 2.264, 1.471, 1.000, 0.834], finalDrive: 3.272, drive: 'AWD',
   awd: { split: 0.45, centerBias: 1.8, frontBias: 1.0 },  // 前45:後55 の不等配分。差動制限の強さは [推]
-  lsd: { type: 'viscous', bias: 1, visc: 15 }, cdA: 0.69, automatic: true, tcs: true,
+  lsd: { type: 'viscous', bias: 1, visc: 15 }, cdA: 0.64, automatic: true, tcs: true,
   meter: { tachMax: 8, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#101113', num: '#ffffff', needle: '#e8352b', light: '#ffffff' },
-  frontOverhang: 0.95, color: 0xb4b8bd, spoiler: null,
+  frontOverhang: 0.95, color: 0x74737a, spoiler: null,
 });
 
 export const ALTORS = make({

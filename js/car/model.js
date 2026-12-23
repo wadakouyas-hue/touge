@@ -147,6 +147,7 @@ export function buildCarModel(spec, color) {
   if (spec.rim) {
     const g = buildWheel(spec), mk = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = mat === tireMat; return q; };
     rimSet = [mk(g.tire, tireMat), mk(g.rim, new THREE.MeshLambertMaterial({ color: spec.rim.color, flatShading: true })), mk(g.back, new THREE.MeshLambertMaterial({ color: 0x232428, flatShading: true, side: THREE.DoubleSide }))];
+    if (g.lip) rimSet.push(mk(g.lip, new THREE.MeshLambertMaterial({ color: spec.rim.lip, flatShading: true })));
   }
   const wheels = [];
   for (let i = 0; i < 4; i++) {

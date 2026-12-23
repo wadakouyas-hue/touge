@@ -20,7 +20,7 @@ export const CAR_INFO = {
   cx60_kh3p: { maker: 'マツダ', jp: 'CX-60 XD', sub: 'KH3P・2023年 ディーゼル' },
   yaris_mxpa10: { maker: 'トヨタ', jp: 'ヤリス Z 1.5', sub: 'MXPA10・2020年' },
   m3_e36: { maker: 'BMW', jp: 'M3 クーペ 3.2', sub: 'E36・1996年' },
-  legacy_bpe: { maker: 'スバル', jp: 'レガシィ ワゴン 3.0R', sub: 'BPE・2004年' },
+  legacy_bpe: { maker: 'スバル', jp: 'レガシィ B4 3.0R', sub: 'BLE・2006年' },
   alto_ha36s: { maker: 'スズキ', jp: 'アルト ターボRS', sub: 'HA36S・2015年', gear: '5速AGS' },
   canter_dump: { maker: '三菱ふそう', jp: 'キャンター 2t ダンプ', sub: 'FBA60・2010年', gear: '6速DUONIC', check: '変速比は推定' },
 };
