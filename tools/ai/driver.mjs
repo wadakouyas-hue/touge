@@ -10,7 +10,7 @@ const { TimeAttack } = await import('../../js/game/timeattack.js'), { Cones } = 
 const G = 9.81, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const interp = (T, x) => { for (let i = 1; i < T.length; i++) if (x <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * Math.max(0, (x - T[i - 1][0]) / (T[i][0] - T[i - 1][0])); return T.at(-1)[1]; };
-export const CAR = process.env.AICAR || 'nsx_na1', HALF = CAR === 'nsx_na1' ? 0.905 : carById(CAR).width / 2; // 走らせる車（環境変数 AICAR）と、その半分の幅
+export const CAR = process.env.AICAR || 'crx_ef8', HALF = CAR === 'nsx_na1' ? 0.905 : carById(CAR).width / 2; // 走らせる車（環境変数 AICAR）と、その半分の幅
 export function makeCourse(file, rev) { const c = new Course(loadCourse(file)); c.setReverse(rev); c.setWeather('clear'); return c; }
 export function makeCar(c, fit) {
   const spec = { ...carById(CAR) }; spec.stockTireWidth = spec.tireWidth; spec.abs = true;

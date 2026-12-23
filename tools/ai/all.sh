@@ -1,5 +1,5 @@
 #!/bin/bash
-# 車は環境変数 AICAR（無しは NSX）、FITALL に部品の JSON を入れると全コースその部品で走る（CR-X の作り方は CLAUDE.md）
+# 車は環境変数 AICAR（無しは CR-X）、FITALL に部品の JSON を入れると全コースその部品で走る（CR-X の作り方は CLAUDE.md）
 # 全コース・両向きの学習を4つずつ同時に走らせる：bash tools/ai/all.sh <保存先> <時間の倍率（1 = 約40分）>
 cd "$(dirname "$0")/../.."; OUT=${1:-/tmp/ai_all}; K=${2:-1}; mkdir -p "$OUT"; export OUT K
 { for d in f r; do echo "zenkoji $d 700"; echo "kinasa $d 700"; for c in venus course togakushi; do echo "$c $d 560"; done; echo "sanada $d 500"; echo "nana $d 420"; echo "gunsai_b $d 240"; for m in circle_s circle_l slalom gymkhana drift; do echo "mwave_$m $d 110"; done; done; } | sort -k3 -n -r |

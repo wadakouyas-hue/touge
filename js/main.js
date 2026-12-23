@@ -28,7 +28,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.49.0';
+export const VERSION = '0.50.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -156,9 +156,10 @@ const sound = new Sound();
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
 const lapsOf = () => settings.laps || 3;
-// ゴースト：settings.rival = best 自分のベスト／ai 黒いNSX／crx 黒いCR-X／off 無し（v0.47 までは settings.ghost のあり・なし）
+// ゴースト：settings.rival = best 自分のベスト／crx 黒いCR-X／off 無し（v0.47 までは settings.ghost のあり・なし）
 if (!settings.rival) settings.rival = settings.ghost === false ? 'off' : 'best';
 delete settings.ghost;
+if (settings.rival === 'ai') settings.rival = 'crx'; // v0.49 までの黒い NSX を選んでいた時は CR-X に
 const aiData = {}, aiRec = (laps) => aiRecord(aiData[settings.rival], laps); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
 const newTA = () => { const t = new TimeAttack(course, taKey(), lapsOf()); t.rival = aiRec(t.laps); return t; };
 let ta = newTA();
@@ -413,7 +414,7 @@ async function setRival(v) {
   $('mGhost').value = settings.rival;
   $('tGhost').innerHTML = barHtml('ゴースト', AIS[settings.rival] ? aiLabel() : settings.rival === 'off' ? 'なし' : `自分のベスト${ta.best ? ' ' + fmt(ta.best.time) : '（まだなし）'}`);
 }
-$('tGhost').onclick = () => setRival({ best: 'ai', ai: 'crx', crx: 'off', off: 'best' }[settings.rival]);
+$('tGhost').onclick = () => setRival({ best: 'crx', crx: 'off', off: 'best' }[settings.rival]);
 const barHtml = (a, b) => `<span>${a}</span><small>${b}</small>`;
 $('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML = barHtml('コース', `${curCourse.name} ${runLabel()}`);
 $('mCar').onclick = $('tCar').onclick = pickCar;
