@@ -77,4 +77,19 @@ export const ELISE111R = make({
   frontOverhang: 0.74, color: 0x6e0f1e, spoiler: null,
 });
 
-export const CARS6 = [SKYLINE400R, PAJEROEVO, PRELUDEBF1, KIZASHI, ELISE111R];
+// 2026-12-24 追加（v0.49、yas「黒いCR-X」。EF8 SiR と読んだ）。出典は 車両諸元_CR-X_v0.49.csv。トレッドは記憶による値
+export const CRX = make({
+  id: 'crx_ef8', name: 'Honda CR-X SiR (EF8, 1989)', engineLayout: 'i4', cc: 1595,
+  exhaust: { spread: 0.4, merge: '4-2-1', pipeLen: 1.7, pipeDia: 48, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
+  length: 3.8, width: 1.675, height: 1.27, wheelbase: 2.3, trackF: 1.45, trackR: 1.455,
+  mass: 970, frontWeight: 0.62, cgHeight: 0.46, wheelMass: 14, tireSize: [195, 60, 14],
+  hz: [1.5, 1.7], turnR: 4.8, steerRatio: 16.0,
+  idleRpm: 800, redline: 8000, limiter: 8200, engineInertia: 0.11, vtecRpm: 5500,
+  power: { ps: 160, psRpm: 7600, nm: 152, nmRpm: 7000 },
+  gears: [3.0, 0, 3.166, 2.052, 1.416, 1.103, 0.87], finalDrive: 4.266, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.57,
+  meter: { tachMax: 9, red: 8000, sweep: 230, speed: 'needle', speedMax: 180, face: '#121212', num: '#f4f4f0', needle: '#ff5a1e', light: '#ffb070' },
+  frontOverhang: 0.785, color: 0x141519, spoiler: null,
+});
+
+export const CARS6 = [SKYLINE400R, PAJEROEVO, PRELUDEBF1, KIZASHI, ELISE111R, CRX];

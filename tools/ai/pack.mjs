@@ -1,8 +1,8 @@
-// 学習した走り（tools/ai/all.sh の保存先）を data/ai/ に置く：node tools/ai/pack.mjs /tmp/ai_all
+// 学習した走り（tools/ai/all.sh の保存先）を data/ai/ に置く：node tools/ai/pack.mjs /tmp/ai_all [置き場所。CR-X は data/ai_crx と、先頭に AICAR=crx_ef8]
 //   置く前に確かめる：最後まで走っているか、記録の長さがタイムと合うか、位置がとんでいないか、車の中心が道・舗装の中か、周ごとのタイムがそろっているか
 import fs from 'fs';
 import { makeCourse } from './driver.mjs';
-const src = process.argv[2] || '/tmp/ai_all', out = 'data/ai'; fs.mkdirSync(out, { recursive: true });
+const src = process.argv[2] || '/tmp/ai_all', out = process.argv[3] || 'data/ai'; fs.mkdirSync(out, { recursive: true });
 const NAMES = ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'venus', 'zenkoji', 'gunsai_b', 'mwave_circle_s', 'mwave_circle_l', 'mwave_slalom', 'mwave_gymkhana', 'mwave_drift'];
 const index = {}; let bad = 0;
 for (const f of NAMES) for (const k of ['f', 'r']) {

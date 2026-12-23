@@ -10,7 +10,7 @@ const { TimeAttack } = await import('../../js/game/timeattack.js'), { Cones } = 
 const G = 9.81, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const interp = (T, x) => { for (let i = 1; i < T.length; i++) if (x <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * Math.max(0, (x - T[i - 1][0]) / (T[i][0] - T[i - 1][0])); return T.at(-1)[1]; };
-export const CAR = 'nsx_na1', HALF = 0.905; // 車の半分の幅
+export const CAR = process.env.AICAR || 'nsx_na1', HALF = CAR === 'nsx_na1' ? 0.905 : carById(CAR).width / 2; // 走らせる車（環境変数 AICAR）と、その半分の幅
 export function makeCourse(file, rev) { const c = new Course(loadCourse(file)); c.setReverse(rev); c.setWeather('clear'); return c; }
 export function makeCar(c, fit) {
   const spec = { ...carById(CAR) }; spec.stockTireWidth = spec.tireWidth; spec.abs = true;
@@ -129,10 +129,10 @@ export function run(T, car, vt, opt = {}) {
     car.input.steer = clamp(st / s.maxSteer, -1, 1);
     // 速さ
     const goal = at(vt, v * 0.05), g2 = at(vt, v * 0.05 + 3), aff = (g2 * g2 - goal * goal) / 6 + (goal - v) * 4 + (T.grade[k] * G) + 0.6 * s.cdA * v * v / s.mass + 0.15;
-    const W = car.wheels, rs = Math.max(W[2].sc || 0, W[3].sc || 0), rsx = Math.max(W[2].slipRatio, W[3].slipRatio), fs = Math.max(W[0].sc || 0, W[1].sc || 0);
+    const W = car.wheels, rs = Math.max(W[2].sc || 0, W[3].sc || 0), fs = Math.max(W[0].sc || 0, W[1].sc || 0), ff = s.drive === 'FF', ds_ = ff ? fs : rs, rsx = ff ? Math.max(W[0].slipRatio, W[1].slipRatio) : Math.max(W[2].slipRatio, W[3].slipRatio); // ds_ = 駆動輪の使い具合
     let a = 0, b = 0; if (aff > -0.3) a = clamp(aff * s.mass / Math.max(500, F(v)), 0, 1); else b = clamp(-aff / Bmax, 0, 1);
     if (goal >= T.vMax[k] - 0.05 ? false : v < goal + 0.3) a = 1;
-    if (v > 4) { const over = Math.max((rs - P.tr) * 2.2, (rsx - s.tire.peakSlipRatio * 0.9) * 9); if (over > 0) a *= clamp(1 - over, 0, 1); } else a = Math.min(a, 0.75);
+    if (v > 4) { const over = Math.max((ds_ - P.tr) * 2.2, (rsx - s.tire.peakSlipRatio * 0.9) * 9); if (over > 0) a *= clamp(1 - over, 0, 1); } else a = Math.min(a, 0.75);
     if (b > 0 && v > 3) b *= clamp(1 - Math.max((fs - 1) * 0.8, (rs - P.brA) * P.brR), 0.05, 1);
     if (b > 0 && Math.min(W[0].slipRatio, W[1].slipRatio, W[2].slipRatio, W[3].slipRatio) < -s.tire.peakSlipRatio * 1.05) b *= 0.7;
     thr += clamp(a - thr, -0.25, 0.09); brk += clamp(b - brk, -0.25, 0.2); car.input.throttle = brk > 0.02 && a === 0 ? 0 : thr; car.input.brake = brk;

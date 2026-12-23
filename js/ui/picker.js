@@ -116,9 +116,9 @@ function rankHtml(all, carName, n) {
   return all.map((g) => `${g.laps ? `<p class="pkNote">${g.laps}周</p>` : ''}<table class="pkRank">${g.list.slice(0, n).map((e, i) => `<tr class="${i < 3 ? 'top' : ''}"><th>${i + 1}</th><td>${fmt(e.t)}</td><td>${esc(carName(e.c))}</td><td>${day(e.d)}</td></tr>`).join('')}</table>`).join('') || '<p class="pkText">まだ記録がありません。ゴールすると残ります。</p>';
 }
 // AIのゴースト（game/rival.js）のタイム。周回コースは 1周・3周・10周
-const aiHtml = (t) => (!t ? '' : `<p class="pkNote">AI（黒いNSX） ${Array.isArray(t) ? [1, 3, 10].map((n) => `${n}周 ${fmt(t[n - 1])}`).join('・') : fmt(t)}</p>`);
+const aiHtml = (name, t) => (!t ? '' : `<p class="pkNote">${name} ${Array.isArray(t) ? [1, 3, 10].map((n) => `${n}周 ${fmt(t[n - 1])}`).join('・') : fmt(t)}</p>`);
 // rank = true はランキングの画面（記録だけを長く出す）
-export function courseItems(courses, info, carName, rank = false, ai = {}) {
+export function courseItems(courses, info, carName, rank = false, ai = []) { // ai = [{ name, times }]
   return courses.filter((c) => info[c.id]).map((m) => {
     // 道のデータの向き → 順走の向きにそろえる（flip のコースは逆にする）。逆走の時はさらに逆
     const flip = (c) => ({ ...c, line: [...c.line].reverse(), prof: [...c.prof].reverse() });
@@ -128,7 +128,7 @@ export function courseItems(courses, info, carName, rank = false, ai = {}) {
       card: `${mapSvg(c)}<span class="pkName"><small>${esc(m.kind)}</small>${esc(m.name)}<small>${c.pad ? `${c.length}m・パイロン ${c.cones}本` : `${c.loop ? '1周 ' : ''}${km}・標高差 ${c.max - c.min}m`}</small></span>`,
       detail(rev) {
         const d = rev ? flip(c) : c, dir = `<div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div>`;
-        const rec = `<div data-part="rec"><p class="pkNote">走行記録ランキング（${rev ? '逆走' : '順走'}・全車種）</p>${rankHtml(rankings(c.dataId, !!rev !== !!m.flip), carName, rank ? 50 : 5)}${aiHtml(ai[`${m.file.replace(/^data\/|\.json$/g, '')}-${!!rev !== !!m.flip ? 'r' : 'f'}`])}</div>`;
+        const rec = `<div data-part="rec"><p class="pkNote">走行記録ランキング（${rev ? '逆走' : '順走'}・全車種）</p>${rankHtml(rankings(c.dataId, !!rev !== !!m.flip), carName, rank ? 50 : 5)}${ai.map((a) => aiHtml(a.name, a.times[`${m.file.replace(/^data\/|\.json$/g, '')}-${!!rev !== !!m.flip ? 'r' : 'f'}`])).join('')}</div>`;
         if (rank) return `<h3><small>${esc(m.kind)}・${esc(m.area)}</small>${esc(m.name)}</h3>${dir}${rec}<p class="pkNote">この端末のブラウザに残っている自分の記録です。</p>`;
         return `${mapSvg(d, true, !rev)}<h3><small>${esc(m.kind)}・${esc(m.area)}</small>${esc(m.name)}</h3>${dir}`
           + `<p class="pkText">${esc(m.text)}${rev ? '（逆走は、この反対の向きに走る）' : ''}</p>`
