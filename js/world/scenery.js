@@ -238,7 +238,7 @@ function buildNana(c, D, g, lam, mesh) {
       t.add(mesh(new THREE.BoxGeometry(0.5, 0.9, 0.08), yel, 0, 0.75, s * (L + 0.2)));
       for (const y of [0.5, 0.8, 1.1]) t.add(mesh(new THREE.BoxGeometry(0.52, 0.12, 0.1), blk, 0, y, s * (L + 0.2)));
     }
-    t.position.set(x, R.y + c.crossProfile(R.lat, R.hw, c.bank[R.i]), z); t.rotation.y = c.yawAt(R.i); g.add(bake(t));
+    t.position.set(x, R.y + c.cross(R.lat, R.i), z); t.rotation.y = c.yawAt(R.i); g.add(bake(t));
     // 坂の向きに合わせて傾ける
     const o = g.children[g.children.length - 1]; o.children.forEach((m) => { const p = m.geometry.attributes.position, sl = (c.py[R.i + 1] - c.py[R.i - 1]) / (c.s[R.i + 1] - c.s[R.i - 1]), y = c.yawAt(R.i), fx = -Math.sin(y), fz = -Math.cos(y); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + ((p.getX(i) - x) * fx + (p.getZ(i) - z) * fz) * sl); m.geometry.computeVertexNormals(); });
   }
@@ -303,7 +303,7 @@ function buildSanada(c, D, g, lam, mesh) {
   for (const [a, b, w] of D.lot || []) {
     const pos = [], i0 = c.idxAtS(S0 + a), i1 = c.idxAtS(S0 + b), at = (i, off, up) => {
       const y = c.yawAt(i), rx = Math.cos(y), rz = -Math.sin(y), x = c.px[i] - rx * (c.hw[i] + off), z = c.pz[i] - rz * (c.hw[i] + off);
-      return [x, off < 0.1 ? c.py[i] + c.crossProfile(-c.hw[i], c.hw[i], c.bank[i]) + up : Math.max(c.terrainRaw(x, z), off < 2.5 ? c.ground(x, z).h : -1e9) + 0.05 + up, z];
+      return [x, off < 0.1 ? c.py[i] + c.cross(-c.hw[i], i) + up : Math.max(c.terrainRaw(x, z), off < 2.5 ? c.ground(x, z).h : -1e9) + 0.05 + up, z];
     };
     const fade = (i) => w * Math.min(1, (i - i0) / 5, (i1 - i) / 5);
     const strip = (out, i, u0, u1, up) => { const p = [at(i, u0(i), up), at(i, u1(i), up), at(i + 1, u1(i + 1), up), at(i + 1, u0(i + 1), up)]; for (const k of [0, 2, 1, 0, 3, 2]) out.push(...p[k]); };

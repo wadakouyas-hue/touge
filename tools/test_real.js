@@ -55,7 +55,7 @@ for (let i = 0; i < 500 * 1500; i++) {
       target = Math.min(target, Math.sqrt(Math.sqrt(GL * 9.81 * R) ** 2 + 2 * 4 * q * 2));
     }
     car.input.throttle = car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + (GL < 0.5 ? 0.5 : 2) ? 0.5 : 0;
-    if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; const j = Math.max(2, Math.min(course.n - 3, r.i - 2 * D)); car.place(course.px[j], course.pz[j], course.runYawAt(j)); rh._ri = j; }
+    if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; console.log("RESET s", r.s.toFixed(0), "lat", r.lat.toFixed(1), "hw", r.hw.toFixed(1), "y", (car.pos.y-r.y).toFixed(1), "v", (car.speed*3.6).toFixed(0), "kind", r.kind); const j = Math.max(2, Math.min(course.n - 3, r.i - 2 * D)); car.place(course.px[j], course.pz[j], course.runYawAt(j)); rh._ri = j; }
     if (course.loop) { // 周回：2周したら終わり
       const rs = course.runS(r.s); if (lastS !== null && rs - lastS < -course.lapLen / 2) { wraps++; console.log('lap', wraps, (t - lapT).toFixed(1), 's'); lapT = t; }
       lastS = rs;

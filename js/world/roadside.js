@@ -207,7 +207,7 @@ export function buildRoadside(c, anis) {
     const dx = c.px[i1] - c.px[i0], dz = c.pz[i1] - c.pz[i0], L = Math.hypot(dx, dz) || 1;
     return { rx: -dz / L, rz: dx / L, yaw: Math.atan2(-dx, -dz) };
   };
-  const edgeY = (i, sg) => c.py[i] + c.crossProfile(sg * c.hw[i], c.hw[i], c.bank[i]);
+  const edgeY = (i, sg) => c.py[i] + c.cross(sg * c.hw[i], i);
   const at = (i, off) => { const f = frame(i); return [c.px[i] + f.rx * off, c.pz[i] + f.rz * off]; };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const inst = (geo, mat, list, shadow = true) => {
@@ -370,7 +370,7 @@ function buildLitter(c, g, at, edgeY) {
       for (let j = 0; j < per * d; j++) {
         const lat = sg * (c.hw[i] + c.shoulder * 0.8 - rnd() * rnd() * 3.2);
         const t = rnd(), a = at(i, lat), b = at(i + 1, lat), on = Math.abs(lat) < c.hw[i];
-        const y0 = on ? c.py[i] + c.crossProfile(lat, c.hw[i], c.bank[i]) : edgeY(i, sg), y1 = on ? c.py[i + 1] + c.crossProfile(lat, c.hw[i + 1], c.bank[i + 1]) : edgeY(i + 1, sg);
+        const y0 = on ? c.py[i] + c.cross(lat, i) : edgeY(i, sg), y1 = on ? c.py[i + 1] + c.cross(lat, i + 1) : edgeY(i + 1, sg);
         const q = [a[0] + (b[0] - a[0]) * t, y0 + (y1 - y0) * t + 0.03, a[1] + (b[1] - a[1]) * t, rnd() * 6.28, 0.7 + rnd() * 0.9];
         (rnd() < 0.03 ? twigs : leaves).push(q);
       }
@@ -434,7 +434,7 @@ function buildLeafBand(c, g, at, edgeY, anis) {
     for (let i = 0; i < c.n; i++) {
       const hw = c.hw[i], W = c.leafWidth(c.s[i], side), out = c.shoulder * 0.95, u = c.s[i] / 3;
       const a = at(i, sg * (hw + out)), b = at(i, sg * hw), d = at(i, sg * (hw - W)), ye = edgeY(i, sg);
-      pos.push(a[0], ye + 0.012, a[1], b[0], ye + 0.02, b[1], d[0], c.py[i] + c.crossProfile(sg * (hw - W), hw, c.bank[i]) + 0.02, d[1]);
+      pos.push(a[0], ye + 0.012, a[1], b[0], ye + 0.02, b[1], d[0], c.py[i] + c.cross(sg * (hw - W), i) + 0.02, d[1]);
       const ve = out / (out + W) * 0.999; uv.push(u, 0, u, ve, u, 0.999);
       if (i > 0 && c.kind[i] === 0 && c.kind[i - 1] === 0) for (const k of [0, 1]) { const p = i * 3 + k, q = p - 3; idx.push(q, q + 1, p, q + 1, p + 1, p); }
     }
@@ -463,7 +463,7 @@ export function buildStations(c) {
     const i = Math.max(1, Math.min(c.n - 2, c.idxAtS(c.sOfPt(k * 100)))), dx = c.px[i + 1] - c.px[i - 1], dz = c.pz[i + 1] - c.pz[i - 1], L = Math.hypot(dx, dz) || 1;
     const f = c.ptFlip ? -1 : 1, fx = dx / L * f, fz = dz / L * f; // 順走で進む向き。左 = (fz, -fx)
     const tun = c.kind[i] === 2 || c.shed[i], off = c.hw[i] + (tun ? 0.15 : 0.95), hw = c.hw[i];
-    const mx = c.px[i] + fz * off, mz = c.pz[i] - fx * off, y = c.py[i] + c.crossProfile(-f * hw, hw, c.bank[i]) + 1.2, w = 0.5;
+    const mx = c.px[i] + fz * off, mz = c.pz[i] - fx * off, y = c.py[i] + c.cross(-f * hw, i) + 1.2, w = 0.5;
     const l = [mx + fz * w, mz - fx * w], r = [mx - fz * w, mz + fx * w];
     const u0 = cx / cv.width + 0.0005, u1 = (cx + CW) / cv.width - 0.0005, v1 = 1 - cy / cv.height, v0 = 1 - (cy + CH) / cv.height;
     quad(l, r, y, y + 0.35, [-fx, -fz], u0, u1, v0, v1); // 順走で来る車から見える面
