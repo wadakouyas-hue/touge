@@ -17,9 +17,14 @@ export const CAR_INFO = {
   tocot_la550s: { maker: 'ダイハツ', jp: 'ミラトコット X', sub: 'LA550S・2018年', gear: 'CVT', check: '変速は近似' },
   alphard_agh40w: { maker: 'トヨタ', jp: 'アルファード Z', sub: 'AGH40W・2023年', gear: 'CVT', check: '変速は近似' },
   sambar_tt2: { maker: 'スバル', jp: 'サンバートラック TC', sub: 'TT2・2009年', check: '変速比は推定' },
+  cx60_kh3p: { maker: 'マツダ', jp: 'CX-60 XD', sub: 'KH3P・2023年 ディーゼル' },
+  yaris_mxpa10: { maker: 'トヨタ', jp: 'ヤリス Z 1.5', sub: 'MXPA10・2020年' },
+  m3_e36: { maker: 'BMW', jp: 'M3 クーペ 3.2', sub: 'E36・1996年' },
+  legacy_bpe: { maker: 'スバル', jp: 'レガシィ ワゴン 3.0R', sub: 'BPE・2004年' },
+  alto_ha36s: { maker: 'スズキ', jp: 'アルト ターボRS', sub: 'HA36S・2015年', gear: '5速AGS' },
   canter_dump: { maker: '三菱ふそう', jp: 'キャンター 2t ダンプ', sub: 'FBA60・2010年', gear: '6速DUONIC', check: '変速比は推定' },
 };
-const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', v8: 'V型8気筒' };
+const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒' };
 // 表示用にまとめる
 export function carCard(spec) {
   const c = CAR_INFO[spec.id] || { maker: '', jp: spec.name, sub: '' }, p = spec.info;

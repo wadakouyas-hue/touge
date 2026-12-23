@@ -151,7 +151,7 @@ body.touchmode.replaying #minimap { top: 40px; left: max(8px, env(safe-area-inse
 .pkHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .pkHead h2 { margin: 0; }
 .pkBody { flex: 1; min-height: 0; display: flex; gap: 20px; }
-.pkList { flex: 1.5; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-content: start; padding: 2px; }
+.pkList { flex: 1.5; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; grid-auto-rows: max-content; align-content: start; padding: 2px; }
 .pkCard { height: auto; position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; min-height: 78px; }
 .pkCard.on { border-color: var(--ac); background: #2fe07a24; box-shadow: 0 0 0 1px var(--ac); }
 .pkCard img { width: 104px; flex: none; }

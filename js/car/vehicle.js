@@ -175,7 +175,7 @@ export class Vehicle {
 
   get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : String(this.gear - 1); }
 
-  shiftUp() { if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.automatic ? 0.06 : 0.12; } }
+  shiftUp() { if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.shiftTime || (this.spec.automatic ? 0.06 : 0.12); } }
   shiftDown() { if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12; } }
 
   totalRatio() { return this.spec.gears[this.gear] * this.spec.finalDrive * (this.gear === 0 ? -1 : 1); }

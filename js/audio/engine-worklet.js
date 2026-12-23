@@ -12,6 +12,8 @@ const LAYOUTS = {
   v6: { fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], delay: [0, 0.9, 0.05, 0.95, 0.1, 0.85], amp: [1, 0.95, 1.02, 0.96, 1.0, 0.94], pipeHz: 150, rasp: 1300, body: 0.85 },
   // 水平対向4（等長でない排気管）：点火は等間隔だが、届く時間が気筒でばらばら → 「ドロドロ」
   b4: { fire: [0, 180, 360, 540], bank: [0, 1, 0, 1], delay: [0, 4.2, 0.6, 5.0], amp: [1.12, 0.82, 1.04, 0.9], pipeHz: 110, rasp: 900, body: 1.15 },
+  // 水平対向6：120°ごとの等間隔で左右のバンクが交互。左右の排気管の長さが少し違い、なめらかで低め [推]
+  b6: { fire: [0, 120, 240, 360, 480, 600], bank: [0, 1, 0, 1, 0, 1], delay: [0, 1.3, 0.1, 1.45, 0.05, 1.2], amp: [1.03, 0.94, 1.0, 0.95, 1.02, 0.93], pipeHz: 105, rasp: 1150, body: 1.05 },
   // クロスプレーンV8：全体は90°等間隔、バンクで見ると不等間隔 → 低いうなり
   v8: { fire: [0, 90, 180, 270, 360, 450, 540, 630], bank: [0, 1, 1, 0, 1, 0, 0, 1], delay: [0, 1.4, 1.5, 0.1, 1.3, 0.05, 0.15, 1.45], amp: [1.1, 0.92, 0.96, 1.05, 0.9, 1.08, 1.02, 0.94], pipeHz: 85, rasp: 700, body: 1.3 },
 };
@@ -28,6 +30,7 @@ export const EXHAUST_DEFAULTS = {
   i6: { spread: 1, merge: '6-2-1', pipeLen: 2.0, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
   v6: { spread: 1, merge: 'dual', pipeLen: 1.6, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
   b4: { spread: 1, merge: '4-2-1', pipeLen: 2.2, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
+  b6: { spread: 1, merge: 'dual', pipeLen: 2.2, pipeDia: 55, center: 0.8, rear: 'chamber', tips: 2, side: 'both' },
   v8: { spread: 1, merge: 'dual', pipeLen: 2.8, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 2, side: 'both' },
 };
 //  diesel: ディーゼルのガラガラ音の強さ（0 = ガソリン、乗用車 0.6、トラック 1）[推]

@@ -13,7 +13,7 @@
 - 遊ぶブラウザは Chrome のみ（Safari は入力が止まる・ハンコン非対応）。
 - iPhone は「試す用」（yas 2026-12-20）: js/touch.js の画面操作。ペダルは指を上に滑らせるほど強く、ハンドルは傾き／なぞる（メニュー、settings.touchSteer・tiltFlip）。main.js の TOUCH（指で操作する端末、または ?touch=1）で、変速は自動・画面の細かさ1・影1024・course.lowDetail（木 0.3倍）。確認は tools/shot_iphone.mjs。初期は「なぞる」（settings.touchVer=2 で一度だけ切り替え）。ハンドルは中央に遊び（傾き ±3.4°、なぞる 8%）と中央がゆるやかな曲がり方（shape）。全画面ボタン（toggleFullscreen、iPhone の Safari は非対応なので「ホーム画面に追加」の案内。manifest.json は display fullscreen）
 - 駆動方式はメニューの切り替え式（実車は後で1台ずつ追加）。
-- エンジン音: 直3・直4・直6・V6・水平対向4・V8 を合成で作る（録音素材は使わない）。
+- エンジン音: 直3・直4・直6・V6・水平対向4・水平対向6・V8 を合成で作る（録音素材は使わない）。
 - 車は実車の公表値を元に。推定値はコードに [推] と書く。
 
 - 画面に出す車名は実車名（v0.20.0 で架空名にしたが、yas の希望で v0.20.1 で元に戻した、2026-12-22）。js/car/info.js と spec.name。id を変えるとベスト記録が消える
@@ -25,6 +25,7 @@
 - js/main.js … 全体のまとめ、視点、メニュー、ループ（物理 500Hz 固定刻み）
 - js/car/specs.js … 車の諸元（EP3 シビックタイプR、公式資料を細かく反映）
 - js/car/cars.js … 車の一覧 CARS（EP3・EK9・SG9・ZN8・ジュリア Ti・ER34 ＋ cars12.js の12台）。推定の関数は js/car/make.js（make）。js/car/cars12.js … 2026-12-21 追加の12台（NSX NA1・GR スープラ・ロードスター NC・A45 S・スイフトスポーツ ZC31S・CX-5 KF ディーゼル・ヴェゼル e:HEV・プロボックス・ミラトコット・アルファード 40・サンバートラック TT2・キャンター ダンプ）。主な値は公表値（出典は /mnt/project-files/レースゲーム/車両諸元_12台_v0.19.csv、変速比などに [推] が残る車は js/car/info.js の check に書く）、CVT・ハイブリッドは段のある自動変速で近似 [推]。profile/glass は glb から取り出した（glass[0]=前窓の根元、glass[1]=前窓の上端）。ほかの5台は yas がほかの AI で集めた表（出典URLなし、yas 了承）＋足りない値を関数で推定（トルク曲線は最大トルクと最高出力から、足回りは揺れの速さ Hz から、慣性・切れ角・ブレーキは EP3 に合わせた式）。車はメニューで選び、ページを読み直す
+- js/car/cars5.js … 2026-12-23 追加の5台（v0.42、yas: CX-60 XD 2WD・ヤリス Z 1.5 6MT・E36 M3 クーペ 3.2・レガシィ ワゴン 3.0R 5AT・アルト ターボRS 5AGS。グレードは Claude が選んだ）。出典は /mnt/project-files/レースゲーム/車両諸元_5台_v0.42.csv。形は写真なしの [推]（cars.py の NOPHOTO。写真が来たら直して NOPHOTO から外す）。水平対向6気筒の音 b6 を追加、spec.shiftTime = 上の段への変速で駆動が途切れる時間（アルトの AGS 0.3s [推]）。レガシィの 100-0km/h は約44m（4WD はほかの車も長め）で要検討。車を足したら test_picker に加えて選択画面のいちばん下まで目で見る（18台を越えたら行が縮んで字が切れた → .pkList の grid-auto-rows）
 - js/car/vehicle.js … 車の物理（自作）。ターボ（spec.turbo: naFrac・spoolStart/Full・lag、boost 0〜1、blowoff）、LSD の種類（helical/torsen/viscous/mechanical/open: bias・preload・visc）、AWD の配分 spec.awd、トラクションコントロール spec.tcs、AT（spec.automatic: 発進回転を高めに・変速 0.06s）。剛体 + 4輪バネ下 + 緩和長つきタイヤ（Pacejka 形）+ クラッチ/変速/ヘリカルLSD/ABS。駆動方式 LAYOUTS（FF/FR/MR/RR/AWD、前輪荷重比も変える。AWD はセンターデフ 40:60）。steerFeel = ハンドルの手ごたえ
 - js/car/tires.js … タイヤの種類（コンフォート/スポーツラジアル/スポーツ）・幅・温度・キャンバーによるグリップの倍率（すべて [推]）
 - js/car/model.js … 車の3Dモデル。models/<id>.glb（yas が別のAIで作った6台、原点=ホイールベース中央の地面・前-Z、材質名 body/glass/dark/lamp_front/lamp_rear、タイヤ無し）を読み込んで外形を差し替える。無い時は横からの輪郭を押し出した形。室内（運転席視点）は輪郭の窓の点から作る
