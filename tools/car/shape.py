@@ -15,7 +15,7 @@ class Car:
     top[(d,h)] 中心の屋根の線 / crease belt[(d,h)] 肩と窓の下 / wbody wbelt[(d,w)] / roofw[(d,w)] 屋根のふちの幅 / hoodw[(d,w)]
     nose[8つの(h,off)] 前の顔の縦の形 / plan[(w,off)] 上から見た前の丸み / hs ボンネットの先の d / h0 幅いっぱいになる d
     cowl header: ((端 d,h,w), (中心 d,h)) 前窓の下と上 / cd 屋根のふちが中心より低い量
-    後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで）。 planr[(w,off)]"""
+    後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで） endw eb（ふたの後ろの角の幅の割合と、丸みの割合） ef（ボンネットの先の丸みの割合） dropr（ふたの角の下がり）。 planr[(w,off)]"""
 
     def __init__(s, c):
         s.c = c; g = c.get; s.top = F(c['top']); s.crease = F(c['crease']); s.belt = F(c['belt'])
@@ -34,7 +34,7 @@ class Car:
             b = plan(w); hc = hs + f * min(room, 760); q = []
             for j, (h, off) in enumerate(c['nose']):
                 q.append((b + off * (1 - (.6 * w / hw if j > 5 else 0)), h, w * (0 if j == 0 else .93 if j == 1 else 1 - g('lean', .03) * max(0, j - 5) / 2)))
-            e = hs + b * .68; we = w * .955; q.append((e, zt(e, we), we))
+            e = hs + b * g('ef', .68); we = w * .955; q.append((e, zt(e, we), we))
             for k in (.22, .5, .77): d_, w_ = e + (hc - e) * k, we * (1 - k); q.append((d_, zt(d_, w_), w_))
             q.append((hc, s.top(hc), 0)); P.append(q)
         h1c = hs + .40 * min(room, 760)
@@ -64,11 +64,11 @@ class Car:
                 P.append(side(d) + [(d, (s.belt(d) + hh) / 2 + 4, (s.wbelt(d) + dw) / 2), (d, hh, dw), ((d + dc) / 2, (hh + s.top(dc)) / 2 + 4, dw * .5), (dc, s.top(dc), 0)])
             zr = lambda d, w: s.top(d + planr(w) * tilt) - g('crownr', 12) * (w / 600)**2
             for w, f in zip(ws[::-1], (.40, .27, .15, .055, 0)):
-                b = planr(w); hc = de - f * min(room, 760); q = []
+                b = planr(w); hc = de - f * min(room, 760); q = []; lo = g('dropr', 0) * (w / hw)**4
                 for j, (h, off) in enumerate(c['tail']):
-                    q.append((L - b - off, h, w * (0 if j == 0 else .93 if j == 1 else 1 - g('leanr', .02) * max(0, j - 5) / 2)))
-                e = de - b * .85; we = w * .96; q.append((e, zr(e, we), we))
-                for k in (.22, .5, .77): d_, w_ = e + (hc - e) * k, we * (1 - k); q.append((d_, zr(d_, w_), w_))
+                    q.append((L - b - off, h - (lo if j > 6 else 0), w * (0 if j == 0 else .93 if j == 1 else 1 - g('leanr', .02) * max(0, j - 5) / 2)))
+                e = de - b * g('eb', .85); we = w * g('endw', .96); q.append((e, zr(e, we) - lo, we))
+                for k in (.22, .5, .77): d_, w_ = e + (hc - e) * k, we * (1 - k); q.append((d_, zr(d_, w_) - lo * (1 - k)**3, w_))
                 q.append((hc, s.top(hc), 0)); P.append(q)
         else:
             s.hard.append(len(P) - 1); dt = c['roofend']; r = s.roofw(dt); T = c['tail']; ht = s.top(dt)

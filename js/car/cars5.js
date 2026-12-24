@@ -60,7 +60,7 @@ export const LEGACY30R = make({
   awd: { split: 0.45, centerBias: 1.8, frontBias: 1.0 },  // 前45:後55 の不等配分。差動制限の強さは [推]
   lsd: { type: 'viscous', bias: 1, visc: 15 }, cdA: 0.64, automatic: true, tcs: true,
   meter: { tachMax: 8, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#101113', num: '#ffffff', needle: '#e8352b', light: '#ffffff' },
-  frontOverhang: 0.95, color: 0x74737a, spoiler: null,
+  frontOverhang: 0.95, color: 0x8a898e, spoiler: null,
 });
 
 export const ALTORS = make({

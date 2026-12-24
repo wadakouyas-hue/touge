@@ -176,6 +176,7 @@
   - 排気音: sound.js setEngVol() = 0.7（標準、前より -3dB）× settings.engVol（設定「音」の「排気音の大きさ」#mEngVol、0.4〜1.6）。エンジン・破裂音・変速音・ギアのうなりに掛かる。直管は MUFFLERS の gain も 1.3→1.15（合わせて約 -4dB）
   - 案内 #tRival（main.js syncRival）: 性能は諸元と AIS.crx の parts から計算（166PS・892kg [推] を含む）、タイムは data/ai_crx/index.json の今のコースと向き、今の車のベストとの差。「この車と走る」#tRvGo = ゴーストを crx にしてスタート。**AI の部品を変えたら rival.js の parts・partsText も直す**。絵 img/cars/crx_ef8_ai.png は make_thumbs.mjs が作る。安全運転の注意書きは下の中央 #tFoot へ移した
   - 確認は `node tools/test_rival_card.mjs [phone]`
+- レガシィ B4 の形の作り直し（v0.67、yas 2026-12-24「あんま似てない」）: yas の写真4枚（車モデル資料/legacy_bpe/b4_*.png、公開しない）に合わせた。前期と後期の写真が混ざるので後期型にした。方法 = 写真のカメラの位置を車輪・全幅などから計算 → 写真の点を mm に直す → 同じカメラでモデルを撮って並べる（tools/car/photocam.py。**ほかの車が「似ていない」と言われた時も、点の表 PH を足してこの方法で**）。shape.py に eb・ef（ふた・ボンネットの角の丸み）・dropr（後ろのふたの角の下がり）を追加、既定値ではほかの車は1バイトも変わらない。諸元の物理は変えていない
 - 天気の割合と雨の音（v0.64、yas）: 晴54・曇32・雨8・雪6%（v0.53 の割合より優先）。雨音と水はねは v0.54.1 の半分
 
 ## 座標

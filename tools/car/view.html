@@ -8,17 +8,19 @@ const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true
 r.outputColorSpace = THREE.SRGBColorSpace; document.body.append(r.domElement);
 const DIR = { front: [0, 0, -1], rear: [0, 0, 1], side: [-1, 0, 0], top: [0, 1, 1e-4], z1: [-0.62, 0.3, -0.8], z2: [-0.66, 0.2, 0.78], fq: [-0.62, 0.22, -0.8], rq: [-0.66, 0.2, 0.78], fr: [0.75, 0.42, -0.6] };
 // 向き、大きさ、1m あたりの px（指定すると遠近の無い図になり、三面図と重ねられる）
-window.shoot = async (id, dir, w, h, ppm) => {
+// photo = 写真に合わせたカメラ（tools/car/photocam.py が求める）{ pos, fwd, up, f } を渡すと、写真と同じ向きで撮る
+window.shoot = async (id, dir, w, h, ppm, photo) => {
   const spec = CARS.find((c) => c.id === id), scene = new THREE.Scene(), m = buildCarModel(spec);
   await m.glbReady; scene.background = new THREE.Color(0x8d9499); scene.add(m.root);
   const a = spec.wheelbase * (1 - spec.frontWeight), b = spec.wheelbase * spec.frontWeight, ground = -spec.cgHeight;
   m.wheels.forEach((q, i) => { const f = i < 2, sx = i % 2 ? 1 : -1; q.steerG.position.set(sx * (f ? spec.trackF : spec.trackR) / 2, ground + spec.tireRadius, f ? -a : b); scene.add(q.steerG); });
   scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x4a4a48, 1.7));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-4, 6, dir === 'rear' || dir === 'rq' ? 5 : -5); scene.add(sun);
-  const t = new THREE.Vector3(0, ground + 0.72, (b - a) / 2), v = new THREE.Vector3(...DIR[dir]).normalize();
+  const t = new THREE.Vector3(0, ground + 0.72, (b - a) / 2), v = new THREE.Vector3(...(DIR[dir] || [0, 0, 1])).normalize();
   if (dir === 'z1') t.set(-0.6, ground + 0.6, -a - 0.2); if (dir === 'z2') t.set(-0.6, ground + 0.6, b + 0.2);
   const cam = ppm ? new THREE.OrthographicCamera(-w / ppm / 2, w / ppm / 2, h / ppm / 2, -h / ppm / 2, 0.1, 60) : new THREE.PerspectiveCamera(dir[0] === 'z' ? 8 : 14, w / h, 0.1, 100);
-  cam.position.copy(t).addScaledVector(v, ppm ? 20 : 13.5); cam.lookAt(t); r.setSize(w, h); r.render(scene, cam);
+  cam.position.copy(t).addScaledVector(v, ppm ? 20 : 13.5); cam.lookAt(t); r.setSize(w, h);
+  if (photo) { const o = new THREE.Vector3(0, ground, (b - a) / 2); cam.fov = 2 * Math.atan(h / 2 / photo.f) * 180 / Math.PI; cam.up.set(...photo.up); cam.position.set(...photo.pos).add(o); cam.lookAt(cam.position.clone().add(new THREE.Vector3(...photo.fwd))); cam.updateProjectionMatrix(); sun.position.set(photo.pos[0] * 0.5 - 2, 6, photo.pos[2]); } r.render(scene, cam);
   return r.domElement.toDataURL('image/png');
 };
 window.ready = true;
