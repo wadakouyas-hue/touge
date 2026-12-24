@@ -8,6 +8,16 @@
 
 const LOGI = 0x046d;
 const LS_KEY = 'touge.ffb';
+// ハンコンは Chrome からは同じ名前の「窓口」が2つ以上に見える。
+//   力の窓口: 番号なし（0）の出力。ジョイスティックの本体
+//   設定用の窓口（HID++）: 番号 0x10・0x11・0x12 の出力。ここへ力を送っても、送信は成功するのに何も起きない（v0.54.1 までの誤り）
+const HIDPP = [0x10, 0x11, 0x12];
+const outIds = (d) => d.collections.flatMap((c) => (c.outputReports || []).map((r) => r.reportId));
+const isStick = (d) => d.collections.some((c) => c.usagePage === 1 && (c.usage === 4 || c.usage === 5));
+export function pickForce(devs) {
+  const score = (d) => (d.vendorId !== LOGI ? 0 : outIds(d).some((i) => !HIDPP.includes(i)) ? (isStick(d) ? 3 : 2) : isStick(d) ? 1 : 0);
+  return devs.filter(score).sort((a, b) => score(b) - score(a))[0];
+}
 
 export class FFB {
   constructor() {
@@ -39,7 +49,7 @@ export class FFB {
     if (!navigator.hid) return false;
     try {
       const devs = await navigator.hid.getDevices();
-      const d = devs.find((x) => x.vendorId === LOGI && this.hasOutput(x));
+      const d = pickForce(devs); this.seen = devs;
       if (d) return await this.open(d, range);
     } catch (e) { console.warn('FFB autoConnect', e); }
     return false;
@@ -49,12 +59,14 @@ export class FFB {
     if (!navigator.hid) return false;
     try {
       const devs = await navigator.hid.requestDevice({ filters: [{ vendorId: LOGI }] });
-      const d = devs.find((x) => this.hasOutput(x)) || devs[0];
-      if (!d) { this.status = 'ハンコンが選ばれませんでした'; return false; }
+      if (!devs.length) { this.status = 'ハンコンが選ばれませんでした'; return false; }
+      // 選んだ物に力の窓口が無ければ、許可済みの中からも探す
+      const all = [...devs, ...(await navigator.hid.getDevices())]; this.seen = [...new Set(all)];
+      const d = pickForce(all);
+      if (!d) { this.status = '力を送る窓口が見つかりません。「ハンコンにつなぐ」をもう一度押し、同じ名前が2つあれば別の方を選んでください'; return false; }
       return await this.open(d, range);
     } catch (e) { this.status = 'つなげませんでした: ' + e.message; return false; }
   }
-  hasOutput(d) { return d.collections.some((c) => c.outputReports && c.outputReports.length); }
 
   async open(d, range) {
     if (this.opening) return this.opening;
@@ -64,7 +76,7 @@ export class FFB {
     try {
       if (!d.opened) await d.open();
       this.dev = d;
-      this.reportId = d.collections.flatMap((c) => c.outputReports || [])[0]?.reportId ?? 0;
+      this.reportId = outIds(d).find((i) => !HIDPP.includes(i)) ?? 0;
       await this.send([0xf5, 0, 0, 0, 0, 0, 0]);          // ハンコン内蔵の自動センタリングを切る（力はゲームから出す）
       await this.setRange(range);
       this.status = '接続中: ' + (d.productName || 'Logitech');
@@ -84,9 +96,10 @@ export class FFB {
   }
   // 原因を調べるための情報（報告の番号と長さ）
   describe() {
-    if (!this.dev) return this.status;
-    const outs = this.dev.collections.flatMap((c) => (c.outputReports || []).map((r) => `出力#${r.reportId}:${(r.items || []).reduce((a, it) => a + (it.reportSize || 0) * (it.reportCount || 0), 0) / 8}B`));
-    return `${this.status}｜${outs.join(' ') || '出力なし'}｜送信 ${this.sent || 0} 回・失敗 ${this.errors || 0} 回${this.lastError ? '（' + this.lastError + '）' : ''}｜最後の値 ${this.last}${this.enabled ? '' : '｜手ごたえは「なし」'}${this.strength < 0.05 ? '｜強さが 0' : ''}${this.dev.productId === 0xc260 ? '｜ハンコンが PS4 モード。手ごたえが出ない時は、うしろのスイッチを PS3 側へ' : ''}`;
+    const io = (d) => d.collections.flatMap((c) => (c.outputReports || []).map((r) => `出力#${r.reportId}:${(r.items || []).reduce((a, it) => a + (it.reportSize || 0) * (it.reportCount || 0), 0) / 8}B`)).join(' ') || '出力なし';
+    const seen = (this.seen || []).map((d) => (d === this.dev ? '●' : '') + io(d)).join(' ／ ');
+    if (!this.dev) return this.status + (seen ? `｜見えている窓口 ${seen}` : '');
+    return `${this.status}｜窓口 ${seen || io(this.dev)}｜送信 ${this.sent || 0} 回・失敗 ${this.errors || 0} 回${this.lastError ? '（' + this.lastError + '）' : ''}｜最後の値 ${this.last}${this.enabled ? '' : '｜手ごたえは「なし」'}${this.strength < 0.05 ? '｜強さが 0' : ''}${this.dev.productId === 0xc260 ? '｜ハンコンが PS4 モード。手ごたえが出ない時は、うしろのスイッチを PS3 側へ' : ''}`;
   }
   // テスト：ハンドルを左→右→ばね（ハンコン内蔵）→止める。どの段で動いたかで原因が分かる
   async test(log) {
@@ -94,7 +107,7 @@ export class FFB {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     this.testing = true;
     const step = async (name, bytes, ms) => {
-      try { await this.send(bytes); log(name + '：送信OK'); } catch (e) { log(name + '：失敗 ' + e.message); }
+      try { await this.send(bytes); log(name + '：送りました'); } catch (e) { log(name + '：失敗 ' + e.message); }
       await wait(ms);
     };
     await step('① 左へ引っぱる', [0x11, 0x08, 0x30, 0x80, 0, 0, 0], 1200);
@@ -104,7 +117,7 @@ export class FFB {
     await step('④ ばねを入れる', [0x14, 0, 0, 0, 0, 0, 0], 2500);
     await step('⑤ ばねを切る', [0xf5, 0, 0, 0, 0, 0, 0], 100);
     this.testing = false; this.last = -1;
-    log('テスト終わり。①②④のどれで動いたか教えてください。\n' + this.describe());
+    log('テスト終わり。①②④でハンドルが実際に動けば正常です（「送りました」だけでは動いたとは限りません）。\n' + this.describe());
   }
   async setRange(deg) {
     if (!this.dev || !deg) return;
