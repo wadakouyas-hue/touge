@@ -34,7 +34,7 @@ import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.59.0';
+export const VERSION = '0.60.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -636,9 +636,10 @@ $('rpExit').onclick = () => endReplay();
 $('mReplayLast').onclick = () => startReplay('last');
 $('mReplayBest').onclick = () => startReplay('best');
 const rpCamPos = new THREE.Vector3();
+let ear = null; // リプレイの「道ばた」で音を聞く場所（sound.listen）
 function updateReplayCamera(dt, sCar) {
   const c = trackCams.pick(sCar); trackCams.ahead(sCar);
-  if (c.chase) { const v0 = view; view = 'chase'; updateCamera(dt); view = v0; return; } // どこからも見えない所（せまい谷・密な林など）は、車の後ろから
+  ear = null; if (c.chase) { const v0 = view; view = 'chase'; updateCamera(dt); view = v0; return; } // どこからも見えない所（せまい谷・密な林など）は、車の後ろから
   chaseInit = false;
   rpCamPos.set(c.x, c.y, c.z);
   camera.position.copy(rpCamPos); camera.up.set(0, 1, 0);
@@ -646,6 +647,8 @@ function updateReplayCamera(dt, sCar) {
   camera.lookAt(look);
   // 遠いほど望遠（車が画面の同じくらいの大きさに見える）
   const dist = rpCamPos.distanceTo(look);
+  const bk = new THREE.Vector3(0, 0, 1).applyQuaternion(car.quat); // 車の後ろの向き（音はマフラー側の方が大きい）
+  ear = { key: c.from, d: dist, back: bk.dot(rpCamPos.clone().sub(look)) / Math.max(1, dist), speed: player.speed };
   camera.fov = Math.max(8, Math.min(60, 2 * Math.atan(9 / dist) * 180 / Math.PI));
   camera.updateProjectionMatrix();
   model.interior.visible = false; for (const l of model.lamps) l.visible = true;
@@ -774,7 +777,9 @@ function frame(now) {
     aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);
     around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
   }
-  sound.update(car, view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
+  if (!player || rpView !== 'tv') ear = null;
+  sound.listen(ear, dt);
+  sound.update(car, player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
   updateHud(roadInfo);
   course.updateDetail(camera.position, sky.fog.far);
   renderer.render(scene, camera);

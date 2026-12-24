@@ -2,6 +2,12 @@
 import { Echo } from './surround.js';
 import { EngineFeel } from './enginefeel.js';
 
+// 道ばたで聞く車の音：距離 d（m）と、車の後ろがこちらを向く度合い back（-1〜1）から、大きさ・残る高い音・届くまでの遅れ
+//   8m で車について行く視点と同じ大きさ、25m で約4割、100m で約1割。実際の「距離に反比例」より少しだけ遠くまで聞こえる [推]
+export function hearAt(d, back = 0) {
+  return { gain: Math.min(1.25, (8 / Math.max(4, d)) ** 0.85 * (0.88 + 0.12 * back)), hz: 18000 / (1 + d / 25) * (1 + 0.25 * back), delay: d / 340 };
+}
+
 // 大きな破裂音「パァン！」の波形（v0.59、数値は [推]）：鋭い圧力の山 → 広い音のはじけ → 排気管の響きと低い余韻。前もって作るので、鳴らす時の計算はごくわずか
 export function makeBang(sr, rnd = Math.random) {
   const n = Math.round(sr * 0.3), d = new Float32Array(n), f1 = 170 + 60 * rnd(), f2 = 620 + 260 * rnd(); let lp = 0, top = 0;
@@ -26,7 +32,11 @@ export class Sound {
 
     // 車内/車外の違い：車内はこもった音
     this.cabin = ctx.createBiquadFilter(); this.cabin.type = 'lowpass'; this.cabin.frequency.value = 20000;
-    this.cabin.connect(this.master);
+    // 聞く場所：車の音は全部ここを通る。リプレイの「道ばた」のカメラでは、距離で小さく・こもり・遅れて届く（listen）。ほかの視点では素通し
+    //   遅れが縮む・伸びることで、近づく時は高く、離れる時は低く聞こえる。カメラが替わる時は、もう1本へ短く切り替える
+    this.airF = ctx.createBiquadFilter(); this.airF.type = 'lowpass'; this.airF.frequency.value = 20000; this.airF.connect(this.master);
+    this.taps = [1, 0].map((v) => { const d = ctx.createDelay(0.6), g = ctx.createGain(); d.delayTime.value = 0; g.gain.value = v; this.cabin.connect(d).connect(g).connect(this.airF); return { d, g, T: 0, v: 0 }; });
+    this.tap = 0; this.earKey = null; this.ear = null;
     // 車の外で鳴る音（エンジン・タイヤ・ブローオフ）はここに集め、まわりの物からの反響にも送る
     this.outside = ctx.createGain(); this.outside.connect(this.cabin);
     this.echo = new Echo(ctx, this.outside, this.cabin); this.echo.enable(this.echoOn);
@@ -130,6 +140,26 @@ export class Sound {
   }
   setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master) this.master.gain.value = v; }
 
+  // リプレイの「道ばた」のカメラの位置で聞く（v0.60、yas「遠くても一定の音」。数値は [推]）。ear = null なら車について行く
+  //   ear.key = カメラの番号、ear.d = 車までの距離 m、ear.back = 車の後ろ（マフラー側）がカメラを向く度合い -1〜1、ear.speed = 再生の速さ
+  listen(ear, dt) {
+    if (!this.ready) return;
+    const t = this.ctx.currentTime; this.ear = ear;
+    const a = ear ? hearAt(ear.d, ear.back) : { gain: 1, hz: 20000, delay: 0 }, want = ear ? Math.min(0.55, a.delay / Math.max(1, ear.speed || 1)) : 0; // 早送りでは音の高さが変わりすぎないようにする
+    const key = ear ? ear.key : null; let p = this.taps[this.tap];
+    if (key !== this.earKey || Math.abs(want - p.v) > 0.3 * Math.max(dt, 0.004)) {
+      // カメラが替わった・早送りや巻き戻しでとんだ時
+      this.earKey = key; p.g.gain.setTargetAtTime(0, t, 0.008); this.tap = 1 - this.tap; p = this.taps[this.tap];
+      p.d.delayTime.cancelScheduledValues(t); p.d.delayTime.setValueAtTime(want, t); p.T = t; p.v = want;
+      this.airF.frequency.setTargetAtTime(a.hz, t, 0.01); p.g.gain.setTargetAtTime(a.gain, t, 0.008); return;
+    }
+    p.g.gain.setTargetAtTime(a.gain, t, 0.03); this.airF.frequency.setTargetAtTime(a.hz, t, 0.05);
+    if (!ear) return;
+    // 遅れは、画面1コマの時間ぶんずつ、なめらかにつないで動かす（時計の細かいずれで音がふるえないように）
+    let T = p.T + dt; if (T < t + 0.01 || T > t + 0.12) T = t + 0.05;
+    if (T > p.T) { p.d.delayTime.linearRampToValueAtTime(want, T); p.T = T; p.v = want; }
+  }
+
   // around: 車のまわりの様子（surround.js）
   update(car, view, weather, around, dt = 1 / 60, live = true) {
     if (!this.ready) return;
@@ -147,7 +177,7 @@ export class Sound {
     if (EF.bang) this.bang(EF.bang * (inside ? 0.72 : 0.6) * (0.75 + 0.25 * Math.min(1, this.pop)));
     if (EF.clack) { this.clackG.gain.cancelScheduledValues(t); this.clackG.gain.setValueAtTime(EF.clack * (inside ? 0.5 : 0.2), t); this.clackG.gain.setTargetAtTime(0, t + 0.008, 0.016); }
     this.whine.forEach((w, k) => { w.o.frequency.setTargetAtTime(Math.min(6000, EF.whine[k * 2]), t, 0.02); w.g.gain.setTargetAtTime(EF.whine[k * 2 + 1] * (inside ? 1 : 0.35), t, 0.04); });
-    if (around) this.echo.set(around, inside ? 0.8 : 1);
+    if (around) this.echo.set(around, this.ear ? Math.min(2.2, hearAt(this.ear.d, 0).gain ** -0.4) : inside ? 0.8 : 1); // 遠くで聞くほど、響きの割合が増える
     // タイヤの鳴き・こすれ
     const v = car.speed, FE = car.feel;
     if (FE) {
@@ -158,7 +188,7 @@ export class Sound {
     }
     // マフラーの位置（3人称だけ）
     const side = this.exhaust ? this.exhaust.side : 'center';
-    this.engPan.pan.setTargetAtTime(inside ? 0 : (side === 'right' ? 0.25 : side === 'left' ? -0.25 : 0), t, 0.1);
+    this.engPan.pan.setTargetAtTime(inside || this.ear ? 0 : (side === 'right' ? 0.25 : side === 'left' ? -0.25 : 0), t, 0.1);
     // ロードノイズ
     const tireLoud = { comfort: 0.75, sportRadial: 1.0, sport: 1.3, flagship: 1.45 }[car.spec.tireType] || 1;
     const wetRoad = weather === 'rain';
@@ -190,7 +220,7 @@ export class Sound {
     this.gust += ((Math.random() - 0.5) * 0.08 - this.gust * 0.02);
     const wv = (v / 50) ** 2 * (1 + this.gust);
     this.windF.frequency.setTargetAtTime(300 + v * 9, t, 0.2);
-    this.windG.gain.setTargetAtTime(Math.min(0.45, wv * (inside ? 0.18 : 0.42)), t, 0.1);
+    this.windG.gain.setTargetAtTime(Math.min(0.45, wv * (inside ? 0.18 : this.ear ? 0.12 : 0.42)), t, 0.1);
     this.whistleF.frequency.setTargetAtTime(1200 + v * 16, t, 0.3);
     this.whistleG.gain.setTargetAtTime(inside ? Math.min(0.05, Math.max(0, v - 22) / 30 * 0.03 * (1 + this.gust * 2)) : 0, t, 0.2);
     // ターボ
