@@ -1,5 +1,6 @@
 // 車とコースの選択画面。左に一覧、右に選んだもののくわしい内容。決めると onPick(id)
 import { rankings } from '../game/ranking.js';
+import { LAPS } from '../game/timeattack.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
@@ -115,8 +116,8 @@ const day = (d) => { const t = new Date(d || NaN); return isNaN(t) ? '' : `${t.g
 function rankHtml(all, carName, n) {
   return all.map((g) => `${g.laps ? `<p class="pkNote">${g.laps}周</p>` : ''}<table class="pkRank">${g.list.slice(0, n).map((e, i) => `<tr class="${i < 3 ? 'top' : ''}"><th>${i + 1}</th><td>${fmt(e.t)}</td><td>${esc(carName(e.c))}</td><td>${day(e.d)}</td></tr>`).join('')}</table>`).join('') || '<p class="pkText">まだ記録がありません。ゴールすると残ります。</p>';
 }
-// AIのゴースト（game/rival.js）のタイム。周回コースは 1周・3周・10周
-const aiHtml = (name, t) => (!t ? '' : `<p class="pkNote">${name} ${Array.isArray(t) ? [1, 3, 10].map((n) => `${n}周 ${fmt(t[n - 1])}`).join('・') : fmt(t)}</p>`);
+// AIのゴースト（game/rival.js）のタイム。周回コースは決めた周回数の分
+const aiHtml = (name, t) => (!t ? '' : `<p class="pkNote">${name} ${Array.isArray(t) ? `${LAPS}周 ${fmt(t[LAPS - 1])}` : fmt(t)}</p>`);
 // rank = true はランキングの画面（記録だけを長く出す）
 export function courseItems(courses, info, carName, rank = false, ai = []) { // ai = [{ name, times }]
   return courses.filter((c) => info[c.id]).map((m) => {

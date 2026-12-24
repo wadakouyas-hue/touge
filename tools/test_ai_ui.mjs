@@ -1,4 +1,4 @@
-// AIのゴーストの確認：node tools/test_ai_ui.mjs <保存先> [phone]（要 http.server 8123）。選ぶ → 読み直しても残る → 走行中の表示と差 → 結果の勝ち負け → 自分のベストに戻す → 周回数ごとのタイム
+// AIのゴーストの確認：node tools/test_ai_ui.mjs <保存先> [phone]（要 http.server 8123）。選ぶ → 読み直しても残る → 走行中の表示と差 → 結果の勝ち負け → 自分のベストに戻す → 善光寺は2周
 import pw from '/opt/node-tools/node_modules/playwright/index.js';
 import { openAll } from './garage_open.mjs';
 const o = process.argv[2] || '/tmp/ai_ui', phone = process.argv[3] === 'phone'; let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
@@ -17,7 +17,7 @@ const fin = (dt) => p.evaluate((dt) => { const T = __game.ta, C = T.course; T.re
 await fin(3.21); let R = await p.innerText('#result'); ok(R.includes('+3.21') && R.includes('AI（黒いCR-X）'), '負けた時の結果'); await p.waitForTimeout(400); await p.screenshot({ path: o + '_lose.png' });
 await fin(-1.5); R = await p.innerText('#result'); ok(R.includes('−1.50') && R.includes('AIより速くゴール'), '勝った時の結果'); await p.waitForTimeout(300); await p.screenshot({ path: o + '_win.png' });
 await open('zenkoji'); await p.waitForFunction(() => __game.ta.rival || __game.ta.loop); await p.waitForTimeout(800);
-const L = await p.evaluate(() => { const e = document.getElementById('mLaps'); return [1, 3, 10].map((n) => { e.value = n; e.onchange({ target: e }); return __game.ta.rival && [__game.ta.rival.time, __game.ta.rival.splits.length]; }); }); ok(L.every((q, i) => q && q[1] === [0, 2, 9][i]) && L[0][0] < L[1][0] && L[1][0] < L[2][0], '周回数ごと ' + JSON.stringify(L));
+const L = await p.evaluate(() => [__game.ta.laps, __game.ta.rival && __game.ta.rival.time, __game.ta.rival && __game.ta.rival.splits.length, !!document.getElementById('mLaps')]); ok(L[0] === 2 && L[1] > 100 && L[1] < 200 && L[2] === 1 && !L[3], '善光寺は2周 ' + JSON.stringify(L)); await p.click('#startBtn'); await p.waitForTimeout(500); await p.screenshot({ path: o + '_lap.png' }); await p.reload(); await p.waitForFunction('window.__game && __game.ta.rival', null, { timeout: 60000 });
 await p.evaluate(() => { const s = JSON.parse(localStorage['touge.settings']); s.rival = 'ai'; localStorage['touge.settings'] = JSON.stringify(s); }); await p.reload(); await p.waitForFunction('window.__game && __game.ta.rival', null, { timeout: 60000 }); ok((await p.innerText('#tGhost')).includes('CR-X'), 'NSX を選んでいた設定は CR-X になる'); await p.click('#tGhost'); ok((await p.innerText('#tGhost')).includes('なし'), 'ゴーストなし'); await p.click('#tGhost'); ok(await p.evaluate(() => !__game.ta.rival), '自分のベストに戻る');
 await p.click('#tCourse'); await p.waitForSelector('.pkInfo h3'); ok((await p.innerText('.pkInfo')).includes('AI（黒いCR-X）'), 'コースの説明に AI のタイム'); ok(!/NSX/.test(await p.innerText('.pkInfo')), 'NSX のタイムは出ない');
 console.log(bad ? 'NG あり' : '全部 OK'); await b.close();

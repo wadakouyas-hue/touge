@@ -11,7 +11,7 @@ export const aiFile = (file, back) => file.replace(/^data\/|\.json$/g, '') + (ba
 export async function loadAi(who, file, back) {
   try { const r = await fetch(`${AIS[who].dir}/${aiFile(file, back)}.json`, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch (e) { return null; }
 }
-// 周回コースは10周の記録から、選んだ周回数の分だけを使う
+// 周回コースは10周の記録から、決めた周回数（timeattack.js LAPS）の分だけを使う
 export function aiRecord(d, laps) {
   if (!d) return null;
   const all = [...d.splits, d.time], loop = d.laps > 1;

@@ -1,7 +1,8 @@
 import { addRank, clearRank } from './ranking.js';
 // 走行の計測：スタート〜ゴールの計測、区間タイム、ベスト記録、ゴースト（自分のベスト走行）
+export const LAPS = 2; // 周回コース（善光寺周回）の周回数（yas 2026-12-24、選択はなし）
 export class TimeAttack {
-  constructor(course, carId, laps = 3) {
+  constructor(course, carId, laps = LAPS) {
     this.course = course; this.carId = carId;
     this.loop = !!course.loop;
     this.laps = this.loop ? laps : 1;

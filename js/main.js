@@ -28,7 +28,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.51.0';
+export const VERSION = '0.51.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -65,7 +65,7 @@ const COURSES = [
   { id: 'nanamagari', file: 'data/nana.json', area: '長野市', name: '善光寺〜七曲り', text: '善光寺の北から雲上殿の前を通り、スノーシェッドにおおわれた急坂のつづら折り「七曲り」を上りきる。' },
   { id: 'sanada', file: 'data/sanada.json', area: '長野市 松代町', name: '真田線 地蔵峠', text: '県道35号。豊栄の信号から標高差 約590m を上り、折り返しの続く森を抜けて、見晴らしのよい新地蔵峠の待避所へ。' },
   { id: 'venus', file: 'data/venus.json', area: '諏訪市・茅野市', name: 'ビーナスライン（霧ヶ峰〜白樺湖）', text: '県道40号。霧ヶ峰の草原を上って車山肩へ。富士見台、車山高原を通り、白樺湖のほとりの池の平まで下る、見晴らしのよいコース。' },
-  { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。周回数はメニューで選べる。' },
+  { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。2周のタイムを計る。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
   { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },
   { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: 'エムウェーブ練習場（架空）', name: '定常円 大', text: '半径25mの円を5周。小より速く、横滑りを保つ練習にも使える。順走は左回り、逆走は右回り。' },
@@ -155,13 +155,12 @@ if (touch) { input.touch = touch; touch.tiltFlip = !!settings.tiltFlip; touch.sh
 const sound = new Sound();
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
-const lapsOf = () => settings.laps || 3;
 // ゴースト：settings.rival = best 自分のベスト／crx 黒いCR-X／off 無し（v0.47 までは settings.ghost のあり・なし）
 if (!settings.rival) settings.rival = settings.ghost === false ? 'off' : 'best';
 delete settings.ghost;
 if (settings.rival === 'ai') settings.rival = 'crx'; // v0.49 までの黒い NSX を選んでいた時は CR-X に
 const aiData = {}, aiRec = (laps) => aiRecord(aiData[settings.rival], laps); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
-const newTA = () => { const t = new TimeAttack(course, taKey(), lapsOf()); t.rival = aiRec(t.laps); return t; };
+const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec(t.laps); return t; };
 let ta = newTA();
 const roadHint = {};
 const cones = course.pads ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
@@ -433,9 +432,6 @@ if (touch) {
     if (touch.mode === 'tilt') touch.requestTilt();
   };
 }
-$('mLapsRow').style.display = ta.loop ? '' : 'none';
-$('mLaps').value = String(lapsOf());
-$('mLaps').onchange = (e) => { settings.laps = Number(e.target.value); saveSettings(); ta = newTA(); placeAtStart(); };
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
 $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };

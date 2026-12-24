@@ -1,3 +1,4 @@
+import { LAPS } from './timeattack.js';
 // コースごとの走行記録ランキング（yas 2026-12-23）。車種は混ぜて速い順。この端末のブラウザに残る自分の記録だけ
 //   ゴールするたびに1件足し、コース・向き・周回数ごとに速い順で50件まで残す。始める前（v0.40 まで）のベスト記録も混ぜて出す
 const MAX = 50;
@@ -13,7 +14,7 @@ export function rankings(id, back) {
   for (const k of keys) if (k === `touge.rank.${b}` || k.startsWith(`touge.rank.${b}.`)) for (const e of read(k) || []) put(k.slice(`touge.rank.${b}`.length).split('.'), e);
   for (const k of keys) if (k.startsWith(`touge.best.${b}.`)) { const [c, ...x] = k.slice(`touge.best.${b}.`.length).split('.'), r = read(k); if (r && r.time) put(x, { t: r.time, c, d: r.date }); }
   for (const g of out.values()) g.list.sort((p, q) => p.t - q.t);
-  return [...out.values()].sort((p, q) => p.laps - q.laps);
+  return [...out.values()].filter((g) => !g.laps || g.laps === LAPS); // v0.51.0 までのほかの周回数の記録は、消さずに出さないだけ
 }
 const keyOf = (ta) => 'touge.rank.' + base(ta.course.data.id || ta.course.name, ta.course.reverse) + (ta.loop ? `.${ta.laps}laps` : '');
 const groupOf = (ta) => rankings(ta.course.data.id || ta.course.name, ta.course.reverse).find((g) => g.laps === (ta.loop ? ta.laps : 0));
