@@ -31,7 +31,7 @@ import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.54.0';
+export const VERSION = '0.54.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -446,6 +446,7 @@ if (touch) {
   };
 }
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
+$('ffbAsk').onclick = async () => { await ffb.request(input.wheelRange); $('ffbAsk').blur(); };
 $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
 $('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(); if (!ffb.enabled) ffb.setForce(0); };
@@ -495,8 +496,9 @@ async function begin(drive = true) {
   try { await sound.start(engineLayout()); applyEngineSound(); } catch (e) { console.warn('音が出せません', e); }
   if (!drive) return;
   if (input.pads().some((p) => input.isWheel(p) && !input.mapFor(p))) startMapping();
-  if (!ffb.dev && ffb.supported && !(await ffb.autoConnect(input.wheelRange)) && input.pads().some((p) => input.isWheel(p))) {
-    // はじめてのとき：ハンコンへの書き込みの許可をもらう（Chrome の選択画面が出る）
+  if (!ffb.dev && ffb.supported && !(await ffb.autoConnect(input.wheelRange)) && input.pads().some((p) => input.isWheel(p)) && navigator.userActivation?.isActive !== false) {
+    // はじめてのとき：ハンコンへの書き込みの許可をもらう（Chrome の選択画面が出る）。
+    // ハンコンのボタンで始めた時は、Chrome が選択画面を出させない → 画面の「つなぐ」ボタン（#ffbAsk）で案内する
     await ffb.request(input.wheelRange);
   }
 }
@@ -712,6 +714,7 @@ function frame(now) {
   }
   if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }
   // ハンドルの手ごたえ
+  if (input.pads().some((p) => input.isWheel(p))) { ffb.keep(now, input.wheelRange); $('ffbAsk').classList.toggle('on', ffb.needsAsk && !mapper && !player); } else $('ffbAsk').classList.remove('on');
   if (ffb.dev && inp.device === 'wheel' && player) ffb.setForce(0);
   else if (ffb.dev && inp.device === 'wheel') {
     const angle = (inp.steerWheelDeg || 0) / (input.wheelRange / 2);
@@ -760,4 +763,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { TrackCams, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { TrackCams, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };

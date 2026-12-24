@@ -20,7 +20,17 @@ export class FFB {
     this.enabled = saved.enabled ?? true;
     this.status = navigator.hid ? '未接続' : 'このブラウザは非対応（Chrome を使ってください）';
     this.prevAngle = 0;
+    this.tried = false; this.nextTry = 0; this.streak = 0; // つなぎ直しの管理
+    navigator.hid?.addEventListener('connect', () => { this.nextTry = 0; });
+    navigator.hid?.addEventListener('disconnect', (e) => { if (e.device === this.dev) { this.dev = null; this.status = '切れました'; this.nextTry = 0; } });
   }
+  // 毎コマ呼ぶ：つながっていなければ、許可済みのハンコンを 2.5 秒ごとに探してつなぐ（抜き差し・スリープ・送信の失敗の後も戻る）
+  keep(now, range) {
+    if (this.dev || this.opening || !navigator.hid || now < this.nextTry) return;
+    this.nextTry = now + 2500; this.autoConnect(range).finally(() => { this.tried = true; });
+  }
+  // 許可が無くて自動ではつなげない（Chrome の決まりで、マウスかキーボードで押してもらう必要がある）
+  get needsAsk() { return !!navigator.hid && this.enabled && !this.dev && !this.opening && this.tried; }
   save() { localStorage.setItem(LS_KEY, JSON.stringify({ strength: this.strength, invert: this.invert, enabled: this.enabled })); }
   get supported() { return !!navigator.hid; }
 
@@ -47,6 +57,10 @@ export class FFB {
   hasOutput(d) { return d.collections.some((c) => c.outputReports && c.outputReports.length); }
 
   async open(d, range) {
+    if (this.opening) return this.opening;
+    this.opening = this.open1(d, range); try { return await this.opening; } finally { this.opening = null; }
+  }
+  async open1(d, range) {
     try {
       if (!d.opened) await d.open();
       this.dev = d;
@@ -54,8 +68,7 @@ export class FFB {
       await this.send([0xf5, 0, 0, 0, 0, 0, 0]);          // ハンコン内蔵の自動センタリングを切る（力はゲームから出す）
       await this.setRange(range);
       this.status = '接続中: ' + (d.productName || 'Logitech');
-      this.last = -1;
-      navigator.hid.addEventListener('disconnect', (e) => { if (e.device === this.dev) { this.dev = null; this.status = '切れました'; } });
+      this.last = -1; this.streak = 0; this.busy = false;
       return true;
     } catch (e) { this.status = 'つなげませんでした: ' + e.message; this.dev = null; return false; }
   }
@@ -65,15 +78,15 @@ export class FFB {
     // 送り終わらないまま止まることがあるので、0.5秒で打ち切る
     const p = this.dev.sendReport(this.reportId, new Uint8Array(bytes));
     let to; const timeout = new Promise((_, rej) => { to = setTimeout(() => rej(new Error('応答なし')), 500); });
-    try { await Promise.race([p, timeout]); this.sent = (this.sent || 0) + 1; }
-    catch (e) { this.errors = (this.errors || 0) + 1; this.lastError = e.message; throw e; }
+    try { await Promise.race([p, timeout]); this.sent = (this.sent || 0) + 1; this.streak = 0; }
+    catch (e) { this.errors = (this.errors || 0) + 1; this.lastError = e.message; this.streak++; throw e; }
     finally { clearTimeout(to); }
   }
   // 原因を調べるための情報（報告の番号と長さ）
   describe() {
     if (!this.dev) return this.status;
     const outs = this.dev.collections.flatMap((c) => (c.outputReports || []).map((r) => `出力#${r.reportId}:${(r.items || []).reduce((a, it) => a + (it.reportSize || 0) * (it.reportCount || 0), 0) / 8}B`));
-    return `${this.status}｜${outs.join(' ') || '出力なし'}｜送信 ${this.sent || 0} 回・失敗 ${this.errors || 0} 回${this.lastError ? '（' + this.lastError + '）' : ''}｜最後の値 ${this.last}`;
+    return `${this.status}｜${outs.join(' ') || '出力なし'}｜送信 ${this.sent || 0} 回・失敗 ${this.errors || 0} 回${this.lastError ? '（' + this.lastError + '）' : ''}｜最後の値 ${this.last}${this.enabled ? '' : '｜手ごたえは「なし」'}${this.strength < 0.05 ? '｜強さが 0' : ''}${this.dev.productId === 0xc260 ? '｜ハンコンが PS4 モード。手ごたえが出ない時は、うしろのスイッチを PS3 側へ' : ''}`;
   }
   // テスト：ハンドルを左→右→ばね（ハンコン内蔵）→止める。どの段で動いたかで原因が分かる
   async test(log) {
@@ -108,7 +121,11 @@ export class FFB {
     if (v === this.last) return;
     this.last = v;
     this.busy = true;
-    this.send([0x11, 0x08, v, 0x80, 0, 0, 0]).catch((e) => { this.status = '送信エラー: ' + e.message; }).finally(() => { this.busy = false; });
+    this.send([0x11, 0x08, v, 0x80, 0, 0, 0]).catch((e) => {
+      this.last = -1; // 届かなかった値は送り直す
+      if (this.streak < 4) return;
+      const d = this.dev; this.dev = null; this.status = '送信エラー（つなぎ直しています）: ' + e.message; this.nextTry = 0; d?.close?.().catch(() => {});
+    }).finally(() => { this.busy = false; });
   }
   stop() {
     if (!this.dev) return;
