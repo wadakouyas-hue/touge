@@ -4,13 +4,13 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 const TYPE_PITCH = { comfort: 1.04, sportRadial: 1, sport: 0.98, flagship: 0.96 }; // やわらかいゴムほど低く鳴く
 
-// 戻り値 F・R = 前輪・後輪 { sq 鳴きの強さ 0〜1.6, brake・spin 鳴きのうちブレーキ・空転の割合, hz 高さ, use グリップの使い具合 }
+// 戻り値 F・R = 前輪・後輪 { sq 鳴きの強さ 0〜1.6, level = sq＋限界の手前の鳴き, grip, brake・spin 鳴きのうちブレーキ・空転の割合, hz 高さ, use グリップの使い具合 }
 //   grind = 限界の手前の「ゴー」（ブレーキで路面をこする音）、abs = ABS が効いている度合い、warn = 前輪がブレーキの限界に近い度合い、
 //   under = 前輪が横へ逃げている度合い、loose = 砂利・草で滑っている度合い、hum = 路面の細かい模様の強さ、humHz = その振動の速さ
 export function tireFeel(car, dt, prev) {
   const v = car.speed, W = car.wheels, T = car.spec.tire, spd = clamp01(v / 4), brake = car.input.brake || 0;
   const axle = (a) => {
-    let sq = 0, b = 0, s = 0, hz = 0, use = 0, wt = 1e-6, lon = 0, lat = 0;
+    let edge = 0, um = 0, ul = 1e-6, sq = 0, b = 0, s = 0, hz = 0, use = 0, wt = 1e-6, lon = 0, lat = 0;
     for (const w of a) {
       if (!w.contact || !w.surface) continue;
       const sc = w.sc || 0, long = (w.slipRatio || 0) / T.peakSlipRatio, kl = sc > 0.05 ? Math.max(-1, Math.min(1, long / sc)) : 0;
@@ -19,10 +19,13 @@ export function tireFeel(car, dt, prev) {
       if (!pave) continue;
       let q = smooth((sc - 0.72) / 0.55) * (1 + 0.25 * clamp01(sc - 1.3)) * Math.min(1.3, w.load / 3000) / 2;
       if (name === '落ち葉') q *= 0.35;
+      // 音でグリップの手ごたえを伝える（v0.65）: grip = 荷重で平均したグリップの使い具合（1 = いちばん曲がる所）、edge = 限界の手前から小さく鳴く分
+      um += sc * w.load; ul += w.load;
+      edge += 0.5 * smooth((sc - 0.62) / 0.33) * Math.min(1.3, w.load / 3000) / 2 * (1 - 0.7 * Math.max(0, -kl)) * (name === '落ち葉' ? 0.35 : 1);
       const f = 640 * (1 - 0.1 * Math.max(0, -kl) + 0.08 * Math.max(0, kl)) * (name === 'コンクリート舗装' ? 1.06 : 1); // 鳴きの強さで高くなる分は tire-worklet.js
       sq += q; b += q * Math.max(0, -kl); s += q * Math.max(0, kl); hz += q * f; wt += q;
     }
-    return { sq: sq * spd, brake: b / wt, spin: s / wt, hz: (sq > 1e-4 ? hz / wt : 640) * (TYPE_PITCH[car.spec.tireType] || 1), use, lon, lat };
+    return { sq: sq * spd, level: (sq + edge) * spd, grip: um / ul, brake: b / wt, spin: s / wt, hz: (sq > 1e-4 ? hz / wt : 640) * (TYPE_PITCH[car.spec.tireType] || 1), use, lon, lat };
   };
   const F = axle([W[0], W[1]]), R = axle([W[2], W[3]]);
   // ABS：滑り率が効き始めの値の近くにある間（1回ごとの入り切りは速すぎるので、つながっているとみなす）

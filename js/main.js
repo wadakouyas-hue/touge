@@ -38,7 +38,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.64.1';
+export const VERSION = '0.65.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -347,7 +347,7 @@ function syncMenu() {
   $('mClutch').value = settings.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound; $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
-  $('mVol').value = sound.volume; $('mSqueal').value = settings.squeal || 1;
+  $('mVol').value = sound.volume; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
   $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
   $('mGhost').value = settings.rival;
   $('mRange').value = String(input.wheelRange);
@@ -538,9 +538,10 @@ $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs =
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 for (const [id, k] of [['mEcho', 'echo'], ['mBubble', 'bubble']]) $(id).onchange = (e) => { settings[k] = e.target.value === 'on'; applyEngineSound(); saveSettings(); };
 $('mSqueal').onchange = (e) => { settings.squeal = Number(e.target.value); sound.setSqueal(settings.squeal, true); saveSettings(); };
-sound.setSqueal(settings.squeal || 1);
+sound.setSqueal(settings.squeal || 1); sound.gripCue = settings.gripCue !== false;
+$('mGrip').onchange = (e) => { settings.gripCue = sound.gripCue = e.target.value === 'on'; saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
-const STILL = { F: { sq: 0 }, R: { sq: 0 }, abs: 0, absF: 0, absR: 0, grind: 0, warn: 0, under: 0, spin: 0, loose: 0, hum: 0, humHz: 0 };
+const STILL = { F: { sq: 0, level: 0, grip: 0 }, R: { sq: 0, level: 0, grip: 0 }, abs: 0, absF: 0, absR: 0, grind: 0, warn: 0, under: 0, spin: 0, loose: 0, hum: 0, humHz: 0 };
 let around = null, aroundAt = 0; const aroundF = new THREE.Vector3();
 const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo }); sound.setEcho(settings.echo !== false); };
 $('mGhost').onchange = (e) => setRival(e.target.value);

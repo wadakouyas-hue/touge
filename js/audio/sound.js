@@ -193,7 +193,8 @@ export class Sound {
     const v = car.speed, FE = car.feel;
     if (FE) {
       const Q = this.tire.parameters, set = (k, x, c = 0.02) => Q.get(k).setTargetAtTime(x, t, c), wet = weather === 'rain' ? 0.75 : 1; // ぬれた路面では鳴きが小さい
-      for (const [k, a] of [['f', FE.F], ['r', FE.R]]) { set(k + 'Amp', Math.min(1.5, a.sq) * wet); if (a.sq > 0.01) { set(k + 'Hz', a.hz * this.squealPitch, 0.04); set(k + 'Brake', a.brake); set(k + 'Spin', a.spin); } }
+      const cue = this.gripCue !== false; set('cue', cue ? 1 : 0); // 後輪は少し高く鳴らし、どちらが滑ったか聞き分けられるようにする
+      for (const [k, a] of [['f', FE.F], ['r', FE.R]]) { const A = cue ? a.level : a.sq; set(k + 'Amp', Math.min(1.5, A) * wet); if (A > 0.01) { set(k + 'Hz', a.hz * this.squealPitch * (cue && k === 'r' ? 1.18 : 1), 0.04); set(k + 'Grip', a.grip); set(k + 'Brake', a.brake); set(k + 'Spin', a.spin); } }
       set('grind', FE.grind); set('fAbs', FE.absF); set('rAbs', FE.absR); set('speed', v);
       this.gravelG.gain.setTargetAtTime(Math.min(0.35, FE.loose * 0.12), t, 0.05);
     }
