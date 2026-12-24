@@ -66,7 +66,7 @@ export class UiNav {
   act(l, a) {
     if (l.picker) {
       const p = l.picker;
-      if (a === 'ok') p.ok(); else if (a === 'back') p.close(); else if (a === 'alt') p.flipRev();
+      if (a === 'ok') p.ok(); else if (a === 'back') p.close(); else if (a === 'alt') p.flipRev(); else if (a === 'tabPrev' || a === 'tabNext') p.stepTool(a === 'tabNext' ? 1 : -1);
       else p.move({ left: -1, right: 1, prev: -1, next: 1 }[a] || 0, { up: -1, down: 1 }[a] || 0);
       return;
     }

@@ -1,0 +1,49 @@
+// 2026-12-24 追加の3台（v0.68、yas のリスト100台から「ビートとマーチ12SR、156GTAからいこうかな」）。出典は 車両諸元_3台_v0.68.csv
+// 重量配分（156 以外）・重心・揺れの速さ・減衰・空気抵抗・ハンドルのギア比・回転の上限・前の張り出しは、断りが無い限り [推]
+import { make } from './make.js';
+
+export const BEAT = make({
+  // タイヤは前 155/65R13・後 165/60R14（計算は4輪とも後輪の大きさ）
+  id: 'beat_pp1', name: 'Honda Beat (PP1, 1991, 5MT)', engineLayout: 'i3', cc: 656,
+  exhaust: { spread: 0.8, merge: '3-1', pipeLen: 0.9, pipeDia: 42, center: 0.3, rear: 'chamber', tips: 1, side: 'center' },
+  length: 3.295, width: 1.395, height: 1.175, wheelbase: 2.28, trackF: 1.21, trackR: 1.21,
+  mass: 760, frontWeight: 0.43, cgHeight: 0.44, wheelMass: 11, tireSize: [165, 60, 14],
+  hz: [1.55, 1.75], turnR: 4.6, steerRatio: 17.0,
+  idleRpm: 900, redline: 8500, limiter: 8800, engineInertia: 0.05,
+  power: { ps: 64, psRpm: 8100, nm: 60, nmRpm: 7000 },
+  gears: [4.3, 0, 3.428, 2.166, 1.576, 1.172, 0.941], finalDrive: 5.714, drive: 'MR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.53,
+  meter: { tachMax: 10, red: 8500, sweep: 240, speed: 'needle', speedMax: 140, face: '#e8e6dc', num: '#17191b', needle: '#e0341e', light: '#fff2c8' },
+  open: true, frontOverhang: 0.53, color: 0xf2c40a, spoiler: null,
+});
+
+export const MARCH12SR = make({
+  id: 'march_ak12', name: 'Nissan March 12SR (AK12, 2004, 5MT)', engineLayout: 'i4', cc: 1240,
+  exhaust: { spread: 0.4, merge: '4-2-1', pipeLen: 1.8, pipeDia: 48, center: 0.5, rear: 'chamber', tips: 1, side: 'right' },
+  length: 3.695, width: 1.67, height: 1.505, wheelbase: 2.43, trackF: 1.46, trackR: 1.445,
+  mass: 920, frontWeight: 0.64, cgHeight: 0.52, wheelMass: 15, tireSize: [185, 55, 15],
+  hz: [1.65, 1.85], turnR: 4.4, steerRatio: 15.5,
+  idleRpm: 800, redline: 7000, limiter: 7300, engineInertia: 0.08,
+  power: { ps: 108, psRpm: 6900, nm: 134, nmRpm: 3600 },
+  gears: [3.545, 0, 3.727, 2.047, 1.392, 1.029, 0.82], finalDrive: 4.066, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.65,
+  meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 180, face: '#f0efe9', num: '#1b1d20', needle: '#e0341e', light: '#ffffff' },
+  frontOverhang: 0.69, color: 0xb3b7bd, spoiler: null,
+});
+
+export const ALFA156GTA = make({
+  // 重量配分は試乗記の前軸 930kg / 1420kg から。ハンドルは端から端まで 1.75 回転（同じ試乗記）に合わせたギア比。LSD は注文装備なので無し
+  id: 'alfa156_gta', name: 'Alfa Romeo 156 GTA (932, 2002, 6MT)', engineLayout: 'v6', cc: 3179,
+  exhaust: { spread: 0.45, merge: 'dual', pipeLen: 2.1, pipeDia: 58, center: 0.6, rear: 'chamber', tips: 2, side: 'left' },
+  length: 4.43, width: 1.765, height: 1.4, wheelbase: 2.595, trackF: 1.52, trackR: 1.51,
+  mass: 1420, frontWeight: 0.655, cgHeight: 0.5, wheelMass: 20, tireSize: [225, 45, 17],
+  hz: [1.6, 1.75], turnR: 5.8, steerRatio: 9.6,
+  idleRpm: 800, redline: 7000, limiter: 7200, engineInertia: 0.18,
+  power: { ps: 250, psRpm: 6200, nm: 300, nmRpm: 4800 },
+  gears: [3.545, 0, 3.5, 2.235, 1.52, 1.161, 0.971, 0.818], finalDrive: 3.733, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.65, tcs: true,
+  meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 280, face: '#141416', num: '#ffffff', needle: '#ff3a2a', light: '#ffb070' },
+  frontOverhang: 0.935, color: 0xc01520, spoiler: null,
+});
+
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA];

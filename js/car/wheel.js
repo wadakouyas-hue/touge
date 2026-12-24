@@ -1,4 +1,4 @@
-// タイヤとホイールの形。spec.rim = { spokes 本数, color 色, width スポークの太さ(根元,先) }（無い車は今までの簡単な形）
+// タイヤとホイールの形。spec.rim = { spokes 本数, color 色, width スポークの太さ(根元,先), holes 丸い穴 }（無い車は今までの簡単な形）
 import * as THREE from 'three';
 
 function geo(tris) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(2), 3)); g.computeVertexNormals(); return g; }
@@ -25,6 +25,13 @@ export function buildWheel(spec) {
     rim.push(...flip(lathe([[xb, hub], [xf - 0.006, hub], [xf, hub * 0.72], [xf, 0.001]], 14)).map((t) => [t[2], t[1], t[0]]));
     // スポーク：中心から外へ細くなる板（double = 先が二またに分かれる）
     const [w0, w1] = r.width || [0.05, 0.034];
+    if (r.holes) { // 丸い穴の開いた円板 holes = [穴の数, 穴の半径, 中心から穴の中心まで]
+      const [n, hr, at] = r.holes, S = new THREE.Shape().absarc(0, 0, rr - 0.006, 0, 2 * Math.PI);
+      for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI + Math.PI / 2; S.holes.push(new THREE.Path().absarc(at * Math.cos(a), at * Math.sin(a), hr, 0, 2 * Math.PI, true)); }
+      const g = new THREE.ExtrudeGeometry(S, { depth: 0.03, bevelEnabled: false, curveSegments: 12 }).attributes.position, T = [];
+      for (let i = 0; i < g.count; i += 3) T.push([0, 1, 2].map((k) => [xf - 0.036 + g.getZ(i + k), g.getX(i + k), g.getY(i + k)]));
+      rim.push(...flip(T)); continue;
+    }
     for (let i = 0; i < r.spokes; i++) for (const q of r.double ? [-1, 1] : [0]) {
       const a = i / r.spokes * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a), off = q * (r.double || 0);
       const P = (x, y, z) => [x, y * ca - z * sa, y * sa + z * ca];

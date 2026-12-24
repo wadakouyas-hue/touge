@@ -7,10 +7,11 @@ const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')
 export class Picker {
   constructor(el) {
     this.el = el;
-    el.innerHTML = '<div class="pkHead"><h2></h2><button class="pkClose">閉じる</button></div><div class="pkBody"><div class="pkList"></div><div class="pkDetail"><div class="pkInfo"></div><button class="pkOk"></button></div></div>';
+    el.innerHTML = '<div class="pkHead"><h2></h2><button class="pkClose">閉じる</button></div><div class="pkBody"><div class="pkLeft"><div class="pkTools"></div><div class="pkList"></div></div><div class="pkDetail"><div class="pkInfo"></div><button class="pkOk"></button></div></div>';
     this.q = (c) => el.querySelector(c);
     this.q('.pkClose').onclick = () => this.close();
     this.q('.pkOk').onclick = () => this.ok();
+    this.q('.pkTools').onchange = (e) => { const s = e.target.closest('select'); if (!s) return; this.pick[s.dataset.f] = s.value; this.applyTools(s.dataset.f); s.blur(); };
     // 順走・逆走の切り替え（コースの時だけ出る）
     this.q('.pkInfo').onclick = (e) => { const b = e.target.closest('[data-rev]'); if (b) { this.rev = b.dataset.rev === '1'; this.select(this.i); } };
     // 開いている間のキーはゲームに渡さない
@@ -26,13 +27,39 @@ export class Picker {
   get opened() { return this.el.classList.contains('open'); }
   // o: { title, items: [{ id, card, detail(rev) }], current, okLabel, onPick(id, rev), rev = 逆走か（コースだけ） }
   open(o) {
-    Object.assign(this, { rev: false, lock: null }, o); this.sure = null; this.rev0 = this.rev;
+    Object.assign(this, { rev: false, lock: null, tools: null }, o); this.sure = null; this.rev0 = this.rev; this.all = o.items;
     this.q('h2').textContent = o.title;
-    const list = this.q('.pkList');
+    this.q('.pkTools').hidden = !this.tools;
+    this.el.classList.add('open');
+    if (this.tools) { // 絞り込みは開くたびに「すべて」から始める（使用中の車が必ず見えるように）
+      this.pick = Object.fromEntries(this.tools.map((t) => [t.id, t.options[0].v]));
+      this.q('.pkTools').innerHTML = this.tools.map((t) => `<select data-f="${t.id}" aria-label="${esc(t.label)}">${t.options.map((x) => `<option value="${esc(x.v)}">${esc(x.name)}</option>`).join('')}</select>`).join('') + '<span class="pkCount"></span>';
+      this.applyTools();
+    } else this.show(o.current);
+  }
+  // 絞り込みと並べ替え。1台も無くなる組み合わせになった時は、今変えた物だけを残す
+  applyTools(changed) {
+    const run = () => this.tools.reduce((L, t) => { const x = t.options.find((x) => x.v === this.pick[t.id]); return x.keep ? L.filter((it) => x.keep(it, this)) : x.sort ? [...L].sort(x.sort) : L; }, this.all);
+    let L = run();
+    if (!L.length) { for (const t of this.tools) if (t.id !== changed) this.pick[t.id] = t.options[0].v; L = run(); }
+    if (!L.length) { this.pick[changed] = this.tools.find((t) => t.id === changed).options[0].v; L = run(); }
+    for (const s of this.q('.pkTools').querySelectorAll('select')) { s.value = this.pick[s.dataset.f]; s.classList.toggle('on', s.selectedIndex > 0); }
+    this.q('.pkCount').textContent = `${L.length}台`;
+    const keep = changed && this.items[this.i] ? this.items[this.i].id : this.current;
+    this.items = L; this.show(keep);
+  }
+  // 1つ目の絞り込み（メーカー）を順に切り替える（コントローラー・ハンコンのタブのボタン）
+  stepTool(d) {
+    if (!this.tools) return;
+    const t = this.tools[0], n = t.options.length, i = t.options.findIndex((x) => x.v === this.pick[t.id]);
+    this.pick[t.id] = t.options[(i + d + n) % n].v; this.applyTools(t.id);
+  }
+  // 一覧を作り、id の物を選ぶ（無ければ先頭）
+  show(id) {
+    const o = this, list = this.q('.pkList');
     list.innerHTML = o.items.map((it) => `<button class="pkCard">${it.card}${it.id === o.current ? '<span class="pkNow">使用中</span>' : this.locked(it.id) ? '<span class="pkLock">りんごチケット1枚</span>' : ''}</button>`).join('');
     [...list.children].forEach((b, i) => { b.onclick = () => this.select(i); });
-    this.el.classList.add('open');
-    this.select(Math.max(0, o.items.findIndex((it) => it.id === o.current)), true);
+    this.i = -1; this.select(Math.max(0, o.items.findIndex((it) => it.id === id)), true);
   }
   // まだ開放していないか。lock = { has(id), tickets(), nextKm(), open(id) }
   locked(id) { return !!this.lock && !this.lock.has(id); }
@@ -78,12 +105,24 @@ export function carItems(cards) {
   const max = { ps: Math.max(...cards.map((c) => c.ps)), nm: Math.max(...cards.map((c) => c.nm)), pwr: Math.min(...cards.map((c) => c.pwr)) };
   const bar = (label, r) => `<div class="pkBar"><span>${label}</span><i><b style="width:${Math.round(r * 100)}%"></b></i></div>`;
   return cards.map((c) => ({
-    id: c.id,
+    id: c.id, c,
     card: `<img src="img/cars/${c.id}.png" alt=""><span class="pkName"><small>${esc(c.maker)} ${esc(c.sub.split("・")[0])}</small>${esc(c.jp)}<small>${c.ps}PS・${c.mass.toLocaleString()}kg・${c.drive === 'AWD' ? '4WD' : c.drive}</small></span>`,
     detail: () => `<img class="pkBig" src="img/cars/${c.id}.png" alt=""><h3><small>${esc(c.maker)}</small>${esc(c.jp)}<small>${esc(c.sub)}</small></h3>`
       + bar('出力', c.ps / max.ps) + bar('トルク', c.nm / max.nm) + bar('身軽さ', max.pwr / c.pwr)
       + table(c.rows) + (c.check ? `<p class="pkNote">※${esc(c.check)}</p>` : ''),
   }));
+}
+
+// 車の選択画面の絞り込みと並べ替え（v0.68。車が増えても探せるように）
+export function carTools(items) {
+  const count = (f) => items.reduce((m, it) => m.set(f(it.c), (m.get(f(it.c)) || 0) + 1), new Map()), dr = (c) => (c.drive === 'AWD' ? '4WD' : c.drive);
+  const by = (f, name, m = count(f)) => [{ v: '', name }, ...[...m].map(([v, n]) => ({ v, name: `${v}（${n}）`, keep: (it) => f(it.c) === v }))];
+  return [
+    { id: 'maker', label: 'メーカー', options: by((c) => c.maker, 'すべてのメーカー') },
+    { id: 'drive', label: '駆動方式', options: by(dr, 'すべての駆動方式') },
+    { id: 'own', label: '開放', options: [{ v: '', name: '開放：すべて' }, { v: '1', name: '開放済み', keep: (it, p) => !p.locked(it.id) }, { v: '0', name: 'まだの車', keep: (it, p) => p.locked(it.id) }] },
+    { id: 'sort', label: '並べ方', options: [{ v: '', name: '追加した順' }, { v: 'ps', name: '馬力の大きい順', sort: (a, b) => b.c.ps - a.c.ps }, { v: 'mass', name: '軽い順', sort: (a, b) => a.c.mass - b.c.mass }, { v: 'pwr', name: '身軽さの順', sort: (a, b) => a.c.pwr - b.c.pwr }] },
+  ];
 }
 
 // コース図（北が上）と標高の線

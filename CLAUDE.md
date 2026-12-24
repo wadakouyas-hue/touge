@@ -177,6 +177,12 @@
   - 案内 #tRival（main.js syncRival）: 性能は諸元と AIS.crx の parts から計算（166PS・892kg [推] を含む）、タイムは data/ai_crx/index.json の今のコースと向き、今の車のベストとの差。「この車と走る」#tRvGo = ゴーストを crx にしてスタート。**AI の部品を変えたら rival.js の parts・partsText も直す**。絵 img/cars/crx_ef8_ai.png は make_thumbs.mjs が作る。安全運転の注意書きは下の中央 #tFoot へ移した
   - 確認は `node tools/test_rival_card.mjs [phone]`
 - レガシィ B4 の形の作り直し（v0.67、yas 2026-12-24「あんま似てない」）: yas の写真4枚（車モデル資料/legacy_bpe/b4_*.png、公開しない）に合わせた。前期と後期の写真が混ざるので後期型にした。方法 = 写真のカメラの位置を車輪・全幅などから計算 → 写真の点を mm に直す → 同じカメラでモデルを撮って並べる（tools/car/photocam.py。**ほかの車が「似ていない」と言われた時も、点の表 PH を足してこの方法で**）。shape.py に eb・ef（ふた・ボンネットの角の丸み）・dropr（後ろのふたの角の下がり）を追加、既定値ではほかの車は1バイトも変わらない。諸元の物理は変えていない
+- 車種の大量追加（v0.68〜、yas 2026-12-24）: リスト100台は /mnt/project-files/レースゲーム/車種リスト_100台_yas_2026-12-24.csv（うち29台は前からある車）。**形は yas の写真（正面・真後ろ・斜め前・斜め後ろ＋できれば真横）が届いてから作る。5〜10台ずつ**
+  - js/car/cars7.js … ビート PP1（MR）・マーチ 12SR AK12（3ドア）・156 GTA。計32台。出典は 車両諸元_3台_v0.68.csv。写真は車モデル資料/<id>/（公開しない）
+  - 作り方: photocam.py の CARS に写真の点を足す → `python3 photocam.py <id> <写真フォルダ> <glb> <保存先>` で写真と並べる。surf() で写真の点を mm に直す。3台の写真とのずれは真横 1px 前後
+  - 幌を開けた車: cars.py の open=True ＋ s.cabin()（内張り・座席・ハンドル・前窓の枠）、諸元に open: true。材質名 in_〜 の部品は運転席視点では隠す（model.setInside）。clear = 透けた前窓。s.cowlplate() = 運転席から見てボンネットの後ろに向こうが透けて見えるのを防ぐ板（前窓の根元が大きく曲がった車に使う）
+  - 丸穴のホイール: RIMS の holes = [数, 穴の半径, 中心からの距離]（wheel.js）
+  - 選択画面の絞り込み（メーカー・駆動方式・開放）と並べ替え: picker.js carTools。確認は `node tools/test_picker_tools.mjs <保存先> [phone]`。test_picker は `node tools/test_picker.mjs <保存先> pc pick`（保存先を省くと repo に画像ができる）
 - 天気の割合と雨の音（v0.64、yas）: 晴54・曇32・雨8・雪6%（v0.53 の割合より優先）。雨音と水はねは v0.54.1 の半分
 
 ## 座標

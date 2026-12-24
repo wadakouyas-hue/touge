@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CARS, carById } from './car/cars.js';
 import { carCard } from './car/info.js';
-import { Picker, carItems, courseItems } from './ui/picker.js';
+import { Picker, carItems, carTools, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES } from './car/tires.js';
 import { SUSPENSIONS, weightCut } from './car/suspension.js';
@@ -38,7 +38,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.67.0';
+export const VERSION = '0.68.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -160,7 +160,7 @@ const ghosts = {};
 function ghostOf(who) { // who = AIS の名前、null = 自分のベスト
   const ai = who && AIS[who], k = who || 'best'; if (ghosts[k]) return ghosts[k];
   const sp = ai ? carById(ai.car) : spec, m = buildCarModel(sp, ai ? ai.color : 0x9fd0ff), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, root: m.root, wheels: m.wheels, mats: new Set() };
-  m.interior.visible = false;
+  m.setInside(false);
   if (!ai) m.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide });
   m.wheels.forEach((w, i) => { w.steerG.position.set((i % 2 ? 1 : -1) * (i < 2 ? sp.trackF : sp.trackR) / 2, 0, i < 2 ? -a : sp.wheelbase - a); m.root.add(w.steerG); });
   const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } o.castShadow = false; }); G.fade(G.op); };
@@ -235,7 +235,7 @@ let fovAdd = 0;
 const speedFov = () => (fovAdd += (Math.min(1, car.speed / 55) * 7 - fovAdd) * 0.05);
 function updateCamera(dt) {
   const q = car.quat;
-  model.interior.visible = view === 'cockpit';
+  model.setInside(view === 'cockpit');
   for (const l of model.lamps) l.visible = view !== 'bonnet';
   if (view === 'chase') {
     camera.fov = 62 + speedFov();
@@ -488,7 +488,7 @@ function showWidths() { for (const [k, t] of [['down', '1サイズ下'], ['auto'
 showWidths();
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker'));
-const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
+const pickCar = () => { const items = carItems(CARS.map(carCard)); picker.open({ title: '車を選ぶ', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } }); };
 let coursesInfo = null, aiTimes = [];
 async function pickCourse(rank = false) {
   const get = (f) => fetch(f, { cache: 'no-cache' }).then((r) => r.json());
@@ -631,7 +631,7 @@ function updateTitleCamera(now) {
   camera.position.y = Math.max(car.pos.y + 0.75, course.heightAt(camera.position.x, camera.position.z, null, car.pos.y).h + 0.5);
   camera.up.set(0, 1, 0); camera.lookAt(car.pos.x, car.pos.y + 0.45, car.pos.z); camera.fov = 42;
   camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, -innerHeight * 0.03, innerWidth, innerHeight);
-  model.interior.visible = false; for (const l of model.lamps) l.visible = true;
+  model.setInside(false); for (const l of model.lamps) l.visible = true;
 }
 // ---------- ゴール後の結果画面 ----------
 const resultEl = $('result');
@@ -744,7 +744,7 @@ function updateReplayCamera(dt, sCar) {
   ear = { key: c.from, d: dist, back: bk.dot(rpCamPos.clone().sub(look)) / Math.max(1, dist), speed: player.speed };
   camera.fov = Math.max(8, Math.min(60, 2 * Math.atan(9 / dist) * 180 / Math.PI));
   camera.updateProjectionMatrix();
-  model.interior.visible = false; for (const l of model.lamps) l.visible = true;
+  model.setInside(false); for (const l of model.lamps) l.visible = true;
 }
 
 // ---------- 走り方のレクチャー ----------
@@ -907,7 +907,7 @@ function frame(now) {
   }
 
   if (!started) updateTitleCamera(now);
-  else if (lesson) { if (lesson.cam === 'side' || lesson.cam === 'above') { chaseInit = false; model.interior.visible = false; for (const l of model.lamps) l.visible = true; lessonCamera(camera, lesson.cam, car, course, roadInfo); } else { const v0 = view; view = lesson.cam; if (lesson.jumped) chaseInit = false; updateCamera(dt); view = v0; } }
+  else if (lesson) { if (lesson.cam === 'side' || lesson.cam === 'above') { chaseInit = false; model.setInside(false); for (const l of model.lamps) l.visible = true; lessonCamera(camera, lesson.cam, car, course, roadInfo); } else { const v0 = view; view = lesson.cam; if (lesson.jumped) chaseInit = false; updateCamera(dt); view = v0; } }
   else if (player) { if (rpView === 'tv') updateReplayCamera(dt, roadInfo ? roadInfo.s : 0); else { const v0 = view; view = rpView; updateCamera(dt); view = v0; } }
   else updateCamera(dt);
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }

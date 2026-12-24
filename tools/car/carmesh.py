@@ -11,7 +11,7 @@ from shapely.geometry import Polygon, MultiPolygon, GeometryCollection
 from shapely import constrained_delaunay_triangles
 
 MATS = {'body': (.9, .9, .88), 'glass': (.11, .14, .17), 'dark': (.09, .09, .1), 'lamp_front': (1, .96, .87), 'lamp_rear': (.69, .09, .09),
-        'plate': (.86, .87, .84), 'amber': (.85, .42, .08), 'metal': (.55, .56, .58), 'trim': (.2, .2, .21), 'lens': (.70, .73, .75), 'red': (.75, .05, .07)}
+        'in_dark': (.09, .09, .1), 'in_trim': (.2, .2, .21), 'in_lens': (.70, .73, .75), 'clear': (.62, .72, .74), 'smoke': (.36, .05, .08), 'pale': (.90, .92, .90), 'plate': (.86, .87, .84), 'amber': (.85, .42, .08), 'metal': (.55, .56, .58), 'trim': (.2, .2, .21), 'lens': (.70, .73, .75), 'red': (.75, .05, .07)}
 VIEW = {'side': (0, 1), 'front': (2, 1), 'rear': (2, 1), 'top': (0, 2)}  # 見る向きごとに使う座標（d,h,w の番号）
 
 
@@ -59,6 +59,7 @@ class Mesh:
             for j in range(len(P[0]) - 1):
                 a, b, c, d = (np.array(p, float) for p in (P[i][j], P[i][j + 1], P[i + 1][j + 1], P[i + 1][j]))
                 m = mat(i, j)
+                if m is None: continue
                 # 2通りの対角線のうち、外へふくらむ方
                 n = np.cross(c - a, d - b); s = np.dot(n, (a + c) / 2 - (b + d) / 2)
                 if s >= 0: self.tri(a, b, c, m, tag); self.tri(a, c, d, m, tag)
@@ -79,6 +80,13 @@ class Mesh:
             f = np.array(f); nrm = np.cross(f[1] - f[0], f[2] - f[0])
             # d,h,w は左手系なので、外向き = 外積が内向きに見える並び（最後に glb で直す）
             self.tri(*(f if np.dot(nrm, f.mean(0) - C) < 0 else f[::-1]), m, tag)
+
+    def face(self, pts, out, m, tag='part'):
+        """平らな多角形1枚。out = 表が向く方向 (d,h,w)"""
+        P = [np.array(p, float) for p in pts]
+        for k in range(1, len(P) - 1):
+            a, b, c = P[0], P[k], P[k + 1]
+            self.tri(*((a, b, c) if np.dot(np.cross(b - a, c - a), out) < 0 else (c, b, a)), m, tag)
 
     def paint(self, view, pts, mat, only=None, src=('body',), nmin=0.25, tag='shell', raise_=0):
         """表面を view から見た多角形 pts で切り分け、内側を材質 mat にする（mat=None なら切り抜く）。only(中心) で場所を限る"""

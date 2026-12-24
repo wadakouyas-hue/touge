@@ -28,6 +28,9 @@ export const CAR_INFO = {
   kizashi_re91s: { maker: 'スズキ', jp: 'キザシ', sub: 'RE91S・2009年 2WD', gear: 'CVT', check: '変速は近似' },
   elise_111r: { maker: 'ロータス', jp: 'エリーゼ 111R', sub: 'シリーズ2・2004年' },
   crx_ef8: { maker: 'ホンダ', jp: 'CR-X SiR', sub: 'EF8・1989年' },
+  beat_pp1: { maker: 'ホンダ', jp: 'ビート', sub: 'PP1・1991年' },
+  march_ak12: { maker: '日産', jp: 'マーチ 12SR', sub: 'AK12・2004年' },
+  alfa156_gta: { maker: 'アルファロメオ', jp: '156 GTA', sub: '932・2002年' },
   canter_dump: { maker: '三菱ふそう', jp: 'キャンター 2t ダンプ', sub: 'FBA60・2010年', gear: '6速DUONIC', check: '変速比は推定' },
 };
 const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒' };

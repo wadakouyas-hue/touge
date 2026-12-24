@@ -15,7 +15,7 @@ class Car:
     top[(d,h)] 中心の屋根の線 / crease belt[(d,h)] 肩と窓の下 / wbody wbelt[(d,w)] / roofw[(d,w)] 屋根のふちの幅 / hoodw[(d,w)]
     nose[8つの(h,off)] 前の顔の縦の形 / plan[(w,off)] 上から見た前の丸み / hs ボンネットの先の d / h0 幅いっぱいになる d
     cowl header: ((端 d,h,w), (中心 d,h)) 前窓の下と上 / cd 屋根のふちが中心より低い量
-    後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで） endw eb（ふたの後ろの角の幅の割合と、丸みの割合） ef（ボンネットの先の丸みの割合） dropr（ふたの角の下がり）。 planr[(w,off)]"""
+    後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで） endw eb（ふたの後ろの角の幅の割合と、丸みの割合） ef（ボンネットの先の丸みの割合） dropr（ふたの角の下がり） open（幌を開けた車。cabin() も呼ぶ）。 planr[(w,off)]"""
 
     def __init__(s, c):
         s.c = c; g = c.get; s.top = F(c['top']); s.crease = F(c['crease']); s.belt = F(c['belt'])
@@ -79,7 +79,13 @@ class Car:
                 q += [(dt + kd + 30, ht - cd * .75, r * k), (dt + kd, ht - cd * .33, (r - 48) * k), (dt + kd, ht - 8, (r - 48) * .55 * k), (dt + kd, ht - 2, 0)]; P.append(q)
         s.P = P = refine(np.array(P, float), 3, hard=s.hard); s.m = Mesh()
         inw = lambda i, j: j >= 10 and any(a * 3 <= i < b * 3 for a, b in s.ws)
-        s.m.grid(P, lambda i, j: 'glass' if inw(i, j) else 'dark' if j == 0 else 'body')
+        def mat(i, j):
+            if g('open'):  # 幌を開けた車：前窓より後ろの屋根・横の窓・後ろの窓を作らない（室内は cabin()）
+                a, b, e = s.ws[0][0] * 3, s.ws[0][1] * 3, s.ws[1][1] * 3
+                if (b <= i < e and j >= 8) or (a <= i < b and j == 8): return None
+                if a <= i < b and j >= 9: return 'dark' if j == 9 else 'clear'
+            return 'glass' if inw(i, j) else 'dark' if j == 0 else 'body'
+        s.m.grid(P, mat)
         # 屋根のふちの高さ（横の窓の上の線）
         k = [(p[9][0], p[9][1]) for p in P if cS[0] - 5 <= p[5][0] <= hr + 5]; s.cant = F(sorted(k))
 
@@ -96,6 +102,35 @@ class Car:
         t0 = a if top0 is None else top0; e = tail[0][0] if len(tail) else b
         X = np.linspace(t0, e, 16); Y = np.linspace(a, b, 10)
         s.m.paint('side', [(d, max(s.cant(d) - up, s.belt(d) + lo + 1)) for d in X] + list(tail) + [(d, s.belt(d) + lo) for d in Y[::-1]], mat, s.side_)
+
+    def cabin(s, d0, d1, floor=300, seat=(2040, 330), top=1000, wheel=(1430, 330, 760), stripe=None):
+        """幌を開けた車の室内：内張り・床・ダッシュボード・座席2つ・ハンドル（右）・前窓の上の枠。seat = (背もたれの前の d, 中心の w)、top = 頭の高さ"""
+        m = s.m; X = np.linspace(d0, d1, 9); W = lambda d: s.wbelt(d) - 62; f = lambda *p: m.face(*p)
+        for a, b in zip(X, X[1:]):
+            f([(a, s.belt(a), s.wbelt(a) + 1), (b, s.belt(b), s.wbelt(b) + 1), (b, s.belt(b) + 4, W(b)), (a, s.belt(a) + 4, W(a))], (0, 1, 0), 'dark')
+            f([(a, s.belt(a) + 4, W(a)), (b, s.belt(b) + 4, W(b)), (b, floor, W(b)), (a, floor, W(a))], (0, 0, -1), 'trim')
+        f([(d0, floor, 0), (d1, floor, 0), (d1, floor, W(d1)), (d0, floor, W(d0))], (0, 1, 0), 'dark')
+        f([(d1, floor, 0), (d1, floor, W(d1)), (d1, s.belt(d1) + 4, W(d1)), (d1, s.belt(d1) + 40, 0)], (-1, 0, 0), 'dark')
+        h = s.belt(d0); m.solid([(d0 - 40, h - 160, 0), (d0 - 40, h + 34, 0), (d0 + 190, h + 40, 0), (d0 + 270, h - 20, 0), (d0 + 230, h - 200, 0)], [(d0 - 20, h - 160, W(d0)), (d0 - 20, h + 6, W(d0)), (d0 + 170, h + 12, W(d0) - 5), (d0 + 250, h - 40, W(d0) - 5), (d0 + 210, h - 200, W(d0) - 5)], 'in_dark')
+        sd, sw = seat; hw = 215
+        sec = [(floor + 90, -150, hw - 10, 150), (floor + 260, -105, hw, 130), (top - 230, -25, hw - 12, 110), (top - 170, -10, 135, 95), (top - 60, 0, 125, 85), (top, 12, 70, 60)]
+        for (h0, o0, w0, t0), (h1, o1, w1, t1) in zip(sec, sec[1:]):
+            m.solid([(sd + o0, h0, sw - w0), (sd + o0 - 20, h0, sw), (sd + o0, h0, sw + w0), (sd + o0 + t0, h0, sw + w0 * .9), (sd + o0 + t0, h0, sw - w0 * .9)], [(sd + o1, h1, sw - w1), (sd + o1 - 20, h1, sw), (sd + o1, h1, sw + w1), (sd + o1 + t1, h1, sw + w1 * .9), (sd + o1 + t1, h1, sw - w1 * .9)], 'in_trim', 'seat')
+        m.solid([(sd - 560, floor + 60, sw - hw), (sd - 560, floor + 150, sw - hw), (sd - 100, floor + 120, sw - hw), (sd - 100, floor, sw - hw)], [(sd - 560, floor + 60, sw + hw), (sd - 560, floor + 150, sw + hw), (sd - 100, floor + 120, sw + hw), (sd - 100, floor, sw + hw)], 'in_trim', 'seat')
+        if stripe:  # しま模様の座席
+            for q in stripe: m.paint('front', q, 'in_lens', src=('in_trim',), tag='seat', nmin=.3)
+        d, w, h = wheel[0], wheel[1], wheel[2]; A = np.linspace(0, 2 * np.pi, 15); t = lambda a, r: (d + np.sin(a) * r * .42, h + np.sin(a) * r * .9, w + np.cos(a) * r)
+        for a, b in zip(A, A[1:]): m.solid([t(a, 172), t(a, 200), (t(a, 186)[0] + 24, *t(a, 186)[1:])], [t(b, 172), t(b, 200), (t(b, 186)[0] + 24, *t(b, 186)[1:])], 'in_dark', 'right')
+        m.solid([(d, h - 12, w - 172), (d, h + 14, w - 172), (d + 18, h, w - 172)], [(d, h - 12, w + 172), (d, h + 14, w + 172), (d + 18, h, w + 172)], 'in_dark', 'right')
+        hS, hC = s.c['header']; cS = s.c['cowl'][0]  # 前窓の柱（内側からも見えるように厚みを付ける）
+        m.solid([(cS[0] - 8, cS[1] - 15, cS[2] - 34), (cS[0] - 8, cS[1] - 15, cS[2] + 6), (cS[0] + 50, cS[1] - 15, cS[2] + 6), (cS[0] + 50, cS[1] - 15, cS[2] - 34)], [(hS[0] - 8, hS[1] + 4, hS[2] - 30), (hS[0] - 8, hS[1] + 4, hS[2] + 4), (hS[0] + 40, hS[1] + 4, hS[2] + 4), (hS[0] + 40, hS[1] + 4, hS[2] - 30)], 'in_dark')
+        m.solid([(hC[0] - 22, hC[1] - 30, 0), (hC[0] - 22, hC[1] + 14, 0), (hC[0] + 55, hC[1] + 14, 0), (hC[0] + 55, hC[1] - 30, 0)], [(hS[0] - 18, hS[1] - 36, hS[2] + 14), (hS[0] - 18, hS[1] + 14, hS[2]), (hS[0] + 55, hS[1] + 12, hS[2]), (hS[0] + 55, hS[1] - 36, hS[2] + 14)], 'in_dark')
+        m.box((hC[0] + 30, hC[0] + 55), (hC[1] - 118, hC[1] - 62), (0, 118), 'dark')
+
+    def cowlplate(s, dd=190, dh=45):
+        """運転席から見て、ボンネットの後ろの端とダッシュボードの間に向こうが見えないようにする黒い板"""
+        R = s.P[s.ws[0][0] * 3][9:13]
+        for a, b in zip(R, R[1:]): s.m.face([a, b, (b[0] + dd, b[1] - dh, b[2]), (a[0] + dd, a[1] - dh, a[2])], (0, 1, 0), 'dark')
 
     def pillar(s, b, t, w=60, mat='dark'):
         """窓の柱。b,t = 下と上の d"""
