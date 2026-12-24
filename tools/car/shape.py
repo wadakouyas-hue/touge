@@ -15,6 +15,7 @@ class Car:
     top[(d,h)] 中心の屋根の線 / crease belt[(d,h)] 肩と窓の下 / wbody wbelt[(d,w)] / roofw[(d,w)] 屋根のふちの幅 / hoodw[(d,w)]
     nose[8つの(h,off)] 前の顔の縦の形 / plan[(w,off)] 上から見た前の丸み / hs ボンネットの先の d / h0 幅いっぱいになる d
     cowl header: ((端 d,h,w), (中心 d,h)) 前窓の下と上 / cd 屋根のふちが中心より低い量
+    細かく作る車（v0.69、156 GTA から）: jn = 線の間を割る数（なめらかな曲線）、sculpt(d,h,w) → (d,h,w) = 細かくした点を動かして張り出し・段・くぼみを付ける、hbv = 肩の線に沿ってドアの線を上げ下げする
     後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで） endw eb（ふたの後ろの角の幅の割合と、丸みの割合） ef（ボンネットの先の丸みの割合） dropr（ふたの角の下がり） open（幌を開けた車。cabin() も呼ぶ）。 planr[(w,off)]"""
 
     def __init__(s, c):
@@ -23,7 +24,8 @@ class Car:
         plan, planr = F(c['plan']), F(c['planr']); hw = c['W'] / 2; L = c['L']; gc = c['gc']
         hb = min(s.crease(np.linspace(c['h0'], L - c['h1'], 30))) - 35
         kw = g('kw', KW)
-        side = lambda d: [(d, gc + f * (hb - gc), s.wb(d) * k) for f, k in zip(FR, kw)] + [(d, s.crease(d), s.wb(d) * g('kc', .993)), (d, s.belt(d), s.wbelt(d))]
+        hv = (lambda d: s.crease(d) - 35) if g('hbv') else (lambda d: hb)
+        side = lambda d: [(d, gc + f * (hv(d) - gc), s.wb(d) * k) for f, k in zip(FR, kw)] + [(d, s.crease(d), s.wb(d) * g('kc', .993)), (d, s.belt(d), s.wbelt(d))]
         A = np.array; P = []; s.hard = []
         cS, cC = c['cowl']; hS, hC = c['header']
         # --- 前の顔 ---
@@ -49,14 +51,14 @@ class Car:
                 a = A(a0) * (1 - t) + A(a1) * t + bow; b = A([b0[0], b0[1], 0]) * (1 - t) + A([b1[0], b1[1], 0]) * t + bow
                 m = a * .3 + b * .7; m[2] = a[2] * .55; m[1] = (a[1] + b[1]) / 2 + 6; r = w0 * (1 - t) + w1 * t; d = a[0]
                 P.append(side(d) + [(d, max(a[1] - 12, s.belt(d) + 22), min(a[2] + r, s.wbelt(d) - 8)), tuple(a), tuple(m), tuple(b)])
-        s.hard.append(len(P)); i0 = len(P); glass(cS, cC, hS, hC, 40, 68); s.hard.append(len(P) - 1); s.ws = [(i0, len(P) - 1)]
+        s.hard.append(len(P)); i0 = len(P); gw = g('gw', (40, 68)); glass(cS, cC, hS, hC, *gw); s.hard.append(len(P) - 1); s.ws = [(i0, len(P) - 1)]
         cd = g('cd', 78); notch = 'rbase' in c
         d0, d1 = hS[0], (c['rtop'][0][0] if notch else c['roofend'])
         for d in np.linspace(d0, d1, g('nr', 6) + 2)[1:-1 if notch else None]:
             r = s.roofw(d); P.append(side(d) + [(d, s.top(d) - cd, r), (d, s.top(d) - cd * .33, r - 48), (d, s.top(d) - 6, (r - 48) * .55), (d, s.top(d), 0)])
         hr = L - c['h1']
         if notch:
-            (rS, rC), (bS, bC) = c['rtop'], c['rbase']; i0 = len(P); glass(rS, rC, bS, bC, 68, 40); s.hard += [i0, len(P) - 1]; s.ws.append((i0, len(P) - 1))
+            (rS, rC), (bS, bC) = c['rtop'], c['rbase']; i0 = len(P); glass(rS, rC, bS, bC, *gw[::-1]); s.hard += [i0, len(P) - 1]; s.ws.append((i0, len(P) - 1))
             dw = c['deckw']; de = L - c['ds']; room = de - bC[0]; h1c = de - .40 * min(room, 760)
             H = np.linspace(bS[0], hr, g('nd', 3) + 1)[1:]
             for i, d in enumerate(H):
@@ -85,14 +87,18 @@ class Car:
                 if (b <= i < e and j >= 8) or (a <= i < b and j == 8): return None
                 if a <= i < b and j >= 9: return 'dark' if j == 9 else 'clear'
             return 'glass' if inw(i, j) else 'dark' if j == 0 else 'body'
-        s.m.grid(P, mat)
+        if g('jn'):  # 線の間も割って、sculpt で細かい形を付ける
+            n = g('jn'); X = np.swapaxes(refine(np.swapaxes(P, 0, 1), n, hard=(0, 1, 8, 9, 10)), 0, 1); X[..., 2] = np.maximum(X[..., 2], 0); X[:, 0, 2] = X[:, -1, 2] = 0
+            if g('sculpt'): X = np.stack(g('sculpt')(*np.moveaxis(X, -1, 0)), -1)
+            s.m.grid(X, lambda i, j: mat(i, j // n)); s.P = P = X[:, ::n]; s.Q = X[:, n:8 * n + 1]
+        else: s.m.grid(P, mat)
         # 屋根のふちの高さ（横の窓の上の線）
         k = [(p[9][0], p[9][1]) for p in P if cS[0] - 5 <= p[5][0] <= hr + 5]; s.cant = F(sorted(k))
 
     def width(s, d, h):
         """横から見た (d,h) での車体の幅"""
         P = s.P; x = P[:, 5, 0]; n = len(P); k = [i for i in range(n) if P[i, 5, 2] > s.c['W'] * .3]
-        w = [np.interp(h, P[i, 1:9, 1], P[i, 1:9, 2]) for i in k]
+        Q = getattr(s, 'Q', P[:, 1:9]); w = [np.interp(h, Q[i, :, 1], Q[i, :, 2]) for i in k]
         return float(np.interp(d, x[k], w))
 
     side_ = staticmethod(lambda c, n: c[2] > 380)
@@ -157,11 +163,11 @@ class Car:
 
     def sidep(s, pts, mat, src=('body',), nmin=.05): s.m.paint('side', pts, mat, s.side_, src=src, nmin=nmin)
 
-    def arches(s, lip=10, mat='body', rear=None):
+    def arches(s, lip=10, mat='body', rear=None, **kw):
         c = s.c
         for k, x in enumerate((c["AF"], c["AF"] + c["WB"])):
             if x > c["L"]: continue  # トラックの荷台の下は切り抜かない
-            n0 = len(s.m.t); s.m.arch(x, c['R'], c['RA'] if not (k and rear) else rear, 560 * c['W'] / 1695, s.width, lip=lip)
+            n0 = len(s.m.t); s.m.arch(x, c['R'], c['RA'] if not (k and rear) else rear, 560 * c['W'] / 1695, s.width, lip=lip, **kw)
             if mat != 'body': s.m.t = [(T, mat if g == 'arch' and i >= n0 - 0 and m == 'body' else m, g) for i, (T, m, g) in enumerate(s.m.t)]
 
     def mirror(s, d, h, w=None, size=1.0, mat='body', glass='glass'):
@@ -175,6 +181,16 @@ class Car:
         f = lambda x: [(d + x * z, h + y * z, w + o * z) for o, y in ((57, 15), (172, 24), (170, 106), (57, 90))]
         s.m.solid(f(139), f(142), glass)
         s.m.solid([(d + x, h + y, w - 40) for x, y in ((10, -28), (100, -28), (100, 14), (10, 14))], [(d + x, h + y, w + 72 * z) for x, y in ((25, 2), (115, 2), (115, 40), (25, 40))], 'dark')
+
+    def egg(s, C, mat='body', n=12, tag='part'):
+        """丸みのある部品。C = [(w, 中心 d, 中心 h, 半径 d, 半径 h)] の輪を順につなぐ"""
+        O = lambda c: [(c[1] + c[3] * np.cos(a), c[2] + c[4] * np.sin(a), c[0]) for a in np.linspace(0, 2 * np.pi, n + 1)[:-1]]
+        for a, b in zip(C, C[1:]): s.m.solid(O(a), O(b), mat, tag)
+
+    def strip(s, L, depth, mat, tag='part'):
+        """太さのある帯。L = [(外の点, 内の点)] の列（それぞれ d,h,w）、depth = 奥行き（d の向き）"""
+        D = np.array([depth, 0, 0])
+        for (a, b), (c, e) in zip(L, L[1:]): a, b, c, e = (np.array(p, float) for p in (a, b, c, e)); s.m.solid([a, b, b + D, a + D], [c, e, e + D, c + D], mat, tag)
 
     def handle(s, d, h, ln=150, mat='body'):
         w = s.width(d + ln / 2, h); s.m.box((d, d + ln), (h, h + 42), (w - 12, w + 14), mat); s.m.box((d + 12, d + ln - 20), (h - 9, h), (w - 12, w + 9), 'trim')

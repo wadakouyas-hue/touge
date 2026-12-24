@@ -28,6 +28,10 @@ export function buildWheel(spec) {
     if (r.holes) { // 丸い穴の開いた円板 holes = [穴の数, 穴の半径, 中心から穴の中心まで]
       const [n, hr, at] = r.holes, S = new THREE.Shape().absarc(0, 0, rr - 0.006, 0, 2 * Math.PI);
       for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI + Math.PI / 2; S.holes.push(new THREE.Path().absarc(at * Math.cos(a), at * Math.sin(a), hr, 0, 2 * Math.PI, true)); }
+      if (r.gaps) for (let i = 0; i < n; i++) { // 穴と穴の間の、ふち寄りの三角のすき間 gaps = [中心からの距離, 大きさ]
+        const a = (i + 0.5) / n * 2 * Math.PI + Math.PI / 2, [d, z] = r.gaps, q = (x, y) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)], h = new THREE.Path();
+        h.moveTo(...q(d - z, 0)); h.lineTo(...q(d + z * 0.45, -z)); h.lineTo(...q(d + z * 0.6, 0)); h.lineTo(...q(d + z * 0.45, z)); h.closePath(); S.holes.push(h);
+      }
       const g = new THREE.ExtrudeGeometry(S, { depth: 0.03, bevelEnabled: false, curveSegments: 12 }).attributes.position, T = [];
       for (let i = 0; i < g.count; i += 3) T.push([0, 1, 2].map((k) => [xf - 0.036 + g.getZ(i + k), g.getX(i + k), g.getY(i + k)]));
       rim.push(...flip(T)); continue;

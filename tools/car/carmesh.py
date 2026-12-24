@@ -115,14 +115,15 @@ class Mesh:
             out += keep
         self.t = out
 
-    def arch(self, d0, h0, r, w_in, w_out, lip=14, n=20, floor=0):
+    def arch(self, d0, h0, r, w_in, w_out, lip=14, n=20, floor=0, span=.1):
         """タイヤハウス：横から見た円で切り抜き、内側の面とふちを付ける。w_out(d,h) = ふちの横の位置"""
-        A = np.linspace(-0.1 * np.pi, 1.1 * np.pi, n + 1); C = [(d0 - r * np.cos(a), max(floor, h0 + r * np.sin(a))) for a in A]
+        A = np.linspace(-span * np.pi, (1 + span) * np.pi, n + 1); C = [(d0 - r * np.cos(a), max(floor, h0 + r * np.sin(a))) for a in A]
         self.paint('side', C + [(C[-1][0], 0), (C[0][0], 0)], None, only=lambda c, k: c[2] > w_in, src=None, nmin=0.02)
         for (d1, h1), (d2, h2) in zip(C, C[1:]):
             o1, o2 = w_out(d1, h1), w_out(d2, h2)
             self.quad((d1, h1, w_in), (d1, h1, o1 - 28), (d2, h2, o2 - 28), (d2, h2, w_in), 'dark', 'arch')
             self.tri((d0, h0, w_in), (d1, h1, w_in), (d2, h2, w_in), 'dark', 'arch')
+            if span != .1 and not (lip and min(h1, h2) > 215): self.quad((d1, h1, o1 - 28), (d1, h1, o1), (d2, h2, o2), (d2, h2, o2 - 28), 'dark', 'arch')
             if lip and min(h1, h2) > 215:  # ふち：外へ少し張り出した細い帯
                 e = lambda d, h, q: (d0 + (d - d0) * q, h0 + (h - h0) * q); q = 1 + 45 / r
                 a, b = e(d1, h1, q), e(d2, h2, q)

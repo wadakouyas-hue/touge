@@ -56,7 +56,8 @@ def camera(p):  # p = 位置(m) x,y,z・向き(左右,上下,傾き)・焦点距
 
 
 def cams():
-    out = {}
+    out = {}; J = os.path.join(os.path.dirname(os.path.abspath(__file__)), f'cams_{ID}.json')
+    if os.path.exists(J): return {k: (*camera(np.array(v)), PH[k][1], PH[k][2]) for k, v in json.load(open(J)).items()}  # photojoint.py が求めた物
     for k, (_, W, H, pts, p0) in PH.items():
         P = np.array([(q[0][2], q[0][1], q[0][0] - AF - WB / 2) for q in pts], float)
         T = np.array([[a or 0 for a in q[1]] for q in pts], float)
