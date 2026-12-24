@@ -516,7 +516,8 @@ export class Vehicle {
 
     // 自動変速
     if (this.shiftTimer > 0) this.shiftTimer -= dt;
-    if (this.autoShift && this.shiftTimer <= 0) {
+    if (this.blipDown > 0) this.blipDown -= dt;
+    if (this.autoShift && this.shiftTimer <= 0 && !(this.blipDown > 0)) {
       if (this.gear >= 2) {
         // 変速の直後はエンジンの回転がまだ下がりきっていないので、駆動輪の回転から見ても高い時だけ上げる（続けて何段も上がるのを防ぐ）
         const dw = this.driveWheels(), wheelRpm = dw.reduce((a, i) => a + W[i].spin, 0) / dw.length * s.gears[this.gear] * s.finalDrive * 30 / Math.PI;
@@ -526,7 +527,9 @@ export class Vehicle {
           const wheelW = (W[0].spin + W[1].spin) / 2;
           const rpmDown = wheelW * ratioDown * 30 / Math.PI;
           if (rpmDown < s.redline - 1200 && this.rpm < 3800 && inp.throttle > 0.1) this.shiftDown();
-          else if (rpmDown < 4500 && inp.brake > 0.2 && this.rpm < 3200) this.shiftDown();
+          // しっかりブレーキを踏んでいる時は、回転を合わせながら早めに落とす（v0.58、オートブリッピング。1速へは低い回転だけ）[推]
+          else if (inp.brake > 0.3 && inp.throttle < 0.1 && Math.max(wheelW * R, fwdSpeed) / R * ratioDown * 30 / Math.PI < s.redline * (this.gear === 3 ? 0.45 : 0.72)) { this.shiftDown(); this.shiftTimer = 0.2; this.blipDown = 0.34; }
+          else if (rpmDown < Math.min(4500, s.redline * 0.8) && inp.brake > 0.2 && this.rpm < 3200) this.shiftDown();
         }
       }
       // ニュートラルでアクセルを踏んだら1速へ（後ろに転がっている時も）
@@ -575,7 +578,7 @@ export class Vehicle {
     // 変速中：エンジン回転を次のギアの回転へ合わせていく（変速ショックで前輪が空転しないように）
     if (this.shiftTimer > 0 && this.gear !== 1) {
       const tW = wheelAvg * this.totalRatio();
-      if (tW > s.idleRpm * Math.PI / 30) this.engW += (tW - this.engW) * Math.min(1, dt / 0.04);
+      if (tW > s.idleRpm * Math.PI / 30) this.engW += (tW - this.engW) * Math.min(1, dt / (this.blipDown > 0 ? 0.06 : 0.04));
     }
 
     // 車輪にかかるトルク（ブレーキ以外）

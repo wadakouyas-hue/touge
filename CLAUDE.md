@@ -73,6 +73,11 @@
   - バブリング: engine-worklet.js の hot（踏んで回すとたまり、戻すと約1秒で冷める）と pops。量は engineparts.js popAmount（純正 0・スポーツ 0.5・直管 1、ターボと ECU は各 1.25倍）、車ごとは exhaust.pop / popStock（A45 S は純正でも少し鳴る）。ディーゼルとハイブリッド2台は鳴らない。設定「音」#mBubble
   - エンジン音の計算は、毎回の exp を掛け算に変えて約3割軽くした（音は同じ）
   - 確認は `node tools/test_echo.mjs [比べる前の engine-worklet.js]` と `node tools/test_echo_ui.mjs /tmp/x [phone]`
+- 変速・駆動系の音（v0.58、yas 2026-12-24「エンジン音や駆動音をリアルで爽快に」。数値はすべて [推]）
+  - js/audio/enginefeel.js EngineFeel が、段の変化とクラッチのつながりから音だけを変える（車の動きは変えない。リプレイは段の変化だけから作る live=false）: クラッチがつながった瞬間の回転・音量のゆれ（回転が高いほど大きい、トルコン AT は弱い）、上の段への変速での途切れ、全開変速の「ボッ」（スポーツマフラー・直管だけ）、変速の「コッ」、ギアのうなり、アイドリングのふらつき
+  - オートブリッピング: 変速が自動の時（autoShift）、ブレーキ中に vehicle.js が回転を合わせながら早めに段を落とす（blipDown）。音はクラッチが自動なら手動変速の減速でも鳴る。手動変速・AI の走り（autoShift=false）の物理は前とまったく同じなので AI は作り直し不要。同時に、ディーゼル（キャンター）がブレーキ中に上げ下げを繰り返す誤りを直した
+  - 吸気の「クォー」は engine-worklet.js の roar（tune.turbo・intake で量が変わる）。このため test_echo の③（前の版と同じ音か）は v0.57 以前と比べると必ず NG になる
+  - 確認は `node tools/test_shift_sound.mjs [比べる前の vehicle.js]`（比べる物は js/car/ の中に一時的に置く）
 - 滑りの知らせ（v0.57、yas 2026-12-24「スキール音をリアルに、路面感触・スリップ感、特にブレーキの時」。数値はすべて [推]）: 車の物理は変えていない（AI の走りは作り直し不要）
   - js/car/tirefeel.js tireFeel() が車輪の sc・slipRatio から毎コマ car.feel を作り、音・ハンコン・コントローラーが同じ値を使う。grind = 限界の手前のこすれ、warn = 前輪がブレーキの限界に近い、absF / absR、under = 前輪の横逃げ、hum = 石敷き・コンクリートの模様。リプレイは slipRatio を車輪の回った量から戻す（replay.js）
   - 音は js/audio/tire-worklet.js（前後の軸で別々に鳴く。横滑り=高め、ブレーキ=低く濁る、ABS=1秒13回とぎれる）。鳴いていない間は計算しない

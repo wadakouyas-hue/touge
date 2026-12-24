@@ -72,12 +72,14 @@ class EngineProcessor extends AudioWorkletProcessor {
       if (e.data.layout) this.setLayout(e.data.layout);
       if (e.data.exhaust !== undefined) this.ex = e.data.exhaust;
       if (e.data.tune) this.tune = e.data.tune;
+      // 全開で上の段へ入れた時の「ボッ」（バブリングの鳴るマフラーだけ）
+      if (e.data.burst && (this.tune.pop || 0) >= 0.3) for (let k = 0; k < e.data.burst; k++) this.pops.push({ wait: 1 + Math.round((0.03 + 0.05 * k + 0.02 * Math.random()) * sampleRate), a: 1.1 - 0.3 * k });
     };
     this.bpMid = new Biquad(); this.diffLP = new Biquad(); this.mufLP = new Biquad();
     this.knockBP = KNOCK.map(() => new Biquad()); this.knock = 0; this.pilot = [];
     this.angle = 0;
     this.pulses = [];
-    this.bp1 = new Biquad(); this.bp2 = new Biquad(); this.lp = new Biquad(); this.hp = new Biquad(); this.ind = new Biquad(); this.lowBody = new Biquad();
+    this.bp1 = new Biquad(); this.bp2 = new Biquad(); this.lp = new Biquad(); this.hp = new Biquad(); this.ind = new Biquad(); this.roar = new Biquad(); this.lowBody = new Biquad();
     this.hp.highpass(28, 0.7, sampleRate);
     this.seed = 1;
     this.smRpm = 900; this.smLoad = 0;
@@ -121,6 +123,9 @@ class EngineProcessor extends AudioWorkletProcessor {
     // タイコの最後の効き：純正で約3.5kHz から上を削る。タイコが無いほど高い音が残り、少し大きくなる
     this.mufLP.lowpass(Math.min(sr * 0.45, 3500 * 2 ** (dM * 4)), 0.7, sr);
     this.outGain = Math.min(1.1, 0.9 + 0.3 * dM) / 0.9 * (kit.gain || 1);
+    // 踏み込んだ時の吸気の「クォー」：吸気管の響き。回転とともに高く、終わり際に強くなる。ターボ・ディーゼルは小さい [推]
+    this.roar.bandpass(260 + rpm * 0.055, 1.6, sr);
+    const roarK = 2 * pos * Math.min(1, rpm / 7500) ** 1.7 * (this.tune.turbo ? 0.4 : 1) * (X.diesel ? 0.3 : 1) * (this.tune.intake === 'sport' ? 1.7 : 1);
     this.ind.bandpass(1700 + rpm * 0.15, 3.0, sr);
     const D = X.diesel || 0, indK = this.tune.intake === 'sport' ? 2 : 1; // スポーツ吸気は吸い込む音が大きい [推]
     // ガラガラの強さ：低い回転ほど目立つ。踏むと強く、戻している間は軽いカチカチだけ
@@ -203,6 +208,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       }
       // 吸気音（アクセルを踏んでいる時の「シュー」とVTEC域の伸び）
       y += this.ind.run(noise * noiseEnv) * (0.1 + 0.6 * pos * (0.4 + vtec)) * indK;
+      y += this.roar.run(ex * 0.5) * roarK;
       y = this.lp.run(y);
       y = this.hp.run(y) + crack;
       // やわらかく頭打ち

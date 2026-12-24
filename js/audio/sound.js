@@ -1,5 +1,6 @@
 // 音のまとめ役：エンジン（AudioWorklet）、タイヤのスキール音、路面の音（ロードノイズ・継ぎ目のゴトン）、風の音
 import { Echo } from './surround.js';
+import { EngineFeel } from './enginefeel.js';
 
 export class Sound {
   constructor() { this.ready = false; this.echoOn = true; this.volume = Number(localStorage.getItem('touge.volume') || 0.8); }
@@ -54,6 +55,12 @@ export class Sound {
     this.splashF = ctx.createBiquadFilter(); this.splashF.type = 'highpass'; this.splashF.frequency.value = 1800;
     this.splashG = ctx.createGain(); this.splashG.gain.value = 0;
     noise().connect(this.splashF).connect(this.splashG).connect(this.cabin);
+    // 駆動系：変速の「コッ」と、ギアのうなり（変速機・最終ギア）
+    this.efeel = new EngineFeel();
+    this.clackF = ctx.createBiquadFilter(); this.clackF.type = 'bandpass'; this.clackF.frequency.value = 480; this.clackF.Q.value = 2.2;
+    this.clackG = ctx.createGain(); this.clackG.gain.value = 0;
+    noise().connect(this.clackF).connect(this.clackG).connect(this.cabin);
+    this.whine = [0, 1].map(() => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 200; g.gain.value = 0; o.connect(g).connect(this.cabin); o.start(); return { o, g }; });
     // 継ぎ目・マンホールの「ゴトン」：足が急に縮んだ時に短く鳴らす
     this.thumpF = ctx.createBiquadFilter(); this.thumpF.type = 'lowpass'; this.thumpF.frequency.value = 160; this.thumpF.Q.value = 1.5;
     this.thumpG = ctx.createGain(); this.thumpG.gain.value = 0;
@@ -109,17 +116,21 @@ export class Sound {
   setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master) this.master.gain.value = v; }
 
   // around: 車のまわりの様子（surround.js）
-  update(car, view, weather, around) {
+  update(car, view, weather, around, dt = 1 / 60, live = true) {
     if (!this.ready) return;
     const t = this.ctx.currentTime, P = this.engine.parameters;
-    P.get('rpm').setTargetAtTime(car.rpm, t, 0.01);
     const thr = car.input.throttle;
-    P.get('load').setTargetAtTime(car.limiterCut ? 0 : (thr > 0.02 ? thr : -0.5), t, 0.02);
+    const EF = this.efeel.update(car, dt, live);
+    P.get('rpm').setTargetAtTime(EF.rpm, t, 0.01);
+    P.get('load').setTargetAtTime(EF.load, t, 0.02);
+    if (EF.burst) this.engine.port.postMessage({ burst: EF.burst });
     P.get('vtec').setTargetAtTime(car.spec.vtecRpm && car.rpm > car.spec.vtecRpm && thr > 0.5 ? 1 : 0, t, 0.05);
     P.get('cut').setTargetAtTime(car.limiterCut ? 1 : 0, t, 0.005);
     const inside = view !== 'chase';
     this.cabin.frequency.setTargetAtTime(inside ? 2600 : 16000, t, 0.05);
-    this.engGain.gain.setTargetAtTime(inside ? 0.55 : 0.42, t, 0.05);
+    this.engGain.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod, t, EF.mod === 1 ? 0.05 : 0.012);
+    if (EF.clack) { this.clackG.gain.cancelScheduledValues(t); this.clackG.gain.setValueAtTime(EF.clack * (inside ? 0.5 : 0.2), t); this.clackG.gain.setTargetAtTime(0, t + 0.008, 0.016); }
+    this.whine.forEach((w, k) => { w.o.frequency.setTargetAtTime(Math.min(6000, EF.whine[k * 2]), t, 0.02); w.g.gain.setTargetAtTime(EF.whine[k * 2 + 1] * (inside ? 1 : 0.35), t, 0.04); });
     if (around) this.echo.set(around, inside ? 0.8 : 1);
     // タイヤの鳴き・こすれ
     const v = car.speed, FE = car.feel;

@@ -34,7 +34,7 @@ import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.57.0';
+export const VERSION = '0.58.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -465,7 +465,7 @@ for (const [id, k] of [['mEcho', 'echo'], ['mBubble', 'bubble']]) $(id).onchange
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
 const STILL = { F: { sq: 0 }, R: { sq: 0 }, abs: 0, absF: 0, absR: 0, grind: 0, warn: 0, under: 0, spin: 0, loose: 0, hum: 0, humHz: 0 };
 let around = null, aroundAt = 0; const aroundF = new THREE.Vector3();
-const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit) }); sound.setEcho(settings.echo !== false); };
+const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo }); sound.setEcho(settings.echo !== false); };
 $('mGhost').onchange = (e) => setRival(e.target.value);
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
@@ -774,7 +774,7 @@ function frame(now) {
     aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);
     around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
   }
-  sound.update(car, view, roofed ? 'clear' : sky.weather, around);
+  sound.update(car, view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
   updateHud(roadInfo);
   course.updateDetail(camera.position, sky.fog.far);
   renderer.render(scene, camera);

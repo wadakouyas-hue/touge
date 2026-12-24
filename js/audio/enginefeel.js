@@ -1,0 +1,56 @@
+// エンジンと駆動系の「できごと」を音にするための計算（v0.58、数値はすべて [推]）。車の動きには影響しない
+//   ・クラッチがつながった瞬間：駆動系がねじれて戻る揺れで、回転（音の高さ）が数回ゆれる。回転が高いほど大きい
+//   ・減速の変速（クラッチが自動の時）：回転を合わせる空ぶかし。踏んでいなくても、一瞬だけ踏んだ時の音にする
+//   ・変速の「コッ」、全開で上の段へ入れた時の「ボッ」、ギアのうなり
+// リプレイでは物理が止まっているので、段が変わったことだけから作る（live = false）
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+
+export class EngineFeel {
+  constructor() { this.gear = null; this.t = 0; this.shake = 0; this.ph = 0; this.blip = 0; this.blipLen = 0.24; this.off = 0; this.open = 0; this.wait = 0; this.thr = 0; this.lope = 0; this.lopeT = 0; }
+  // 戻り値 rpm = 音に使う回転、load = 音に使うアクセル（-0.5 = 戻している）、mod = 音の大きさの倍率、
+  //   clack = 変速の音（0 = なし）、burst = 全開変速の破裂の数、whine = ギアのうなり [ギアの高さ Hz, 強さ, 最終ギアの高さ Hz, 強さ]
+  update(car, dt, live = true) {
+    const s = car.spec, g = car.gear, thr = car.input.throttle, auto = car.autoShift && s.automatic, dct = s.id === 'a45_amg' || !!s.shiftTime;
+    const out = { rpm: car.rpm, load: car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, whine: [0, 0, 0, 0] };
+    const hi = clamp01((car.rpm / s.redline - 0.4) / 0.45), soft = auto && !dct ? 0.4 : 1; // トルクコンバーターの AT はなめらか
+    if (this.gear !== null && g !== this.gear) {
+      const up = g > this.gear, moving = car.speed > 2;
+      if (g !== 1) out.clack = (moving ? 0.55 + 0.45 * hi : 0.5) * (auto ? 0.45 : 1);
+      if (moving && g > 1 && this.gear > 1) {
+        // 空ぶかし：クラッチが自動で、アクセルを踏んでいない減速の変速
+        if (!up && car.autoClutch && thr < 0.4 && car.rpm > 1500) this.blip = this.blipLen;
+        // 上の段へ：アクセルを一瞬戻すので、音も一瞬途切れる（クラッチペダルの時は、運転者が自分で戻す）
+        if (up && car.autoClutch) this.off = (s.shiftTime || (auto ? 0.05 : 0.12)) - 0.02;
+        if (up && thr > 0.8 && car.rpm > s.redline * 0.7 && !s.exhaust?.diesel) out.burst = dct || s.turbo ? 2 : 1;
+      }
+      if (!live && moving && g > 1) this.wait = 0.13;
+    }
+    this.gear = g;
+    // つながった瞬間
+    let hit = false;
+    if (live) {
+      if (!car.clutchLocked) { this.open += dt; } else { hit = this.open > 0.03 && g !== 1; this.open = 0; }
+    } else if (this.wait > 0 && (this.wait -= dt) <= 0) hit = true;
+    if (hit && car.speed > 1.5) { this.shake = hi * (0.4 + 0.6 * Math.max(thr, 0.25)) * soft; this.ph = 0; this.hz = 6.5 + 1.1 * Math.max(0, g - 2); }
+    if (this.shake > 0.01) {
+      this.ph += this.hz * dt; const w = Math.sin(6.283185 * this.ph);
+      out.rpm *= 1 - 0.035 * this.shake * w; out.mod *= 1 - 0.28 * this.shake * w;
+      this.shake *= Math.exp(-dt / 0.16);
+    }
+    if (this.blip > 0) {
+      const k = Math.sin(Math.PI * clamp01(this.blip / this.blipLen)); this.blip -= dt;
+      out.load = Math.max(out.load, 0.35 + 0.5 * k); out.rpm *= 1 + 0.05 * k * (0.5 + 0.5 * hi); // 合わせる回転を少し行き過ぎて戻る
+    }
+    if (this.off > 0) { this.off -= dt; out.load = Math.min(out.load, auto && !dct ? 0.35 : 0); }
+    // 止まっている時の、わずかな回転のふらつき
+    if (car.rpm < s.idleRpm * 1.25 && thr < 0.05) { if ((this.lopeT -= dt) <= 0) { this.lopeT = 0.12; this.lopeTo = (Math.random() - 0.5) * 0.045; } this.lope += ((this.lopeTo || 0) - this.lope) * Math.min(1, dt / 0.1); } else this.lope *= 0.9;
+    out.rpm *= 1 + this.lope;
+    // ギアのうなり：かみ合う歯の数 × 軸の回転。力がかかるほど大きい（後退は歯がまっすぐなので大きい）
+    const v = car.speed, pull = thr > 0.05 ? thr : 0.45 * clamp01(car.rpm / s.redline), old = auto ? 0.5 : 1;
+    if (g !== 1 && v > 1) {
+      const shaft = v / s.tireRadius / 6.283185 * s.finalDrive;
+      out.whine = [shaft * Math.abs(s.gears[g] || 3) * (g === 0 ? 13 : 17 + 2 * g), (g === 0 ? 0.05 : 0.011 * old) * (0.25 + 0.75 * pull) * clamp01(v / 12), shaft * 13, 0.008 * old * (0.3 + 0.7 * pull) * clamp01(v / 25)];
+    }
+    return out;
+  }
+}
