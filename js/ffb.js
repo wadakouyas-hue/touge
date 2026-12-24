@@ -26,6 +26,7 @@ export class FFB {
     this.last = -1;
     const saved = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
     this.strength = saved.strength ?? 0.7;   // 全体の強さ 0..1
+    this.road = saved.road ?? 0.4;           // 路面の振動（沈下・段差の突き上げ）の強さ 0..1。1 = v0.54.2 まで（yas「もう少し抑えたい」）
     this.invert = saved.invert ?? false;     // 力の向きを逆にする
     this.enabled = saved.enabled ?? true;
     this.status = navigator.hid ? '未接続' : 'このブラウザは非対応（Chrome を使ってください）';
@@ -41,7 +42,7 @@ export class FFB {
   }
   // 許可が無くて自動ではつなげない（Chrome の決まりで、マウスかキーボードで押してもらう必要がある）
   get needsAsk() { return !!navigator.hid && this.enabled && !this.dev && !this.opening && this.tried; }
-  save() { localStorage.setItem(LS_KEY, JSON.stringify({ strength: this.strength, invert: this.invert, enabled: this.enabled })); }
+  save() { localStorage.setItem(LS_KEY, JSON.stringify({ strength: this.strength, road: this.road, invert: this.invert, enabled: this.enabled })); }
   get supported() { return !!navigator.hid; }
 
   // 以前に許可したハンコンがあれば自動でつなぐ（ボタン操作なしで呼べる）
@@ -179,7 +180,7 @@ export class FFB {
     const dl = onGround ? (car.wheels[0].load - car.wheels[1].load) : 0;
     const kick = dl - (this.dlSlow ?? dl);
     this.dlSlow = (this.dlSlow ?? dl) + (dl - (this.dlSlow ?? dl)) * Math.min(1, dt / 0.08);
-    f += Math.max(-0.35, Math.min(0.35, kick / 2500)) * Math.min(1, v / 5);
+    f += Math.max(-0.35, Math.min(0.35, kick / 2500)) * Math.min(1, v / 5) * this.road;
     // 路面のざらつき（砂利・草）
     f += (Math.random() - 0.5) * car.surfaceRumble * Math.min(1, Math.max(0, v - 1) / 8) * 0.25;
     f *= this.strength;

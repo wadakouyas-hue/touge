@@ -35,5 +35,7 @@ await p.evaluate(() => { __hid.dev.opened = false; __hid.L.disconnect.forEach((q
 f = await force(); ok('抜き差しの後、自動でつながる', f > 15, f);
 await p.evaluate(() => { __hid.fail = true; }); await force(); const cut = await p.evaluate(() => !__game.ffb.dev); await p.evaluate(() => { __hid.fail = false; }); await p.waitForTimeout(3000);
 f = await force(); ok('送信の失敗が続いた後、自動でつながる', cut && f > 15, f);
+ok('路面の振動のつまみが効き、保存される', await p.evaluate(() => { const e = document.getElementById('mFfbRoad'); e.value = 0.2; e.dispatchEvent(new Event('input')); return __game.ffb.road === 0.2 && JSON.parse(localStorage.getItem('touge.ffb')).road === 0.2; }));
+if (process.argv[2]) { await p.evaluate(() => { document.getElementById('menuBtn').click(); document.querySelector('[data-tab=ctl]').click(); }); await p.waitForTimeout(500); await p.screenshot({ path: process.argv[2].replace('.png', '_menu.png') }); }
 await p.evaluate(() => { const g = __game; g.ffb.enabled = false; g.ffb.dev = null; __hid.granted = false; }); await p.waitForTimeout(2800); ok('「なし」の時は案内を出さない', !(await p.isVisible('#ffbAsk')));
 console.log(bad ? 'NG あり' : '全部OK'); await b.close();

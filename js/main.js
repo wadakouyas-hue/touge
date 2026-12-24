@@ -31,7 +31,7 @@ import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.54.2';
+export const VERSION = '0.54.3';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -314,7 +314,7 @@ function syncMenu() {
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
   $('mWidth').value = fit.width; syncParts();
-  $('mFfbStr').value = ffb.strength; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
+  $('mFfbStr').value = ffb.strength; $('mFfbRoad').value = ffb.road; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
   $('mClutch').value = car.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
@@ -448,6 +448,7 @@ if (touch) {
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
 $('ffbAsk').onclick = async () => { await ffb.request(input.wheelRange); $('ffbAsk').blur(); };
 $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
+$('mFfbRoad').oninput = (e) => { ffb.road = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
 $('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(); if (!ffb.enabled) ffb.setForce(0); };
 $('mClutch').onchange = (e) => { car.autoClutch = e.target.value === 'auto'; settings.autoClutch = car.autoClutch; saveSettings(); };
