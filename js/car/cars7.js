@@ -46,4 +46,21 @@ export const ALFA156GTA = make({
   frontOverhang: 0.935, color: 0xc01520, spoiler: null,
 });
 
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA];
+// 2026-12-25 追加（v0.70、yas「アルシオーネいってみよう」、写真からアルシオーネ SVX と読んだ）。出典は 車両諸元_SVX_v0.70.csv
+export const SVX = make({
+  // 変速比と前後の重さの配分は米国の愛好家サイトの表、4速 0.694 は Wikipedia の変速機一覧で確認。前36:後64 の不等配分（VTD）
+  id: 'svx_cxw', name: 'Subaru Alcyone SVX (CXW, 1993, 4AT)', engineLayout: 'b6', cc: 3318,
+  exhaust: { spread: 0.4, merge: 'dual', pipeLen: 2.4, pipeDia: 54, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.625, width: 1.77, height: 1.3, wheelbase: 2.61, trackF: 1.5, trackR: 1.48,
+  mass: 1580, frontWeight: 0.59, cgHeight: 0.49, wheelMass: 20, tireSize: [225, 50, 16],
+  hz: [1.35, 1.45], arb: [0.9, 0.5], turnR: 5.4, steerRatio: 16.0,
+  idleRpm: 700, redline: 6800, limiter: 7000, engineInertia: 0.2,
+  power: { ps: 240, psRpm: 6000, nm: 309, nmRpm: 4800 },
+  gears: [2.272, 0, 2.785, 1.545, 1.000, 0.694], finalDrive: 3.545, drive: 'AWD',
+  awd: { split: 0.36, centerBias: 1.8, frontBias: 1.0 },
+  lsd: { type: 'viscous', bias: 1, visc: 15 }, cdA: 0.57, automatic: true,
+  meter: { tachMax: 8, red: 6800, sweep: 240, speed: 'needle', speedMax: 180, face: '#17181b', num: '#f3f3ee', needle: '#ff5a2a', light: '#ffe2b0' },
+  frontOverhang: 1.015, color: 0xb4b8c0, spoiler: null,
+});
+
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX];

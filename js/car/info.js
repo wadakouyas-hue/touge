@@ -30,6 +30,7 @@ export const CAR_INFO = {
   crx_ef8: { maker: 'ホンダ', jp: 'CR-X SiR', sub: 'EF8・1989年' },
   beat_pp1: { maker: 'ホンダ', jp: 'ビート', sub: 'PP1・1991年' },
   march_ak12: { maker: '日産', jp: 'マーチ 12SR', sub: 'AK12・2004年' },
+  svx_cxw: { maker: 'スバル', jp: 'アルシオーネ SVX', sub: 'CXW・1993年' },
   alfa156_gta: { maker: 'アルファロメオ', jp: '156 GTA', sub: '932・2002年' },
   canter_dump: { maker: '三菱ふそう', jp: 'キャンター 2t ダンプ', sub: 'FBA60・2010年', gear: '6速DUONIC', check: '変速比は推定' },
 };
