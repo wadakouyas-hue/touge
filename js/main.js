@@ -34,7 +34,7 @@ import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.58.0';
+export const VERSION = '0.59.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;

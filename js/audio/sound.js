@@ -2,6 +2,18 @@
 import { Echo } from './surround.js';
 import { EngineFeel } from './enginefeel.js';
 
+// 大きな破裂音「パァン！」の波形（v0.59、数値は [推]）：鋭い圧力の山 → 広い音のはじけ → 排気管の響きと低い余韻。前もって作るので、鳴らす時の計算はごくわずか
+export function makeBang(sr, rnd = Math.random) {
+  const n = Math.round(sr * 0.3), d = new Float32Array(n), f1 = 170 + 60 * rnd(), f2 = 620 + 260 * rnd(); let lp = 0, top = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, w = rnd() * 2 - 1; lp += (w - lp) * 0.09;
+    d[i] = Math.min(1, t / 0.0003) * ((t < 0.0025 ? 1.3 * (1 - t / 0.00125) : 0) + 0.95 * w * Math.exp(-t / 0.009) + 0.75 * Math.sin(6.2832 * f1 * t) * Math.exp(-t / 0.035) + 0.45 * Math.sin(6.2832 * f2 * t) * Math.exp(-t / 0.016) + 1.6 * lp * Math.exp(-t / 0.07)) * Math.min(1, (n - i) / (sr * 0.02));
+    d[i] = Math.tanh(d[i] * 1.3); top = Math.max(top, Math.abs(d[i]));
+  }
+  for (let i = 0; i < n; i++) d[i] /= top;
+  return d;
+}
+
 export class Sound {
   constructor() { this.ready = false; this.echoOn = true; this.volume = Number(localStorage.getItem('touge.volume') || 0.8); }
 
@@ -61,6 +73,8 @@ export class Sound {
     this.clackG = ctx.createGain(); this.clackG.gain.value = 0;
     noise().connect(this.clackF).connect(this.clackG).connect(this.cabin);
     this.whine = [0, 1].map(() => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 200; g.gain.value = 0; o.connect(g).connect(this.cabin); o.start(); return { o, g }; });
+    this.efeel.pop = this.pop || 0;
+    this.bangBuf = [0, 1, 2].map(() => { const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.3), ctx.sampleRate); b.getChannelData(0).set(makeBang(ctx.sampleRate)); return b; });
     // 継ぎ目・マンホールの「ゴトン」：足が急に縮んだ時に短く鳴らす
     this.thumpF = ctx.createBiquadFilter(); this.thumpF.type = 'lowpass'; this.thumpF.frequency.value = 160; this.thumpF.Q.value = 1.5;
     this.thumpG = ctx.createGain(); this.thumpG.gain.value = 0;
@@ -93,8 +107,9 @@ export class Sound {
 
   // exhaust: 車の排気系の設定（null ならエンジン形式ごとの初期値）
   setLayout(layout, exhaust = null) { this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
+  bang(v) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.bangBuf[Math.random() * 3 | 0]; s.playbackRate.value = 0.9 + 0.25 * Math.random(); g.gain.value = v; s.connect(g).connect(this.engPan); s.start(); this.bangN = (this.bangN || 0) + 1; }
   setEcho(on) { this.echoOn = on; if (this.echo) this.echo.enable(on); }
-  setTune(tune) { if (this.engine) this.engine.port.postMessage({ tune }); }
+  setTune(tune) { this.pop = tune.pop || 0; if (this.efeel) this.efeel.pop = this.pop; if (this.engine) this.engine.port.postMessage({ tune }); }
   // パイロンに当たった音：短い「ポコン」
   knock(v) {
     if (!this.ready) return;
@@ -129,6 +144,7 @@ export class Sound {
     const inside = view !== 'chase';
     this.cabin.frequency.setTargetAtTime(inside ? 2600 : 16000, t, 0.05);
     this.engGain.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod, t, EF.mod === 1 ? 0.05 : 0.012);
+    if (EF.bang) this.bang(EF.bang * (inside ? 0.72 : 0.6) * (0.75 + 0.25 * Math.min(1, this.pop)));
     if (EF.clack) { this.clackG.gain.cancelScheduledValues(t); this.clackG.gain.setValueAtTime(EF.clack * (inside ? 0.5 : 0.2), t); this.clackG.gain.setTargetAtTime(0, t + 0.008, 0.016); }
     this.whine.forEach((w, k) => { w.o.frequency.setTargetAtTime(Math.min(6000, EF.whine[k * 2]), t, 0.02); w.g.gain.setTargetAtTime(EF.whine[k * 2 + 1] * (inside ? 1 : 0.35), t, 0.04); });
     if (around) this.echo.set(around, inside ? 0.8 : 1);

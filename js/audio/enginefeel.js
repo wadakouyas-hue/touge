@@ -6,12 +6,12 @@
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 export class EngineFeel {
-  constructor() { this.gear = null; this.t = 0; this.shake = 0; this.ph = 0; this.blip = 0; this.blipLen = 0.24; this.off = 0; this.open = 0; this.wait = 0; this.thr = 0; this.lope = 0; this.lopeT = 0; }
+  constructor() { this.gear = null; this.t = 0; this.shake = 0; this.ph = 0; this.blip = 0; this.blipLen = 0.24; this.off = 0; this.pop = 0; this.hold = 0; this.since = 9; this.quiet = 0; this.bangs = []; this.open = 0; this.wait = 0; this.thr = 0; this.lope = 0; this.lopeT = 0; }
   // 戻り値 rpm = 音に使う回転、load = 音に使うアクセル（-0.5 = 戻している）、mod = 音の大きさの倍率、
-  //   clack = 変速の音（0 = なし）、burst = 全開変速の破裂の数、whine = ギアのうなり [ギアの高さ Hz, 強さ, 最終ギアの高さ Hz, 強さ]
+  //   clack = 変速の音（0 = なし）、burst = 全開変速の破裂の数、bang = 大きな破裂音「パァン！」の強さ（0 = なし）、whine = ギアのうなり [ギアの高さ Hz, 強さ, 最終ギアの高さ Hz, 強さ]
   update(car, dt, live = true) {
     const s = car.spec, g = car.gear, thr = car.input.throttle, auto = car.autoShift && s.automatic, dct = s.id === 'a45_amg' || !!s.shiftTime;
-    const out = { rpm: car.rpm, load: car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, whine: [0, 0, 0, 0] };
+    const out = { rpm: car.rpm, load: car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, bang: 0, whine: [0, 0, 0, 0] };
     const hi = clamp01((car.rpm / s.redline - 0.4) / 0.45), soft = auto && !dct ? 0.4 : 1; // トルクコンバーターの AT はなめらか
     if (this.gear !== null && g !== this.gear) {
       const up = g > this.gear, moving = car.speed > 2;
@@ -25,6 +25,17 @@ export class EngineFeel {
       }
       if (!live && moving && g > 1) this.wait = 0.13;
     }
+    // 大きな破裂音「パァン！」：高い回転で踏み続けた後、アクセルを戻した時と変速の時に「時々」鳴る（v0.59、yas）
+    //   実車では、燃え残った燃料と空気が熱い排気管の中でまとめて燃える音。鳴りやすさは pop（マフラー・ターボ・ECU。純正は 0）
+    this.quiet -= dt; this.since += dt;
+    if (thr > 0.6 && car.rpm > s.redline * 0.55) { this.hold = Math.min(2, this.hold + dt); this.since = 0; }
+    const roll = (p, wait) => { if (this.pop > 0 && this.quiet <= 0 && Math.random() < p * Math.min(1.4, this.pop)) { this.bangs.push({ t: wait, a: 0.7 + 0.3 * Math.random() }); this.quiet = 2.5; if (Math.random() < 0.25) this.bangs.push({ t: wait + 0.09 + 0.08 * Math.random(), a: 0.45 }); } };
+    if (this.hold > 0.5 && thr < 0.1 && this.since < 0.3) { roll(0.5, 0.06 + 0.25 * Math.random()); this.hold = 0; } else if (this.since > 1.2) this.hold = 0;
+    if (this.gear !== null && g !== this.gear && g > 1 && this.gear > 1 && car.speed > 2 && car.autoClutch) {
+      if (g > this.gear && this.hold > 0.5 && car.rpm > s.redline * 0.75) roll(0.3, 0.04);
+      if (g < this.gear && car.rpm > s.redline * 0.5) roll(0.2, 0.12);
+    }
+    for (let k = this.bangs.length - 1; k >= 0; k--) if ((this.bangs[k].t -= dt) <= 0) { out.bang = Math.max(out.bang, this.bangs[k].a); this.bangs.splice(k, 1); }
     this.gear = g;
     // つながった瞬間
     let hit = false;

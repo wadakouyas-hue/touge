@@ -78,6 +78,7 @@
   - オートブリッピング: 変速が自動の時（autoShift）、ブレーキ中に vehicle.js が回転を合わせながら早めに段を落とす（blipDown）。音はクラッチが自動なら手動変速の減速でも鳴る。手動変速・AI の走り（autoShift=false）の物理は前とまったく同じなので AI は作り直し不要。同時に、ディーゼル（キャンター）がブレーキ中に上げ下げを繰り返す誤りを直した
   - 吸気の「クォー」は engine-worklet.js の roar（tune.turbo・intake で量が変わる）。このため test_echo の③（前の版と同じ音か）は v0.57 以前と比べると必ず NG になる
   - 確認は `node tools/test_shift_sound.mjs [比べる前の vehicle.js]`（比べる物は js/car/ の中に一時的に置く）
+  - 大きな破裂音「パァン！」（v0.59、yas 2026-12-24「時々パァン！と鳴るのを入れたい」）: いつ鳴るかは enginefeel.js の bang（最高回転の55%以上で0.5秒以上踏んだ後、アクセルを戻す＝直管で約5割・スポーツで約25%、上の段へ＝約3割、下の段へ＝約1割。続けては鳴らず 2.5秒あける）。出やすさは popAmount と同じ値なので、純正（A45 S 以外）・ディーゼル・ハイブリッドは鳴らない。波形は sound.js makeBang で始めに3種類作っておき、鳴らす時だけ流す（軽い）。設定「バブリング」なし で一緒に消える。確認は `node tools/test_bang.mjs`、`node tools/test_bang_ui.mjs [phone]`
 - 滑りの知らせ（v0.57、yas 2026-12-24「スキール音をリアルに、路面感触・スリップ感、特にブレーキの時」。数値はすべて [推]）: 車の物理は変えていない（AI の走りは作り直し不要）
   - js/car/tirefeel.js tireFeel() が車輪の sc・slipRatio から毎コマ car.feel を作り、音・ハンコン・コントローラーが同じ値を使う。grind = 限界の手前のこすれ、warn = 前輪がブレーキの限界に近い、absF / absR、under = 前輪の横逃げ、hum = 石敷き・コンクリートの模様。リプレイは slipRatio を車輪の回った量から戻す（replay.js）
   - 音は js/audio/tire-worklet.js（前後の軸で別々に鳴く。横滑り=高め、ブレーキ=低く濁る、ABS=1秒13回とぎれる）。鳴いていない間は計算しない
