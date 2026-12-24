@@ -43,7 +43,7 @@ export class Sound {
 
     this.engine = new AudioWorkletNode(ctx, 'engine-processor', { outputChannelCount: [2] });
     this.setLayout(layout);
-    this.engGain = ctx.createGain(); this.engGain.gain.value = 0.5;
+    this.engGain = ctx.createGain(); this.engGain.gain.value = 0.35;
     // マフラーの位置：3人称では出口の側から少し聞こえる
     this.engPan = ctx.createStereoPanner(); this.engPan.pan.value = 0;
     this.engine.connect(this.engGain).connect(this.engPan).connect(this.outside);
@@ -139,6 +139,8 @@ export class Sound {
     });
   }
   // スキール音の高さ（設定「音」、1 = 標準）。動かした時に、止まっていても短く試し聞きできる
+  // エンジン・排気・変速の音の大きさ。x = 設定のつまみ（1 = 標準）。v0.66 で標準を前の 0.7倍（-3dB）に下げた（yas「少し大きすぎる」）
+  setEngVol(x) { this.engVol = 0.7 * x; }
   setSqueal(p, listen) {
     this.squealPitch = p;
     if (!listen || !this.ready) return;
@@ -182,12 +184,12 @@ export class Sound {
     if (EF.burst) this.engine.port.postMessage({ burst: EF.burst });
     P.get('vtec').setTargetAtTime(car.spec.vtecRpm && car.rpm > car.spec.vtecRpm && thr > 0.5 ? 1 : 0, t, 0.05);
     P.get('cut').setTargetAtTime(car.limiterCut ? 1 : 0, t, 0.005);
-    const inside = view !== 'chase';
+    const inside = view !== 'chase', E = this.engVol ?? 0.7;
     this.cabin.frequency.setTargetAtTime(inside ? 2600 : 16000, t, 0.05);
-    this.engGain.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod, t, EF.mod === 1 ? 0.05 : 0.012);
-    if (EF.bang) this.bang(EF.bang * (inside ? 0.72 : 0.6) * (0.75 + 0.25 * Math.min(1, this.pop)));
-    if (EF.clack) { this.clackG.gain.cancelScheduledValues(t); this.clackG.gain.setValueAtTime(EF.clack * (inside ? 0.5 : 0.2), t); this.clackG.gain.setTargetAtTime(0, t + 0.008, 0.016); }
-    this.whine.forEach((w, k) => { w.o.frequency.setTargetAtTime(Math.min(6000, EF.whine[k * 2]), t, 0.02); w.g.gain.setTargetAtTime(EF.whine[k * 2 + 1] * (inside ? 1 : 0.35), t, 0.04); });
+    this.engGain.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod * E, t, EF.mod === 1 ? 0.05 : 0.012);
+    if (EF.bang) this.bang(E * EF.bang * (inside ? 0.72 : 0.6) * (0.75 + 0.25 * Math.min(1, this.pop)));
+    if (EF.clack) { this.clackG.gain.cancelScheduledValues(t); this.clackG.gain.setValueAtTime(E * EF.clack * (inside ? 0.5 : 0.2), t); this.clackG.gain.setTargetAtTime(0, t + 0.008, 0.016); }
+    this.whine.forEach((w, k) => { w.o.frequency.setTargetAtTime(Math.min(6000, EF.whine[k * 2]), t, 0.02); w.g.gain.setTargetAtTime(E * EF.whine[k * 2 + 1] * (inside ? 1 : 0.35), t, 0.04); });
     if (around) this.echo.set(around, this.ear ? Math.min(2.2, hearAt(this.ear.d, 0).gain ** -0.4) : inside ? 0.8 : 1); // 遠くで聞くほど、響きの割合が増える
     // タイヤの鳴き・こすれ
     const v = car.speed, FE = car.feel;

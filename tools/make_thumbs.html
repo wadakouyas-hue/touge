@@ -7,8 +7,8 @@ import { buildCarModel } from '/js/car/model.js';
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 r.setSize(720, 400); r.outputColorSpace = THREE.SRGBColorSpace; document.body.append(r.domElement);
 window.ids = CARS.map((c) => c.id);
-window.shoot = async (id) => {
-  const spec = CARS.find((c) => c.id === id), scene = new THREE.Scene(), m = buildCarModel(spec);
+window.shoot = async (id, color) => {
+  const spec = CARS.find((c) => c.id === id), scene = new THREE.Scene(), m = buildCarModel(spec, color);
   await m.glbReady; scene.add(m.root); m.root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m.body), gy = box.min.y;
   // 車輪：物理の無い所なので、前後の軸の位置に置く（車体の原点 = 重心）

@@ -172,6 +172,10 @@
   - tirefeel.js: grip（荷重で平均した使い具合、1前後がいちばん曲がる所）・level（鳴き＋限界の手前の分）。tire-worklet.js の cue = 1 の時: 手前 0.62〜 小さく切れ切れ → 限界 1〜1.4 つながっていちばん高い（約900Hz）→ 1.4〜 低く（約730Hz）ざらつく。後輪は 1.18倍高い。音色は v0.64.1 のまま
   - 設定「音」の「グリップの知らせ」#mGrip（settings.gripCue）、なし = v0.64.1 と同じ。tirefeel の戻り値の形を変えたら main.js の STILL（止まっている時の値）もそろえる
   - 確認は `node tools/test_grip_sound.mjs`、`node tools/test_grip_ui.mjs [画像.png]`（エンジン音との大きさの差）
+- 排気音の大きさと開始画面の案内（v0.66、yas 2026-12-24「排気音、全体的に少しデカすぎかも」「黒いCRX（AI）にチャレンジ！みたいな案内、スペックも」）
+  - 排気音: sound.js setEngVol() = 0.7（標準、前より -3dB）× settings.engVol（設定「音」の「排気音の大きさ」#mEngVol、0.4〜1.6）。エンジン・破裂音・変速音・ギアのうなりに掛かる。直管は MUFFLERS の gain も 1.3→1.15（合わせて約 -4dB）
+  - 案内 #tRival（main.js syncRival）: 性能は諸元と AIS.crx の parts から計算（166PS・892kg [推] を含む）、タイムは data/ai_crx/index.json の今のコースと向き、今の車のベストとの差。「この車と走る」#tRvGo = ゴーストを crx にしてスタート。**AI の部品を変えたら rival.js の parts・partsText も直す**。絵 img/cars/crx_ef8_ai.png は make_thumbs.mjs が作る。安全運転の注意書きは下の中央 #tFoot へ移した
+  - 確認は `node tools/test_rival_card.mjs [phone]`
 - 天気の割合と雨の音（v0.64、yas）: 晴54・曇32・雨8・雪6%（v0.53 の割合より優先）。雨音と水はねは v0.54.1 の半分
 
 ## 座標

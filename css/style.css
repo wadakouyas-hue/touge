@@ -65,7 +65,8 @@ h1 b { font-weight: 900; color: var(--ac); }
 .sub { margin: 8px 0 2.5vh; font: italic 700 21px BC, sans-serif; letter-spacing: .2em; } .sub span { font-size: 16px; letter-spacing: .05em; opacity: .6; margin-left: 8px; }
 .bars { width: min(500px, 60vw); }
 #startBtn { font-weight: 900; font-size: 23px; }
-#tInfo { position: absolute; right: 0; bottom: 5vh; padding: 16px 40px 16px 44px; isolation: isolate; }
+#tFoot { position: absolute; left: calc(5vw + min(500px, 60vw) + 34px); right: 0; bottom: 5vh; display: flex; justify-content: flex-end; align-items: flex-end; gap: 20px; pointer-events: none; }
+#tInfo { position: relative; flex: none; padding: 16px 40px 16px 44px; isolation: isolate; }
 #tInfo::before { content: ''; position: absolute; z-index: -1; inset: 0 -40px 0 10px; background: var(--bg); transform: skewX(-10deg); border-left: 7px solid var(--ac); }
 #tInfo small { display: block; font-size: 13px; color: var(--sub); } #tInfo b { font-size: 19px; }
 #tInfo div { display: flex; gap: 30px; margin-top: 8px; font: italic 700 20px BC, NJ, sans-serif; } #tInfo div small { font: 500 13px NJ, sans-serif; }
@@ -102,7 +103,7 @@ body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) 
 @media (max-height: 480px) {
   .layer .bar { min-height: 34px; font-size: 14px; margin-bottom: 3px; padding: 0 20px; } .bar small { font-size: 12px; } #startBtn { font-size: 16px; }
   #title { padding: 4vh max(5vw, env(safe-area-inset-left)); } .sub { font-size: 14px; margin: 5px 0 2.5vh; } .bars { width: 46vw; }
-  #tInfo { padding: 8px 24px 8px 30px; bottom: 7vh; } #tInfo i { font-size: 24px; } #tInfo b { font-size: 14px; } #tInfo div { font-size: 14px; gap: 18px; margin-top: 2px; } #tInfo small, #tInfo div small { font-size: 10px; }
+  #tFoot { left: calc(max(5vw, env(safe-area-inset-left)) + 46vw + 14px); bottom: 7vh; gap: 10px; } #tInfo { padding: 8px 24px 8px 30px; } #tInfo i { font-size: 24px; } #tInfo b { font-size: 14px; } #tInfo div { font-size: 14px; gap: 18px; margin-top: 2px; } #tInfo small, #tInfo div small { font-size: 10px; }
   #menu { padding: 3vh max(3vw, env(safe-area-inset-left)); } .mnL { width: 200px; } .tabs button { min-height: 34px; font-size: 14px; } .row { min-height: 36px; } .row label { width: 130px; font-size: 13px; } h2 { font-size: 18px; margin-bottom: 8px; }
   #result { padding-top: 3vh; padding-bottom: 3vh; padding-left: max(5vw, env(safe-area-inset-left)); } #rsTitle { font-size: 18px; margin: 0; } #rsTime { font-size: 40px; } #rsDiff { font-size: 12px; line-height: 1.25; min-height: 20px; } #rsDiff b { font-size: 16px; line-height: 1; } #rsDiff small.rk { font-size: 12px; } #rsTable { margin: 4px 0 8px; } #rsTable th { font-size: 12px; padding: 1px 0; } #rsTable td { font-size: 15px; padding: 1px; } .hz .bar { min-height: 34px; }
 }
@@ -211,9 +212,20 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 .row .buy { flex: none; background: var(--ac); color: #08130c; font-weight: 700; }
 .row .buy:disabled { background: #2a2f34; color: #b8bec4; }
 #title .bar { min-height: min(56px, 6.9vh); }
-#tNote { position: absolute; right: 2.5vw; top: 19vh; width: min(330px, 30vw); margin: 0; padding: 10px 14px; background: var(--bg); font-size: 12px; line-height: 1.6; }
+/* 黒い CR-X（AI）への案内 */
+#tRival { position: absolute; right: 0; top: 4vh; width: clamp(300px, 27vw, 400px); padding: 12px 24px 14px 44px; display: grid; grid-template-columns: 44% 1fr; column-gap: 12px; align-items: center; isolation: isolate; }
+#tRival::before { content: ''; position: absolute; z-index: -1; inset: 0 -40px 0 0; background: var(--bg); transform: skewX(-10deg); border-left: 7px solid var(--ac); }
+#tRival h3, #tRvParts, #tRvTime, #tRvGo { grid-column: 1 / -1; } #tRival h3 { margin: 0; font-size: 19px; font-weight: 900; white-space: nowrap; } #tRival h3 b { color: var(--ac); font-weight: 900; } #tRival h3 small { font-size: 12px; }
+#tRival img { width: 100%; margin: 6px 0 4px; padding: 5px 8px; box-sizing: border-box; background: linear-gradient(100deg, #aab4bc, #6d777f); clip-path: polygon(7% 0, 100% 0, 93% 100%, 0 100%); }
+#tRvParts { font-size: 11px; line-height: 1.5; color: var(--sub); }
+#tRvSpec { font-size: 12px; line-height: 1.4; } #tRvSpec i { font: italic 700 25px/1.1 BC, sans-serif; margin-right: 1px; } #tRvSpec span { margin-right: 9px; white-space: nowrap; } #tRvSpec small { display: block; font-size: 11px; color: var(--sub); }
+#tRvTime { padding-top: 4px; font-size: 12px; display: flex; justify-content: space-between; align-items: baseline; } #tRvTime i { font: italic 700 25px/1.2 BC, NJ, sans-serif; } #tRvTime small { color: var(--sub); }
+#title #tRvGo::before { border: 1px solid var(--ac); }
+#title #tRvGo { width: 100%; min-height: 34px; margin: 6px 0 0; padding: 0 18px; font-size: 15px; }
+#tNote { flex: 0 1 400px; margin: 0; padding: 10px 14px; background: var(--bg); font-size: 12px; line-height: 1.6; }
 .pkRank th { width: 2.2em; font: italic 700 18px BC, sans-serif; opacity: .8; } .pkRank td { text-align: left; } .pkRank td:nth-child(2) { font: italic 700 18px BC, sans-serif; white-space: nowrap; } .pkRank td:last-child { text-align: right; font-size: 11px; opacity: .65; white-space: nowrap; } .pkRank .top th, .pkRank .top td:nth-child(2) { color: var(--ac); opacity: 1; }
-@media (max-height: 480px) { #title .bar { min-height: min(30px, 7vh); margin-bottom: 2px; } #title .bar small { font-size: 11px; } #title .sub { margin: 2px 0 1vh; } #tTicket { margin: 0 0 4px; font-size: 12px; } #tNote { top: 17vh; font-size: 10px; padding: 6px 10px; } }
+@media (max-height: 480px) { #title .bar { min-height: min(30px, 7vh); margin-bottom: 2px; } #title .bar small { font-size: 11px; } #title .sub { margin: 2px 0 1vh; } #tTicket { margin: 0 0 4px; font-size: 12px; } #tNote { font-size: 9px; line-height: 1.45; padding: 5px 8px; }
+  #tRival { top: 3vh; width: 31vw; padding: 5px 16px 7px 30px; grid-template-columns: 36% 1fr; column-gap: 8px; } #tRival h3 { font-size: 13px; } #tRival h3 small { font-size: 9px; } #tRival img { margin: 2px 0; padding: 2px 4px; } #tRvParts { font-size: 8px; line-height: 1.35; } #tRvSpec { font-size: 9px; line-height: 1.3; } #tRvSpec i { font-size: 15px; } #tRvSpec span { margin-right: 4px; } #tRvSpec small { font-size: 8px; } #tRvTime { font-size: 9px; padding-top: 0; } #tRvTime i { font-size: 16px; } #title #tRvGo { min-height: 24px; font-size: 12px; margin-top: 2px; } }
 #rsDiff small.rk { color: inherit; }
 
 #mDevPw { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font-size: 16px; color: inherit; background: #0006; border: 1px solid #ffffff30; } #mDevMsg { flex: none; font-size: 13px; } #mDevPw.foc { border-color: var(--ac); }

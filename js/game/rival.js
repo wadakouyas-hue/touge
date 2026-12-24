@@ -3,7 +3,7 @@
 //   晴れ・路面の荒れ「ふつう」・気温22℃で走った記録。（ゲームの天気と荒れも v0.49 から同じ値に固定）
 // AIS の名前 = settings.rival の値、dir = 記録の置き場所
 export const AIS = {
-  crx: { car: 'crx_ef8', color: 0x141519, name: 'AI（黒いCR-X）', dir: 'data/ai_crx' },
+  crx: { car: 'crx_ef8', color: 0x141519, name: 'AI（黒いCR-X）', dir: 'data/ai_crx', parts: { muffler: 'sport', weight: 'light' }, partsText: '軽量化・スポーツマフラー・スポーツサスペンション・ハイグリップタイヤ' },
 };
 // コースのファイル名と向き → data/ai/ のファイル名。back = 道のデータと逆向き
 export const aiFile = (file, back) => file.replace(/^data\/|\.json$/g, '') + (back ? '-r' : '-f');

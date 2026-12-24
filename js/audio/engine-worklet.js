@@ -42,7 +42,7 @@ const KNOCK = [[950, 9, 1.0], [1750, 11, 0.8], [2900, 12, 0.5]]; // 鳴る高さ
 export const MUFFLERS = {
   stock: {},
   sport: { center: 0.7, rear: 'straight', dia: 1.1, pitch: 0.93, gain: 1.08 },
-  straight: { center: 0, rear: 'none', dia: 1.2, pitch: 1.1, gain: 1.3 },
+  straight: { center: 0, rear: 'none', dia: 1.2, pitch: 1.1, gain: 1.15 },
 };
 const REAR_MUFFLE = { chamber: 0.65, straight: 0.3, none: 0 };
 

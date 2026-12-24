@@ -51,8 +51,18 @@
     <button id="tRank" class="bar"></button>
     <button id="tSet" class="bar">設定</button>
   </div>
-  <p id="tNote">このゲームは架空の走行を楽しむドライブシミュレーターです。実際の道路では交通ルールを守り、安全運転をお願いします。</p>
-  <div id="tInfo"></div>
+  <div id="tRival">
+    <h3>黒いCR-X<small>（AI）</small>に<b>チャレンジ！</b></h3>
+    <img src="img/cars/crx_ef8_ai.png" alt="">
+    <div id="tRvSpec"></div>
+    <div id="tRvParts"></div>
+    <div id="tRvTime"></div>
+    <button id="tRvGo" class="bar"><span>この車と走る</span><small>▶</small></button>
+  </div>
+  <div id="tFoot">
+    <p id="tNote">このゲームは架空の走行を楽しむドライブシミュレーターです。実際の道路では交通ルールを守り、安全運転をお願いします。</p>
+    <div id="tInfo"></div>
+  </div>
 </div>
 
 <div id="result" class="layer">
@@ -144,6 +154,7 @@
     <section data-sec="snd">
       <div class="row"><label>音量</label><input id="mVol" type="range" min="0" max="1.5" step="0.05"></div>
       <div class="row"><label>エンジン音</label><select id="mSound"><option value="auto">車に合わせる</option><option value="i3">直列3気筒</option><option value="i4">直列4気筒</option><option value="i6">直列6気筒</option><option value="v6">V型6気筒</option><option value="b4">水平対向4気筒</option><option value="b6">水平対向6気筒</option><option value="v8">V型8気筒</option></select></div>
+      <div class="row"><label>排気音の大きさ</label><input id="mEngVol" type="range" min="0.4" max="1.6" step="0.1"></div>
       <div class="row"><label>音の反響</label><select id="mEcho"><option value="on">あり（トンネル・壁・建物など）</option><option value="off">なし</option></select></div>
       <div class="row"><label>グリップの知らせ</label><select id="mGrip"><option value="on">あり（限界の手前から鳴く）</option><option value="off">なし（滑った時だけ鳴く）</option></select></div>
       <div class="row"><label>スキール音の高さ</label><input id="mSqueal" type="range" min="0.8" max="1.6" step="0.05"></div>

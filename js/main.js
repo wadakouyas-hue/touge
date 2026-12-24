@@ -21,7 +21,7 @@ import { Sound } from './audio/sound.js';
 import { surround } from './audio/surround.js';
 import { tireFeel } from './car/tirefeel.js';
 import { padRumble } from './padrumble.js';
-import { AIS, loadAi, aiRecord } from './game/rival.js';
+import { AIS, loadAi, aiRecord, aiFile } from './game/rival.js';
 import { TimeAttack, fmt, sign } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
 import { MiniMap } from './game/minimap.js';
@@ -38,7 +38,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.65.0';
+export const VERSION = '0.66.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -347,7 +347,7 @@ function syncMenu() {
   $('mClutch').value = settings.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound; $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
-  $('mVol').value = sound.volume; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
+  $('mVol').value = sound.volume; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
   $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
   $('mGhost').value = settings.rival;
   $('mRange').value = String(input.wheelRange);
@@ -538,6 +538,7 @@ $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs =
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 for (const [id, k] of [['mEcho', 'echo'], ['mBubble', 'bubble']]) $(id).onchange = (e) => { settings[k] = e.target.value === 'on'; applyEngineSound(); saveSettings(); };
 $('mSqueal').onchange = (e) => { settings.squeal = Number(e.target.value); sound.setSqueal(settings.squeal, true); saveSettings(); };
+$('mEngVol').oninput = (e) => { settings.engVol = Number(e.target.value); sound.setEngVol(settings.engVol); saveSettings(); }; sound.setEngVol(settings.engVol || 1);
 sound.setSqueal(settings.squeal || 1); sound.gripCue = settings.gripCue !== false;
 $('mGrip').onchange = (e) => { settings.gripCue = sound.gripCue = e.target.value === 'on'; saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
@@ -595,11 +596,23 @@ async function begin(drive = true) {
 $('startBtn').onclick = () => { AutoFile.ask(); begin(); };
 document.body.classList.add('titling');
 function syncTitle() {
-  setRival(settings.rival);
+  setRival(settings.rival); syncRival();
   syncParts();
   { const L = skyLabel(sky, skySt); $('tSky').innerHTML = barHtml('空模様', `${timeLabel(sky.time)} ${L.when}・${L.sky}`); }
   $('tInfo').innerHTML = `<small>${curCourse.kind}・${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
 }
+// 開始画面の「黒いCR-X（AI）にチャレンジ！」：性能は諸元とパーツから計算、タイムは今のコースと向き（周回コースは2周）
+{ const A = AIS.crx, c = CARS.find((c) => c.id === A.car), s = { ...c }; applyEngineParts(s, A.parts);
+  $('tRvSpec').innerHTML = `<span><i>${enginePower(s).ps}</i>PS</span><span><i>${(c.stockMass || c.mass) - weightCut(c.stockMass || c.mass)}</i>kg</span><span><i>FF</i></span><small>CR-X SiR（1989年）</small>`; $('tRvParts').textContent = A.partsText; }
+let rvTimes = null;
+async function syncRival() {
+  rvTimes ||= await fetch(AIS.crx.dir + '/index.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}));
+  const v = rvTimes[aiFile(curCourse.file, course.reverse)], t = Array.isArray(v) ? v[ta.laps - 1] : v, B = ta.best;
+  $('tRival').style.display = t ? '' : 'none'; if (!t) return;
+  const d = B ? B.time - t : 0;
+  $('tRvTime').innerHTML = `<span><small>このコース${ta.loop ? `（${ta.laps}周）` : ''}</small> <i>${fmt(t)}</i></span><span>${!B ? '<small>まだ走っていません</small>' : d < 0 ? `<i class="fast">達成</i> <small>${sign(d)}秒</small>` : `<small>あと</small> <i>${d.toFixed(2)}</i> <small>秒</small>`}</span>`;
+}
+$('tRvGo').onclick = async () => { AutoFile.ask(); await setRival('crx'); begin(); };
 $('tSky').onclick = () => openMenu(true, 'road');
 $('tSet').onclick = () => openMenu(true, 'car');
 // 開始画面のリプレイ：直前の走り、無ければベスト
