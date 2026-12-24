@@ -18,6 +18,8 @@ import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
 import { Sound } from './audio/sound.js';
 import { surround } from './audio/surround.js';
+import { tireFeel } from './car/tirefeel.js';
+import { padRumble } from './padrumble.js';
 import { AIS, loadAi, aiRecord } from './game/rival.js';
 import { TimeAttack, fmt, sign } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
@@ -32,7 +34,7 @@ import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.56.0';
+export const VERSION = '0.57.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -318,7 +320,7 @@ function syncMenu() {
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
   $('mWidth').value = fit.width; syncParts();
-  $('mFfbStr').value = ffb.strength; $('mFfbRoad').value = ffb.road; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
+  $('mFfbStr').value = ffb.strength; $('mFfbRoad').value = ffb.road; $('mFfbSlip').value = ffb.slip; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
   $('mClutch').value = settings.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
@@ -452,6 +454,7 @@ if (touch) {
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
 $('ffbAsk').onclick = async () => { await ffb.request(input.wheelRange); $('ffbAsk').blur(); };
 $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(); };
+$('mFfbSlip').oninput = (e) => { ffb.slip = Number(e.target.value); ffb.save(); };
 $('mFfbRoad').oninput = (e) => { ffb.road = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
 $('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(); if (!ffb.enabled) ffb.setForce(0); };
@@ -460,6 +463,7 @@ $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs =
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 for (const [id, k] of [['mEcho', 'echo'], ['mBubble', 'bubble']]) $(id).onchange = (e) => { settings[k] = e.target.value === 'on'; applyEngineSound(); saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
+const STILL = { F: { sq: 0 }, R: { sq: 0 }, abs: 0, absF: 0, absR: 0, grind: 0, warn: 0, under: 0, spin: 0, loose: 0, hum: 0, humHz: 0 };
 let around = null, aroundAt = 0; const aroundF = new THREE.Vector3();
 const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit) }); sound.setEcho(settings.echo !== false); };
 $('mGhost').onchange = (e) => setRival(e.target.value);
@@ -724,6 +728,9 @@ function frame(now) {
     }
   }
   if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }
+  // タイヤの滑りの様子（音・手ごたえで使う）。止めている間は鳴らさない
+  car.feel = paused && !player || player && !player.playing ? STILL : tireFeel(car, dt, car.feel);
+  if (inp.device !== 'wheel') padRumble(input.pads().find((p) => !input.isWheel(p)), car.feel, now, ffb.enabled && started && !player && inp.device === 'pad' ? ffb.slip : 0);
   // ハンドルの手ごたえ
   if (input.pads().some((p) => input.isWheel(p))) { ffb.keep(now, input.wheelRange); $('ffbAsk').classList.toggle('on', ffb.needsAsk && !mapper && !player); } else $('ffbAsk').classList.remove('on');
   if (ffb.dev && inp.device === 'wheel' && player) ffb.setForce(0);

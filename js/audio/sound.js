@@ -7,7 +7,7 @@ export class Sound {
   async start(layout) {
     if (this.ctx) { this.ctx.resume(); return; }
     const ctx = this.ctx = new AudioContext();
-    await ctx.audioWorklet.addModule(new URL('./engine-worklet.js', import.meta.url));
+    await Promise.all(['./engine-worklet.js', './tire-worklet.js'].map((f) => ctx.audioWorklet.addModule(new URL(f, import.meta.url))));
     this.master = ctx.createGain(); this.master.gain.value = this.volume;
     this.master.connect(ctx.destination);
 
@@ -31,27 +31,14 @@ export class Sound {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const noise = () => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.start(); return s; };
 
-    // タイヤのスキール音：ゴムが路面で細かく引っかかって鳴る「キュー」という音。
-    // 少しずつ高さの違う3つの音（三角波）＋倍音を、帯域フィルターで丸め、高さと大きさを細かく揺らす。
-    this.squealG = ctx.createGain(); this.squealG.gain.value = 0;
-    this.squealBP = ctx.createBiquadFilter(); this.squealBP.type = 'bandpass'; this.squealBP.frequency.value = 1100; this.squealBP.Q.value = 2.5;
-    this.squealBP.connect(this.squealG).connect(this.outside);
-    this.squealOsc = [];
-    for (const [mul, type, amp] of [[1, 'triangle', 0.5], [1.013, 'triangle', 0.35], [0.987, 'sawtooth', 0.12], [2.01, 'sine', 0.18]]) {
-      const o = ctx.createOscillator(); o.type = type; o.frequency.value = 700 * mul;
-      const g = ctx.createGain(); g.gain.value = amp;
-      o.connect(g).connect(this.squealBP); o.start();
-      this.squealOsc.push({ o, mul });
-    }
-    // こすれる音（雑音）を少し混ぜる
-    this.scrubF = ctx.createBiquadFilter(); this.scrubF.type = 'bandpass'; this.scrubF.frequency.value = 1600; this.scrubF.Q.value = 1.2;
-    this.scrubG = ctx.createGain(); this.scrubG.gain.value = 0;
-    noise().connect(this.scrubF).connect(this.scrubG).connect(this.outside);
+    // タイヤの鳴き（スキール）とブレーキのこすれ：tire-worklet.js。滑りの様子は js/car/tirefeel.js
+    this.tire = new AudioWorkletNode(ctx, 'tire-processor', { numberOfInputs: 0, outputChannelCount: [1] });
+    this.squealG = ctx.createGain(); this.squealG.gain.value = 0.13;
+    this.tire.connect(this.squealG).connect(this.outside);
     // 砂利・草の上で滑る音（ザーッ）
     this.gravelF = ctx.createBiquadFilter(); this.gravelF.type = 'lowpass'; this.gravelF.frequency.value = 1400;
     this.gravelG = ctx.createGain(); this.gravelG.gain.value = 0;
     noise().connect(this.gravelF).connect(this.gravelG).connect(this.cabin);
-    this.squealWarble = 0;
     // ロードノイズ：①タイヤが路面を転がる低い「ゴー」（舗装のざらつき・速度で高さが上がる）
     //               ②トレッドの溝が空気を押し出す「シャー」（タイヤの種類で変わる）
     //               ③ぬれた路面の水はね（雨・雪）
@@ -134,25 +121,14 @@ export class Sound {
     this.cabin.frequency.setTargetAtTime(inside ? 2600 : 16000, t, 0.05);
     this.engGain.gain.setTargetAtTime(inside ? 0.55 : 0.42, t, 0.05);
     if (around) this.echo.set(around, inside ? 0.8 : 1);
-    // スキール：タイヤがグリップの限界近く（合成すべり sc が 0.7 を越える）で鳴り始め、越えるほど大きく・高くなる
-    const v = car.speed;
-    let sq = 0, gravel = 0;
-    for (const w of car.wheels) {
-      if (!w.contact || !w.surface) continue;
-      const amount = Math.min(1.6, Math.max(0, ((w.sc || 0) - 0.7) / 0.5)) * Math.min(1.3, w.load / 3000);
-      if (w.surface.rough < 0.3) sq += amount; else gravel += Math.min(1, w.slideSpeed / 3) * Math.min(1, w.load / 3000);
+    // タイヤの鳴き・こすれ
+    const v = car.speed, FE = car.feel;
+    if (FE) {
+      const Q = this.tire.parameters, set = (k, x, c = 0.02) => Q.get(k).setTargetAtTime(x, t, c), wet = weather === 'rain' ? 0.75 : 1; // ぬれた路面では鳴きが小さい
+      for (const [k, a] of [['f', FE.F], ['r', FE.R]]) { set(k + 'Amp', Math.min(1.5, a.sq) * wet); if (a.sq > 0.01) { set(k + 'Hz', a.hz * (k === 'r' ? 0.94 : 1), 0.04); set(k + 'Brake', a.brake); set(k + 'Spin', a.spin); } }
+      set('grind', FE.grind); set('fAbs', FE.absF); set('rAbs', FE.absR); set('speed', v);
+      this.gravelG.gain.setTargetAtTime(Math.min(0.35, FE.loose * 0.12), t, 0.05);
     }
-    const spd = Math.min(1, v / 5);
-    sq *= spd;
-    // 高さ・大きさの細かい揺れ（ゴムが引っかかっては離れる）
-    this.squealWarble += (Math.random() - 0.5) * 0.25; this.squealWarble *= 0.85;
-    const f0 = (640 + Math.min(1.5, sq) * 160) * (1 + this.squealWarble * 0.06);
-    for (const { o, mul } of this.squealOsc) o.frequency.setTargetAtTime(f0 * mul, t, 0.02);
-    this.squealBP.frequency.setTargetAtTime(f0 * 1.6, t, 0.05);
-    const flutter = 0.75 + Math.random() * 0.25;
-    this.squealG.gain.setTargetAtTime(Math.min(0.32, sq * 0.11) * flutter, t, 0.025);
-    this.scrubG.gain.setTargetAtTime(Math.min(0.12, sq * 0.04), t, 0.03);
-    this.gravelG.gain.setTargetAtTime(Math.min(0.35, gravel * 0.12 * spd), t, 0.05);
     // マフラーの位置（3人称だけ）
     const side = this.exhaust ? this.exhaust.side : 'center';
     this.engPan.pan.setTargetAtTime(inside ? 0 : (side === 'right' ? 0.25 : side === 'left' ? -0.25 : 0), t, 0.1);

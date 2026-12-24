@@ -27,6 +27,7 @@ export class FFB {
     const saved = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
     this.strength = saved.strength ?? 0.7;   // 全体の強さ 0..1
     this.road = saved.road ?? 0.4;           // 路面の振動（沈下・段差の突き上げ）の強さ 0..1。1 = v0.54.2 まで（yas「もう少し抑えたい」）
+    this.slip = saved.slip ?? 0.6;           // 滑りの知らせ（ブレーキの限界・ABS・横滑り・路面の模様）の強さ 0..1
     this.invert = saved.invert ?? false;     // 力の向きを逆にする
     this.enabled = saved.enabled ?? true;
     this.status = navigator.hid ? '未接続' : 'このブラウザは非対応（Chrome を使ってください）';
@@ -42,7 +43,7 @@ export class FFB {
   }
   // 許可が無くて自動ではつなげない（Chrome の決まりで、マウスかキーボードで押してもらう必要がある）
   get needsAsk() { return !!navigator.hid && this.enabled && !this.dev && !this.opening && this.tried; }
-  save() { localStorage.setItem(LS_KEY, JSON.stringify({ strength: this.strength, road: this.road, invert: this.invert, enabled: this.enabled })); }
+  save() { localStorage.setItem(LS_KEY, JSON.stringify({ strength: this.strength, road: this.road, slip: this.slip, invert: this.invert, enabled: this.enabled })); }
   get supported() { return !!navigator.hid; }
 
   // 以前に許可したハンコンがあれば自動でつなぐ（ボタン操作なしで呼べる）
@@ -147,6 +148,14 @@ export class FFB {
     this.send([0x13, 0, 0, 0, 0, 0, 0]).catch(() => {});
   }
 
+  // 滑りと路面の知らせ：細かい振動で伝える（v0.57、数値は [推]）。1秒60回しか送れないので、振動は 20回/秒 くらいまで
+  //   ブレーキの限界が近い → 細かい震えがだんだん強く／ABS → 1秒13回のはっきりした脈／前輪が横へ逃げる → 弱い震え／石敷き・コンクリート → 目地の細かい振動
+  slipBuzz(car, dt) {
+    const E = car.feel; if (!E || !this.slip) return 0;
+    const w = this.phase ||= [0, 0, 0], osc = (k, hz) => { w[k] = (w[k] + hz * dt) % 1; return Math.sin(6.283185 * w[k]); };
+    const p = osc(0, 13), b = osc(1, 19), h = osc(2, Math.max(7, Math.min(20, E.humHz)));
+    return this.slip * (0.26 * E.abs * p + (0.09 * E.warn * (1 - E.abs) + 0.05 * E.under + 0.04 * E.spin) * b + 0.045 * E.hum * h);
+  }
   // 車の状態からハンドルの力を作る
   //   car.steerFeel: タイヤから戻ろうとする力（右へ回す向きが正、-1..1）
   //   angle: ハンコンの角度（-1..1 = 回転角の端から端）、dt: 秒
@@ -188,7 +197,7 @@ export class FFB {
     f += 0.05 * Math.tanh(f / 0.04);
     // 最後に少しなめらかにする（ガクガクした揺れを防ぐ）
     this.fOut = (this.fOut || 0) + (f - (this.fOut || 0)) * Math.min(1, dt / 0.025);
-    return Math.max(-1, Math.min(1, this.fOut));
+    return Math.max(-1, Math.min(1, this.fOut + this.slipBuzz(car, dt) * this.strength));
   }
 
 }

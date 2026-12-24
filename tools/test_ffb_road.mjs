@@ -5,7 +5,9 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 import { Vehicle } from '../js/car/vehicle.js';
 import { carById } from '../js/car/cars.js';
 import { Course } from '../js/world/course.js';
+import { tireFeel } from '../js/car/tirefeel.js';
 import { loadCourse } from './load_course.mjs';
+let feel = null;
 const id = process.argv[2] || 'course', course = new Course(loadCourse(id)); course.setReverse(false);
 const car = new Vehicle(carById('ep3'), course), si = course.spawnIdx, rh = {}, tape = [], wrapI = (i) => Math.max(0, Math.min(course.n - 1, i));
 car.place(course.px[si], course.pz[si], course.runYawAt(si));
@@ -19,7 +21,7 @@ for (let i = 0; i < 500 * 150; i++) {
     car.input.throttle = car.speed < tg ? 0.8 : 0; car.input.brake = car.speed > tg + 2 ? 0.5 : 0;
   }
   car.step(1 / 500);
-  if (i % 8 === 0) tape.push({ speed: car.speed, steerFeel: car.steerFeel, surfaceRumble: car.surfaceRumble, spec: car.spec, wheels: car.wheels.slice(0, 2).map((w) => ({ contact: w.contact, load: w.load })), sl: car.slideInfo(), a: car.input.steer * car.spec.steeringLockDeg / 450 });
+  if (i % 8 === 0) tape.push({ speed: car.speed, steerFeel: car.steerFeel, surfaceRumble: car.surfaceRumble, spec: car.spec, wheels: car.wheels.slice(0, 2).map((w) => ({ contact: w.contact, load: w.load })), feel: (feel = tireFeel(car, 0.016, feel)), sl: car.slideInfo(), a: car.input.steer * car.spec.steeringLockDeg / 450 });
 }
 const run = async (path) => {
   const { FFB } = await import(path), f = new FFB(), dt = 0.016, F = tape.map((c) => f.compute({ ...c, slideInfo: () => c.sl }, c.a, dt, false, car.spec.steeringLockDeg / 450));

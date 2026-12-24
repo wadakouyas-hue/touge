@@ -76,7 +76,8 @@ export class Player {
       const k = BASE + n * PW;
       w.center.set(L(k), L(k + 1), L(k + 2)); w.steer = L(k + 3); w.rot = L(k + 4);
       w.compression = L(k + 5); w.contact = d[a + k + 6] > 0.5; w.load = L(k + 7); w.sc = L(k + 8); w.slideSpeed = L(k + 9); w.temp = L(k + 10);
-      const r = d[a + k + 11];
+      const r = d[a + k + 11], span = tb - ta; // 前後の滑り率は記録に無いので、車輪の回った量と車の速さから戻す
+      w.slipRatio = span > 0.005 && w.contact ? Math.max(-1, Math.min(1, ((d[b + k + 4] - d[a + k + 4]) / span * car.spec.tireRadius - car.speed) / Math.max(3, car.speed))) : 0;
       w.surface = r < 0 ? null : (surfaces.find((s) => Math.abs(s.rough - r) < 1e-3) || surfaces[0]);
     });
   }

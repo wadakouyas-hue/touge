@@ -73,6 +73,12 @@
   - バブリング: engine-worklet.js の hot（踏んで回すとたまり、戻すと約1秒で冷める）と pops。量は engineparts.js popAmount（純正 0・スポーツ 0.5・直管 1、ターボと ECU は各 1.25倍）、車ごとは exhaust.pop / popStock（A45 S は純正でも少し鳴る）。ディーゼルとハイブリッド2台は鳴らない。設定「音」#mBubble
   - エンジン音の計算は、毎回の exp を掛け算に変えて約3割軽くした（音は同じ）
   - 確認は `node tools/test_echo.mjs [比べる前の engine-worklet.js]` と `node tools/test_echo_ui.mjs /tmp/x [phone]`
+- 滑りの知らせ（v0.57、yas 2026-12-24「スキール音をリアルに、路面感触・スリップ感、特にブレーキの時」。数値はすべて [推]）: 車の物理は変えていない（AI の走りは作り直し不要）
+  - js/car/tirefeel.js tireFeel() が車輪の sc・slipRatio から毎コマ car.feel を作り、音・ハンコン・コントローラーが同じ値を使う。grind = 限界の手前のこすれ、warn = 前輪がブレーキの限界に近い、absF / absR、under = 前輪の横逃げ、hum = 石敷き・コンクリートの模様。リプレイは slipRatio を車輪の回った量から戻す（replay.js）
+  - 音は js/audio/tire-worklet.js（前後の軸で別々に鳴く。横滑り=高め、ブレーキ=低く濁る、ABS=1秒13回とぎれる）。鳴いていない間は計算しない
+  - ハンコンは ffb.js slipBuzz（1秒60回しか送れないので振動は20回/秒まで）。強さは ffb.slip、初期 0.6、設定「操作」の「滑りの手ごたえ」#mFfbSlip。PS4 の振動は js/padrumble.js（実機未確認）
+  - 今の物理では、ペダルを約6割踏むと後輪、7〜8割で前輪が限界を越える（EP3・100km/h から）
+  - 確認は `node tools/test_tire_feel.mjs`、`node tools/test_tire_ui.mjs /tmp/x [phone]`、`node tools/test_ffb_road.mjs <コース> <前の ffb.js>`
 - js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
 - js/game/gpanel.js … 左下の表示：G センサー（accNG を車の向きに直す、1.25G で円の端）とタイヤ4本（棒 = グリップの使い具合 w.sc、枠の色 = 温度、太さ = 荷重）
 - js/game/minimap.js … 走行中のマップ。全体（北が上）と車のまわり 320m（進む向きが上）。settings.map = both/all/near/off。iPhone は2枚に分ける
