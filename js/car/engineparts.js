@@ -29,3 +29,11 @@ export function enginePower(spec) {
   const a = peak((spec.stockEngine || spec).torqueCurve), b = peak(spec.torqueCurve);
   return { ps: Math.round(spec.info.ps * b.ps / a.ps), nm: Math.round(spec.info.nm * b.nm / a.nm) };
 }
+
+// バブリング（アクセルを戻した時のマフラーのパラパラ音）の量。純正はタイコと触媒で消えるので鳴らない。数値は [推]
+//   車ごとの出やすさは spec.exhaust.pop（無い車はターボ 1.25・自然吸気 1）、純正でも鳴る車は popStock。ディーゼルは鳴らない
+export function popAmount(spec, p) {
+  const X = spec.exhaust || {}; if (X.diesel) return 0;
+  const k = { sport: 0.5, straight: 1 }[p.muffler] ?? (X.popStock || 0);
+  return k * (X.pop ?? (spec.turbo ? 1.25 : 1)) * (p.ecu === 'sport' ? 1.25 : 1);
+}

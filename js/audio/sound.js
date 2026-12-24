@@ -1,6 +1,8 @@
 // 音のまとめ役：エンジン（AudioWorklet）、タイヤのスキール音、路面の音（ロードノイズ・継ぎ目のゴトン）、風の音
+import { Echo } from './surround.js';
+
 export class Sound {
-  constructor() { this.ready = false; this.volume = Number(localStorage.getItem('touge.volume') || 0.8); }
+  constructor() { this.ready = false; this.echoOn = true; this.volume = Number(localStorage.getItem('touge.volume') || 0.8); }
 
   async start(layout) {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -12,13 +14,16 @@ export class Sound {
     // 車内/車外の違い：車内はこもった音
     this.cabin = ctx.createBiquadFilter(); this.cabin.type = 'lowpass'; this.cabin.frequency.value = 20000;
     this.cabin.connect(this.master);
+    // 車の外で鳴る音（エンジン・タイヤ・ブローオフ）はここに集め、まわりの物からの反響にも送る
+    this.outside = ctx.createGain(); this.outside.connect(this.cabin);
+    this.echo = new Echo(ctx, this.outside, this.cabin); this.echo.enable(this.echoOn);
 
     this.engine = new AudioWorkletNode(ctx, 'engine-processor', { outputChannelCount: [2] });
     this.setLayout(layout);
     this.engGain = ctx.createGain(); this.engGain.gain.value = 0.5;
     // マフラーの位置：3人称では出口の側から少し聞こえる
     this.engPan = ctx.createStereoPanner(); this.engPan.pan.value = 0;
-    this.engine.connect(this.engGain).connect(this.engPan).connect(this.cabin);
+    this.engine.connect(this.engGain).connect(this.engPan).connect(this.outside);
 
     // 雑音のもと
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -30,7 +35,7 @@ export class Sound {
     // 少しずつ高さの違う3つの音（三角波）＋倍音を、帯域フィルターで丸め、高さと大きさを細かく揺らす。
     this.squealG = ctx.createGain(); this.squealG.gain.value = 0;
     this.squealBP = ctx.createBiquadFilter(); this.squealBP.type = 'bandpass'; this.squealBP.frequency.value = 1100; this.squealBP.Q.value = 2.5;
-    this.squealBP.connect(this.squealG).connect(this.cabin);
+    this.squealBP.connect(this.squealG).connect(this.outside);
     this.squealOsc = [];
     for (const [mul, type, amp] of [[1, 'triangle', 0.5], [1.013, 'triangle', 0.35], [0.987, 'sawtooth', 0.12], [2.01, 'sine', 0.18]]) {
       const o = ctx.createOscillator(); o.type = type; o.frequency.value = 700 * mul;
@@ -41,7 +46,7 @@ export class Sound {
     // こすれる音（雑音）を少し混ぜる
     this.scrubF = ctx.createBiquadFilter(); this.scrubF.type = 'bandpass'; this.scrubF.frequency.value = 1600; this.scrubF.Q.value = 1.2;
     this.scrubG = ctx.createGain(); this.scrubG.gain.value = 0;
-    noise().connect(this.scrubF).connect(this.scrubG).connect(this.cabin);
+    noise().connect(this.scrubF).connect(this.scrubG).connect(this.outside);
     // 砂利・草の上で滑る音（ザーッ）
     this.gravelF = ctx.createBiquadFilter(); this.gravelF.type = 'lowpass'; this.gravelF.frequency.value = 1400;
     this.gravelG = ctx.createGain(); this.gravelG.gain.value = 0;
@@ -84,7 +89,7 @@ export class Sound {
     noise().connect(this.turboHissF).connect(this.turboHissG).connect(this.cabin);
     this.bovF = ctx.createBiquadFilter(); this.bovF.type = 'bandpass'; this.bovF.frequency.value = 2200; this.bovF.Q.value = 0.8;
     this.bovG = ctx.createGain(); this.bovG.gain.value = 0;
-    noise().connect(this.bovF).connect(this.bovG).connect(this.cabin);
+    noise().connect(this.bovF).connect(this.bovG).connect(this.outside);
     // 雨音
     this.rainF = ctx.createBiquadFilter(); this.rainF.type = 'highpass'; this.rainF.frequency.value = 2500;
     this.rainG = ctx.createGain(); this.rainG.gain.value = 0;
@@ -94,6 +99,7 @@ export class Sound {
 
   // exhaust: 車の排気系の設定（null ならエンジン形式ごとの初期値）
   setLayout(layout, exhaust = null) { this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
+  setEcho(on) { this.echoOn = on; if (this.echo) this.echo.enable(on); }
   setTune(tune) { if (this.engine) this.engine.port.postMessage({ tune }); }
   // パイロンに当たった音：短い「ポコン」
   knock(v) {
@@ -115,7 +121,8 @@ export class Sound {
   }
   setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master) this.master.gain.value = v; }
 
-  update(car, view, weather) {
+  // around: 車のまわりの様子（surround.js）
+  update(car, view, weather, around) {
     if (!this.ready) return;
     const t = this.ctx.currentTime, P = this.engine.parameters;
     P.get('rpm').setTargetAtTime(car.rpm, t, 0.01);
@@ -126,6 +133,7 @@ export class Sound {
     const inside = view !== 'chase';
     this.cabin.frequency.setTargetAtTime(inside ? 2600 : 16000, t, 0.05);
     this.engGain.gain.setTargetAtTime(inside ? 0.55 : 0.42, t, 0.05);
+    if (around) this.echo.set(around, inside ? 0.8 : 1);
     // スキール：タイヤがグリップの限界近く（合成すべり sc が 0.7 を越える）で鳴り始め、越えるほど大きく・高くなる
     const v = car.speed;
     let sq = 0, gravel = 0;

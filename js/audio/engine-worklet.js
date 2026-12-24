@@ -67,6 +67,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     super();
     this.setLayout('i4');
     this.ex = null; this.tune = { muffle: 0, pitch: 1 };
+    this.pops = []; this.popEnv = 0; this.hot = 0; this.popBP = new Biquad(); // バブリング
     this.port.onmessage = (e) => {
       if (e.data.layout) this.setLayout(e.data.layout);
       if (e.data.exhaust !== undefined) this.ex = e.data.exhaust;
@@ -130,6 +131,13 @@ class EngineProcessor extends AudioWorkletProcessor {
     const combLen = Math.max(16, Math.min(4000, Math.round(sr / (pipeHz * 2.1))));
     const degPerSample = rpm / 60 * 360 / sr;
     const n = ch0.length;
+    // 踏んで回すと排気管に熱がたまり（hot）、戻すと1秒ほどで冷めてバブリングも止む。数値は [推]
+    const pop = this.tune.pop || 0;
+    if (load > 0.3 && rpm > 2800) this.hot += (1 - this.hot) * (1 - Math.exp(-n / sr / 0.35));
+    else this.hot *= Math.exp(-n / sr / (load < -0.05 ? 0.8 : 2.5));
+    const popRate = pop && load < -0.05 && this.hot > 0.05 ? 11 * pop * this.hot * Math.max(0, Math.min(1, (rpm - 2400) / 3000)) / sr : 0;
+    if (pop) this.popBP.bandpass(620 + 260 * Math.max(0, 0.86 - M), 0.7, sr);
+    const popDecay = Math.exp(-1 / (sr * 0.0055)), e1 = Math.exp(-1 / (sr * 0.0016)), e2 = Math.exp(-1 / (sr * 0.0003)), e3 = Math.exp(-1 / (sr * 0.0012));
     for (let i = 0; i < n; i++) {
       const prev = this.angle;
       this.angle += degPerSample;
@@ -149,9 +157,11 @@ class EngineProcessor extends AudioWorkletProcessor {
           this.pulses.push({ t: -L.delay[k] * this.spread * sr / 1000, a: strength * L.amp[k] * jitter, bank: L.bank ? L.bank[k] : 0 });
         }
       }
-      // アクセルを戻した時の「パラパラ」：燃え残りが排気管で弾ける。タイコが少ないほど出やすい
-      if (load < 0 && rpm > 3000 && this.M < 0.75 && Math.random() < (0.75 - this.M) * 0.00025 * (rpm / 7000)) {
-        this.pulses.push({ t: -Math.random() * sr * 0.004, a: 0.25 + Math.random() * 0.55, bank: Math.random() < 0.5 ? 0 : 1 });
+      // バブリング：アクセルを戻した直後、燃え残りが熱い排気管で弾ける「パラパラ」。数発ずつまとまって鳴る
+      if (popRate > 0 && Math.random() < popRate) {
+        for (let k = 1 + Math.floor(Math.random() * 4), at = 0; k > 0; k--, at += 0.014 + Math.random() * 0.04) {
+          this.pops.push({ wait: Math.round(at * sr), a: (0.35 + 0.65 * Math.random()) * (0.55 + 0.45 * Math.min(1, pop)) });
+        }
       }
       // 圧力の波の和
       let x = 0, noiseEnv = 0, xd = 0;
@@ -160,12 +170,20 @@ class EngineProcessor extends AudioWorkletProcessor {
         pu.t++;
         if (pu.t < 0) continue;
         const tm = pu.t / sr;
-        const env = Math.exp(-tm / 0.0016) - Math.exp(-tm / 0.0003);
+        if (pu.e1 === undefined) { pu.e1 = Math.exp(-tm / 0.0016); pu.e2 = Math.exp(-tm / 0.0003); pu.e3 = Math.exp(-tm / 0.0012); } // 減り方は掛け算で進める（毎回 exp を計算しないので軽い）
+        else { pu.e1 *= e1; pu.e2 *= e2; pu.e3 *= e3; }
+        const env = pu.e1 - pu.e2;
         x += pu.a * env; xd += (pu.bank ? -1 : 1) * pu.a * env;
-        noiseEnv += pu.a * Math.exp(-tm / 0.0012);
+        noiseEnv += pu.a * pu.e3;
         if (tm > 0.02) this.pulses.splice(p, 1);
       }
       const noise = this.rnd();
+      let crack = 0;
+      if (this.pops.length || this.popEnv > 1e-4) {
+        for (let p = this.pops.length - 1; p >= 0; p--) if (--this.pops[p].wait <= 0) { this.popEnv += this.pops[p].a; x += this.pops[p].a * 0.8; this.pops.splice(p, 1); }
+        this.popEnv *= popDecay;
+        crack = this.popBP.run((0.35 + noise) * this.popEnv) * 1.5;
+      }
       let ex = x * 3 + noise * noiseEnv * (0.35 + 0.4 * pos);
       // 排気管の響き（くし形フィルター）
       const ci = this.ci;
@@ -186,7 +204,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       // 吸気音（アクセルを踏んでいる時の「シュー」とVTEC域の伸び）
       y += this.ind.run(noise * noiseEnv) * (0.1 + 0.6 * pos * (0.4 + vtec)) * indK;
       y = this.lp.run(y);
-      y = this.hp.run(y);
+      y = this.hp.run(y) + crack;
       // やわらかく頭打ち
       y = Math.tanh(y * 1.8) * 0.6;
       y = this.mufLP.run(y) * this.outGain * (1 - 0.35 * D) + kn; // ターボと触媒で、排気の音そのものはガソリン車より静か

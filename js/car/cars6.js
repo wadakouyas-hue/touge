@@ -35,7 +35,7 @@ export const PAJEROEVO = make({
 export const PRELUDEBF1 = make({
   // モーター 184PS/315N·m で走る車（エンジンは主に発電）。S+シフトの8段にならい、8段の自動変速で近似 [推]
   id: 'prelude_bf1', name: 'Honda Prelude e:HEV (BF1, 2025)', engineLayout: 'i4', cc: 1993,
-  exhaust: { spread: 0.4, merge: '4-1', pipeLen: 2.2, pipeDia: 50, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
+  exhaust: { spread: 0.4, merge: '4-1', pipeLen: 2.2, pipeDia: 50, center: 1.0, rear: 'chamber', tips: 1, side: 'right', pop: 0 },
   length: 4.52, width: 1.88, height: 1.355, wheelbase: 2.605, trackF: 1.625, trackR: 1.615,
   mass: 1460, frontWeight: 0.61, cgHeight: 0.48, wheelMass: 22, tireSize: [235, 40, 19],
   hz: [1.5, 1.65], turnR: 5.7, steerRatio: 12.0,
@@ -50,7 +50,7 @@ export const PRELUDEBF1 = make({
 export const KIZASHI = make({
   // CVT（2.349〜0.394）は、同じ幅の7段の自動変速で近似 [推]
   id: 'kizashi_re91s', name: 'Suzuki Kizashi (RE91S, 2009, 2WD, CVT)', engineLayout: 'i4', cc: 2393,
-  exhaust: { spread: 0.4, merge: '4-2-1', pipeLen: 2.2, pipeDia: 52, center: 0.9, rear: 'chamber', tips: 2, side: 'both' },
+  exhaust: { spread: 0.4, merge: '4-2-1', pipeLen: 2.2, pipeDia: 52, center: 0.9, rear: 'chamber', tips: 2, side: 'both', pop: 0.6 },
   length: 4.65, width: 1.82, height: 1.48, wheelbase: 2.7, trackF: 1.565, trackR: 1.565,
   mass: 1490, frontWeight: 0.6, cgHeight: 0.53, wheelMass: 21, tireSize: [235, 45, 18],
   hz: [1.45, 1.6], turnR: 5.5, steerRatio: 15.0,

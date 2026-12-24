@@ -57,7 +57,7 @@ export const ROADSTERNCEC = make({
 export const A45AMG = make({
   id: 'a45_amg', name: 'Mercedes-AMG A45 S 4MATIC+ (W177, 8DCT)', engineLayout: 'i4', cc: 1991,
   // 重さ・8速DCTの変速比・最終減速比・前後配分は [推]
-  exhaust: { spread: 0.4, merge: '4-1', pipeLen: 1.9, pipeDia: 70, center: 0.5, rear: 'chamber', tips: 4, side: 'both' },
+  exhaust: { spread: 0.4, merge: '4-1', pipeLen: 1.9, pipeDia: 70, center: 0.5, rear: 'chamber', tips: 4, side: 'both', popStock: 0.3 },
   length: 4.419, width: 1.796, height: 1.44, wheelbase: 2.729, trackF: 1.567, trackR: 1.567,
   mass: 1680, frontWeight: 0.59, cgHeight: 0.5, wheelMass: 21, tireSize: [245, 35, 19],  // 重量配分・重心・ばね下 [推]
   hz: [1.8, 1.9], turnR: 5.6, steerRatio: 13.5,  // 揺れの速さ・ギア比 [推]
@@ -111,7 +111,7 @@ export const CX5KF = make({
 export const VEZELRV5 = make({
   id: 'vezel_rv5', name: 'Honda Vezel e:HEV Z (RV5, 2021)', engineLayout: 'i4', cc: 1496,
   // モーター 131PS/253N·m で走る車。エンジンと4段の変速として近似 [推]
-  exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.2, pipeDia: 45, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
+  exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.2, pipeDia: 45, center: 1.0, rear: 'chamber', tips: 1, side: 'right', pop: 0 },
   length: 4.33, width: 1.79, height: 1.59, wheelbase: 2.61, trackF: 1.535, trackR: 1.54,
   mass: 1380, frontWeight: 0.6, cgHeight: 0.58, wheelMass: 19, tireSize: [225, 50, 18],  // 重量配分・重心・ばね下 [推]
   hz: [1.4, 1.55], turnR: 5.5, steerRatio: 15.0,  // 揺れの速さ・ギア比 [推]
@@ -128,7 +128,7 @@ export const VEZELRV5 = make({
 export const PROBOXNCP160V = make({
   id: 'probox_ncp160v', name: 'Toyota Probox F (NCP160V, 2014, CVT)', engineLayout: 'i4', cc: 1496,
   // CVT は7段の自動変速として近似 [推]。商用タイヤ（グリップは少し低め）
-  exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.3, pipeDia: 42, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
+  exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.3, pipeDia: 42, center: 1.0, rear: 'chamber', tips: 1, side: 'right', pop: 0.5 },
   length: 4.245, width: 1.69, height: 1.525, wheelbase: 2.55, trackF: 1.47, trackR: 1.465,
   mass: 1090, frontWeight: 0.6, cgHeight: 0.56, wheelMass: 13, tireSize: [155, 80, 14],  // 重量配分・重心・ばね下 [推]
   hz: [1.3, 1.6], turnR: 4.9, steerRatio: 16.5,  // 揺れの速さ・ギア比 [推]
@@ -145,7 +145,7 @@ export const PROBOXNCP160V = make({
 export const TOCOTLA550S = make({
   id: 'tocot_la550s', name: 'Daihatsu Mira Tocot X (LA550S, 2018, CVT)', engineLayout: 'i3', cc: 658,
   // CVT は7段の自動変速として近似、トレッドは [推]
-  exhaust: { spread: 1, merge: '3-1', pipeLen: 2.0, pipeDia: 40, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
+  exhaust: { spread: 1, merge: '3-1', pipeLen: 2.0, pipeDia: 40, center: 0.6, rear: 'chamber', tips: 1, side: 'right', pop: 0.5 },
   length: 3.395, width: 1.475, height: 1.53, wheelbase: 2.455, trackF: 1.3, trackR: 1.295,
   mass: 720, frontWeight: 0.62, cgHeight: 0.55, wheelMass: 11, tireSize: [155, 65, 14],  // 重量配分・重心・ばね下 [推]
   hz: [1.4, 1.6], turnR: 4.4, steerRatio: 16.0,  // 揺れの速さ・ギア比 [推]
@@ -162,7 +162,7 @@ export const TOCOTLA550S = make({
 export const ALPHARDAGH40W = make({
   id: 'alphard_agh40w', name: 'Toyota Alphard Z (AGH40W, 2023, 2.5 CVT)', engineLayout: 'i4', cc: 2487,
   // CVT は7段の自動変速として近似、トレッドは [推]
-  exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.8, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
+  exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.8, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both', pop: 0.5 },
   length: 4.995, width: 1.85, height: 1.935, wheelbase: 3.0, trackF: 1.6, trackR: 1.615,
   mass: 2060, frontWeight: 0.56, cgHeight: 0.72, wheelMass: 23, tireSize: [225, 60, 18],  // 重量配分・重心・ばね下 [推]
   hz: [1.2, 1.35], travel: 0.2, rest: 0.33, turnR: 5.9, steerRatio: 15.5,  // 揺れの速さ・ギア比 [推]
@@ -179,7 +179,7 @@ export const ALPHARDAGH40W = make({
 export const SAMBARTT2 = make({
   id: 'sambar_tt2', name: 'Subaru Sambar Truck TC (TT2, 2009, 4WD, 5MT)', engineLayout: 'i4', cc: 658,
   // 4気筒 EN07 を後ろに積む4輪駆動。出力とトルクの回転数・変速比は [推]
-  exhaust: { spread: 0.8, merge: '4-1', pipeLen: 0.9, pipeDia: 38, center: 0.4, rear: 'chamber', tips: 1, side: 'left' },
+  exhaust: { spread: 0.8, merge: '4-1', pipeLen: 0.9, pipeDia: 38, center: 0.4, rear: 'chamber', tips: 1, side: 'left', pop: 0.5 },
   length: 3.395, width: 1.475, height: 1.86, wheelbase: 1.885, trackF: 1.295, trackR: 1.3,
   mass: 810, frontWeight: 0.45, cgHeight: 0.62, wheelMass: 11, tireSize: [145, 80, 12],  // 重量配分・重心・ばね下 [推]
   hz: [1.5, 1.7], turnR: 3.9, steerRatio: 17.0,  // 揺れの速さ・ギア比 [推]

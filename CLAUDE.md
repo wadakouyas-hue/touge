@@ -68,6 +68,11 @@
   - 雨の音は v0.54.1 で約3割、水はねは約半分に下げた（sound.js rainG・splashG、yas）
 - js/audio/engine-worklet.js … エンジン音の合成（点火間隔 + 排気の響き）。排気系 EXHAUST_DEFAULTS（エキマニの長さの差・集合形式・管の長さと太さ・中間/リアのタイコ・マフラー本数と位置）、車ごとは specs.js の exhaust で上書き。純正相当（タイコの量 M≈0.86）で以前と同じ音になるよう差分で効かせる
 - js/audio/sound.js … エンジン（3人称はマフラー位置で左右に振る）・スキール・ロードノイズ（ゴー・こもり・トレッドのシャー・水はね・継ぎ目のゴトン）・風（ゴーッ＋車内の風切り音）・雨の音
+- 音の反響とバブリング（v0.56、yas 2026-12-24「iPhone のこともあるから重くならないように」。数値はすべて [推]）
+  - 反響: js/audio/surround.js。surround() が今の場所（トンネル・洞門・スノーシェッド・擁壁・塀・建物・山の斜面・林）から響きの強さ・長さ・左右の返りを決め（main.js から1秒に10回）、Echo が音にする。重いたたみ込みは使わず、遅れ4本＋左右の返り2本だけ。車外の音（エンジン・スキール・ブローオフ）= sound.js の outside だけを響かせる。エムウェーブは反響なし。設定「音」#mEcho
+  - バブリング: engine-worklet.js の hot（踏んで回すとたまり、戻すと約1秒で冷める）と pops。量は engineparts.js popAmount（純正 0・スポーツ 0.5・直管 1、ターボと ECU は各 1.25倍）、車ごとは exhaust.pop / popStock（A45 S は純正でも少し鳴る）。ディーゼルとハイブリッド2台は鳴らない。設定「音」#mBubble
+  - エンジン音の計算は、毎回の exp を掛け算に変えて約3割軽くした（音は同じ）
+  - 確認は `node tools/test_echo.mjs [比べる前の engine-worklet.js]` と `node tools/test_echo_ui.mjs /tmp/x [phone]`
 - js/game/meter.js … 車ごとのメーター（canvas、spec.meter で回転計の最大・レッドゾーン・速度計の形式・色・斜体・ブースト計）
 - js/game/gpanel.js … 左下の表示：G センサー（accNG を車の向きに直す、1.25G で円の端）とタイヤ4本（棒 = グリップの使い具合 w.sc、枠の色 = 温度、太さ = 荷重）
 - js/game/minimap.js … 走行中のマップ。全体（北が上）と車のまわり 320m（進む向きが上）。settings.map = both/all/near/off。iPhone は2枚に分ける

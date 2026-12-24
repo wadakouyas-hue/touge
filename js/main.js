@@ -6,7 +6,7 @@ import { Picker, carItems, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES } from './car/tires.js';
 import { SUSPENSIONS, weightCut } from './car/suspension.js';
-import { applyEngineParts, enginePower } from './car/engineparts.js';
+import { applyEngineParts, enginePower, popAmount } from './car/engineparts.js';
 import { Garage, FREE, checkDevPassword } from './game/garage.js';
 import { FFB } from './ffb.js';
 import { buildCarModel, recordLift } from './car/model.js';
@@ -17,6 +17,7 @@ import { rollSky, clockAt, applySky, skyLabel, valleyMist, mountainFog, FLOW } f
 import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
 import { Sound } from './audio/sound.js';
+import { surround } from './audio/surround.js';
 import { AIS, loadAi, aiRecord } from './game/rival.js';
 import { TimeAttack, fmt, sign } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
@@ -31,7 +32,7 @@ import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.55.0';
+export const VERSION = '0.56.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -321,7 +322,7 @@ function syncMenu() {
   $('mFfbStatus').textContent = ffb.describe();
   $('mClutch').value = settings.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
-  $('mSound').value = settings.engineSound;
+  $('mSound').value = settings.engineSound; $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
   $('mVol').value = sound.volume;
   $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
   $('mGhost').value = settings.rival;
@@ -362,7 +363,7 @@ const FIT = {
   tire: () => { car.setTire(fit.tire, widthOf()); car.resetTireTemps(); },
   susp: () => { const h = spec.cgHeight; car.setSuspension(fit.susp); car.pos.y += spec.cgHeight - h; },
   weight: () => car.setWeight(fit.weight),
-  muffler: () => { applyEngineParts(spec, fit); applyEngineSound(); }, ecu: () => applyEngineParts(spec, fit), intake: () => { applyEngineParts(spec, fit); applyEngineSound(); },
+  muffler: () => { applyEngineParts(spec, fit); applyEngineSound(); }, ecu: () => { applyEngineParts(spec, fit); applyEngineSound(); }, intake: () => { applyEngineParts(spec, fit); applyEngineSound(); },
 };
 FIT.width = FIT.tire;
 const setPart = (k, v) => { garage.setFit(spec.id, k, v); fit = garage.fit(spec.id); FIT[k](); };
@@ -457,8 +458,10 @@ $('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(
 $('mClutch').onchange = (e) => { settings.autoClutch = e.target.value === 'auto'; saveSettings(); };
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
+for (const [id, k] of [['mEcho', 'echo'], ['mBubble', 'bubble']]) $(id).onchange = (e) => { settings[k] = e.target.value === 'on'; applyEngineSound(); saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
-const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake }); };
+let around = null, aroundAt = 0; const aroundF = new THREE.Vector3();
+const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit) }); sound.setEcho(settings.echo !== false); };
 $('mGhost').onchange = (e) => setRival(e.target.value);
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
@@ -760,7 +763,11 @@ function frame(now) {
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
   if (!paused || player) sky.time = clockAt(sky, skySt, skySec());
   sky.update(paused ? 0 : dt, car.pos, course, camera.position, car.vel, roofed);
-  sound.update(car, view, roofed ? 'clear' : sky.weather);
+  if (settings.echo !== false && now - aroundAt > 100) { // 1秒に10回だけ調べる
+    aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);
+    around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
+  }
+  sound.update(car, view, roofed ? 'clear' : sky.weather, around);
   updateHud(roadInfo);
   course.updateDetail(camera.position, sky.fog.far);
   renderer.render(scene, camera);
