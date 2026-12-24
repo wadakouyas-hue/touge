@@ -1,11 +1,13 @@
 // 練習施設のパイロン。車が当たると、はね飛ばされて倒れる。動きは「当たってからの時間」だけで決まる式なので、リプレイで前後に動かしても同じになる
 // data.cones = [x, z, 持ち主の種目]、data.event = 今の種目。今の種目は赤、ほかの種目は黄色（黄色は当たっても加算なし）
 import * as THREE from 'three';
+import { arrowTexture } from '../world/town.js';
 const H = 0.7, R = 0.17, DEC = 6; // 高さ・根元の半径 m、すべる時の減速 m/s² [推]
 
 export class Cones {
   constructor(course, scene) {
-    this.c = course; this.L = course.data.cones; this.own = this.L.map((q) => q[2] === course.data.event);
+    // 街なかの案内：[x, z, なし, 種類 0 パイロン／1〜3 矢印看板, 向き]
+    this.c = course; this.L = course.data.cones || course.guides(); this.own = this.L.map((q) => q[2] === course.data.event);
     const pos = [], col = [], geo = new THREE.BufferGeometry(), C = new THREE.Color();
     const add = (q, hex) => { const n = q.toNonIndexed(); C.setHex(hex); for (let i = 0; i < n.attributes.position.count; i++) { pos.push(...[0, 1, 2].map((k) => n.attributes.position.array[i * 3 + k])); col.push(C.r, C.g, C.b); } };
     const part = (y0, y1, hex) => { const r = (y) => 0.03 + (R - 0.03) * (1 - y / H); add(new THREE.CylinderGeometry(r(y1), r(y0), y1 - y0, 10).translate(0, (y0 + y1) / 2, 0), hex); };
@@ -18,6 +20,15 @@ export class Cones {
     this.band.instanceMatrix = this.body.instanceMatrix;
     this.own.forEach((o, i) => this.body.setColorAt(i, C.setHex(o ? 0xf0401c : 0xe8b420)));
     for (const m of [this.body, this.band]) { m.castShadow = true; m.frustumCulled = false; scene.add(m); }
+    // 矢印看板（板・裏・足）。パイロンと同じ動きで倒れる。種類のちがう番号は大きさ 0 で隠す
+    this.boards = [];
+    if (this.L.some((q) => q[3])) {
+      const leg = new THREE.MeshLambertMaterial({ color: 0x3a3c3e }), F = (g, m) => { const o = new THREE.InstancedMesh(g, m, this.L.length); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); return o; };
+      for (const k of [1, 2, 3]) this.boards.push([k, F(new THREE.PlaneGeometry(1.2, 0.8).translate(0, 0.85, 0.03), new THREE.MeshLambertMaterial({ map: arrowTexture(k), emissive: 0x2a2208 }))]);
+      const lg = [new THREE.BoxGeometry(1.2, 0.8, 0.04).translate(0, 0.85, 0), new THREE.BoxGeometry(0.05, 0.5, 0.05).translate(-0.45, 0.25, 0), new THREE.BoxGeometry(0.05, 0.5, 0.05).translate(0.45, 0.25, 0), new THREE.BoxGeometry(0.08, 0.05, 0.7).translate(-0.45, 0.025, 0), new THREE.BoxGeometry(0.08, 0.05, 0.7).translate(0.45, 0.025, 0)];
+      const P = lg.flatMap((g) => [...g.toNonIndexed().attributes.position.array]), G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.computeVertexNormals(); this.boards.push([9, F(G, leg)]);
+    }
+    this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.qy = new THREE.Quaternion();
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.ax = new THREE.Vector3();
     this.reset();
   }
@@ -33,7 +44,9 @@ export class Cones {
       this.q.setFromAxisAngle(this.ax.set(e[2], 0, -e[1]), k * Math.PI / 2 * 1.08); // 進む向きへ倒れる
       this.q.premultiply(this.q2.setFromAxisAngle(this.ax.set(0, 1, 0), e[4] * te));
     }
-    this.body.setMatrixAt(i, this.m.compose(this.v, this.q, this.one));
+    const kd = this.L[i][3] || 0; if (kd) this.q.multiply(this.qy.setFromAxisAngle(this.ax.set(0, 1, 0), this.L[i][4]));
+    this.m.compose(this.v, this.q, this.one); this.body.setMatrixAt(i, kd ? this.zero : this.m);
+    for (const [k, b] of this.boards) { b.setMatrixAt(i, kd && (k === kd || k === 9) ? this.m : this.zero); b.instanceMatrix.needsUpdate = true; }
   }
   // taTime = 計測中の時刻（計測していない時は null）。戻り値 = 新しく当たった本数（all 全部、own 今の種目）
   update(dt, car, taTime) {
@@ -45,7 +58,7 @@ export class Cones {
       if (e) { const tau = this.t - e[0]; if (tau < e[3] / DEC + 0.6) { this.pose(i, e, tau); iq.copy(car.quat).invert(); moved = true; } continue; }
       const dx = this.L[i][0] - car.pos.x, dz = this.L[i][1] - car.pos.z; if (dx * dx + dz * dz > 25) continue;
       const p = this.v.set(dx, 0, dz).applyQuaternion(iq), cx = Math.max(x0, Math.min(x1, p.x)), cz = Math.max(z0, Math.min(z1, p.z));
-      if (Math.hypot(p.x - cx, p.z - cz) > R) continue;
+      if (Math.hypot(p.x - cx, p.z - cz) > (this.L[i][3] ? 0.45 : R)) continue;
       // 当たった所の車体の速さと、車の中心から離れる向きを合わせた方へ飛ぶ
       const wx = car.vel.x + car.angVel.y * dz, wz = car.vel.z - car.angVel.y * dx, s = Math.hypot(wx, wz), L = Math.hypot(dx, dz) || 1;
       let ux = wx + dx / L * (0.3 * s + 0.5), uz = wz + dz / L * (0.3 * s + 0.5); const U = Math.hypot(ux, uz) || 1; ux /= U; uz /= U;

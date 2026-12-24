@@ -28,7 +28,7 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.51.1';
+export const VERSION = '0.52.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -65,7 +65,7 @@ const COURSES = [
   { id: 'nanamagari', file: 'data/nana.json', area: '長野市', name: '善光寺〜七曲り', text: '善光寺の北から雲上殿の前を通り、スノーシェッドにおおわれた急坂のつづら折り「七曲り」を上りきる。' },
   { id: 'sanada', file: 'data/sanada.json', area: '長野市 松代町', name: '真田線 地蔵峠', text: '県道35号。豊栄の信号から標高差 約590m を上り、折り返しの続く森を抜けて、見晴らしのよい新地蔵峠の待避所へ。' },
   { id: 'venus', file: 'data/venus.json', area: '諏訪市・茅野市', name: 'ビーナスライン（霧ヶ峰〜白樺湖）', text: '県道40号。霧ヶ峰の草原を上って車山肩へ。富士見台、車山高原を通り、白樺湖のほとりの池の平まで下る、見晴らしのよいコース。' },
-  { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。2周のタイムを計る。' },
+  { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。石敷きの道と古い町並みを通る。曲がる所は矢印の看板とパイロンが目印。2周のタイムを計る。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
   { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },
   { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: 'エムウェーブ練習場（架空）', name: '定常円 大', text: '半径25mの円を5周。小より速く、横滑りを保つ練習にも使える。順走は左回り、逆走は右回り。' },
@@ -163,7 +163,7 @@ const aiData = {}, aiRec = (laps) => aiRecord(aiData[settings.rival], laps); // 
 const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec(t.laps); return t; };
 let ta = newTA();
 const roadHint = {};
-const cones = course.pads ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
+const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
 const showGuide = () => { if (course.guide) course.guide.visible = settings.guide !== false; };
 showGuide();
 const autoRet = new AutoReturn(course);
@@ -690,8 +690,8 @@ function frame(now) {
     else if (started && !paused) {
       const n = cones.update(dt, car, ta.state === 'running' ? ta.time : null);
       for (let k = 0; k < n.all; k++) sound.knock(car.speed);
-      if (n.own) ta.addCone(n.own);
-      drift.update(dt, car, ta.state);
+      if (n.own && course.pads) ta.addCone(n.own); // 街なかの案内のパイロンは、当たっても加算しない
+      drift?.update(dt, car, ta.state);
     }
   }
   if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }

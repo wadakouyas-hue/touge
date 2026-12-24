@@ -17,7 +17,7 @@ for (const f of NAMES) for (const k of ['f', 'r']) {
     off = Math.max(off, Math.abs(r.lat) - c.hw[r.i]);
   }
   if (jump > 6) ng.push(`とび ${jump.toFixed(1)}`); if (!c.pads && off > -0.5) ng.push(`端 ${off.toFixed(2)}`);
-  const laps = c.loop ? d.splits.length + 1 : 1; if (c.loop && laps !== 10) ng.push('周 ' + laps);
+  const laps = c.loop ? d.splits.length + 1 : 1; if (c.loop && laps !== 2) ng.push('周 ' + laps);
   const o = { time: +d.total.toFixed(3), laps, splits: d.splits.map((v) => +v.toFixed(3)), h: d.h, fit: d.fit, ghost: g };
   if (ng.length) { bad++; console.log('NG', id, ng.join('・')); continue; }
   fs.writeFileSync(`${out}/${id}.json`, JSON.stringify(o)); index[id] = laps > 1 ? [...o.splits, o.time] : o.time;

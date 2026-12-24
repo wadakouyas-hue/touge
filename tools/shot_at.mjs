@@ -8,7 +8,7 @@ const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('エラー', e.message));
 await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c })), course);
 await p.goto('http://localhost:8123/index.html');
-await p.waitForFunction(() => window.__game && window.__game.course && window.__game.course.group, null, { timeout: 60000 });
+await p.waitForFunction(() => window.__game && window.__game.course && window.__game.course.group, null, { timeout: 30000 });
 await p.click('#startBtn');
 for (const [k, q] of JSON.parse(list).entries()) {
   await p.evaluate((q) => {

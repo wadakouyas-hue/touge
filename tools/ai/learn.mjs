@@ -5,7 +5,7 @@ import fs from 'fs';
 import { makeCourse, makeCar, makeTrack, raceLine, speedPlan, run, P0 } from './driver.mjs';
 const [file, dir, secs, out, fitS] = process.argv.slice(2), rev = dir === 'r';
 export const FIT = { tire: 'flagship', width: 'up', susp: 'sport', muffler: 'straight', ecu: 'sport', intake: 'sport', ...(fitS ? JSON.parse(fitS) : {}) };
-const c = makeCourse(file, rev), laps = c.loop ? +(process.env.LAPS || 10) : 1, line = (P) => raceLine(makeTrack(c, laps, P.mar, P.gap)), car = makeCar(c, FIT);
+const c = makeCourse(file, rev), laps = c.loop ? +(process.env.LAPS || 2) : 1, line = (P) => raceLine(makeTrack(c, laps, P.mar, P.gap)), car = makeCar(c, FIT);
 let P = { ...P0 }, T = line(P); const n = T.n;
 // 乱数（毎回同じ結果になるよう種を決める）
 let seed = 12345; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd());

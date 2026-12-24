@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
 import { buildScenery, bake } from './scenery.js';
 import { setupPads, padMethods, buildPads } from './pads.js';
+import { setupTown, buildTown, townGround, townGuides, stoneTexture, groundColor, facade } from './town.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -16,15 +17,16 @@ export const SURFACES = {
   grass: { name: '草地', mu: 0.48, rough: 0.8, rolling: 0.06, bumpAmp: 0.025 },
   leaves: { name: '落ち葉', mu: 0.78, rough: 0.12, rolling: 0.005, bumpAmp: 0.003 }, // 舗装の上にたまった落ち葉 [推]。リプレイが番号で覚えるので最後に足す
   concrete: { name: 'コンクリート舗装', mu: 0.97, rough: 0.1, rolling: 0.0, bumpAmp: 0.0035 }, // 戸隠の宝光社・中社。ほうき目があり少しざらつく [推]
+  stone: { name: '石敷き', mu: 0.92, rough: 0.14, rolling: 0.0, bumpAmp: 0.0035 }, // 善光寺の東側と参道の横切り。石の目地で細かく揺れ、少し滑りやすい [推]
 };
 
 // 天気による路面の滑りやすさ
 export const WEATHER_GRIP = {
-  clear: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0, concrete: 1.0 },
-  cloudy: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0, concrete: 1.0 },
-  fog: { asphalt: 0.92, gravel: 0.95, grass: 0.9, leaves: 0.85, concrete: 0.92 },
-  rain: { asphalt: 0.72, gravel: 0.85, grass: 0.7, leaves: 0.6, concrete: 0.72 },
-  snow: { asphalt: 0.35, gravel: 0.4, grass: 0.35, leaves: 0.35, concrete: 0.35 },
+  clear: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0, concrete: 1.0, stone: 1.0 },
+  cloudy: { asphalt: 1.0, gravel: 1.0, grass: 1.0, leaves: 1.0, concrete: 1.0, stone: 1.0 },
+  fog: { asphalt: 0.92, gravel: 0.95, grass: 0.9, leaves: 0.85, concrete: 0.92, stone: 0.88 },
+  rain: { asphalt: 0.72, gravel: 0.85, grass: 0.7, leaves: 0.6, concrete: 0.72, stone: 0.62 },
+  snow: { asphalt: 0.35, gravel: 0.4, grass: 0.35, leaves: 0.35, concrete: 0.35, stone: 0.32 },
 };
 
 // なめらかな疑似乱数ノイズ（路面の細かい凹凸用）
@@ -140,6 +142,7 @@ export class Course {
       for (let i = 0; i < n; i++) { const j = i < this.lapN ? i : i - this.lapN; r[i] = this.rail[side][j]; w[i] = this.wallH[side][j]; }
       this.rail[side] = r; this.wallH[side] = w;
     }
+    if (data.town) setupTown(this); // 街なかの作り込み（善光寺周回）
     this.conformTerrain();
   }
 
@@ -194,6 +197,7 @@ export class Course {
   }
   // 道に沿った距離 s → 走る向きに測った距離
   runS(s) { return !this.reverse ? s : this.loop ? this.lapLen - (s % this.lapLen) : this.length - s; }
+  guides() { return this.town ? townGuides(this) : null; } // 案内のパイロンと矢印看板（向きを決めた後に呼ぶ）
   runYawAt(idx) { return this.yawAt(idx) + (this.reverse ? Math.PI : 0); }
 
   // ---------- 路面の細かい形（実際の道のような、わずかなうねり）----------
@@ -291,6 +295,7 @@ export class Course {
     for (let i = 1; i < n; i++) if ((this.kind[i] === 1) !== (this.kind[i - 1] === 1)) this.joints.push({ s: this.s[i], bridgeAhead: this.kind[i] === 1 });
   }
   isConc(s) { for (const [a, b] of this.concS) if (s >= a && s < b) return true; return false; }
+  isStone(s) { return !!this.town && this.town.stone[Math.min(this.town.N - 1, this.idxAtS(s % this.lapLen))] === 1; }
   idxAtS(sv) {
     let lo = 0, hi = this.n - 1;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (this.s[m] < sv) lo = m; else hi = m; }
@@ -324,6 +329,11 @@ export class Course {
       d += (hash(sl * 13 + 5) - 0.5) * 0.003 * R;
       if (e < 0.025) d -= 0.004 * R;
       if (this.data.rings) d -= 0.0012 * (0.5 + 0.5 * Math.cos(2 * Math.PI * sAl / 0.25)); // 丸い滑り止めの溝の列（25cm おき）
+    }
+    // 石敷き：石ごとの高さのばらつき（±1.5mm）と 30cm ごとの目地（深さ 3mm）[推]
+    if (this.town && this.isStone(sAl)) {
+      const r = Math.floor(sAl / 0.3), u = sAl - r * 0.3, q = Math.floor((lat + (r % 2) * 0.3) / 0.6);
+      d += (hash((r * 131 + q * 17 + 9000) | 0) - 0.5) * 0.003 * R - (Math.min(u, 0.3 - u) < 0.012 ? 0.003 * R : 0);
     }
     // 中央の縦の継ぎ目（舗装を半分ずつ敷いた跡、ところどころ 3mm の溝）
     if (noise1(sAl / 90 + 3.3) > 0.1) d -= 0.003 * R * Math.exp(-(lat * lat) / 0.004);
@@ -538,7 +548,7 @@ export class Course {
       const ct = clamp((r.s - this.s[r.i]) / Math.max(1e-3, this.s[r.i + 1] - this.s[r.i]), 0, 1);
       if (ad <= hw) {
         q.h = r.y + this.cross(r.lat, r.i, ct);
-        q.surfKey = this.circuit && !bridge && hw - ad < this.leafWidth(r.s, r.lat > 0 ? 1 : 0) ? 'leaves' : this.concS.length && !bridge && this.isConc(r.s) ? 'concrete' : 'asphalt';
+        q.surfKey = this.circuit && !bridge && hw - ad < this.leafWidth(r.s, r.lat > 0 ? 1 : 0) ? 'leaves' : this.concS.length && !bridge && this.isConc(r.s) ? 'concrete' : this.town && this.town.stone[r.i % this.town.N] ? 'stone' : 'asphalt';
         return q;
       }
       if (bridge) {
@@ -547,6 +557,7 @@ export class Course {
         q.h = this.terrainRaw(x, z); q.surfKey = 'grass'; return q;
       }
       const tr = this.terrainRaw(x, z);
+      if (this.town) { townGround(this, x, z, r, ct, tr, q); return q; }
       if (ad <= hw + this.shoulder) {
         const u = (ad - hw) / this.shoulder;
         const edgeY = r.y + this.cross(Math.sign(r.lat) * hw, r.i, ct);
@@ -577,7 +588,7 @@ export class Course {
     o.onRoad = onRoad; o.idx = idx; o.lat = lat; o.s = sAl;
     // 細かい凹凸：道路は進行方向の位置で、その他は場所で決める
     const amp = SURFACES[sk].bumpAmp;
-    if (sk === 'asphalt' || sk === 'leaves' || sk === 'concrete') {
+    if (sk === 'asphalt' || sk === 'leaves' || sk === 'concrete' || sk === 'stone') {
       o.bump = amp * (noise1(sAl * 0.35) * 1.2 + noise1(sAl * 1.7 + lat * 0.8) * 0.5 + noise2(sAl * 4, lat * 4) * 0.25);
       if (onRoad) o.bump += this.roadDetail(sAl, lat, c.hw);
     } else {
@@ -706,6 +717,7 @@ export class Course {
     group.add(this.buildStructures());
     if (this.data.bld && this.data.bld.length) group.add(this.buildBuildings());
     if (this.data.side && this.data.side.length) group.add(this.buildSideRoads());
+    if (this.town) group.add(buildTown(this));
     group.add(this.buildTrees());
     group.add(buildScenery(this));
     group.add(this.buildMarkers());
@@ -753,6 +765,7 @@ export class Course {
         const tn = this.townAt(cxm, czm);
         if (tn >= 12) c.lerp(cTown, Math.min(0.75, (tn - 12) / 30 + 0.4)); // 街の地面は灰色（舗装・砂利）
         if (ny < 0.8) c.lerp(c3, clamp((0.8 - ny) * 3, 0, 1));
+        if (this.town) { const q = groundColor(this, x0 + 1, z0 + 1); if (q !== null) c.setHex(q); } // 航空写真から読んだ色
         c.multiplyScalar(0.94 + hash((ix * 7919 + iz * 104729 + salt) | 0) * 0.1);
         for (let k = 0; k < 9; k++) pos.push(p[k]);
         for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
@@ -876,7 +889,9 @@ export class Course {
         m.receiveShadow = true; g.add(m);
       }
     };
-    surface(this.roadMat, conc ? (i) => !conc(i) : undefined);
+    const stone = this.town ? (i) => this.town.stone[i % this.town.N] === 1 : null;
+    surface(this.roadMat, stone ? (i) => !stone(i) : conc ? (i) => !conc(i) : undefined);
+    if (stone) surface(this.stoneMat = new THREE.MeshLambertMaterial({ color: 0xcfccc5, map: stoneTexture(anis), side: THREE.DoubleSide }), stone);
     if (conc) {
       this.concMat = new THREE.MeshLambertMaterial({ color: 0xcbc6ba, map: this.data.rings ? ringTexture(anis) : concreteTexture(anis), side: THREE.DoubleSide });
       surface(this.concMat, conc);
@@ -887,7 +902,7 @@ export class Course {
     const l = new THREE.Mesh(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, notBridge), sh);
     const r = new THREE.Mesh(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, notBridge), sh);
     l.receiveShadow = r.receiveShadow = true;
-    g.add(l, r);
+    if (!this.town) g.add(l, r); // 街なかは town.js が側溝・歩道を作る
     // マンホールのふた（見た目）
     if (this.manholes.size) {
       const mh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.32, 14).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x27282a }), this.manholes.size);
@@ -950,6 +965,7 @@ export class Course {
         const hc = hash(Math.floor(p.s0 * 10));
         // 群サイ：はがれた所にコンクリートを流して固めた跡（白っぽい）が混じる
         if (this.circuit && p.kind < 2 && hc < 0.45) col.setHex(0xb5b1a6);
+        else if (this.isStone(p.s0)) continue; // 石敷きに補修跡は描かない
         else if (this.isConc(p.s0)) col.setHex(0x8f8c84).lerp(new THREE.Color(0xc2beb3), hc);
         else col.setHex(0x232528).lerp(new THREE.Color(0x6a6c70), hc * 0.8);
         drape(p.s0, p.len, p.lat, p.wd, 0.016 - p.kind * 0.0015); // 小さい跡ほど上に重ねる
@@ -983,7 +999,7 @@ export class Course {
       const cracks = [];
       let seed = 1;
       const rnd = () => hash((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8);
-      const seg = (sm, lat, len, ang) => cracks.push([sm, lat, len, ang]);
+      const seg = (sm, lat, len, ang) => { if (!this.isStone(Math.max(0, sm))) cracks.push([sm, lat, len, ang]); };
       // ひびの線：向き ang0 を中心に少しずつ曲がりながら n 本つなぐ
       const line = (sm, lat, n, ang0, step) => {
         let a = ang0;
@@ -1074,12 +1090,12 @@ export class Course {
     // 群サイ：外側の線は古くてところどころ消えている [推]。車線（中央線）は無い
     const worn = this.circuit ? (i) => noise1(i * 0.11 + 5) + 0.3 * noise1(i * 0.9) > -0.12 : undefined;
     if (this.circuit) mat.color.setHex(0xb9b8b0);
-    const bare = (i) => this.data.rings && this.isConc(this.s[i]); // 七曲り：舗装の中に白線は無い（中央は目地の溝だけ）
+    const bare = (i) => (this.data.rings && this.isConc(this.s[i])) || (this.town && this.town.stone[i % this.town.N] === 1); // 七曲り：舗装の中に白線は無い（中央は目地の溝だけ）
     g.add(new THREE.Mesh(this.ribbon((hw) => -hw + 0.15, (hw) => -hw + 0.30, 0.025, worn || ((i) => !bare(i))), mat));
     g.add(new THREE.Mesh(this.ribbon((hw) => hw - 0.30, (hw) => hw - 0.15, 0.025, worn || ((i) => !bare(i))), mat));
     // 中央線（破線）：道幅 5.5m 以上の所だけ
     const cm = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide });
-    if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75 && !bare(i)), cm));
+    if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75 && !bare(i) && !(this.town && this.town.D.noCenter.some(([a, b]) => this.town.mOf(i) >= a && this.town.mOf(i) < b))), cm));
     this.lineMats = [mat, cm];
     return g;
   }
@@ -1255,6 +1271,7 @@ export class Course {
   buildSideRoads() {
     const pos = [], uv = [];
     for (const r of this.data.side) {
+      if (this.town) { let dm = 1e9; for (let i = 1; i + 1 < r.length; i += 2) { const q = this.nearestRoad(r[i], r[i + 1], null); if (q) dm = Math.min(dm, q.d - q.hw); } if (dm <= 45) continue; } // コースから見える道は town.js が作る
       const w = r[0] / 2, P = [];
       for (let i = 1; i + 1 < r.length; i += 2) P.push([r[i], r[i + 1]]);
       let along = 0;
@@ -1283,6 +1300,7 @@ export class Course {
     const pos = [], col = [];
     const c = new THREE.Color();
     const WALL = [0xd9d4c7, 0xcfc9bb, 0xe3ded2, 0xbfb8a8, 0xd4cfc4, 0xa9a397, 0xc8bfae, 0x9c958a];
+    const TWALL = [0xe8e3d6, 0xddd6c6, 0xefebe1, 0xcfc4b0, 0xd9cdb8, 0xb9a88f, 0xe3dccb, 0xa58f78, 0xc9c6bf, 0xf0ede5]; // 街なか：白いしっくい・ベージュ・木の茶 [推]
     const FLAT = [0x5a5f66, 0x6b6f73, 0x4d5866, 0x7a7d80];
     const TILE = [0x3d4248, 0x45494e, 0x2f3236, 0x4f4a45, 0x3a3f47, 0x553f33];
     const tri3 = (a, b, d, cl) => { pos.push(...a, ...b, ...d); col.push(...cl, ...cl, ...cl); };
@@ -1324,8 +1342,9 @@ export class Course {
       }
     };
     this.bldCells = new Set();
-    let k = 0;
+    let k = 0, bi = -1;
     for (const b of this.data.bld) {
+      bi++;
       const h = b[0], code = b[1], pts = [];
       for (let i = 2; i + 1 < b.length; i += 2) pts.push([b[i], b[i + 1]]);
       if (pts.length < 3) continue;
@@ -1360,11 +1379,12 @@ export class Course {
         }
         continue;
       }
-      if (code >= 9021 && code <= 9023) {
+      if (code >= 9021 && code <= 9024) {
         // 雲上殿・活禅寺：白っぽい壁の堂。9021 緑の銅板屋根、9022 灰色の瓦屋根、9023 六角・八角の堂（とがった屋根）。色は航空写真、高さと細部は [推]
-        const o = obb(pts), wl = c.setHex(0xe6dfcf).toArray(), rf = c.setHex(code === 9021 ? 0x6f8f7d : 0x4a5057).toArray(), gb = c.setHex(0xd8cfbb).toArray(), post = c.setHex(0x8c4a35).toArray();
+        const o = obb(pts), wl = c.setHex(0xe6dfcf).toArray(), rf = c.setHex(code === 9021 ? 0x6f8f7d : 0x4a5057).toArray(), dk = c.setHex(0x55402f).toArray(), gb = c.setHex(0xd8cfbb).toArray(), post = c.setHex(0x8c4a35).toArray();
         const eave = hi + h * (code === 9023 ? 0.55 : 0.5), top = hi + h;
-        walls(pts, y0, eave, wl); walls(pts.map(([x, z]) => [o.cx + (x - o.cx) * 1.004, o.cz + (z - o.cz) * 1.004]), eave - 0.9, eave - 0.45, post);
+        walls(pts, y0, eave, wl); if (code === 9024) walls(pts.map(([x, z]) => [o.cx + (x - o.cx) * 1.003, o.cz + (z - o.cz) * 1.003]), y0, hi + 1.9, dk); // 腰から下は濃い木
+        walls(pts.map(([x, z]) => [o.cx + (x - o.cx) * 1.004, o.cz + (z - o.cz) * 1.004]), eave - 0.9, eave - 0.45, post);
         if (code === 9023) { const s = (x, z) => [o.cx + (x - o.cx) * 1.25, eave, o.cz + (z - o.cz) * 1.25]; pts.forEach(([x, z], i) => { const [p, q] = pts[(i + 1) % pts.length]; tri3(s(x, z), s(p, q), [o.cx, top, o.cz], rf); }); }
         else irimoya(o, o.A + 1.6, o.B + 1.6, eave, top, rf, gb);
         continue;
@@ -1382,15 +1402,17 @@ export class Course {
         quad([bx[0][0], ridge + 0.35, bx[0][1]], [bx[1][0], ridge + 0.35, bx[1][1]], [bx[2][0], ridge + 0.35, bx[2][1]], [bx[3][0], ridge + 0.35, bx[3][1]], cap);
         continue;
       }
-      const wall = c.setHex(code === 3111 ? 0x8a8478 : WALL[k % WALL.length]).toArray();
+      const rf = this.town ? this.town.D.roof[bi] : undefined; // 屋根の色（航空写真から）
+      const wall = c.setHex(this.town ? TWALL[Math.floor(hash(k * 7 + 1) * TWALL.length)] : code === 3111 ? 0x8a8478 : WALL[k % WALL.length]).toArray();
       const o = obb(pts);
       const boxy = fArea / o.area > 0.72;
       if (code !== 3102 && fArea < 450 && boxy && o.B > 1.5) {
         // 切妻屋根：棟は長い向き。軒の出 0.45m、勾配は約 4.5寸 [推]
-        const tile = c.setHex(TILE[(k * 7) % TILE.length]).toArray();
+        const tile = c.setHex(rf ?? TILE[(k * 7) % TILE.length]).toArray();
         const ov = 0.45, rh = Math.min(3.2, (o.B + ov) * 0.45);
         const eave = hi + Math.max(2.4, h - rh * 0.6);
         walls(pts, y0, eave, wall);
+        if (this.town) facade(this, quad, pts, eave, k, false);
         const A = o.A + ov, B = o.B + ov;
         const e = [P(o, -A, -B, eave), P(o, A, -B, eave), P(o, A, B, eave), P(o, -A, B, eave)];
         const r0 = P(o, -A, 0, eave + rh), r1 = P(o, A, 0, eave + rh);
@@ -1401,8 +1423,9 @@ export class Course {
       }
       // 平らな屋根（ビル・大きな建物・形が複雑な建物）
       const y1 = hi + h;
-      const roof = c.setHex(FLAT[(k * 7) % FLAT.length]).toArray();
+      const roof = c.setHex(rf ?? FLAT[(k * 7) % FLAT.length]).toArray();
       walls(pts, y0, y1, wall);
+      if (this.town) facade(this, quad, pts, y1, k, fArea > 160);
       const tri = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
       for (const t of tri) for (const i of t) { pos.push(pts[i][0], y1, pts[i][1]); col.push(...roof); }
     }
@@ -1523,8 +1546,9 @@ export class Course {
     const W = (T.nx - 1) * T.cell, D = (T.nz - 1) * T.cell;
     const tries = (this.pads ? 0.25 : 1) * Math.min(90000, Math.floor(W * D / 220)) * (this.lowDetail ? 0.3 : 1) | 0; // iPhone などは少なく
     const mead = !!this.data.meadow, keep = [0.75, 0.9, 0.8, 0.02, mead ? 0.012 : 0.15]; // 草原には、ぽつんと立つ低い木だけ
+    const seen = (x, z) => this.town && groundColor(this, x, z) !== null; // 航空写真から木の場所を読んだ範囲。ばらまかない
     for (let k = 0; k < tries; k++) {
-      const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D;
+      const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D; if (seen(x, z)) continue;
       const v = this.vegAt(x, z);
       const forest = noise2(x * 0.008, z * 0.008);
       if (rnd() > keep[v] * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1) * (town(x, z) ? 0.04 : 1)) continue;
@@ -1534,9 +1558,9 @@ export class Course {
       add(x, z, v, false);
     }
     // 2) 道ぞいの森。区間ごとに密度を変え、森の区間は道の両側に何列も並べる（木のトンネル）
-    for (const [x, z, h] of this.data.trees || []) spots[1].push([x, this.terrainRaw(x, z), z, h, rnd()]); // 場所の決まった立ち木
+    for (const [x, z, h] of this.data.trees || []) spots[this.town && h > 11 && rnd() < 0.3 ? 0 : 1].push([x, this.terrainRaw(x, z), z, h, rnd()]); // 場所の決まった立ち木
     for (let i = 2; i < this.n - 2 && !this.pads; i += 2) {
-      if (this.kind[i] !== 0) continue;
+      if (this.kind[i] !== 0 || this.town) continue;
       const dx = this.px[i + 1] - this.px[i - 1], dz = this.pz[i + 1] - this.pz[i - 1], L = Math.hypot(dx, dz) || 1;
       const sect = noise1(i * 0.004 + 11) + 0.5; // 0〜1：区間ごとの密さ
       for (const side of [0, 1]) {
@@ -1559,7 +1583,7 @@ export class Course {
       }
     }
     // 3) 境内（data.sacred の円）：太く背の高い杉とケヤキ（20〜32m）[推]
-    for (const [sx, sz, sr] of this.data.sacred || []) {
+    for (const [sx, sz, sr] of this.town ? [] : this.data.sacred || []) {
       const tries = Math.floor(Math.PI * sr * sr / 160);
       for (let t = 0; t < tries; t++) {
         const a = rnd() * 6.283, r = Math.sqrt(rnd()) * sr, x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r;
