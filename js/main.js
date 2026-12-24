@@ -31,7 +31,7 @@ import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.54.3';
+export const VERSION = '0.55.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -263,6 +263,9 @@ const mapModes = (m) => TOUCH ? [m === 'both' || m === 'all' ? 'all' : 'off', m 
 const minimap = new MiniMap($('minimap'), course, mapModes(settings.map)[0]);
 const minimapNear = new MiniMap($('minimapNear'), course, mapModes(settings.map)[1]);
 const profile = new ProfileStrip($('profile'), course);
+// ギアが入らなかった時の案内（進めない理由なので、ほかの知らせより優先）
+const CLUTCH_MSG = 'クラッチをしっかり踏むとギアが入ります'; let lastLever;
+function needClutch() { ta.message = CLUTCH_MSG; ta.messageT = 1.5; }
 const hud = { time: $('time'), msg: $('msg'), info: $('info'), split: $('split'), diffL: $('diffL'), diff: $('diff') };
 const meters = { bar: new BarMeter($('bar'), spec), dial: new Meter($('meter'), spec) };
 let meter;
@@ -316,7 +319,7 @@ function syncMenu() {
   $('mWidth').value = fit.width; syncParts();
   $('mFfbStr').value = ffb.strength; $('mFfbRoad').value = ffb.road; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
-  $('mClutch').value = car.autoClutch ? 'auto' : 'pedal';
+  $('mClutch').value = settings.autoClutch ? 'auto' : 'pedal';
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound;
   $('mVol').value = sound.volume;
@@ -451,7 +454,7 @@ $('mFfbStr').oninput = (e) => { ffb.strength = Number(e.target.value); ffb.save(
 $('mFfbRoad').oninput = (e) => { ffb.road = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
 $('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(); if (!ffb.enabled) ffb.setForce(0); };
-$('mClutch').onchange = (e) => { car.autoClutch = e.target.value === 'auto'; settings.autoClutch = car.autoClutch; saveSettings(); };
+$('mClutch').onchange = (e) => { settings.autoClutch = e.target.value === 'auto'; saveSettings(); };
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
@@ -659,12 +662,15 @@ function frame(now) {
   const inp = input.poll(dt, car.speed, spec.steeringLockDeg, slideSteer());
   if (paused && (inpT -= dt) <= 0) { inpT = 0.25; const e = $('mInput'); if (e.offsetParent) e.textContent = input.describe(); }
   const inUi = nav.poll(dt); // 画面が開いている間は、選ぶ操作だけ受け付ける
+  // クラッチペダルは、手動変速で、ペダルのある機器の時だけ使う（コントローラーやキーボードでは自動）
+  car.autoClutch = settings.autoClutch || car.autoShift || !inp.hasClutch;
+  car.input.clutch = inp.clutch;
   for (const ev of input.events) {
     if (ev === 'menu' && !picker.opened && !mapper) { if (resultOpen() && !paused) closeResult(); else openMenu(!paused); }
     if (inUi || paused || mapper) continue;
     if (player) { if (ev === 'camera') $('rpCam').onclick(); if (ev === 'reset' || ev === 'restart') endReplay(); continue; }
-    if (ev === 'shiftUp') car.shiftUp();
-    if (ev === 'shiftDown') car.shiftDown();
+    if (ev === 'shiftUp' && !car.shiftUp()) needClutch();
+    if (ev === 'shiftDown' && !car.shiftDown()) needClutch();
     if (ev === 'camera') { view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]; settings.view = view; saveSettings(); }
     if (ev === 'reset') placeOnRoad();
     if (ev === 'restart') placeAtStart();
@@ -689,8 +695,9 @@ function frame(now) {
     car.input.clutch = inp.clutch; car.input.handbrake = inp.handbrake; }
     // Hシフター：入っているギアをそのまま使う（変わった時だけ変速の時間をとる）
     if (settings.hShifter && inp.device === 'wheel' && inp.hGear !== undefined && !away && inp.hGear !== car.gear) {
-      car.gear = inp.hGear; car.shiftTimer = inp.hGear === 1 ? 0 : 0.12;
+      if (!car.selectGear(inp.hGear) && (inp.hGear !== lastLever || inp.throttle > 0.2)) needClutch();
     }
+    lastLever = inp.hGear;
     acc += dt;
     const h = 1 / PHYS_HZ;
     let n = 0;

@@ -108,7 +108,7 @@ export class Input {
     let pad = newest(views.filter((p) => !this.isWheel(p) && p.mapping === 'standard'));
     if (wheel && pad) { if (pad.g.used > wheel.g.used) wheel = null; else pad = null; }
     if (this.kbUsed > (wheel || pad || { g: { used: 0 } }).g.used) { wheel = null; pad = null; }
-    s.needsMapping = false;
+    s.needsMapping = false; s.hasClutch = false; // クラッチペダルがある機器か
     this.events.length = 0;
 
     if (wheel) {
@@ -122,7 +122,7 @@ export class Input {
         s.steerWheelDeg = wheelDeg;
         s.throttle = ped(m.throttle);
         s.brake = ped(m.brake);
-        s.clutch = ped(m.clutch);
+        s.clutch = ped(m.clutch); s.hasClutch = !!m.clutch;
         // Hパターンのシフター：どのギアのボタンが押されているか（どれも押されていなければニュートラル）
         s.hGear = undefined;
         if (m.shifter) {

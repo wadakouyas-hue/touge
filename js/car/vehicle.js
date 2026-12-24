@@ -38,6 +38,11 @@ export const LAYOUTS = {
   AWD: { frontWeight: 0.59, label: 'AWD（4輪駆動）', split: 0.40, centerBias: 2.5, frontBias: 1.5 },
 };
 
+// クラッチペダル（0 = 離す、1 = 奥まで踏む）。値は [推]、yas「つながる位置を手前に」（v0.54 までは踏みしろの 7〜8割の所でもうつながっていた）
+//   open より踏むと完全に切れる、full まで戻すと完全につながる、shift より踏んでいればギアが入る
+export const CLUTCH = { open: 0.55, full: 0.1, shift: 0.65 };
+export const clutchEngage = (c) => Math.max(0, Math.min(1, (CLUTCH.open - c) / (CLUTCH.open - CLUTCH.full))) ** 1.6;
+
 export class Vehicle {
   constructor(spec, world) {
     this.spec = spec;
@@ -184,8 +189,25 @@ export class Vehicle {
 
   get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : String(this.gear - 1); }
 
-  shiftUp() { if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.shiftTime || (this.spec.automatic ? 0.06 : 0.12); } }
-  shiftDown() { if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12; } }
+  // クラッチペダルで変速する時（v0.55、yas）。しっかり切らないとギアは入らない（抜くのはいつでもできる）。入れても回転は合わせない
+  get pedalShift() { return !this.autoClutch && !this.autoShift; }
+  // ギアを g に入れる。入らなければニュートラルのまま false
+  selectGear(g) {
+    if (!this.pedalShift) { this.gear = g; this.shiftTimer = g === 1 ? 0 : 0.12; return true; }
+    this.shiftTimer = 0;
+    if (g !== 1 && this.input.clutch < CLUTCH.shift) { this.gear = 1; return false; }
+    this.gear = g; return true;
+  }
+  shiftUp() {
+    if (this.pedalShift) { if (this.input.clutch < CLUTCH.shift) return false; if (this.gear < this.spec.gears.length - 1) this.gear++; return true; }
+    if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.shiftTime || (this.spec.automatic ? 0.06 : 0.12); }
+    return true;
+  }
+  shiftDown() {
+    if (this.pedalShift) { if (this.input.clutch < CLUTCH.shift) return false; if (this.gear > 0) this.gear--; return true; }
+    if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12; }
+    return true;
+  }
 
   totalRatio() { return this.spec.gears[this.gear] * this.spec.finalDrive * (this.gear === 0 ? -1 : 1); }
 
@@ -536,7 +558,7 @@ export class Vehicle {
       else if (s.automatic) engage = clamp((this.rpm - 1700) / 1600, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
       else engage = clamp((this.rpm - 1100) / 1800, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
       if (inp.throttle < 0.05 && transRpm < s.idleRpm + 100) engage = 0;
-    } else engage = 1 - inp.clutch;
+    } else engage = clutchEngage(inp.clutch);
 
     if (s.turbo) {
       // 過給の目標：アクセルと回転数（spoolStart から spoolFull で立ち上がる）。上がる時は遅れ（ターボラグ）
