@@ -46,6 +46,7 @@
     <button id="tCourse" class="bar"></button>
     <button id="tSky" class="bar"></button>
     <button id="tGhost" class="bar"></button>
+    <button id="tLesson" class="bar"></button>
     <button id="tReplay" class="bar"></button>
     <button id="tRank" class="bar"></button>
     <button id="tSet" class="bar">設定</button>
@@ -59,6 +60,16 @@
   <div id="rsTime"></div><div id="rsDiff"></div>
   <table id="rsTable"></table>
   <div class="hz"><button id="rsAgain" class="bar" data-first>もう一度</button><button id="rsReplay" class="bar">リプレイ</button><button id="rsMenu" class="bar">メニュー</button><button id="rsClose" class="bar">閉じる</button></div>
+</div>
+
+<div id="lesson" class="layer">
+  <canvas id="lsPanel"></canvas>
+  <p id="lsNote">閉鎖された練習コースでの走りです。実際の道路では交通ルールを守り、安全運転をお願いします。</p>
+  <div id="lsBox">
+    <div id="lsHead"><span id="lsNo"></span><b id="lsTitle"></b><small id="lsState"></small></div>
+    <p><b id="lsTag"></b><span id="lsText"></span></p>
+    <div class="hz"><button id="lsPrev" class="bar">前へ</button><button id="lsAgain" class="bar">もう一度</button><button id="lsNext" class="bar" data-first>次へ</button><button id="lsCam" class="bar"></button><button id="lsExit" class="bar">終わる</button></div>
+  </div>
 </div>
 
 <div id="replayBar">

@@ -32,9 +32,10 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { TrackCams } from './game/replaycam.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
+import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.60.0';
+export const VERSION = '0.61.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -45,7 +46,12 @@ const settings = Object.assign({
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式は「車に合わせる」が初期値
 if (!settings.v8) { settings.drive = 'auto'; settings.v8 = true; }
-const saveSettings = () => localStorage.setItem('touge.settings', JSON.stringify(settings));
+// 走り方のレクチャー（?lesson=1、game/lesson.js）：黒い CR-X と群サイB を一時的に使う。この間は設定・開放・走行距離を何も保存しない
+const LESSON = /[?&]lesson=1/.test(location.search), lessonRep = LESSON ? await loadLesson().catch((e) => { console.warn(e); return null; }) : null;
+const lessonUrl = (on) => { const q = new URLSearchParams(location.search); if (on) q.set('lesson', '1'); else q.delete('lesson'); return location.pathname + (q.size ? '?' + q : ''); };
+if (LESSON && !lessonRep) location.replace(lessonUrl(false));
+if (lessonRep) Object.assign(settings, { car: lessonRep.car, course: LESSON_COURSE, reverse: false, drive: 'auto', rival: 'off', weather: 'clear', timeMode: 'fixed', time: 12, flow: 0, autoReturn: false, hShifter: false });
+const saveSettings = () => { if (!LESSON) localStorage.setItem('touge.settings', JSON.stringify(settings)); };
 
 // ---------- 準備 ----------
 // iPhone など画面で操作する端末（試す用）：軽くして、画面の操作を出す。?touch=1 でも試せる
@@ -124,11 +130,11 @@ const car = new Vehicle(spec, course);
 const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? spec.drive : settings.drive);
 spec.stockTireWidth = spec.tireWidth; // 純正の幅（setTire が tireWidth を書き換えるので取っておく）
 // チケットと開放、車ごとに付けているパーツ（game/garage.js）
-const garage = new Garage({ car: spec.id, course: curCourse.id });
+const garage = new Garage({ car: spec.id, course: curCourse.id }, LESSON ? { getItem: (k) => localStorage.getItem(k), setItem() {}, removeItem() {} } : undefined);
 if (['down', 'up'].includes(settings.tireWidth)) garage.setFit(spec.id, 'width', settings.tireWidth); // v0.39 の幅の設定を引き継ぐ
 for (const k of ['tireType', 'tireWidth', 'susp', 'muffler', 'camberF', 'camberR', 'muffle', 'exPitch']) delete settings[k];
 saveSettings();
-let fit = garage.fit(spec.id);
+let fit = lessonRep ? { ...lessonRep.fit } : garage.fit(spec.id);
 const widthOf = () => widthFor(spec, fit.width);
 car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
 if (spec.automatic) settings.hShifter = false;
@@ -137,7 +143,7 @@ car.setTire(fit.tire, widthOf());
 car.setWeight(fit.weight); car.setSuspension(fit.susp);
 applyEngineParts(spec, fit);
 const ffb = new FFB();
-const model = buildCarModel(spec);
+const model = buildCarModel(spec, LESSON ? AIS.crx.color : undefined);
 scene.add(model.root);
 for (const w of model.wheels) scene.add(w.steerG);
 // ヘッドライト
@@ -654,6 +660,44 @@ function updateReplayCamera(dt, sCar) {
   model.interior.visible = false; for (const l of model.lamps) l.visible = true;
 }
 
+// ---------- 走り方のレクチャー ----------
+let lesson = null, lsPanel = null;
+$('tLesson').onclick = () => { location.href = lessonUrl(true); };
+$('tLesson').innerHTML = barHtml('走り方のレクチャー', `全${SCENES.length}場面`);
+function exitLesson() { location.href = lessonUrl(false); }
+function startLesson() {
+  $('title').style.display = 'none'; document.body.classList.remove('titling'); document.body.classList.add('lesson');
+  started = true; chaseInit = false;
+  const lift = () => camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.17, innerWidth, innerHeight); lift(); addEventListener('resize', lift); // 下の説明に車が隠れないよう、絵を上へずらす
+  lsPanel = new LessonPanel($('lsPanel'), spec); scene.add(buildLine(lessonRep, course));
+  player = new Player(lessonRep); $('lesson').classList.add('open');
+  lesson = new LessonRun(player, () => {}); lesson.change = syncLesson; syncLesson();
+}
+// 音は、ボタンを押すまで Chrome が鳴らさせない。止めて読む間は音も止める
+function lessonSound() {
+  if (!sound.ctx) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; sound.start(engineLayout()).then(() => { applyEngineSound(); lessonSound(); }).catch((e) => console.warn('音が出せません', e)); return; }
+  if (player.playing) sound.ctx.resume(); else sound.ctx.suspend();
+}
+function syncLesson() {
+  const s = lesson.s, ph = lesson.ph;
+  $('lsNo').textContent = `${lesson.i + 1} / ${SCENES.length}`; $('lsTitle').textContent = s.title;
+  $('lsTag').textContent = s.tag || { a: '見る所', b: 'なぜ', c: 'コツ' }[ph]; $('lsText').textContent = lesson.text;
+  $('lsState').textContent = player.playing ? (player.speed < 1 ? `スロー ×${player.speed}` : '再生中') : '停止中';
+  $('lsNext').textContent = lesson.last && ph === 'c' ? '終わる' : '次へ'; $('lsPrev').disabled = lesson.i === 0 && ph !== 'c';
+  $('lsCam').textContent = 'カメラ：' + CAMS[lesson.cam];
+  lessonSound();
+}
+$('lsNext').onclick = () => { if (!lesson.next()) exitLesson(); };
+$('lsPrev').onclick = () => lesson.prev();
+$('lsAgain').onclick = () => lesson.again();
+$('lsCam').onclick = () => { const k = Object.keys(CAMS); lesson.cam = k[(k.indexOf(lesson.cam) + 1) % k.length]; chaseInit = false; syncLesson(); };
+$('lsExit').onclick = exitLesson;
+function drawLesson(r) {
+  lesson.jumped = false;
+  let slope = null; if (r) { const a = Math.max(0, r.i - 5), b = Math.min(course.n - 1, r.i + 5); slope = (course.py[b] - course.py[a]) / (course.s[b] - course.s[a]) * 100 * (course.reverse ? -1 : 1); }
+  lsPanel.draw(car, player, lesson.s, lesson.ph === 'b' ? lesson.s.hl : null, slope);
+}
+
 // ---------- ループ ----------
 let acc = 0, last = performance.now();
 let ghostSeen = false;
@@ -662,8 +706,8 @@ const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 const slideSteer = () => { const s = car.slideInfo(); return s.k * s.dir / spec.maxSteer; };
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
-const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper ? null : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
-syncTitle(); syncTitleReplay();
+const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
+syncTitle(); syncTitleReplay(); if (lessonRep) startLesson();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -676,6 +720,7 @@ function frame(now) {
   car.autoClutch = settings.autoClutch || car.autoShift || !inp.hasClutch;
   car.input.clutch = inp.clutch;
   for (const ev of input.events) {
+    if (lesson) { if (ev === 'menu') exitLesson(); continue; }
     if (ev === 'menu' && !picker.opened && !mapper) { if (resultOpen() && !paused) closeResult(); else openMenu(!paused); }
     if (inUi || paused || mapper) continue;
     if (player) { if (ev === 'camera') $('rpCam').onclick(); if (ev === 'reset' || ev === 'restart') endReplay(); continue; }
@@ -694,6 +739,7 @@ function frame(now) {
   wasAway = away;
   if (player) {
     if (!paused) player.step(dt);
+    lesson?.update();
     player.apply(car, Object.values(course.surfCache));
     $('rpSeek').value = String(Math.round((player.t - player.t0) / Math.max(1e-3, player.length) * 1000));
     $('rpTime').textContent = fmt(player.t);
@@ -768,6 +814,7 @@ function frame(now) {
   }
 
   if (!started) updateTitleCamera(now);
+  else if (lesson) { if (lesson.cam === 'side' || lesson.cam === 'above') { chaseInit = false; model.interior.visible = false; for (const l of model.lamps) l.visible = true; lessonCamera(camera, lesson.cam, car, course, roadInfo); } else { const v0 = view; view = lesson.cam; if (lesson.jumped) chaseInit = false; updateCamera(dt); view = v0; } }
   else if (player) { if (rpView === 'tv') updateReplayCamera(dt, roadInfo ? roadInfo.s : 0); else { const v0 = view; view = rpView; updateCamera(dt); view = v0; } }
   else updateCamera(dt);
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
@@ -777,10 +824,10 @@ function frame(now) {
     aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);
     around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
   }
-  if (!player || rpView !== 'tv') ear = null;
+  if (!player || lesson || rpView !== 'tv') ear = null;
   sound.listen(ear, dt);
-  sound.update(car, player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
-  updateHud(roadInfo);
+  sound.update(car, lesson ? (lesson.cam === 'cockpit' ? 'cockpit' : 'chase') : player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
+  if (lesson) drawLesson(roadInfo); else updateHud(roadInfo);
   course.updateDetail(camera.position, sky.fog.far);
   renderer.render(scene, camera);
 
@@ -790,4 +837,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { TrackCams, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { TrackCams, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
