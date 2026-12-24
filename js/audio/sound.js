@@ -202,7 +202,7 @@ export class Sound {
     this.roadBoomG.gain.setTargetAtTime(onPave ? Math.min(0.25, kv * 0.12 * cab) : 0, t, 0.1);
     this.treadF.frequency.setTargetAtTime(500 + v * 14, t, 0.1);
     this.treadG.gain.setTargetAtTime(onPave ? Math.min(0.12, (v / 40) ** 1.5 * 0.05 * tireLoud * (inside ? 0.6 : 1)) : 0, t, 0.1);
-    this.splashG.gain.setTargetAtTime(wetRoad && v > 1 ? Math.min(0.09, (v / 30) * 0.04 * (inside ? 0.7 : 1)) : 0, t, 0.1);
+    this.splashG.gain.setTargetAtTime(wetRoad && v > 1 ? Math.min(0.045, (v / 30) * 0.02 * (inside ? 0.7 : 1)) : 0, t, 0.1);
     // ゴトン：どれかの車輪の縮みが一瞬で 6mm 以上変わったら
     const comp = car.wheels.map((w) => w.compression || 0);
     if (this.prevComp && v > 2) {
@@ -237,6 +237,6 @@ export class Sound {
         car.blowoff = 0;
       }
     } else { this.turboG.gain.setTargetAtTime(0, t, 0.1); this.turboHissG.gain.setTargetAtTime(0, t, 0.1); }
-    this.rainG.gain.setTargetAtTime(weather === 'rain' ? (inside ? 0.035 : 0.025) : 0, t, 0.5);
+    this.rainG.gain.setTargetAtTime(weather === 'rain' ? (inside ? 0.0175 : 0.0125) : 0, t, 0.5);
   }
 }

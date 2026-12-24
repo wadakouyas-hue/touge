@@ -18,7 +18,7 @@ class Sight {
     this.v = new Float32Array(9 * 200000); this.n = 0; this.cells = new Map(); this.near = near;
     const skip = new Set(), trees = [];
     for (const { lo, hi } of course.treeCells || []) { skip.add(lo); if (hi) { skip.add(hi[0]); skip.add(hi[1]); trees.push(...hi); } }
-    course.group.updateMatrixWorld(true);
+    course.group.updateMatrixWorld(true); for (const c of course.lightCells || []) c.m.visible = true; // iPhone で遠くて隠していた物も数える（次のコマで戻る）
     course.group.traverseVisible((o) => { if (o.isMesh && !skip.has(o)) this.addMesh(o); });
     for (const o of trees) this.addMesh(o); // 木は近くで見た時の形（幹と葉）で調べる
     this.near = null;

@@ -38,7 +38,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.63.0';
+export const VERSION = '0.64.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -60,7 +60,7 @@ const saveSettings = () => { if (!LESSON) localStorage.setItem('touge.settings',
 // ---------- 準備 ----------
 // iPhone など画面で操作する端末（試す用）：軽くして、画面の操作を出す。?touch=1 でも試せる
 const TOUCH = isTouchDevice() || /[?&]touch=1/.test(location.search);
-const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: TOUCH ? 'default' : 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1 : settings.quality === 'high' ? 2 : 1.25));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -289,33 +289,43 @@ showMeter();
 function showStations() { profile.stations = settings.stations; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = minimapNear.stations = settings.stations; }
 showStations();
 let meterT = performance.now();
+// 字は、変わった時だけ書きかえる（同じ字でも、書くと画面の作り直しが起きる）
+const put = (e, t) => { if (e.shown !== t) { e.shown = t; e.textContent = t; } };
+let mapT = 0;
 function updateHud(roadInfo) {
-  const hudNow = performance.now(), hudDt = (hudNow - meterT) / 1000; meterT = hudNow;
+  const hudNow = performance.now(), hudDt = (hudNow - meterT) / 1000;
+  // iPhone：メーターと字は1秒に約30回、マップは2枚を交互に、その間のコマで描く
+  if (TOUCH && hudDt < 0.03) {
+    if (hudNow - mapT > 30) { mapT = hudNow; hudN ^= 1; (hudN ? minimap : minimapNear).draw(car, roadInfo ? roadInfo.i : null, ghostSeen ? ghostPos : null); }
+    return;
+  }
+  meterT = hudNow;
   meter.draw(car, Math.min(0.1, hudDt));
   gpanel.draw(car, Math.min(0.1, hudDt));
-  // iPhone では、2つのマップを1コマおきに交互に描いて軽くする
-  hudN ^= 1;
-  if (!TOUCH || hudN) minimap.draw(car, roadInfo ? roadInfo.i : null, ghostSeen ? ghostPos : null);
-  if (!TOUCH || !hudN) minimapNear.draw(car, roadInfo ? roadInfo.i : null, ghostSeen ? ghostPos : null);
-  hud.time.textContent = player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.total);
+  if (!TOUCH || hudNow - mapT > 45) { // 30回の設定の時は、ここで交互に描く
+    mapT = hudNow; hudN ^= 1;
+    if (!TOUCH || hudN) minimap.draw(car, roadInfo ? roadInfo.i : null, ghostSeen ? ghostPos : null);
+    if (!TOUCH || !hudN) minimapNear.draw(car, roadInfo ? roadInfo.i : null, ghostSeen ? ghostPos : null);
+  }
+  put(hud.time, player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.total));
   // 走っている間はベストとの差、それ以外はベストのタイム
   const df = player ? null : ta.liveDiff();
-  hud.diffL.textContent = ta.rival ? (df === null ? 'AI' : 'AIとの差') : df === null ? 'ベスト' : 'ベスト差';
-  hud.diff.textContent = df === null ? (ta.ref ? fmt(ta.ref.time) : 'なし') : sign(df);
+  put(hud.diffL, ta.rival ? (df === null ? 'AI' : 'AIとの差') : df === null ? 'ベスト' : 'ベスト差');
+  put(hud.diff, df === null ? (ta.ref ? fmt(ta.ref.time) : 'なし') : sign(df));
   hud.diff.className = df === null ? '' : df <= 0 ? 'fast' : 'slow';
   if (started && (document.hidden || !document.hasFocus())) {
-    hud.msg.textContent = '操作が画面から外れています。ゲーム画面をクリックすると戻ります';
+    put(hud.msg, '操作が画面から外れています。ゲーム画面をクリックすると戻ります');
     hud.msg.style.opacity = 1;
   } else {
-    hud.msg.textContent = ta.messageT > 0 ? ta.message : '';
+    put(hud.msg, ta.messageT > 0 ? ta.message : '');
     hud.msg.style.opacity = ta.messageT > 0 && !resultOpen() && !player ? Math.min(1, ta.messageT) : 0;
   }
   const curS = (player ? null : ta.curS) ?? (roadInfo ? course.runS(roadInfo.s) : null);
   const prog = curS !== null ? Math.max(0, Math.min(1, (curS - ta.sStart) / (ta.sFinish - ta.sStart))) : 0;
-  hud.split.textContent = player ? '' : !ta.loop ? `${Math.floor(prog * 100)}%${drift && Math.abs(drift.now) >= 5 ? `・${Math.round(Math.abs(drift.now))}°` : ''}` : ta.state === 'ready' ? `${ta.laps}周` : `${Math.min(ta.laps, Math.floor(prog * ta.laps) + 1)}/${ta.laps}周`;
+  put(hud.split, player ? '' : !ta.loop ? `${Math.floor(prog * 100)}%${drift && Math.abs(drift.now) >= 5 ? `・${Math.round(Math.abs(drift.now))}°` : ''}` : ta.state === 'ready' ? `${ta.laps}周` : `${Math.min(ta.laps, Math.floor(prog * ta.laps) + 1)}/${ta.laps}周`);
   profile.draw(ta.loop && (player || prog < 1) ? (prog * ta.laps) % 1 : prog, roadInfo ? Math.round(course.ptOf(roadInfo.s)) : null);
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
-  hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${skyLabel(sky, skySt).sky}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
+  put(hud.info, `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${skyLabel(sky, skySt).sky}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`);
 }
 
 // ---------- メニュー ----------
@@ -534,6 +544,7 @@ const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engine
 $('mGhost').onchange = (e) => setRival(e.target.value);
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
+$('mFpsRow').style.display = TOUCH ? '' : 'none'; $('mFps').value = settings.fps30 ? '30' : '60'; $('mFps').onchange = (e) => { settings.fps30 = e.target.value === '30'; saveSettings(); };
 $('mRestart').onclick = () => { placeAtStart(); openMenu(false); };
 $('mClearBest').onclick = () => { if (confirm('このコースの、今の車の記録（ベスト・ゴースト・ランキング）を消します。よろしいですか？')) { ta.clearBest(); deleteReplay(rpKey('best')).catch(() => {}); syncMenu(); } };
 $('mMap').onclick = () => startMapping();
@@ -768,7 +779,11 @@ const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
 const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
 syncTitle(); syncTitleReplay(); if (lessonRep) startLesson();
+// iPhone の発熱を減らす（v0.64）：走っていない画面は1秒に約20回、走行中は60回まで（設定「画面のなめらかさ」で30回）。車の計算はいつも同じ細かさ
+const EASY = 45, frameGap = () => (!started || paused && !player || resultOpen() && !player || player && !player.playing && !lesson ? EASY : settings.fps30 ? 30 : 12);
+let drawnAt = 0;
 function frame(now) {
+  if (TOUCH && now - last < frameGap()) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (mapper && !mapper.done()) { if (mapper.pollButton()) showMapperStep(); }
@@ -890,8 +905,11 @@ function frame(now) {
   sound.listen(ear, dt);
   sound.update(car, lesson ? (lesson.cam === 'cockpit' ? 'cockpit' : 'chase') : player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
   if (lesson) drawLesson(roadInfo); else updateHud(roadInfo);
-  course.updateDetail(camera.position, sky.fog.far);
-  renderer.render(scene, camera);
+  if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
+    drawnAt = now;
+    course.updateDetail(camera.position, sky.fog.far, Math.max(1, 0.577 / Math.tan(camera.fov * Math.PI / 360)));
+    renderer.render(scene, camera);
+  }
 
   fpsT += dt; fpsN++;
   if (fpsT > 1) { $('fps').textContent = `${fpsN} fps`; fpsT = 0; fpsN = 0; }

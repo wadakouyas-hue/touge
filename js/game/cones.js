@@ -8,13 +8,13 @@ export class Cones {
   constructor(course, scene) {
     // 街なかの案内：[x, z, なし, 種類 0 パイロン／1〜3 矢印看板, 向き]
     this.c = course; this.L = course.data.cones || course.guides(); this.own = this.L.map((q) => q[2] === course.data.event);
-    const pos = [], col = [], geo = new THREE.BufferGeometry(), C = new THREE.Color();
+    const SEG = course.lowDetail ? 6 : 10, pos = [], col = [], geo = new THREE.BufferGeometry(), C = new THREE.Color();
     const add = (q, hex) => { const n = q.toNonIndexed(); C.setHex(hex); for (let i = 0; i < n.attributes.position.count; i++) { pos.push(...[0, 1, 2].map((k) => n.attributes.position.array[i * 3 + k])); col.push(C.r, C.g, C.b); } };
-    const part = (y0, y1, hex) => { const r = (y) => 0.03 + (R - 0.03) * (1 - y / H); add(new THREE.CylinderGeometry(r(y1), r(y0), y1 - y0, 10).translate(0, (y0 + y1) / 2, 0), hex); };
+    const part = (y0, y1, hex) => { const r = (y) => 0.03 + (R - 0.03) * (1 - y / H); add(new THREE.CylinderGeometry(r(y1), r(y0), y1 - y0, SEG).translate(0, (y0 + y1) / 2, 0), hex); };
     // 色はインスタンスの色と掛け合わせる：白（帯）はそのまま見えるよう、本体を暗めの1色にせず別の形にする
     part(0.05, 0.3, 0xffffff); part(0.42, H, 0xffffff); add(new THREE.BoxGeometry(0.42, 0.05, 0.42).translate(0, 0.025, 0), 0xcccccc);
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-    const r = (y) => 0.03 + (R - 0.03) * (1 - y / H), band = new THREE.CylinderGeometry(r(0.42) + 0.002, r(0.3) + 0.002, 0.12, 10).translate(0, 0.36, 0);
+    const r = (y) => 0.03 + (R - 0.03) * (1 - y / H), band = new THREE.CylinderGeometry(r(0.42) + 0.002, r(0.3) + 0.002, 0.12, SEG).translate(0, 0.36, 0);
     this.body = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), this.L.length);
     this.band = new THREE.InstancedMesh(band, new THREE.MeshLambertMaterial({ color: 0xf6f6f2 }), this.L.length);
     this.band.instanceMatrix = this.body.instanceMatrix;

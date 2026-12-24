@@ -11,6 +11,8 @@ export class ProfileStrip {
   }
   // p = 進み具合 0〜1（周回は1周の中で）、m = 測点
   draw(p, m) {
+    const now = performance.now(), k = `${Math.round(p * 220)},${m},${this.stations}`; if (k === this.was || now - (this.at || 0) < 90) return; // 変わった時だけ、1秒に約10回まで
+    this.was = k; this.at = now;
     const g = this.g, x0 = 22, w = this.stations ? 220 : 304, Y = (v) => H - 9 - v * (H - 20), n = this.y.length - 1;
     g.clearRect(0, 0, W, H);
     g.fillStyle = 'rgba(13,15,18,0.86)'; g.beginPath(); g.moveTo(10, 0); g.lineTo(W, 0); g.lineTo(W - 10, H); g.lineTo(0, H); g.fill();

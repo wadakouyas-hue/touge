@@ -20,10 +20,10 @@ export function tireFeel(car, dt, prev) {
       let q = smooth((sc - 0.72) / 0.55) * (1 + 0.25 * clamp01(sc - 1.3)) * Math.min(1.3, w.load / 3000) / 2;
       if (name === '落ち葉') q *= 0.35;
       const load = Math.max(800, Math.min(9000, w.load));
-      const f = 780 * (3500 / load) ** 0.22 * (1 + 0.035 * Math.min(7, w.slideSpeed || 0)) * (1 - 0.3 * Math.max(0, -kl) + 0.12 * Math.max(0, kl)) * (name === 'コンクリート舗装' ? 1.12 : 1);
+      const f = 1080 * (3500 / load) ** 0.22 * (1 + 0.012 * Math.min(7, w.slideSpeed || 0)) * (1 - 0.2 * Math.max(0, -kl) + 0.12 * Math.max(0, kl)) * (name === 'コンクリート舗装' ? 1.12 : 1);
       sq += q; b += q * Math.max(0, -kl); s += q * Math.max(0, kl); hz += q * f; wt += q;
     }
-    return { sq: sq * spd, brake: b / wt, spin: s / wt, hz: (sq > 1e-4 ? hz / wt : 700) * (TYPE_PITCH[car.spec.tireType] || 1), use, lon, lat };
+    return { sq: sq * spd, brake: b / wt, spin: s / wt, hz: (sq > 1e-4 ? hz / wt : 1000) * (TYPE_PITCH[car.spec.tireType] || 1), use, lon, lat };
   };
   const F = axle([W[0], W[1]]), R = axle([W[2], W[3]]);
   // ABS：滑り率が効き始めの値の近くにある間（1回ごとの入り切りは速すぎるので、つながっているとみなす）

@@ -17,7 +17,7 @@ const BANDS = {
   evening: { p: 16, t: (sr, ss) => [ss - 2.2, ss - 1] },
   dusk: { p: 18, t: (sr, ss) => [ss - 0.9, ss - 0.3] },
 };
-const KINDS = [['clear', 42], ['cloudy', 26], ['rain', 16], ['snow', 16]];
+const KINDS = [['clear', 54], ['cloudy', 32], ['rain', 8], ['snow', 6]];
 export const FLOW = 10;        // 時間の流れ：実際の何倍か。6分走ると1時間たつ
 const DARK = -1.5;             // おまかせの時、太陽がこの高さ（度）まで沈んだら時計を止める＝夕暮れのまま、真っ暗にしない
 

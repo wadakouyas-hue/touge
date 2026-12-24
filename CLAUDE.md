@@ -161,6 +161,15 @@
 - 木（course.js buildTrees）: 針葉樹（2段の円すい、14〜26m）と広葉樹（丸い冠、8〜15m）を InstancedMesh で。森の区間は道の両側に最大6列、区間ごとに密さを変える（noise1）
 - tools/*.js … node で動く確認用（test_physics, test_real, test_turn, test_audio, shot.mjs）
 
+- iPhone の発熱対策（v0.64、yas 2026-12-24「ゲーム性保ちつつなるべく軽く」）: TOUCH（course.lowDetail）の時だけ。細かさ1・木の本数・地形・遠くの建物は減らしていない。PC の絵は同じ
+  - js/world/lighten.js: lighten = 動かない小さな形を材質・区画ごとにまとめ、大きな形は区画に分ける。cullSmall（毎コマ、updateDetail の中）= 画面で小さすぎる区画を隠す。**course.group に動く物・後から材質や visible を変える物を足す時は、まとめられて動かなくなるので、lighten の除外に加えるか scene に直接入れる**。リプレイのカメラ（replaycam.js）は隠した物を戻してから面を集める
+  - course.js: 道から150m以上の地形は24mの面、6km以上の山は2倍の面（fan がふちのすき間を防ぐ）。遠い木は3×3区画をまとめて描く（treeSupers）
+  - main.js frameGap(): 走っていない画面は約20回/秒、設定画面の後ろの景色は0.5秒に1回、走行中60回。設定「画面のなめらかさ」#mFps（iPhone だけ表示、30 =「発熱をおさえる」）。物理は500Hzのまま。字・高低図・マップの書き直しも減らした
+  - 測定（1コマ、スタート地点、前→今）: 面の数 戸隠 128万→70万・ビーナス 124万→60万、描く回数 676→418・808→524、計算 6.6→4.6ms・7.0→5.1ms。実機の温度は未確認
+  - 確認は `node tools/prof_phone.mjs [コース] [port] [秒]`、`node tools/test_heat.mjs [画像.png]`
+- スキール音（v0.64、yas「ヒュ〜に聞こえるのでキーに」）: tire-worklet.js をのこぎり形の波＋2〜5kHz の響きに作り直し、高さを約1.4倍（tirefeel.js 1080Hz）で動かさない。前は丸い波で高さが約3%ゆれていた。確認は `node tools/test_squeal.mjs [前の tire-worklet.js 倍率]`。v0.57 の「キュー」の説明より優先
+- 天気の割合と雨の音（v0.64、yas）: 晴54・曇32・雨8・雪6%（v0.53 の割合より優先）。雨音と水はねは v0.54.1 の半分
+
 ## 座標
 - three.js と同じ Y 上。車の前 = -Z、右 = +X。
 - コース: x = 東, z = 南（北が -z）, y = 標高 m。原点はスタート地点。
