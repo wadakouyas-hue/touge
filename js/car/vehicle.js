@@ -1,6 +1,7 @@
 // 車の動きの計算（自作）。
 // 車体 1 つの剛体 + 4 輪（それぞれ上下に動くバネ下・回転）+ タイヤの力 + エンジン・変速・LSD。
 // 座標: Y 上、車の前方 = -Z、右 = +X（three.js と同じ）。単位は m, kg, s, N。
+import { applyDriveParts, brakeGrip } from './driveparts.js';
 import * as THREE from 'three';
 import { makeTire, tempGrip, camberGripY, camberGripX } from './tires.js';
 import { SUSPENSIONS, tuneSuspension, weightCut } from './suspension.js';
@@ -50,6 +51,7 @@ export class Vehicle {
     const s = spec;
     this.baseDrive = s.drive; this.baseFrontWeight = s.frontWeight;
     this.baseTire = { ...s.tire };
+    this.brakeTemp = [15, 15, 15, 15];     // ブレーキの円盤の温度 ℃
     this.ambient = 15; this.wet = false;   // 気温 ℃、濡れていると冷えやすい
     this.setTire(s.tireType || 'sportRadial', s.tireWidth || 205);
     const a = s.wheelbase * (1 - s.frontWeight); // 重心→前軸
@@ -86,6 +88,7 @@ export class Vehicle {
     }
 
     this.setHardpoints();
+    this.setParts();
 
     // 駆動系
     this.gear = 1;           // 0=R, 1=N, 2..7 = 1..6 速（spec.gears の添字）
@@ -126,7 +129,7 @@ export class Vehicle {
     for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - (w.susp.sag ?? 0.08); }
     this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30;
     this.odometer = 0;
-    if (!keepTemps) this.resetTireTemps();
+    if (!keepTemps) { this.resetTireTemps(); this.brakeTemp = [this.ambient, this.ambient, this.ambient, this.ambient]; }
   }
 
   // ばねの取付点の高さ：停車した時に、車体の原点（重心）が地面から spec.cgHeight の高さに来るように決める
@@ -157,6 +160,8 @@ export class Vehicle {
     this.inertiaBody.set(I.pitch, I.yaw, I.roll).multiplyScalar(k); this.invInertia.set(1 / this.inertiaBody.x, 1 / this.inertiaBody.y, 1 / this.inertiaBody.z);
     this.setSuspension(s.suspType || 'stock');
   }
+  // 走りのパーツ（driveparts.js）。純正の空気の力もここで入る。タイヤの幅が変わるので、この後に setTire を呼ぶ
+  setParts(p) { applyDriveParts(this, p); }
   // サスペンションの種類を変える（純正の値 spec.suspF / suspR は残す）。車高を下げた分だけ重心も下がる
   setSuspension(type) {
     const s = this.spec, T = SUSPENSIONS[type] || SUSPENSIONS.stock;
@@ -481,6 +486,13 @@ export class Vehicle {
     const sp = this.vel.length();
     force.addScaledVector(this.vel, -0.5 * 1.2 * s.cdA * sp);
 
+    // 空気が上下に押す力（前輪側と後輪側。正 = 路面へ押しつける）。前へ進む速さで決める
+    const va = this.vel.dot(fwdBody), qa = 0.6 * va * va * (va > 0 ? 1 : 0.3);
+    for (let k = 0; k < 2; k++) {
+      const f = down.clone().multiplyScalar(qa * s.clA[k]);
+      force.add(f); torque.add(fwdBody.clone().multiplyScalar(k ? -this.b : this.a).cross(f));
+    }
+
     // 車体の運動
     this.accNG.copy(force).divideScalar(M); this.accNG.y += G;
     this.vel.addScaledVector(force, dt / M);
@@ -633,11 +645,15 @@ export class Vehicle {
     const hold = this.autoShift && Math.abs(fwdSpeed) < 0.8 && inp.throttle < 0.05 ? 0.5 : 0;
     for (let i = 0; i < 4; i++) {
       const w = W[i];
-      let Tb = (w.front ? s.brakeF : s.brakeR) * Math.max(inp.brake, hold);
+      // 熱くなりすぎると効きが落ちる（長い下りで踏み続けた時など）
+      const B = this.brakeKit, bt = this.brakeTemp;
+      let Tb = (w.front ? s.brakeF : s.brakeR) * Math.max(inp.brake, hold) * brakeGrip(B, bt[i]);
       if (!w.front) Tb += 2500 * inp.handbrake;
       if (s.abs && inp.handbrake < 0.1 && w.contact && w.slipRatio < -0.12 && Math.abs(fwdSpeed) > 2) Tb *= 0.35;
       const I = Iw + (driveWheels.includes(i) ? lockedInertiaExtra : 0);
       const dw = Tb / I * dt;
+      const cap = B.cap[w.front ? 0 : 1] * (s.stockMass ?? s.mass) / 1190, cool = (B.cool[0] + B.cool[1] * Math.abs(fwdSpeed)) * (s.stockMass ?? s.mass) / 1190;
+      bt[i] += (Math.min(Tb, Math.abs(w.spin) * I / dt) * Math.abs(w.spin) - cool * (w.front ? 1 : 0.7) * (bt[i] - this.ambient)) / cap * dt;
       if (Math.abs(w.spin) <= dw) w.spin = 0; else w.spin -= Math.sign(w.spin) * dw;
       w.rot += w.spin * dt;
     }

@@ -2,6 +2,7 @@
 // 原点 = 重心。前方 = -Z。
 import * as THREE from 'three';
 import { buildWheel } from './wheel.js';
+import { buildKit } from './bodykit.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 
 // EP3 の横から見た輪郭 [前端からの距離 m, 地面からの高さ m]（[推] 公式三面図の比率から作った近似）
@@ -160,12 +161,20 @@ export function buildCarModel(spec, color) {
     wheels.push({ steerG, spinG });
   }
 
+  const tw0 = spec.tireWidth || 205; let kit = null, kitP = {}, body3d = null;
   const m = {
     root, body, interior, wheels, steeringWheel: wheelGroup, lamps,
     // 視点の位置（車体座標）
     eyeCockpit: new THREE.Vector3(driverX, groundY + g0h + 0.18, frontZ + g0d + 1.16 * kd),
     eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
     setColor(c) { paint.color.set(c); },
+    // 見た目のパーツ（羽・オーバーフェンダー）と、タイヤの幅を合わせる。p = { aero, wide }
+    setKit(p = kitP) {
+      kitP = p; for (const w of wheels) w.spinG.scale.x = (spec.tireWidth || tw0) / tw0;
+      if (!body3d) return;
+      if (kit) { body.remove(kit); kit.traverse((o) => o.geometry?.dispose()); kit = null; }
+      if (p.wide === 'wide' || (p.aero && p.aero !== 'stock')) { kit = buildKit(body3d, spec, p, { paint, dark }); kit.position.copy(body3d.position); body.add(kit); }
+    },
   };
   // 3Dモデル（models/<id>.glb）があれば外形を差し替える。glb の原点 = ホイールベース中央の地面、前 = -Z
   m.glbReady = new Promise((resolve) => {
@@ -186,7 +195,7 @@ export function buildCarModel(spec, color) {
       });
       g.position.set(0, groundY, -a + spec.wheelbase / 2);
       outer.visible = false;
-      body.add(g);
+      body.add(g); body3d = g; m.setKit();
       lamps.length = 0; lamps.push(...newLamps);
       resolve(g);
     }, undefined, () => resolve(null));  // 無い・読めない時は今までの形のまま

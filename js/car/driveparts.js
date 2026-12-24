@@ -1,0 +1,60 @@
+// 走りのパーツ（v0.62、yas 2026-12-24）：LSD・変速比・フライホイール・ブレーキ・空力・切れ角・オーバーフェンダー。数値はすべて [推]
+//   ブーストアップ（ターボ車だけ）はエンジンの出力なので engineparts.js にある
+// 空気の押しつける力 = 0.6 × clA × 速度²（N）。clA は m²、[前輪側, 後輪側]、正 = 路面へ押しつける、負 = 浮き上がる。
+// 普通の車は屋根の上を流れる空気で少し浮く。背の高い車ほど大きく、羽の付いた車は小さい。表に無い車は DEFAULT
+const DEFAULT = [-0.08, -0.08];
+const STOCK_CLA = {
+  ep3: [-0.06, -0.02], ek9: [-0.06, -0.02], crx_ef8: [-0.09, -0.06], swift_zc31s: [-0.08, -0.06], yaris_mxpa10: [-0.09, -0.07], alto_ha36s: [-0.10, -0.08], a45_amg: [-0.05, -0.02],
+  zn8: [-0.03, -0.03], supra_db02: [-0.02, 0.00], nsx_na1: [-0.05, -0.02], elise_111r: [-0.02, 0.02], roadster_ncec: [-0.08, -0.10], m3_e36: [-0.04, -0.05], prelude_bf1: [-0.04, -0.05],
+  er34: [-0.08, -0.08], giulia: [-0.06, -0.06], skyline_rv37: [-0.05, -0.05], legacy_bpe: [-0.07, -0.09], kizashi_re91s: [-0.07, -0.08],
+  sg9: [-0.11, -0.09], cx5_kf: [-0.12, -0.12], cx60_kh3p: [-0.12, -0.11], vezel_rv5: [-0.10, -0.10], pajero_v55w: [-0.15, -0.10],
+  probox_ncp160v: [-0.13, -0.13], tocot_la550s: [-0.12, -0.12], alphard_agh40w: [-0.18, -0.16], sambar_tt2: [-0.15, -0.12], canter_dump: [-0.20, -0.15],
+};
+const AERO = {
+  sport: { f: 0.14, r: 0.20, cd: 0.02 },  // 前の下の板と小さめの羽
+  gt: { f: 0.32, r: 0.46, cd: 0.07 },     // 大きい前の板と、支柱つきの大きな羽
+};
+export const STEER_K = 1.3, WIDE = { track: 0.05, tire: 20, cd: 0.015 }, FLYWHEEL = 0.72, FINAL = 1.1;
+const MAX_STEER = 0.9; // 切れ角の上限 rad（約52°）
+
+// ブレーキの熱。円盤が熱くなりすぎると効きが落ちる。cap = 1輪の熱のたまる量 J/K（車重1190kg の時）、cool = 冷え方 W/K（止まっている時、速さ m/s ごと）
+//   fade = 効きが落ち始める温度と、いちばん落ちる温度 ℃、low = その時に残る効き、k = 効きの強さ
+export const BRAKES = {
+  stock: { k: 1, cap: [3100, 2000], cool: [5, 0.6], fade: [450, 800], low: 0.6 },
+  sport: { k: 1.15, cap: [3900, 2300], cool: [6, 0.75], fade: [650, 950], low: 0.75 },
+};
+export const brakeGrip = (B, t) => 1 - (1 - B.low) * Math.max(0, Math.min(1, (t - B.fade[0]) / (B.fade[1] - B.fade[0])));
+
+const TRUCK = ['sambar_tt2', 'canter_dump']; // 荷台があるので羽は付けない
+// その車に付けられるパーツか
+export function partFits(spec, kind, id) {
+  if (id === 'stock') return true;
+  if (kind === 'boost') return !!(spec.stockEngine?.turbo ?? spec.turbo);
+  if (kind === 'aero') return !TRUCK.includes(spec.id);
+  if (kind === 'gear' && id === 'cross') return !spec.automatic;
+  return true;
+}
+
+// p = { lsd, gear, flywheel, brake, aero, steer, wide }（無い物は純正）。純正の値は spec.stockDrive に残すので、何度呼んでもよい
+export function applyDriveParts(car, p = {}) {
+  const s = car.spec, on = (k) => (p[k] && partFits(s, k, p[k]) ? p[k] : 'stock');
+  const S = s.stockDrive ||= { lsd: s.lsd, gears: s.gears, finalDrive: s.finalDrive, engineInertia: s.engineInertia, brakeF: s.brakeF, brakeR: s.brakeR, cdA: s.cdA, maxSteer: s.maxSteer, trackF: s.trackF, trackR: s.trackR };
+  const heavy = s.mass / 1190;
+  s.lsd = on('lsd') === 'sport' ? { type: 'mechanical', bias: Math.max(3.2, S.lsd?.bias || 1), preload: Math.round(70 * heavy) } : S.lsd;
+  // クロス：いちばん上の段はそのまま、段と段の間を詰める。どちらも最終減速比を1割加速寄りにする
+  const g = on('gear'), top = S.gears.at(-1);
+  s.gears = g === 'cross' ? S.gears.map((r, i) => (i < 2 ? r : +(top * (r / top) ** 0.85).toFixed(3))) : S.gears;
+  s.finalDrive = S.finalDrive * (g === 'stock' ? 1 : FINAL);
+  s.engineInertia = S.engineInertia * (on('flywheel') === 'light' ? FLYWHEEL : 1);
+  const B = BRAKES[on('brake')]; car.brakeKit = B; s.brakeF = S.brakeF * B.k; s.brakeR = S.brakeR * B.k;
+  s.maxSteer = on('steer') === 'wide' ? Math.min(Math.max(S.maxSteer, MAX_STEER), S.maxSteer * STEER_K) : S.maxSteer;
+  // オーバーフェンダー：左右のタイヤの間を広げ、太いタイヤを履く（幅は tires.js の widthFor が wideTire を足す）
+  const w = on('wide') === 'wide'; s.wideTire = w ? WIDE.tire : 0;
+  s.trackF = S.trackF + (w ? WIDE.track : 0); s.trackR = S.trackR + (w ? WIDE.track : 0);
+  for (const q of car.wheels) q.hp.x = (q.left ? -1 : 1) * (q.front ? s.trackF : s.trackR) / 2;
+  const A = AERO[on('aero')], c = STOCK_CLA[s.id] || DEFAULT;
+  s.clA = [c[0] + (A?.f || 0), c[1] + (A?.r || 0)];
+  s.cdA = S.cdA + (A?.cd || 0) + (w ? WIDE.cd : 0);
+}
+// 画面に出す、空気が押す力（150km/h、kg）。正 = 押しつける
+export const downforceAt150 = (spec) => 0.6 * (spec.clA[0] + spec.clA[1]) * (150 / 3.6) ** 2 / 9.807;

@@ -29,7 +29,7 @@ await dir('down'); await dir('down'); is('下へ2つ', await foc(), 'tCourse');
 await btn(OK); is('コースの選択画面', await p.locator('#picker.open').count(), 1); await btn(BACK); is('もどる', await p.locator('#picker.open').count(), 0);
 if (kind === 'wheel') { await btn(4); is('右パドル = 次へ', await foc() !== 'startBtn', true); }
 await p.evaluate(() => document.querySelector('#tSet').click()); await frames(3); is('設定を開く', await mode(), [false, true, false]);
-await dir('down'); is('タブ', await foc(), 'car'); await dir('right'); await dir('right'); is('タブを画面へ', await foc(), 'view');
+await dir('down'); is('タブ', await foc(), 'car'); await dir('right'); await dir('right'); await dir('right'); is('タブを画面へ', await foc(), 'view');
 await dir('down'); await dir('down'); await dir('right'); is('メーターを丸に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'dial');
 await shot('_menu');
 await dir('left'); is('メーターを横棒に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'bar');

@@ -90,23 +90,35 @@
     <button id="mReplayBest" class="bar">リプレイ（ベスト）</button>
     <button id="mTitle" class="bar">タイトルに戻る</button>
     <p class="ver" id="mVersion"></p></div>
-  <div class="mnR"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="road">道</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button></div>
+  <div class="mnR"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="road">道</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button></div>
     <section data-sec="car" class=on>
       <div class="row"><label>りんごチケット</label><span id="mTicket"></span></div>
       <div class="row"><label>車</label><button id="mCar"></button></div>
       <div class="row"><label>変速</label><select id="mShift"><option value="at">自動（AT）</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>
       <div class="row"><label>駆動方式</label><select id="mDrive"><option value="auto">車に合わせる</option><option value="FF">FF（前輪駆動）</option><option value="FR">FR（後輪駆動）</option><option value="MR">MR（ミッドシップ）</option><option value="RR">RR（リアエンジン）</option><option value="AWD">AWD（4輪駆動）</option></select></div>
-      <div class="row"><label>タイヤの種類</label><select id="mTire"></select><button class="buy"></button></div>
-      <div class="row"><label>タイヤの幅</label><select id="mWidth"><option value="down"></option><option value="auto"></option><option value="up"></option></select></div>
-      <div class="row"><label>サスペンション</label><select id="mSusp"></select><button class="buy"></button></div>
-      <div class="row"><label>マフラー</label><select id="mMuffler"></select><button class="buy"></button></div>
-      <div class="row"><label>ECU</label><select id="mEcu"></select><button class="buy"></button></div>
-      <div class="row"><label>吸気</label><select id="mIntake"></select><button class="buy"></button></div>
-      <div class="row"><label>軽量化</label><select id="mWeight"></select><button class="buy"></button></div>
-      <div class="row"><label>エンジンの出力</label><span id="mPower"></span></div>
       <div class="row"><label>クラッチ</label><select id="mClutch"><option value="auto">自動</option><option value="pedal">ペダルを使う</option></select></div>
       <div class="row"><label>ABS</label><select id="mAbs"><option value="on">あり</option><option value="off">なし</option></select></div>
       <div class="row"><label>デベロッパーモード</label><input id="mDevPw" type="password" inputmode="numeric" autocomplete="off" placeholder="パスワード"><span id="mDevMsg"></span><button id="mDevBtn">入る</button></div>
+    </section>
+    <section data-sec="parts">
+      <div class="row"><label>りんごチケット</label><span id="mTicket2"></span></div>
+      <div class="row"><label>タイヤの種類</label><select id="mTire"></select><button class="buy"></button></div>
+      <div class="row"><label>タイヤの幅</label><select id="mWidth"><option value="down"></option><option value="auto"></option><option value="up"></option></select></div>
+      <div class="row"><label>サスペンション</label><select id="mSusp"></select><button class="buy"></button></div>
+      <div class="row"><label>LSD（デフ）</label><select id="mLsd"></select><button class="buy"></button></div>
+      <div class="row"><label>ギア</label><select id="mGear"></select><button class="buy"></button></div>
+      <div class="row"><label>ブレーキ</label><select id="mBrake"></select><button class="buy"></button></div>
+      <div class="row"><label>切れ角</label><select id="mSteer"></select><button class="buy"></button></div>
+      <div class="row"><label>マフラー</label><select id="mMuffler"></select><button class="buy"></button></div>
+      <div class="row"><label>ECU</label><select id="mEcu"></select><button class="buy"></button></div>
+      <div class="row"><label>吸気</label><select id="mIntake"></select><button class="buy"></button></div>
+      <div class="row"><label>ブーストアップ</label><select id="mBoost"></select><button class="buy"></button></div>
+      <div class="row"><label>フライホイール</label><select id="mFly"></select><button class="buy"></button></div>
+      <div class="row"><label>軽量化</label><select id="mWeight"></select><button class="buy"></button></div>
+      <div class="row"><label>エアロ</label><select id="mAero"></select><button class="buy"></button></div>
+      <div class="row"><label>オーバーフェンダー</label><select id="mWide"></select><button class="buy"></button></div>
+      <div class="row"><label>エンジンの出力</label><span id="mPower"></span></div>
+      <div class="row"><label>空気の力</label><span id="mDown"></span></div>
     </section>
     <section data-sec="road">
       <div class="row"><label>コース</label><button id="mCourse"></button></div>

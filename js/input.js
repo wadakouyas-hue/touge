@@ -97,7 +97,9 @@ export class Input {
   // counter = 滑っている時にカウンターに必要な切れ角（-1..1、滑っていなければ 0）
   poll(dt, speed, steerLockDeg, counter = 0) {
     // 速度による切れ角の制限を、カウンターの向きにだけ、必要な角度の少し上まで広げる
-    const widen = (lim, dir) => (dir * counter > 0 ? Math.max(lim, Math.min(1, Math.abs(counter) * 1.15)) : lim);
+    // 切れ角アップを付けた車（steerK 倍まで切れる）は、速い時の切れ角が純正と同じになるように抑える（ハンコン以外）
+    const tame = 1 / (1 + ((this.steerK || 1) - 1) * Math.min(1, speed / 8));
+    const widen = (lim0, dir, lim = lim0 * tame) => (dir * counter > 0 ? Math.max(lim, Math.min(1, Math.abs(counter) * 1.15)) : lim);
     const s = this.state;
     const pads = this.pads();
     for (const k of Object.keys(this.guards)) if (!pads.some((p) => this.key(p) === k)) delete this.guards[k];

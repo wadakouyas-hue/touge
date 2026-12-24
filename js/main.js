@@ -6,6 +6,7 @@ import { Picker, carItems, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES } from './car/tires.js';
 import { SUSPENSIONS, weightCut } from './car/suspension.js';
+import { partFits, downforceAt150, brakeGrip, WIDE } from './car/driveparts.js';
 import { applyEngineParts, enginePower, popAmount } from './car/engineparts.js';
 import { Garage, FREE, checkDevPassword } from './game/garage.js';
 import { FFB } from './ffb.js';
@@ -35,7 +36,7 @@ import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.61.0';
+export const VERSION = '0.62.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -138,13 +139,13 @@ let fit = lessonRep ? { ...lessonRep.fit } : garage.fit(spec.id);
 const widthOf = () => widthFor(spec, fit.width);
 car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
 if (spec.automatic) settings.hShifter = false;
-car.setLayout(driveOf());
+car.setLayout(driveOf()); car.setParts(fit);
 car.setTire(fit.tire, widthOf());
 car.setWeight(fit.weight); car.setSuspension(fit.susp);
 applyEngineParts(spec, fit);
 const ffb = new FFB();
 const model = buildCarModel(spec, LESSON ? AIS.crx.color : undefined);
-scene.add(model.root);
+scene.add(model.root); const showKit = () => model.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide }); showKit();
 for (const w of model.wheels) scene.add(w.steerG);
 // ヘッドライト
 const headL = new THREE.SpotLight(0xfff2d8, 0, 150, 0.45, 0.5, 1.0);
@@ -157,6 +158,7 @@ function ghostOf(who) { // who = AIS の名前、null = 自分のベスト
   const ai = who && AIS[who], k = who || 'best'; if (ghosts[k]) return ghosts[k];
   const sp = ai ? carById(ai.car) : spec, m = buildCarModel(sp, ai ? ai.color : 0x9fd0ff), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, root: m.root, wheels: m.wheels, mats: new Set() };
   m.interior.visible = false;
+  if (!ai) m.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide });
   m.wheels.forEach((w, i) => { w.steerG.position.set((i % 2 ? 1 : -1) * (i < 2 ? sp.trackF : sp.trackR) / 2, 0, i < 2 ? -a : sp.wheelbase - a); m.root.add(w.steerG); });
   const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } o.castShadow = false; }); G.fade(G.op); };
   G.op = 0.35; G.fade = (v) => { G.op = v; for (const q of G.mats) q.opacity = v; };
@@ -168,6 +170,7 @@ const input = new Input();
 if (TOUCH && settings.touchVer !== 2) { settings.touchSteer = 'swipe'; settings.touchVer = 2; saveSettings(); } // v0.15.2 で初期を「なぞる」に
 const touch = TOUCH ? new TouchControls(settings.touchSteer || 'swipe') : null;
 if (touch) { input.touch = touch; touch.tiltFlip = !!settings.tiltFlip; touch.show(false); document.body.classList.add('touchmode'); }
+input.steerK = spec.maxSteer / spec.stockDrive.maxSteer; // 切れ角アップを付けた倍率（速い時の切れ角を純正と同じに保つ）
 const sound = new Sound();
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
@@ -178,7 +181,7 @@ if (settings.rival === 'ai') settings.rival = 'crx'; // v0.49 までの黒い NS
 const aiData = {}, aiRec = (laps) => aiRecord(aiData[settings.rival], laps); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
 const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec(t.laps); return t; };
 let ta = newTA();
-const roadHint = {};
+const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
 const showGuide = () => { if (course.guide) course.guide.visible = settings.guide !== false; };
 showGuide();
@@ -370,19 +373,32 @@ $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { 
 const FIT = {
   tire: () => { car.setTire(fit.tire, widthOf()); car.resetTireTemps(); },
   susp: () => { const h = spec.cgHeight; car.setSuspension(fit.susp); car.pos.y += spec.cgHeight - h; },
-  weight: () => car.setWeight(fit.weight),
+  weight: () => car.setWeight(fit.weight), boost: () => { applyEngineParts(spec, fit); applyEngineSound(); },
   muffler: () => { applyEngineParts(spec, fit); applyEngineSound(); }, ecu: () => { applyEngineParts(spec, fit); applyEngineSound(); }, intake: () => { applyEngineParts(spec, fit); applyEngineSound(); },
 };
-FIT.width = FIT.tire;
+FIT.width = () => { FIT.tire(); showKit(); };
+for (const k of ['lsd', 'gear', 'flywheel', 'brake', 'aero', 'steer']) FIT[k] = () => { car.setParts(fit); input.steerK = spec.maxSteer / spec.stockDrive.maxSteer; if (k === 'aero') showKit(); };
+FIT.wide = () => { car.setParts(fit); FIT.width(); showWidths(); };
 const setPart = (k, v) => { garage.setFit(spec.id, k, v); fit = garage.fit(spec.id); FIT[k](); };
 $('mWidth').onchange = (e) => setPart('width', e.target.value);
 // 開放が要るパーツ：選ぶと右に「チケット1枚で開放」のボタンが出て、押すまでは付かない
+const deg = (r) => Math.round(r * 180 / Math.PI);
 const PART_UI = {
   tire: ['mTire', Object.entries(TIRE_TYPES).map(([k, t]) => [k, t.label])], susp: ['mSusp', Object.entries(SUSPENSIONS).map(([k, t]) => [k, t.label])],
   muffler: ['mMuffler', [['stock', '純正'], ['sport', 'スポーツ（低めの音・高回転が少し伸びる）'], ['straight', '直管（大きい音・高回転が伸び、低回転は細い）']]],
   ecu: ['mEcu', [['stock', '純正'], ['sport', spec.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
+  boost: ['mBoost', [['stock', '純正'], ['up', 'ブーストアップ（力が大きく増え、立ち上がりは少し遅い）']]],
+  gear: ['mGear', [['stock', '純正'], ['final', 'ファイナルギア（加速寄り・最高速は下がる）'], ['cross', 'クロスミッション（段の間を詰める＋ファイナル）']]],
+  lsd: ['mLsd', [['stock', { open: '純正（なし）', helical: '純正（ヘリカル）', torsen: '純正（トルセン）', viscous: '純正（ビスカス）', mechanical: '純正（機械式）' }[spec.stockDrive.lsd?.type] || '純正'], ['sport', '強化LSD（カーブの出口で片輪の空転を抑える）']]],
+  flywheel: ['mFly', [['stock', '純正'], ['light', '軽量（回転の上がり下がりが速い）']]],
+  brake: ['mBrake', [['stock', '純正'], ['sport', '強化（効きが強く、長い下りでも熱で弱りにくい）']]],
+  steer: ['mSteer', [['stock', `純正 ${deg(spec.stockDrive.maxSteer)}°`], ['wide', `切れ角アップ ${deg(Math.min(Math.max(spec.stockDrive.maxSteer, 0.9), spec.stockDrive.maxSteer * 1.3))}°（小回り・横滑りの立て直し）`]]],
+  aero: ['mAero', [['stock', '純正'], ['sport', 'スポーツ（前の板と小さめの羽）'], ['gt', '大型（大きな羽・高速で安定、最高速は下がる）']]],
+  wide: ['mWide', [['stock', '純正'], ['wide', `オーバーフェンダー（左右に広く・タイヤ +${WIDE.tire}mm）`]]],
   weight: ['mWeight', [['stock', `純正 ${spec.stockMass.toLocaleString()}kg`], ['light', `軽量化 ${(spec.stockMass - weightCut(spec.stockMass)).toLocaleString()}kg（-${weightCut(spec.stockMass)}kg）`]]],
 };
+// この車に付けられない物は、選択肢か行ごと消す（ターボの無い車のブーストアップ、AT のクロスミッションなど）
+for (const [k, e] of Object.entries(PART_UI)) { e[1] = e[1].filter(([v]) => partFits(spec, k, v)); if (e[1].length < 2) $(e[0]).closest('.row').style.display = 'none'; }
 const ticketText = () => garage.dev ? '不要（デベロッパーモード）' : `${garage.tickets}枚（次の1枚まで あと ${garage.nextKm.toFixed(1)}km）`;
 function syncPart(k) {
   const el = $(PART_UI[k][0]), v = el.value, buy = el.parentNode.querySelector('.buy'), own = garage.hasPart(spec.id, k, v);
@@ -392,7 +408,8 @@ function syncPart(k) {
 function syncParts() {
   for (const [k, [id, list]] of Object.entries(PART_UI)) { $(id).innerHTML = list.map(([v, t]) => `<option value="${v}">${t}${garage.hasPart(spec.id, k, v) ? '' : ' ※りんごチケット1枚'}</option>`).join(''); $(id).value = fit[k]; syncPart(k); }
   const p = enginePower(spec), q = spec.info; $('mPower').textContent = `${p.ps}PS / ${p.nm}Nm` + (p.ps !== q.ps || p.nm !== q.nm ? `（純正 ${q.ps}PS / ${q.nm}Nm）` : '');
-  $('mTicket').textContent = ticketText(); $('tTicket').innerHTML = `${TICKET_SVG}りんごチケット ${ticketText()}`;
+  { const d = downforceAt150(spec); $('mDown').textContent = `150km/h で ${Math.abs(d).toFixed(0)}kg ${d < 0 ? '浮き上がる' : '押しつける'}`; }
+  $('mTicket').textContent = $('mTicket2').textContent = ticketText(); $('tTicket').innerHTML = `${TICKET_SVG}りんごチケット ${ticketText()}`;
 }
 for (const [k, [id]] of Object.entries(PART_UI)) {
   $(id).onchange = (e) => { if (garage.hasPart(spec.id, k, e.target.value)) { setPart(k, e.target.value); syncParts(); } else syncPart(k); };
@@ -408,7 +425,7 @@ const devGo = async () => {
     saveSettings(); location.reload(); return;
   }
   if (!await checkDevPassword($('mDevPw').value)) { showDev('パスワードが違います'); return; }
-  garage.setDev(true); fit = garage.fit(spec.id); for (const k of Object.keys(PART_UI)) FIT[k](); syncParts(); showDev();
+  garage.setDev(true); fit = garage.fit(spec.id); input.steerK = 1; for (const k of Object.keys(PART_UI)) FIT[k](); syncParts(); showDev();
 };
 $('mDevBtn').onclick = devGo;
 $('mDevPw').onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') devGo(); }; // 打った数字がゲームの操作にならないように
@@ -416,7 +433,8 @@ showDev();
 // 車とコースの選択画面で使う鍵
 const lockOf = (kind) => ({ has: (id) => garage.has(kind, id), tickets: () => garage.tickets, nextKm: () => garage.nextKm, open: (id) => garage.open(kind, id) });
 addEventListener('pagehide', () => garage.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) garage.save(); });
-for (const [k, t] of [['down', '1サイズ下'], ['auto', '純正'], ['up', '1サイズ上']]) $('mWidth').querySelector(`[value=${k}]`).textContent = `${t} ${widthFor(spec, k)}mm`;
+function showWidths() { for (const [k, t] of [['down', '1サイズ下'], ['auto', spec.wideTire ? '標準' : '純正'], ['up', '1サイズ上']]) $('mWidth').querySelector(`[value=${k}]`).textContent = `${t} ${widthFor(spec, k)}mm`; }
+showWidths();
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker'));
 const pickCar = () => picker.open({ title: '車を選ぶ', items: carItems(CARS.map(carCard)), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } });
@@ -758,6 +776,8 @@ function frame(now) {
     const h = 1 / PHYS_HZ;
     let n = 0;
     while (acc >= h && n < 40) { car.step(h); acc -= h; n++; }
+    // ブレーキが熱くなって効きが落ちたら知らせる（一度知らせたら、冷めるまで繰り返さない）
+    { const g = Math.min(...car.brakeTemp.map((t) => brakeGrip(car.brakeKit, t))); if (g < 0.88 && !brakeHot) { brakeHot = true; ta.say('ブレーキが熱くなり、効きが落ちています', 3); } else if (g > 0.98) brakeHot = false; }
     if (n >= 40) acc = 0;
     if (car.speed > 1 && garage.drive(car.speed * dt)) { showTicket($('ticketGet'), 1, garage.tickets); sound.chime(); }
   }
@@ -837,4 +857,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { TrackCams, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { TrackCams, model, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
