@@ -103,6 +103,16 @@ export class Sound {
     g.gain.setValueAtTime(Math.min(0.5, 0.15 + v * 0.02), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.2);
   }
+  // りんごチケットをもらった時の、小さな2つの音
+  chime() {
+    if (!this.ready) return;
+    const ctx = this.ctx;
+    [1046.5, 1568].forEach((f, k) => {
+      const t = ctx.currentTime + k * 0.11, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.55);
+      o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.6);
+    });
+  }
   setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master) this.master.gain.value = v; }
 
   update(car, view, weather) {

@@ -1,6 +1,6 @@
-// チケットと開放（yas 2026-12-23）：10km 走るごとにチケットが1枚。車・コース・パーツは1つにつき1枚で開放する。チケットは全車種共通
+// チケットと開放（yas 2026-12-23）：5km 走るごとにチケットが1枚（v0.54、yas。前は10km）。車・コース・パーツは1つにつき1枚で開放する。チケットは全車種共通
 //   パーツの開放と、いま付けているパーツは車ごと。保存は localStorage 'touge.garage'（ブラウザごと）
-export const TICKET_M = 10000;
+export const TICKET_M = 5000;
 export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える車とコース [Claude が決めた]
 // パーツの種類。free = 開放しなくても選べるもの（1つ目が純正）
 export const PARTS = {

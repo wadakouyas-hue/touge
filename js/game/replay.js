@@ -82,38 +82,6 @@ export class Player {
   }
 }
 
-// 道ばたのカメラ：道の脇（左右交互）に 90〜140m ごとに置く。車が近づくと次のカメラに切りかわる
-export class TrackCams {
-  constructor(course) {
-    this.cams = [];
-    const L = course.loop ? course.lapLen : course.length;
-    let s = 30, k = 0;
-    const hash = (i) => { let x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
-    while (s < L) {
-      const i = course.idxAtS(s), i1 = Math.min(course.n - 1, i + 1);
-      const dx = course.px[i1] - course.px[i], dz = course.pz[i1] - course.pz[i], Ld = Math.hypot(dx, dz) || 1;
-      const side = k % 2 ? 1 : -1, off = course.hw[i] + 3 + hash(k) * 5;
-      const x = course.px[i] + (-dz / Ld) * off * side, z = course.pz[i] + (dx / Ld) * off * side;
-      const g = course.heightAt(x, z, null, course.py[i]).h;
-      this.cams.push({ s, x, y: Math.max(g, course.py[i]) + 1.6 + hash(k + 50) * 3, z });
-      s += 90 + hash(k + 99) * 50; k++;
-    }
-    this.course = course; this.L = L; this.cur = -1;
-    for (const c of this.cams) c.s = course.runS(c.s);
-    this.cams.sort((a, b) => a.s - b.s);
-  }
-  // 車の位置 sCar（道に沿った距離）に合うカメラ：車がカメラの 60m 手前〜通り過ぎて 40m まで
-  pick(sCar) {
-    if (this.L && sCar >= this.L) sCar -= this.L;
-    sCar = this.course.runS(sCar);
-    let best = 0;
-    for (let k = 0; k < this.cams.length; k++) if (this.cams[k].s - 60 <= sCar) best = k;
-    if (sCar > this.cams[best].s + 40 && best + 1 < this.cams.length) best++;
-    this.cur = best;
-    return this.cams[best];
-  }
-}
-
 // --- 保存（IndexedDB） ---
 const DB = 'touge', STORE = 'replays';
 function open() {

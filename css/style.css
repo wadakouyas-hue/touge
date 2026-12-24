@@ -23,6 +23,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #meter { position: absolute; right: 18px; bottom: 18px; width: 400px; height: 230px; }
 #bar { position: absolute; right: 0; bottom: 24px; width: 410px; height: 132px; }
 #msg { position: absolute; top: 22%; left: 50%; transform: translateX(-50%) skewX(-10deg); padding: 10px 30px; background: var(--bg); border-left: 7px solid var(--ac); font: 700 23px NJ, sans-serif; white-space: nowrap; transition: opacity .3s; opacity: 0; }
+/* りんごチケットをもらった知らせ：タイムの下に、左から静かに出て消える */
+.tkMark { width: 48px; height: 30px; flex: none; }
+#ticketGet { position: absolute; left: 0; top: 172px; display: flex; align-items: center; gap: 12px; padding: 7px 26px 7px max(28px, env(safe-area-inset-left)); isolation: isolate; font: 700 14px NJ, sans-serif; opacity: 0; transform: translateX(-34px); transition: opacity .5s, transform .5s ease-out; }
+#ticketGet::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -30px; background: var(--bg); transform: skewX(-10deg); }
+#ticketGet b { color: var(--ac); } #ticketGet small { display: block; font: 500 11px NJ, sans-serif; color: var(--sub); }
+#ticketGet.on { opacity: 1; transform: none; } #ticketGet.on .tkMark { animation: tk .7s .25s ease-out; }
+@keyframes tk { 0% { transform: rotate(0) } 35% { transform: rotate(-7deg) scale(1.08) } 70% { transform: rotate(3deg) } 100% { transform: none } }
+#tTicket .tkMark { width: 32px; height: 20px; vertical-align: -5px; margin-right: 8px; }
 #info { position: absolute; left: 24px; bottom: 6px; font: 500 11px NJ, sans-serif; opacity: .75; text-shadow: 0 1px 3px #000; }
 #fps { position: absolute; right: 66px; top: 24px; font-size: 11px; opacity: .45; }
 #credit { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; font-size: 10px; opacity: .55; white-space: nowrap; }
@@ -124,6 +132,7 @@ body.touchmode #profile { transform: translateX(-50%) scale(0.6); transform-orig
 body.touchmode #gpanel { top: auto; bottom: 16px; left: auto; right: calc(48.5vw - 46px); transform: scale(0.55); transform-origin: right bottom; opacity: .85; }
 body.touchmode #info { left: 50%; transform: translateX(-50%); top: 84px; bottom: auto; font-size: 9px; white-space: nowrap; }
 body.touchmode #msg { font-size: 15px; padding: 6px 18px; top: 32%; }
+body.touchmode #ticketGet { top: 82px; padding: 4px 16px 4px max(14px, env(safe-area-inset-left)); gap: 8px; font-size: 11px; } body.touchmode #ticketGet .tkMark { width: 34px; height: 21px; } body.touchmode #ticketGet small { font-size: 9px; }
 body.touchmode #credit { top: auto; bottom: 1px; font-size: 8px; opacity: .45; }
 body.touchmode #touch .tped { height: 35vh; }
 #touch .tfill { opacity: 0.3; }

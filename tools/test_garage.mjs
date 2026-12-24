@@ -9,8 +9,8 @@ const st = () => ({ d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, 
 {
   const s = st(); let g = new Garage({ car: 'zn8', course: 'togakushi' }, s);
   ok(g.has('cars', 'ep3') && g.has('cars', 'zn8') && !g.has('cars', 'er34') && g.has('courses', 'asakawa') && g.has('courses', 'togakushi') && g.tickets === 0, '初めの状態');
-  let n = 0; for (let i = 0; i < 9999; i++) n += g.drive(1); ok(n === 0 && !g.open('cars', 'er34') && !g.has('cars', 'er34'), '10km 前は0枚・開放できない');
-  n = g.drive(1.5); ok(n === 1 && g.tickets === 1 && Math.abs(g.nextKm - 9.9995) < 1e-9, '10km で1枚');
+  let n = 0; for (let i = 0; i < 4999; i++) n += g.drive(1); ok(n === 0 && !g.open('cars', 'er34') && !g.has('cars', 'er34'), '5km 前は0枚・開放できない');
+  n = g.drive(1.5); ok(n === 1 && g.tickets === 1 && Math.abs(g.nextKm - 4.9995) < 1e-9, '5km で1枚');
   ok(g.open('cars', 'er34') && g.tickets === 0 && !g.open('cars', 'er34'), '車の開放で1枚減る・2重には使わない');
   g.drive(TICKET_M * 2); ok(g.tickets === 2 && g.openPart('ep3', 'tire', 'sport') && g.hasPart('ep3', 'tire', 'sport') && !g.hasPart('zn8', 'tire', 'sport') && !g.hasPart('ep3', 'tire', 'flagship'), 'パーツは車ごと・1種類ごと');
   g.setFit('ep3', 'tire', 'sport'); g.setFit('ep3', 'ecu', 'sport'); g.setFit('ep3', 'width', 'up'); g = new Garage({ car: 'x', course: 'y' }, s); const f = g.fit('ep3');

@@ -27,9 +27,11 @@ import { Meter } from './game/meter.js';
 import { BarMeter } from './game/barmeter.js';
 import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
-import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
+import { TrackCams } from './game/replaycam.js';
+import { TICKET_SVG, showTicket } from './ui/ticket.js';
+import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.53.0';
+export const VERSION = '0.54.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -378,7 +380,7 @@ function syncPart(k) {
 function syncParts() {
   for (const [k, [id, list]] of Object.entries(PART_UI)) { $(id).innerHTML = list.map(([v, t]) => `<option value="${v}">${t}${garage.hasPart(spec.id, k, v) ? '' : ' ※りんごチケット1枚'}</option>`).join(''); $(id).value = fit[k]; syncPart(k); }
   const p = enginePower(spec), q = spec.info; $('mPower').textContent = `${p.ps}PS / ${p.nm}Nm` + (p.ps !== q.ps || p.nm !== q.nm ? `（純正 ${q.ps}PS / ${q.nm}Nm）` : '');
-  $('mTicket').textContent = ticketText(); $('tTicket').textContent = `りんごチケット ${ticketText()}`;
+  $('mTicket').textContent = ticketText(); $('tTicket').innerHTML = `${TICKET_SVG}りんごチケット ${ticketText()}`;
 }
 for (const [k, [id]] of Object.entries(PART_UI)) {
   $(id).onchange = (e) => { if (garage.hasPart(spec.id, k, e.target.value)) { setPart(k, e.target.value); syncParts(); } else syncPart(k); };
@@ -622,7 +624,9 @@ $('mReplayLast').onclick = () => startReplay('last');
 $('mReplayBest').onclick = () => startReplay('best');
 const rpCamPos = new THREE.Vector3();
 function updateReplayCamera(dt, sCar) {
-  const c = trackCams.pick(sCar);
+  const c = trackCams.pick(sCar); trackCams.ahead(sCar);
+  if (c.chase) { const v0 = view; view = 'chase'; updateCamera(dt); view = v0; return; } // どこからも見えない所（せまい谷・密な林など）は、車の後ろから
+  chaseInit = false;
   rpCamPos.set(c.x, c.y, c.z);
   camera.position.copy(rpCamPos); camera.up.set(0, 1, 0);
   const look = car.pos.clone(); look.y += 0.6;
@@ -689,7 +693,7 @@ function frame(now) {
     let n = 0;
     while (acc >= h && n < 40) { car.step(h); acc -= h; n++; }
     if (n >= 40) acc = 0;
-    if (car.speed > 1 && garage.drive(car.speed * dt)) { ta.message = `りんごチケットを1枚もらいました（残り ${garage.tickets}枚）`; ta.messageT = 4; }
+    if (car.speed > 1 && garage.drive(car.speed * dt)) { showTicket($('ticketGet'), 1, garage.tickets); sound.chime(); }
   }
   let roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
   if (car.startTemp && ta.state === 'ready' && car.speed < 1) car.resetTireTemps(); // スタート前に止まっている間は冷めない
@@ -756,4 +760,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { TrackCams, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };

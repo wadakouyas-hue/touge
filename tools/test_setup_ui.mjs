@@ -3,7 +3,7 @@
 import pw from '/opt/node-tools/node_modules/playwright/index.js';
 const out = process.argv[2] || '/tmp/su', phone = process.argv[3] === 'phone'; let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
 const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-for (const [car, old, want, txt] of [['zn8', 'up', 'up', '1サイズ下 205mm|純正 215mm|1サイズ上 225mm'], ['sambar_tt2', 'auto', 'auto', '1サイズ下 135mm|純正 145mm|1サイズ上 155mm']]) {
+for (const [car, old, want, txt] of [['zn8', 'up', 'up', '1サイズ下 205mm|純正 215mm|1サイズ上 225mm'], ['sambar_tt2', 'auto', 'auto', '1サイズ下 135mm|純正 145mm|1サイズ上 155mm']].slice(...(process.env.PART ? [+process.env.PART, +process.env.PART + 1] : [0]))) { // PART=0 / 1 で1台ずつ（2つ同時に走らせると早い）
   const ctx = await b.newContext(phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
   await p.addInitScript(([car, old]) => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'gunsai_b', car, v8: true, tireWidth: old, view: 'chase', touchVer: 2 }); }, [car, old]);
   await p.goto('http://localhost:8123/index.html' + (phone ? '?touch=1' : '')); await p.waitForFunction('window.__game', null, { timeout: 60000 }); await p.waitForTimeout(500);
@@ -13,7 +13,7 @@ for (const [car, old, want, txt] of [['zn8', 'up', 'up', '1サイズ下 205mm|�
   const G = () => p.evaluate(() => JSON.parse(localStorage['touge.garage']));
   const buy = (id) => p.locator(`.row:has(#${id}) .buy`), a = await S();
   await p.selectOption('#mTire', 'flagship'); const l = await S(); ok(l.type === a.type && await buy('mTire').isVisible() && await buy('mTire').isDisabled(), 'チケット0枚：選んでも付かず、開放もできない ' + await buy('mTire').innerText());
-  await p.evaluate(() => { __game.garage.drive(10000 * 6); }); await p.selectOption('#mTire', 'sport'); await p.selectOption('#mTire', 'flagship'); await p.screenshot({ path: `${out}_${car}_lock.png` });
+  await p.evaluate(() => { __game.garage.drive(5000 * 6); }); await p.selectOption('#mTire', 'sport'); await p.selectOption('#mTire', 'flagship'); await p.screenshot({ path: `${out}_${car}_lock.png` });
   for (const [id, v] of [['mTire', 'flagship'], ['mSusp', 'sport'], ['mMuffler', 'straight'], ['mEcu', 'sport'], ['mIntake', 'sport'], ['mWeight', 'light']]) { await p.selectOption('#' + id, v); await buy(id).click(); if (await buy(id).isVisible()) ok(false, id + ' のボタンが残る'); }
   await p.selectOption('#mWidth', 'down'); const c = await S(), g1 = await G(); console.log(await p.innerText('#mPower'), '|', await p.innerText('#mTicket'));
   ok(g1.used === 6 && c.kg === a.kg - Math.min(100, Math.round(a.kg * 0.08)) && c.type === 'flagship' && c.w === a.w - (want === 'up' ? 20 : 10) && Math.abs(a.cg - c.cg - 0.02) < 1e-9 && Math.abs(c.k / a.k - 1.4) < 1e-9 && c.cam[0] === a.cam[0] - 1.5, '6枚で6つ開放・車に効く'); await p.screenshot({ path: `${out}_${car}_car.png` });
