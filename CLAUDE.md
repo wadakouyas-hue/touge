@@ -99,14 +99,19 @@
 - 浅川の 9300m から先の幅は最小 6.4m（data を直接直した。yas「現実は狭くなっていない」）。apply_edges.py をやり直すと戻るので注意
 - 路面に貼る物（補修跡・目地・ひび・マンホール）は course.roadPoint(s, 横, true) で坂と横の傾きに合わせる。大きい面は buildRoadMesh の drape。路面の見た目は横4分割。確認は `node tools/test_patches.mjs togakushi`（すき間 mm、マイナスは埋まり）
 - 区間選択（区間アタック、v0.35〜v0.47）は v0.48 で削除（yas 2026-12-23）。作り直す時は git の履歴（course.setSection・picker.js・tools/test_section*.mjs）。localStorage に残る末尾 .sec始-終 の記録は消していないが、ランキングには出さない。ゴール後の「区間1〜4」（4等分のタイム）は残している
-- AIのゴースト（黒い CR-X、yas 2026-12-24「結構速めに」）: ゲームの中で AI が運転するのではなく、前もって同じ物理で走らせた記録 data/ai_crx/<データ名>-<f|r>.json（f = 道のデータの向き、r = 逆。群サイB の順走は r）を再生する。settings.rival = best／crx／off（開始画面 #tGhost、設定「画面」#mGhost）。js/game/rival.js の AIS、timeattack.js の ref（走行中に比べる相手）、main.js の ghostOf。周回コースは10周の記録の先頭を使う。条件は晴れ・荒れ「ふつう」・22℃。線は道幅いっぱい（対向車線側も）を使う
+- AIのゴースト（黒い CR-X、yas 2026-12-24「結構速めに」）: ゲームの中で AI が運転するのではなく、前もって同じ物理で走らせた記録 data/ai_crx/<データ名>-<f|r>.json（f = 道のデータの向き、r = 逆。群サイB の順走は r）を再生する。settings.rival = best／crx／off（開始画面 #tGhost、設定「画面」#mGhost）。js/game/rival.js の AIS、timeattack.js の ref（走行中に比べる相手）、main.js の ghostOf。周回コースは2周の記録。条件は晴れ・荒れ「ふつう」・22℃。線は道幅いっぱい（対向車線側も）を使う
   - v0.48〜v0.49 の黒い NSX（部品も走りも限界まで詰めた物）は「速すぎた」ので v0.50 で外した（yas）。戻す時は git の履歴（v0.49.0 の data/ai と rival.js）。学習の続きは /mnt/project-files/レースゲーム/AIの走り_v0.48/。保存済みの rival = 'ai' は crx に読み替える
   - CR-X の部品（v0.51、yas 指定）: 軽量化・スポーツマフラー・スポーツ足・ハイグリップタイヤ（sport）。幅・ECU・吸気は純正（v0.50 までは軽量化なし・スポーツ吸気あり）
   - 作り方: tools/ai/driver.mjs（線 = K1999 法、速度の計画、運転。前輪駆動は前輪の滑りを見てアクセルを弱める。車は環境変数 AICAR、無しは crx_ef8）→ learn.mjs（場所ごとの曲がり・ブレーキの倍率と運転のしかたを何度も走らせて詰める。保存先に続きがあれば続きから）→ `FITALL='{"tire":"sport","width":"auto","susp":"sport","muffler":"sport","ecu":"stock","intake":"stock","weight":"light"}' bash tools/ai/all.sh /tmp/ai_crx 0.55`（全26本、約25分）→ `node tools/ai/pack.mjs /tmp/ai_crx`（完走・道の中・記録のとびを確かめて data/ai_crx/ へ）。学習の続きは /mnt/project-files/レースゲーム/AIの走り_CR-X_v0.52/（部品を変えた時は total を null にして set・Pset・corr だけ引き継ぐと早い）
   - 定常円 小だけは普通に学習すると57秒で止まり、長く学習すると34.3秒まで縮んで速すぎるので、パイロンまでの余裕（P の gap 1.4、倍率 0.85）を広げて 36.0秒にした
   - **物理・路面・コースのデータ・CR-X の諸元を変えたら、AI の走りは作り直す**（古い記録のままだと、道や地面とずれたり、出せないタイムになる）。コースを足した時も all.sh と pack.mjs の一覧に足す。AI の車を足す時は AIS・index.html の #mGhost・main.js の tGhost の順番
   - 確認は `node tools/test_ai_ui.mjs /tmp/x [phone]`
-- 天気は晴れ、路面の荒れは「ふつう」（course.rough = 1）に固定し、設定から消した（v0.49、yas 2026-12-24）。時刻と時間の流れは選べる。雨・雪・霧などのコードは残してある（tools/shot_at.mjs の weather で見られる）
+- 天気・時刻（v0.53、yas 2026-12-24）: 走るたび（placeAtStart）に js/world/climate.js の rollSky が天気（晴42・曇26・雨16・雪16%）、開始時刻、霧を抽選。数値はすべて Claude が決めた [推]
+  - **見た目と音だけ**: 路面は course.setWeather('clear') のまま、気温も 22℃固定（main.js AMBIENT）、荒れは course.rough = 1 固定。だから AI の走り・記録は作り直さなくてよい。雪は降るだけで積もらせない
+  - 時刻は日の出・日の入り（その日の日付と長野の経度・緯度から計算）を基準に、朝焼け22・朝20・昼24・夕方16・夕暮れ18%。おまかせでは太陽が -1.5°まで沈むと時計を止め、真っ暗にしない。夜は設定「道」で「自分で選ぶ」時だけ。時間の流れは 10倍（settings.flow。0/5/10/20/60）、時計が進むのは計測中とリプレイの間だけ（clockAt = 始まりの時刻＋計測の秒数。リプレイの記録 rep.sky に同じ値を入れ、走った時の空を再現）
+  - 霧: js/world/mist.js が three.js の霧の部品（ShaderChunk）を差し替え、標高で濃さの変わる層を全材質に効かせる。朝もや = 低い所にたまる（早朝の晴れ・曇りの70%、日が高くなると薄れる）、山の霧 = 高い所をおおう（ビーナスライン 50%、最高 900m 超のコース 22%、群サイ・エムウェーブ 10%、ほか 0）。climate.js fogChance
+  - 空（sky.js）: 太陽の方向の明るみ・計算で作る雲。雨・雪の粒はカメラのまわり 30m の箱、車の中とトンネル・洞門の中では出さない
+  - 確認は `node tools/test_sky.mjs /tmp/x [phone] [コースid]`、画面は tools/shot_at.mjs（weather・time・mist:'valley'/'mountain'、指定なしは晴れ14時）
 - 測点を指定して画面を撮る: `node tools/shot_at.mjs togakushi /tmp/x '[{"m":8172,"h":2.5,"pitch":12}]'`
 - 群サイだけの作り（circuit:true、v0.22、強さ・配置は [推]）: addSwell = 道の高さ py そのものを地図の位置のノイズで上下させる（A と B の重なる道でほぼ同じ形、メニューの「路面の荒れ」では変わらない）、roadDetail は 1.25倍＋左右のねじれ＋わだち2倍、コンクリートで埋めた補修跡、leafWidth = 路肩の落ち葉の帯（見た目 buildLeafBand と滑りやすさ SURFACES.leaves 0.78 が同じ幅）、course.fence = 金網（谷側の落差1.2m以上とカーブ外側、当たると止まる。実物の種類・位置は資料が無く仮）。揺れの強さは `node tools/test_bumps.mjs gunsai_b [rev] [車]` で測る
 - course.json の bld … 建物 [高さ, 種類, x1,z1,...]。course.js buildBuildings で1つの形にまとめて描く（当たり判定なし、木は建物を避ける）。家・店（450m²未満で四角に近い形）は切妻屋根（棟は外接長方形の長い向き）、大きな建物・堅ろう建物・複雑な形は平ら。種類 9001〜9003 は寺（本堂・2階建ての門・堂）で入母屋の大屋根（tools/course/zenkoji_temple.py で善光寺の5棟に付ける）。data.sacred = 境内の円 [x,z,半径]（大木と石敷きの地面）

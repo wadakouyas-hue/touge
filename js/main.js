@@ -13,6 +13,7 @@ import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
 import { makeTestCourse } from './world/testcourse.js';
 import { Sky } from './world/sky.js';
+import { rollSky, clockAt, applySky, skyLabel, valleyMist, mountainFog, FLOW } from './world/climate.js';
 import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
 import { Sound } from './audio/sound.js';
@@ -28,13 +29,13 @@ import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { Recorder, Player, TrackCams, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.52.0';
+export const VERSION = '0.53.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const settings = Object.assign({
-  time: 14.0, timeSpeed: 0, view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
+  time: 14.0, timeMode: 'auto', flow: FLOW, weather: 'auto', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
   engineSound: 'auto', map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式は「車に合わせる」が初期値
@@ -106,8 +107,12 @@ $('courseName').textContent = course.name + (settings.reverse ? `（${runLabel()
 
 const sky = new Sky(scene, renderer);
 if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
-sky.time = settings.time; sky.timeSpeed = settings.timeSpeed; sky.weather = 'clear'; // 天気は晴れ、路面の荒れは「ふつう」に固定（yas 2026-12-24。v0.48 までは設定で選べた）
-course.setWeather('clear'); course.rough = 1; delete settings.weather; delete settings.rough;
+// 天気・開始時刻・霧は走るたびに抽選（yas 2026-12-24、world/climate.js）。路面の滑りやすさと気温は、いつも晴れと同じ
+if (!settings.v53) { settings.weather = 'auto'; settings.v53 = true; } delete settings.timeSpeed;
+let skySt = null; // この回の空
+const AMBIENT = 22; // AI の走りと同じ気温
+function newSky(st) { skySt = st || rollSky(sky, course, settings); applySky(sky, skySt); if (window.__game && !started) syncTitle(); }
+course.setWeather('clear'); course.rough = 1; delete settings.rough;
 
 const spec = carById(settings.car);
 const car = new Vehicle(spec, course);
@@ -178,6 +183,7 @@ function placeAtStart() {
   ta.reset(); cones?.reset(); drift?.reset();
   roadHint._ri = i;
   autoRet.reset(i);
+  newSky();
 }
 function placeOnRoad() {
   const r = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
@@ -289,7 +295,7 @@ function updateHud(roadInfo) {
   hud.split.textContent = player ? '' : !ta.loop ? `${Math.floor(prog * 100)}%${drift && Math.abs(drift.now) >= 5 ? `・${Math.round(Math.abs(drift.now))}°` : ''}` : ta.state === 'ready' ? `${ta.laps}周` : `${Math.min(ta.laps, Math.floor(prog * ta.laps) + 1)}/${ta.laps}周`;
   profile.draw(ta.loop && (player || prog < 1) ? (prog * ta.laps) % 1 : prog, roadInfo ? Math.round(course.ptOf(roadInfo.s)) : null);
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
-  hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
+  hud.info.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${skyLabel(sky, skySt).sky}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`;
 }
 
 // ---------- メニュー ----------
@@ -299,8 +305,9 @@ const tabBtns = [...menu.querySelectorAll('[data-tab]')];
 function showTab(k) { for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; }
 for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
 function syncMenu() {
-  $('mTime').value = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time);
-  $('mTimeSpeed').value = String(sky.timeSpeed);
+  $('mTimeMode').value = settings.timeMode; $('mTimeRow').style.display = settings.timeMode === 'fixed' ? '' : 'none';
+  $('mTime').value = settings.time; $('mTimeLabel').textContent = timeLabel(settings.time);
+  $('mFlow').value = String(settings.flow); $('mWeather').value = settings.weather;
   $('mView').value = view;
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
@@ -318,7 +325,11 @@ function syncMenu() {
   $('mVersion').textContent = 'v' + VERSION;
 }
 const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
-$('mTime').oninput = (e) => { sky.time = Number(e.target.value); settings.time = sky.time; $('mTimeLabel').textContent = timeLabel(sky.time); saveSettings(); };
+// 空の設定を変えたら、その場で反映する（走っている途中なら、今の時刻が選んだ時刻になるように始まりをずらす）
+function resetSky() { saveSettings(); newSky(); const sec = skySec(); if (sec) { if (!skySt.auto) skySt.time -= skySt.flow * sec / 3600; sky.time = clockAt(sky, skySt, sec); } syncMenu(); }
+$('mTimeMode').onchange = (e) => { settings.timeMode = e.target.value; resetSky(); };
+$('mTime').oninput = (e) => { settings.time = Number(e.target.value); $('mTimeLabel').textContent = timeLabel(settings.time); skySt.auto = false; skySt.time = settings.time - skySt.flow * skySec() / 3600; saveSettings(); };
+$('mWeather').onchange = (e) => { settings.weather = e.target.value; resetSky(); };
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settings.map).forEach((m, i) => [minimap, minimapNear][i].setMode(m)); saveSettings(); };
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); saveSettings(); };
 $('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
@@ -326,7 +337,7 @@ $('mGuideRow').style.display = course.pads ? '' : 'none';
 $('mGuide').value = settings.guide === false ? 'off' : 'on';
 $('mGuide').onchange = (e) => { settings.guide = e.target.value === 'on'; showGuide(); saveSettings(); };
 $('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
-$('mTimeSpeed').onchange = (e) => { sky.timeSpeed = Number(e.target.value); settings.timeSpeed = sky.timeSpeed; saveSettings(); };
+$('mFlow').onchange = (e) => { settings.flow = Number(e.target.value); skySt.time += (skySt.flow - settings.flow) * skySec() / 3600; skySt.flow = settings.flow; saveSettings(); };
 $('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
 $('mShift').onchange = (e) => {
   if (spec.automatic && e.target.value === 'h') { e.target.value = 'at'; return; }
@@ -492,7 +503,7 @@ document.body.classList.add('titling');
 function syncTitle() {
   setRival(settings.rival);
   syncParts();
-  $('tSky').innerHTML = barHtml('時刻', timeLabel(sky.time));
+  { const L = skyLabel(sky, skySt); $('tSky').innerHTML = barHtml('空模様', `${timeLabel(sky.time)} ${L.when}・${L.sky}`); }
   $('tInfo').innerHTML = `<small>${curCourse.kind}・${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
 }
 $('tSky').onclick = () => openMenu(true, 'road');
@@ -556,6 +567,8 @@ const RP_VIEWS = ['tv', 'chase', 'cockpit', 'bonnet'];
 const RP_NAMES = { tv: '道ばた', chase: '3人称', cockpit: '運転席', bonnet: 'ボンネット' };
 const RP_SPEEDS = [0.25, 0.5, 1, 2, 4];
 const rpKey = (kind) => ta.key + '.' + kind;
+// 走り始めてからの秒数（時計を進めるのは、計測している間とリプレイの間だけ）
+function skySec() { return player ? player.t : ta.state === 'ready' ? 0 : ta.time || 0; }
 function recordStep(dt, steerDeg) {
   // 計測が始まったら記録を始め、ゴールの3秒後まで続ける
   if (ta.state === 'running' && recPrev !== 'running') { recorder.start(); recPost = 0; }
@@ -565,7 +578,7 @@ function recordStep(dt, steerDeg) {
       recPost += dt; recorder.capture(ta.time + recPost, car, steerDeg);
       if (recPost > 3) {
         recorder.stop();
-        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, h: spec.cgHeight, date: new Date().toISOString() });
+        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, h: spec.cgHeight, sky: { ...skySt }, date: new Date().toISOString() });
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
         if (ta.result && ta.result.isBest) saveReplay(rpKey('best'), rep).catch(() => {});
         lastRep = rep; showResult();
@@ -581,6 +594,7 @@ async function startReplay(kind) {
   openMenu(false); closeResult();
   if (!trackCams) trackCams = new TrackCams(course);
   player = new Player(rep); lastPlayed = rep; roadHint._ri = undefined;
+  if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); } // 走った時の空にする
   document.body.classList.add('replaying');
   $('replayBar').classList.add('on');
   $('rpTitle').textContent = 'リプレイ ' + (kind === 'best' ? 'ベスト ' : '') + fmt(rep.time);
@@ -649,10 +663,8 @@ function frame(now) {
     if (ev === 'restart') placeAtStart();
   }
 
-  // 気温（天気と日の高さから）。タイヤの温度に使う
-  { const base = { clear: 14, cloudy: 11, rain: 9, fog: 9, snow: -2 }[sky.weather] ?? 12;
-    car.ambient = base + Math.max(0, Math.min(1, (sky.sunElev || 0) / 40)) * (sky.weather === 'clear' ? 12 : 5);
-    car.wet = sky.weather === 'rain' || sky.weather === 'snow'; }
+  // 気温。タイヤの温度に使う
+  car.ambient = AMBIENT; car.wet = false; // 天気・時刻でタイムが変わらないよう、いつも同じ
   // ゲーム画面から操作が外れた時（別のアプリや通知、Mac の PS ボタン＝Launchpad など）は
   // コントローラーの値が届かず止まったままになるので、アクセル等を離した扱いにする
   const away = document.hidden || !document.hasFocus();
@@ -712,7 +724,8 @@ function frame(now) {
     m.spinG.rotation.x = -w.rot;
   });
   model.steeringWheel.rotation.z = -((player ? player.steerDeg : inp.steerWheelDeg) || 0) * Math.PI / 180;
-  headL.intensity = sky.darkness > 0.1 || sky.weather === 'fog' || sky.weather === 'rain' ? 400 : 0;
+  const roofed = !!roadInfo && (course.kind[roadInfo.i] === 2 || !!course.shed[roadInfo.i]);
+  headL.intensity = sky.sunElev < 4 || sky.weather !== 'clear' && sky.weather !== 'cloudy' || sky.mist || roofed ? 400 - 310 * Math.max(0, Math.min(1, sky.sunElev / 8)) * (roofed ? 0 : 1) : 0; // 昼の雨や霧では弱く見える
 
   // ゴースト
   for (const g of Object.values(ghosts)) g.root.visible = false;
@@ -730,8 +743,9 @@ function frame(now) {
   else if (player) { if (rpView === 'tv') updateReplayCamera(dt, roadInfo ? roadInfo.s : 0); else { const v0 = view; view = rpView; updateCamera(dt); view = v0; } }
   else updateCamera(dt);
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
-  sky.update(paused ? 0 : dt, car.pos, course);
-  sound.update(car, view, sky.weather);
+  if (!paused || player) sky.time = clockAt(sky, skySt, skySec());
+  sky.update(paused ? 0 : dt, car.pos, course, camera.position, car.vel, roofed);
+  sound.update(car, view, roofed ? 'clear' : sky.weather);
   updateHud(roadInfo);
   course.updateDetail(camera.position, sky.fog.far);
   renderer.render(scene, camera);
@@ -742,4 +756,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };

@@ -13,8 +13,7 @@ await p.click('#startBtn');
 for (const [k, q] of JSON.parse(list).entries()) {
   await p.evaluate((q) => {
     const g = window.__game, c = g.course, s = c.sOfPt(q.m), i = c.idxAtS(s), yaw = c.yawAt(i) + (q.rev ? Math.PI : 0);
-    if (q.time !== undefined) g.sky.time = q.time;
-    if (q.weather) { g.sky.weather = q.weather; c.setWeather(q.weather); }
+    g.setSky({ weather: q.weather || 'clear', time: q.time ?? 14, flow: 0, auto: false, mist: q.mist || null }); // mist = 'valley' / 'mountain' でも可
     const y0 = c.yawAt(i), rx = Math.cos(y0), rz = -Math.sin(y0), off = q.off || 0;
     g.car.place(c.px[i], c.pz[i], y0);
     if (!g._r) g._r = g.renderer.render.bind(g.renderer);
