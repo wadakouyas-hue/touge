@@ -138,6 +138,17 @@ export class Sound {
       o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.6);
     });
   }
+  // スキール音の高さ（設定「音」、1 = 標準）。動かした時に、止まっていても短く試し聞きできる
+  setSqueal(p, listen) {
+    this.squealPitch = p;
+    if (!listen || !this.ready) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    if (this.trial) { this.trial.disconnect(); clearTimeout(this.trialT); }
+    const n = this.trial = new AudioWorkletNode(ctx, 'tire-processor', { numberOfInputs: 0, outputChannelCount: [1] }), g = ctx.createGain();
+    g.gain.value = 0.13; n.connect(g).connect(this.master);
+    n.parameters.get('fHz').value = 640 * p; n.parameters.get('fAmp').setValueAtTime(0.7, t); n.parameters.get('fAmp').setTargetAtTime(0, t + 0.7, 0.05);
+    this.trialT = setTimeout(() => { n.disconnect(); g.disconnect(); if (this.trial === n) this.trial = null; }, 1300);
+  }
   setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master) this.master.gain.value = v; }
 
   // リプレイの「道ばた」のカメラの位置で聞く（v0.60、yas「遠くても一定の音」。数値は [推]）。ear = null なら車について行く
@@ -182,7 +193,7 @@ export class Sound {
     const v = car.speed, FE = car.feel;
     if (FE) {
       const Q = this.tire.parameters, set = (k, x, c = 0.02) => Q.get(k).setTargetAtTime(x, t, c), wet = weather === 'rain' ? 0.75 : 1; // ぬれた路面では鳴きが小さい
-      for (const [k, a] of [['f', FE.F], ['r', FE.R]]) { set(k + 'Amp', Math.min(1.5, a.sq) * wet); if (a.sq > 0.01) { set(k + 'Hz', a.hz * (k === 'r' ? 0.94 : 1), 0.04); set(k + 'Brake', a.brake); set(k + 'Spin', a.spin); } }
+      for (const [k, a] of [['f', FE.F], ['r', FE.R]]) { set(k + 'Amp', Math.min(1.5, a.sq) * wet); if (a.sq > 0.01) { set(k + 'Hz', a.hz * this.squealPitch, 0.04); set(k + 'Brake', a.brake); set(k + 'Spin', a.spin); } }
       set('grind', FE.grind); set('fAbs', FE.absF); set('rAbs', FE.absR); set('speed', v);
       this.gravelG.gain.setTargetAtTime(Math.min(0.35, FE.loose * 0.12), t, 0.05);
     }
