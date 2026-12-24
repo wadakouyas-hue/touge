@@ -36,11 +36,14 @@ import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
-export const VERSION = '0.62.0';
+import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
+
+export const VERSION = '0.63.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
+const savedBack = await initSave(); // 控えを作る・ゴーストを移す。保存が消えていたら控えから戻す（設定を読む前に）
 const settings = Object.assign({
   time: 14.0, timeMode: 'auto', flow: FLOW, weather: 'auto', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
   engineSound: 'auto', map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
@@ -179,7 +182,7 @@ if (!settings.rival) settings.rival = settings.ghost === false ? 'off' : 'best';
 delete settings.ghost;
 if (settings.rival === 'ai') settings.rival = 'crx'; // v0.49 までの黒い NSX を選んでいた時は CR-X に
 const aiData = {}, aiRec = (laps) => aiRecord(aiData[settings.rival], laps); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
-const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec(t.laps); return t; };
+const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec(t.laps); attachGhost(t); return t; };
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
@@ -317,7 +320,7 @@ function updateHud(roadInfo) {
 
 // ---------- メニュー ----------
 const menu = $('menu');
-function openMenu(open, tab) { menu.classList.toggle('open', open); paused = open; if (open) { syncMenu(); if (tab) showTab(tab); $('mClose').textContent = started ? '走行に戻る' : 'もどる'; } else if (!started) syncTitle(); }
+function openMenu(open, tab) { menu.classList.toggle('open', open); paused = open; if (open) { syncMenu(); saveMsg = backMsg; backMsg = ''; fileData = null; snapSure = false; syncSave(); if (tab) showTab(tab); $('mClose').textContent = started ? '走行に戻る' : 'もどる'; } else if (!started) syncTitle(); }
 const tabBtns = [...menu.querySelectorAll('[data-tab]')];
 function showTab(k) { for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; }
 for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
@@ -430,6 +433,44 @@ const devGo = async () => {
 $('mDevBtn').onclick = devGo;
 $('mDevPw').onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') devGo(); }; // 打った数字がゲームの操作にならないように
 showDev();
+// セーブデータ（設定の「記録」、game/save.js）
+const sum = (ls) => { const q = summary(ls); return `走行 ${q.km.toFixed(1)}km・車 ${q.cars}台・コース ${q.courses}・ベスト ${q.bests}件`; }, when = (t) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+let backMsg = savedBack ? `保存が消えていたため、控え（${when(savedBack)}）から自動で戻しました` : '', saveMsg = '', fileData = null, snaps = [], snapSure = false;
+async function syncSave() {
+  garage.save(); const safe = await keepSafe();
+  $('mSafe').textContent = safe ? '有効（ブラウザが勝手に消しません）' : '未許可（下のファイル保存をお使いください）';
+  const A = AutoFile; $('mAutoRow').style.display = A.ok ? '' : 'none'; $('mAuto').textContent = A.state === 'off' ? 'フォルダーを選ぶ' : A.state === 'on' ? 'やめる' : 'つなぎ直す';
+  $('mAutoMsg').textContent = { off: '使っていません', on: `使用中${A.at ? `（${when(A.at)}）` : ''}`, ask: '許可が必要です', err: '保存できませんでした' }[A.state];
+  $('mFileGo').style.display = fileData ? '' : 'none'; $('mFilePick').style.display = fileData ? 'none' : '';
+  snaps = await snapList().catch(() => []); const n = $('mSnap').selectedIndex;
+  $('mSnap').innerHTML = snaps.map((s, i) => `<option value="${i}">${when(s.at)}${s.undo ? '（戻す前）' : ''}　${sum(s.ls)}</option>`).join('') || '<option>まだありません</option>'; if (n > 0 && n < snaps.length) $('mSnap').selectedIndex = n;
+  $('mSnapGo').disabled = !snaps.length; $('mSnapGo').textContent = snapSure ? 'もう一度押すと戻す' : 'この控えに戻す';
+  $('mSaveMsg').textContent = saveMsg;
+}
+async function saveFile() {
+  garage.save(); const text = await makeFile(), name = FILE.replace('.json', `_${new Date().toLocaleDateString('sv-SE')}.json`), f = new File([text], name, { type: 'application/json' });
+  if (TOUCH && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); saveMsg = 'ファイルに保存しました'; return; } catch (e) { if (e.name === 'AbortError') { saveMsg = '保存をやめました'; return; } } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  saveMsg = 'ダウンロードのフォルダーに保存しました';
+}
+const doRestore = async (d) => { try { garage.save(); garage.frozen = true; await restore(d); location.reload(); } catch (e) { console.warn(e); garage.frozen = false; saveMsg = '戻せませんでした。今のデータはそのままです'; syncSave(); } };
+$('mFileSave').onclick = () => saveFile().catch((e) => { console.warn(e); saveMsg = '保存できませんでした'; }).then(syncSave);
+$('mFilePick').onclick = () => $('mFile').click();
+$('mFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; fileData = readFile(await f.text()); saveMsg = fileData ? `${when(fileData.at)} のデータ：${sum(fileData.ls)}。今のデータと入れ替わります` : 'このファイルは、セーブデータとして読み取れません'; syncSave(); };
+$('mFileGo').onclick = () => doRestore(fileData);
+$('mAuto').onclick = async () => {
+  try {
+    if (AutoFile.state === 'on') { await AutoFile.stop(); saveMsg = '自動保存をやめました（保存済みのファイルは残ります）'; }
+    else if (AutoFile.state === 'off') { garage.save(); const kept = await AutoFile.pick(); saveMsg = kept ? `同じ名前のファイルがあったため、「${kept}」として残しました` : 'ゴールするたびに、このフォルダーへ保存します'; }
+    else { await AutoFile.ask(); if (AutoFile.state === 'err') { AutoFile.state = 'on'; await AutoFile.write(); } saveMsg = ''; }
+  } catch (e) { if (e.name !== 'AbortError') { console.warn(e); saveMsg = 'このフォルダーは使えません。別のフォルダーを選んでください'; } }
+  syncSave();
+};
+$('mSnap').onchange = () => { snapSure = false; syncSave(); };
+$('mSnapGo').onclick = () => { if (!snapSure) { snapSure = true; syncSave(); return; } doRestore(snaps[$('mSnap').selectedIndex]); };
+AutoFile.init().catch(console.warn);
+// ゴールの後と、開放した後に、控えとファイルを新しくする
+const backup = () => { if (!LESSON) { garage.save(); snapshot().catch(console.warn); AutoFile.write(); } };
 // 車とコースの選択画面で使う鍵
 const lockOf = (kind) => ({ has: (id) => garage.has(kind, id), tickets: () => garage.tickets, nextKm: () => garage.nextKm, open: (id) => garage.open(kind, id) });
 addEventListener('pagehide', () => garage.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) garage.save(); });
@@ -537,7 +578,7 @@ async function begin(drive = true) {
     await ffb.request(input.wheelRange);
   }
 }
-$('startBtn').onclick = () => begin();
+$('startBtn').onclick = () => { AutoFile.ask(); begin(); };
 document.body.classList.add('titling');
 function syncTitle() {
   setRival(settings.rival);
@@ -618,6 +659,7 @@ function recordStep(dt, steerDeg) {
       if (recPost > 3) {
         recorder.stop();
         const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, h: spec.cgHeight, sky: { ...skySt }, date: new Date().toISOString() });
+        backup();
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
         if (ta.result && ta.result.isBest) saveReplay(rpKey('best'), rep).catch(() => {});
         lastRep = rep; showResult();

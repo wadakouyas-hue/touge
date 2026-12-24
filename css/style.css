@@ -233,3 +233,6 @@ body.lesson :is(#hud, #touch, #ffbAsk) { display: none !important; }
   #lsBox { bottom: 6px; padding: 7px 14px 8px; width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); } #lsTitle { font-size: 15px; } #lsNo { font-size: 14px; } #lsState { font-size: 10px; }
   #lsBox p { font-size: 12px; line-height: 1.5; min-height: 54px; margin: 3px 0 5px; gap: 9px; } #lsTag { font-size: 11px; min-width: 46px; padding: 1px 4px; } #lsBox .bar { min-height: 30px; font-size: 12px; margin: 0; }
 }
+
+/* ---------- 記録（セーブデータ、v0.63） ---------- */
+.row > button.hot { background: var(--ac); color: #08130c; font-weight: 700; } [data-sec=save] .note { margin: 6px 14px; font-size: 13px; line-height: 1.6; opacity: .85; } #mSaveMsg:empty { display: none; } #mSaveMsg.note { color: var(--ac); opacity: 1; font-weight: 700; } #mSnapGo { flex: none; } #mAuto { flex: none; margin-left: auto; }

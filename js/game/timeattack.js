@@ -1,3 +1,4 @@
+import { saveBest } from './save.js';
 import { addRank, clearRank } from './ranking.js';
 // 走行の計測：スタート〜ゴールの計測、区間タイム、ベスト記録、ゴースト（自分のベスト走行）
 export const LAPS = 2; // 周回コース（善光寺周回）の周回数（yas 2026-12-24、選択はなし）
@@ -111,8 +112,8 @@ export class TimeAttack {
         if (isBest) {
           this.best = { time: T, splits: this.splits, ghost: this.rec, h: car.spec.cgHeight, date: new Date().toISOString() };
           if (this.penLog.length) this.best.pens = this.penLog;
-          try { localStorage.setItem(this.key, JSON.stringify(this.best)); } catch (e) { console.warn(e); }
           this.say(`ゴール！ ${fmt(T)}  ベスト更新`, 8);
+          saveBest(this.key, this.best).then((ok) => { if (!ok) this.say('記録を保存できませんでした。設定の「記録」でファイルに保存してください', 10); });
         } else this.say(`ゴール！ ${fmt(T)}  (ベスト ${fmt(this.best.time)}、${sign(T - this.best.time)})`, 8);
       }
     }

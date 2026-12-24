@@ -90,7 +90,7 @@
     <button id="mReplayBest" class="bar">リプレイ（ベスト）</button>
     <button id="mTitle" class="bar">タイトルに戻る</button>
     <p class="ver" id="mVersion"></p></div>
-  <div class="mnR"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="road">道</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button></div>
+  <div class="mnR"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="road">道</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div>
     <section data-sec="car" class=on>
       <div class="row"><label>りんごチケット</label><span id="mTicket"></span></div>
       <div class="row"><label>車</label><button id="mCar"></button></div>
@@ -145,6 +145,15 @@
       <div class="row"><label>エンジン音</label><select id="mSound"><option value="auto">車に合わせる</option><option value="i3">直列3気筒</option><option value="i4">直列4気筒</option><option value="i6">直列6気筒</option><option value="v6">V型6気筒</option><option value="b4">水平対向4気筒</option><option value="b6">水平対向6気筒</option><option value="v8">V型8気筒</option></select></div>
       <div class="row"><label>音の反響</label><select id="mEcho"><option value="on">あり（トンネル・壁・建物など）</option><option value="off">なし</option></select></div>
       <div class="row"><label>バブリング</label><select id="mBubble"><option value="on">あり（スポーツマフラー・直管）</option><option value="off">なし</option></select></div>
+    </section>
+    <section data-sec="save">
+      <div class="row"><label>消えにくくする設定</label><span id="mSafe"></span></div>
+      <div class="row"><label>ファイルに保存</label><button id="mFileSave">今のデータを保存する</button></div>
+      <div class="row"><label>ファイルから戻す</label><input id="mFile" type="file" accept=".json,application/json" hidden><button id="mFilePick">ファイルを選ぶ</button><button id="mFileGo" class="hot">この内容に戻す</button></div>
+      <div class="row" id="mAutoRow"><label>自動でファイルに保存</label><span id="mAutoMsg"></span><button id="mAuto"></button></div>
+      <div class="row"><label>端末の中の控え</label><select id="mSnap"></select><button id="mSnapGo"></button></div>
+      <p class="note" id="mSaveMsg"></p>
+      <p class="note">保存されるもの：りんごチケット・開放した車やコース・パーツ・設定・ベストとゴースト・ランキング。リプレイは入りません。ブラウザの閲覧データを自分で消すと、端末の中の控えも消えます。ファイルにも残しておくと安心です。</p>
     </section>
     <section data-sec="ctl">
       <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指でなぞる</option></select></div>
