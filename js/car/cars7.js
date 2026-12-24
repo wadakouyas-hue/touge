@@ -63,4 +63,21 @@ export const SVX = make({
   frontOverhang: 1.015, color: 0xb4b8c0, spoiler: null,
 });
 
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX];
+// アルファロメオ ブレラ 3.2 JTS Q4 スカイウインドウ（2006年、日本仕様、6MT）。yas 2026-12-25、グレードは Claude が選んだ
+  // 変速比・トレッド・前43:後57 の配分（トルセンC）・タイヤはメーカーの報道資料（2006年）、重さは国内のカタログ値。前後の重さの配分 0.60 は [推]
+const BRERA = make({
+  id: 'brera_939', name: 'Alfa Romeo Brera 3.2 JTS Q4 (939, 2006, 6MT)', engineLayout: 'v6', cc: 3195,
+  exhaust: { spread: 0.35, merge: 'dual', pipeLen: 2.3, pipeDia: 56, center: 0.8, rear: 'chamber', tips: 4, side: 'both' },
+  length: 4.415, width: 1.83, height: 1.38, wheelbase: 2.53, trackF: 1.58, trackR: 1.56,
+  mass: 1750, frontWeight: 0.60, cgHeight: 0.51, wheelMass: 23, tireSize: [235, 45, 18],
+  hz: [1.45, 1.6], turnR: 5.35, steerRatio: 12.7,
+  idleRpm: 750, redline: 6800, limiter: 7000, engineInertia: 0.2,
+  power: { ps: 260, psRpm: 6300, nm: 322, nmRpm: 4500 },
+  gears: [3.749, 0, 3.917, 2.040, 1.365, 1.048, 0.846, 0.740], finalDrive: 3.895, drive: 'AWD',
+  awd: { split: 0.43, centerBias: 2.5, frontBias: 1.0 },
+  lsd: { type: 'open', bias: 1 }, cdA: 0.71,
+  meter: { tachMax: 8, red: 6800, sweep: 240, speed: 'needle', speedMax: 260, face: '#141417', num: '#f3f3ee', needle: '#e8252a', light: '#ffd9d0' },
+  frontOverhang: 0.94, color: 0xa3101f, spoiler: null,
+});
+
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA];
