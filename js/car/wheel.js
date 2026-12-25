@@ -21,8 +21,9 @@ export function buildWheel(spec) {
     // ふちの輪、奥の暗い皿、中心
     lip.push(...flip(lathe([[W - 0.055, rr - 0.016], [W - 0.004, rr - 0.012], [W - 0.002, rr + 0.004], [W - 0.012, rr + 0.006]], N)));
     back.push(...flip(lathe([[W - 0.06, 0], [W - 0.055, rr - 0.014]].reverse(), N)).map((t) => [t[2], t[1], t[0]]));
-    const hub = 0.062, xf = W - 0.012, xb = W - 0.055;
-    rim.push(...flip(lathe([[xb, hub], [xf - 0.006, hub], [xf, hub * 0.72], [xf, 0.001]], 14)).map((t) => [t[2], t[1], t[0]]));
+    const hub = r.cap || 0.062, xf = W - 0.012, xb = W - 0.055;
+    (r.cap ? back : rim).push(...flip(lathe([[xb, hub], [xf - 0.006, hub], [xf, hub * 0.72], [xf, 0.001]], 14)).map((t) => [t[2], t[1], t[0]]));
+    // cap = 中心の黒いふたの半径（センチュリー）
     // スポーク：中心から外へ細くなる板（double = 先が二またに分かれる）
     const [w0, w1] = r.width || [0.05, 0.034];
     if (r.holes) { // 丸い穴の開いた円板 holes = [穴の数, 穴の半径, 中心から穴の中心まで]

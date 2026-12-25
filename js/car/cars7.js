@@ -219,4 +219,18 @@ export const CROSSTREK_TB = make({
   meter: { tachMax: 7, red: 6000, sweep: 240, speed: 'needle', speedMax: 260, face: '#0c0d10', num: '#f4f6f8', needle: '#e8402e', light: '#ffffff', boost: true },
   frontOverhang: 0.965, color: 0x2b2e34, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB];
+// トヨタ センチュリー（2代目 GZG50、1997年・標準仕様・フロアシフト）: 寸法・重さ・出力・最終減速比・最小回転半径は公表値。前進の変速比（トヨタ A340 系の値、後退 1.880 が同じ）、重さの配分・重心・ばね・ハンドルの比・cdA は [推]
+export const CENTURY = make({
+  id: 'century_gzg50', name: 'Toyota Century (GZG50, 1997, 4AT)', engineLayout: 'v12', cc: 4996,
+  exhaust: { spread: 0.3, merge: 'dual', pipeLen: 2.9, pipeDia: 54, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
+  length: 5.27, width: 1.89, height: 1.475, wheelbase: 3.025, trackF: 1.575, trackR: 1.575,
+  mass: 1990, frontWeight: 0.54, cgHeight: 0.55, wheelMass: 23, tireSize: [225, 60, 16],
+  hz: [1.1, 1.2], travel: 0.20, rest: 0.33, turnR: 5.7, steerRatio: 17.5,
+  idleRpm: 600, redline: 5800, limiter: 6000, engineInertia: 0.32,
+  power: { ps: 280, psRpm: 5200, nm: 480.5, nmRpm: 4000 },
+  gears: [1.880, 0, 2.531, 1.531, 1.000, 0.705], finalDrive: 3.615, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.80, automatic: true, tcs: true,
+  meter: { tachMax: 7, red: 5800, sweep: 240, speed: 'needle', speedMax: 180, face: '#14140f', num: '#f1ecd8', needle: '#f08a3a', light: '#f6e6b4' },
+  frontOverhang: 0.86, color: 0x2b2e34, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY];

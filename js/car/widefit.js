@@ -43,4 +43,5 @@ export const WIDE_LIP = {
   m635csi_e24: [902,907],
   gtv_916: [935,931],
   crosstrek_tb: [956,959],
+  century_gzg50: [976,981],
 };

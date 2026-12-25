@@ -36,6 +36,7 @@ export const CAR_INFO = {
   primera_p10: { maker: '日産', jp: 'プリメーラ 2.0Te', sub: 'P10・1990年', check: '前後の重さの配分と回転の上限は推定' },
   gtv_916: { maker: 'アルファロメオ', jp: 'GTV 3.0 V6 24V', sub: '916・1999年', check: '変速比は後の3.2Lの値' },
   crosstrek_tb: { maker: 'スバル', jp: 'クロストレック tb', sub: '1.8Lターボ・2027年発表予定', gear: 'CVT', check: '発表前の試作車の値。変速は近似' },
+  century_gzg50: { maker: 'トヨタ', jp: 'センチュリー', sub: '2代目 V12・1997年', gear: '4AT', check: '変速比は同じ系統の変速機の値' },
   m635csi_e24: { maker: 'BMW', jp: 'M635CSi', sub: 'E24・1985年', check: '変速比は推定' },
   alfa_8c: { maker: 'アルファロメオ', jp: '8C コンペティツィオーネ', sub: '2007年', check: '変速比・最終減速比は公表値が見つからず推定' },
   s2000_ap1: { maker: 'ホンダ', jp: 'S2000', sub: 'AP1・1999年', check: 'カムの切り替わる回転は推定' },
@@ -44,7 +45,7 @@ export const CAR_INFO = {
   alfa156_gta: { maker: 'アルファロメオ', jp: '156 GTA', sub: '932・2002年' },
   canter_dump: { maker: '三菱ふそう', jp: 'キャンター 2t ダンプ', sub: 'FBA60・2010年', gear: '6速DUONIC', check: '変速比は推定' },
 };
-const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒' };
+const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒', v12: 'V型12気筒' };
 // 表示用にまとめる
 const kg = (spec) => spec.stockMass ?? spec.mass; // 一覧には純正の重さを出す（いまの車だけ軽量化で変わるため）
 export function carCard(spec) {
