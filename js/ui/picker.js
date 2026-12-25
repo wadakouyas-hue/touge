@@ -106,7 +106,7 @@ export function carItems(cards) {
   const bar = (label, r) => `<div class="pkBar"><span>${label}</span><i><b style="width:${Math.round(r * 100)}%"></b></i></div>`;
   return cards.map((c) => ({
     id: c.id, c,
-    card: `<img src="img/cars/${c.id}.png" alt=""><span class="pkName"><small>${esc(c.maker)} ${esc(c.sub.split("・")[0])}</small>${esc(c.jp)}<small>${c.ps}PS・${c.mass.toLocaleString()}kg・${c.drive === 'AWD' ? '4WD' : c.drive}</small></span>`,
+    card: `<img loading="lazy" src="img/cars/${c.id}.png" alt=""><span class="pkName"><small>${esc(c.maker)} ${esc(c.sub.split("・")[0])}</small>${esc(c.jp)}<small>${c.ps}PS・${c.mass.toLocaleString()}kg・${c.drive === 'AWD' ? '4WD' : c.drive}</small></span>`,
     detail: () => `<img class="pkBig" src="img/cars/${c.id}.png" alt=""><h3><small>${esc(c.maker)}</small>${esc(c.jp)}<small>${esc(c.sub)}</small></h3>`
       + bar('出力', c.ps / max.ps) + bar('トルク', c.nm / max.nm) + bar('身軽さ', max.pwr / c.pwr)
       + table(c.rows) + (c.check ? `<p class="pkNote">※${esc(c.check)}</p>` : ''),

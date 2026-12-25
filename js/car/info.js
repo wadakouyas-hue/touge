@@ -34,6 +34,7 @@ export const CAR_INFO = {
   comfort_gtz: { maker: 'トヨタ', jp: 'コンフォート GT-Z', sub: 'SXS13Y・2003年', check: '変速比は同じ車体の5速MTの値、回転の上限は推定' },
   fielder_zze123: { maker: 'トヨタ', jp: 'カローラフィールダー Z', sub: 'ZZE123G・2002年・エアロツアラー', check: '回転の上限は推定、左右のタイヤの間隔は同じ土台の車の値' },
   primera_p10: { maker: '日産', jp: 'プリメーラ 2.0Te', sub: 'P10・1990年', check: '前後の重さの配分と回転の上限は推定' },
+  gtv_916: { maker: 'アルファロメオ', jp: 'GTV 3.0 V6 24V', sub: '916・1999年', check: '変速比は後の3.2Lの値' },
   m635csi_e24: { maker: 'BMW', jp: 'M635CSi', sub: 'E24・1985年', check: '変速比は推定' },
   alfa_8c: { maker: 'アルファロメオ', jp: '8C コンペティツィオーネ', sub: '2007年', check: '変速比・最終減速比は公表値が見つからず推定' },
   s2000_ap1: { maker: 'ホンダ', jp: 'S2000', sub: 'AP1・1999年', check: 'カムの切り替わる回転は推定' },

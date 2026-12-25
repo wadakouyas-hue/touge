@@ -188,4 +188,18 @@ const M635CSI = make({
   frontOverhang: 0.96, color: 0x4e6c88, spoiler: null,
 });
 M635CSI.info.tire = '240/45VR415';
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI];
+// アルファロメオ GTV 3.0 V6 24V（916、v0.88.0、yas 2026-12-26「色は赤でいこう」）: 寸法・重さ・出力・回転直径・Cd は公表値、変速比は後の 3.2 V6 24V（6MT）の公表値で 3.0 と同じかは未確認 [推]。出典は 車両諸元_GTV_v0.88.csv。重心・ばね・音は [推]
+const GTV916 = make({
+  id: 'gtv_916', name: 'Alfa Romeo GTV 3.0 V6 24V (916, 1999, 6MT)', engineLayout: 'v6', cc: 2959,
+  exhaust: { spread: 0.45, merge: 'dual', pipeLen: 2.2, pipeDia: 56, center: 0.65, rear: 'chamber', tips: 2, side: 'left' },
+  length: 4.285, width: 1.78, height: 1.318, wheelbase: 2.54, trackF: 1.499, trackR: 1.506,
+  mass: 1415, frontWeight: 0.63, cgHeight: 0.49, wheelMass: 20, tireSize: [225, 45, 17],
+  hz: [1.55, 1.7], turnR: 5.4, steerRatio: 11.3,
+  idleRpm: 800, redline: 7000, limiter: 7100, engineInertia: 0.17,
+  power: { ps: 220, psRpm: 6300, nm: 270, nmRpm: 5000 },
+  gears: [3.909, 0, 3.5, 2.235, 1.52, 1.156, 0.971, 0.818], finalDrive: 3.733, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.6,
+  meter: { tachMax: 8, red: 7000, sweep: 240, speed: 'needle', speedMax: 260, face: '#121214', num: '#f6f2ea', needle: '#ff5a2a', light: '#ffc9a0' },
+  frontOverhang: 0.925, color: 0xb30f1e, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916];
