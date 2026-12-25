@@ -31,6 +31,7 @@ export const CAR_INFO = {
   beat_pp1: { maker: 'ホンダ', jp: 'ビート', sub: 'PP1・1991年' },
   march_ak12: { maker: '日産', jp: 'マーチ 12SR', sub: 'AK12・2004年' },
   svx_cxw: { maker: 'スバル', jp: 'アルシオーネ SVX', sub: 'CXW・1993年' },
+  comfort_gtz: { maker: 'トヨタ', jp: 'コンフォート GT-Z', sub: 'SXS13Y・2003年', check: '変速比は同じ車体の5速MTの値、回転の上限は推定' },
   accord_cl1: { maker: 'ホンダ', jp: 'アコード ユーロR', sub: 'CL1・2000年', check: 'LSD の種類と回転の上限は推定' },
   brera_939: { maker: 'アルファロメオ', jp: 'ブレラ 3.2 Q4', sub: '939・2006年' },
   alfa156_gta: { maker: 'アルファロメオ', jp: '156 GTA', sub: '932・2002年' },
@@ -45,7 +46,7 @@ export function carCard(spec) {
   return {
     ...c, id: spec.id, ps: p.ps, nm: p.nm, mass: kg(spec), pwr: kg(spec) / p.ps, drive: spec.drive,
     rows: [
-      ['エンジン', `${ENGINE[spec.engineLayout]}${spec.turbo ? ' ターボ' : ''} ${spec.cc.toLocaleString()}cc`],
+      ['エンジン', `${ENGINE[spec.engineLayout]}${spec.turbo ? (spec.turbo.sc ? '＋スーパーチャージャー' : ' ターボ') : ''} ${spec.cc.toLocaleString()}cc`],
       ['最高出力', `${p.ps}PS / ${p.psRpm.toLocaleString()}rpm`],
       ['最大トルク', `${p.nm}N·m / ${p.nmRpm.toLocaleString()}rpm`],
       ['車両重量', `${kg(spec).toLocaleString()}kg`],

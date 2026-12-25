@@ -39,7 +39,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.76.0';
+export const VERSION = '0.77.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -388,7 +388,7 @@ const PART_UI = {
   tire: ['mTire', Object.entries(TIRE_TYPES).map(([k, t]) => [k, t.label])], susp: ['mSusp', Object.entries(SUSPENSIONS).map(([k, t]) => [k, t.label])],
   muffler: ['mMuffler', [['stock', '純正'], ['sport', 'スポーツ（低めの音・高回転が少し伸びる）'], ['straight', '直管（大きい音・高回転が伸び、低回転は細い）']]],
   ecu: ['mEcu', [['stock', '純正'], ['sport', spec.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
-  boost: ['mBoost', [['stock', '純正'], ['up', 'ブーストアップ（力が大きく増え、立ち上がりは少し遅い）']]],
+  boost: ['mBoost', [['stock', '純正'], ['up', `ブーストアップ（力が大きく増える${spec.turbo?.sc ? '' : '、立ち上がりは少し遅い'}）`]]],
   gear: ['mGear', [['stock', '純正'], ['final', 'ファイナルギア（加速寄り・最高速は下がる）'], ['cross', 'クロスミッション（段の間を詰める＋ファイナル）']]],
   lsd: ['mLsd', [['stock', { open: '純正（なし）', helical: '純正（ヘリカル）', torsen: '純正（トルセン）', viscous: '純正（ビスカス）', mechanical: '純正（機械式）' }[spec.stockDrive.lsd?.type] || '純正'], ['sport', '強化LSD（カーブの出口で片輪の空転を抑える）']]],
   flywheel: ['mFly', [['stock', '純正'], ['light', '軽量（回転の上がり下がりが速い）']]],
@@ -542,7 +542,7 @@ $('mGrip').onchange = (e) => { settings.gripCue = sound.gripCue = e.target.value
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
 const STILL = { F: { sq: 0, level: 0, grip: 0 }, R: { sq: 0, level: 0, grip: 0 }, abs: 0, absF: 0, absR: 0, grind: 0, warn: 0, under: 0, spin: 0, loose: 0, hum: 0, humHz: 0 };
 let around = null, aroundAt = 0; const aroundF = new THREE.Vector3();
-const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo }); sound.setEcho(settings.echo !== false); };
+const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo && !spec.turbo.sc }); sound.setEcho(settings.echo !== false); };
 $('mGhost').onchange = (e) => setRival(e.target.value);
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);

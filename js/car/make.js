@@ -6,12 +6,12 @@ const G = 9.807;
 const tireR = (w, ar, rim) => (rim * 25.4 / 2 + w * ar / 100) / 1000;
 
 // トルク曲線を最大トルク・最高出力から作る [推]。turbo の時は「過給しきった時」の曲線
-function torqueCurve({ ps, psRpm, nm, nmRpm, limiter, turbo, vtec }) {
+function torqueCurve({ ps, psRpm, nm, nmRpm, limiter, turbo, sc, vtec }) {
   const Tpp = ps * 0.7355 * 1000 / (psRpm * Math.PI / 30);   // 最高出力の回転でのトルク
   const end = limiter + 300, out = [];
   const plateauEnd = turbo ? nmRpm + 0.35 * (psRpm - nmRpm) : nmRpm;
   const T = (r) => {
-    if (r <= nmRpm) { const u = Math.max(0, (r - 800) / (nmRpm - 800)); return nm * ((turbo ? 0.55 : 0.64) + (turbo ? 0.45 : 0.36) * (1 - (1 - u) ** 2)); }
+    if (r <= nmRpm) { const u = Math.max(0, (r - 800) / (nmRpm - 800)); const lo = sc ? 0.72 : turbo ? 0.55 : 0.64; return nm * (lo + (1 - lo) * (1 - (1 - u) ** 2)); }
     if (r <= plateauEnd) return nm;
     if (r <= psRpm) return nm + (Tpp - nm) * (r - plateauEnd) / (psRpm - plateauEnd);
     return Tpp * (1 - 0.22 * ((r - psRpm) / (end - psRpm)) ** 1.4);
@@ -56,7 +56,7 @@ export function make(o) {
   const brakeTotal = 2450 * (s.mass / 1190) * (s.tireRadius / 0.308);
   const fs = Math.min(0.75, s.frontWeight + 0.1);
   s.brakeF = Math.round(brakeTotal * fs); s.brakeR = Math.round(brakeTotal * (1 - fs));
-  s.torqueCurve = torqueCurve({ ...o.power, limiter: s.limiter, turbo: !!o.turbo, vtec: o.vtecRpm });
+  s.torqueCurve = torqueCurve({ ...o.power, limiter: s.limiter, turbo: !!o.turbo, sc: !!o.turbo?.sc, vtec: o.vtecRpm });
   // 選択画面に出す値（power と tireSize は下で消すので写しておく）
   s.info = { ...o.power, tire: `${o.tireSize[0]}/${o.tireSize[1]}R${o.tireSize[2]}` };
   const k = o.cc / 2000;

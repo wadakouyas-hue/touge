@@ -95,4 +95,21 @@ const ACCORD_CL1 = make({
   meter: { tachMax: 9, red: 7600, sweep: 230, speed: 'needle', speedMax: 180, face: '#e9e9e4', num: '#1c1c1c', needle: '#e03020', light: '#ffb070' },
   frontOverhang: 0.945, color: 0xeef0ee, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1];
+// 変速比は同じ車体の 5MT（メーカーの諸元表）の値で、GT-Z と同じかは未確認 [推]。前後の重さの配分・重心・ばね・回転の上限・過給の割合・空気抵抗も [推]
+// タイヤは前 205/60R15・後 215/60R15（計算は前の大きさ）。LSD は注文品なので純正は「なし」。出典は 車両諸元_コンフォートGT-Z_v0.77.csv
+// turbo.sc = スーパーチャージャー（エンジンの力で直接回すので、遅れがほとんど無く低い回転から効く）
+const COMFORT_GTZ = make({
+  id: 'comfort_gtz', name: 'Toyota Comfort GT-Z Supercharger (SXS13Y, 2003, 5MT)', engineLayout: 'i4', cc: 1998,
+  exhaust: { spread: 0.45, merge: '4-2-1', pipeLen: 2.7, pipeDia: 50, center: 0.8, rear: 'chamber', tips: 1, side: 'left', pop: 1 },
+  length: 4.59, width: 1.695, height: 1.48, wheelbase: 2.68, trackF: 1.475, trackR: 1.45,
+  mass: 1320, frontWeight: 0.55, cgHeight: 0.53, wheelMass: 18, tireSize: [205, 60, 15],
+  hz: [1.55, 1.65], turnR: 4.9, steerRatio: 17.5,
+  idleRpm: 750, redline: 6400, limiter: 6600, engineInertia: 0.16,
+  turbo: { sc: true, naFrac: 0.80, spoolStart: 300, spoolFull: 1800, lag: 0.04 },
+  power: { ps: 160, psRpm: 6100, nm: 221, nmRpm: 3300 },
+  gears: [4.091, 0, 3.954, 2.141, 1.384, 1.000, 0.850], finalDrive: 3.583, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.78,
+  meter: { tachMax: 8, red: 6400, sweep: 240, speed: 'needle', speedMax: 180, face: '#121314', num: '#f2f2f0', needle: '#ff5a2a', light: '#ffc070', boost: true },
+  frontOverhang: 0.76, color: 0xf1f2f0, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ];

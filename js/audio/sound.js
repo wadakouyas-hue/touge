@@ -238,7 +238,13 @@ export class Sound {
     this.whistleF.frequency.setTargetAtTime(1200 + v * 16, t, 0.3);
     this.whistleG.gain.setTargetAtTime(inside ? Math.min(0.05, Math.max(0, v - 22) / 30 * 0.03 * (1 + this.gust * 2)) : 0, t, 0.2);
     // ターボ
-    if (car.spec.turbo) {
+    if (car.spec.turbo?.sc) {
+      // スーパーチャージャー：中の羽根が回る「ミャー」。エンジンの回転にそのまま比例し、踏んだ時だけ聞こえる。プシュッは鳴らない [推]
+      const b = car.boost || 0, r = car.rpm / car.spec.redline;
+      this.turboOsc.frequency.setTargetAtTime(car.rpm * 0.253, t, 0.02);
+      this.turboG.gain.setTargetAtTime(b * (0.15 + 0.85 * r * r) * (inside ? 0.022 : 0.016), t, 0.05);
+      this.turboHissG.gain.setTargetAtTime(b * r * (inside ? 0.02 : 0.014), t, 0.05); car.blowoff = 0;
+    } else if (car.spec.turbo) {
       const b = car.boost || 0;
       this.turboOsc.frequency.setTargetAtTime(1500 + b * 4500 + car.rpm * 0.25, t, 0.08);
       this.turboG.gain.setTargetAtTime(b * b * (inside ? 0.035 : 0.025), t, 0.05);

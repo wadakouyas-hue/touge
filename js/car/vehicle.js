@@ -213,7 +213,7 @@ export class Vehicle {
     const s = this.spec, inp = this.input, up = to > this.gear, c01 = (x) => clamp(x, 0, 1);
     const hurry = Math.max(c01(0.5 * inp.throttle + 0.5 * c01((this.rpm / s.redline - 0.4) / 0.5)), c01(inp.brake * 1.4));
     const mix = (slow, fast) => (slow + (fast - slow) * hurry) * ((s.stockMass ?? s.mass) > 3000 ? 1.35 : 1);
-    if (s.turbo && up && inp.throttle > 0.5 && this.boost > 0.35) this.blowoff = this.boost; // アクセルを戻すので、残った過給が抜ける
+    if (s.turbo && !s.turbo.sc && up && inp.throttle > 0.5 && this.boost > 0.35) this.blowoff = this.boost; // アクセルを戻すので、残った過給が抜ける
     this.hand = { t: 0, from: this.gear, to, up, out: mix(0.1, 0.07), lever: mix(up ? 0.3 : 0.26, up ? 0.17 : 0.16), join: mix(up ? 0.3 : 0.24, up ? 0.17 : 0.13) };
   }
   // 1刻み進める。戻り値 [クラッチのつながり 0〜1, アクセルの倍率 0〜1]
@@ -612,10 +612,10 @@ export class Vehicle {
       const T = s.turbo;
       // 変速中の一瞬のアクセル抜けでは過給は落ちない（運転者のアクセルで決める）
       const foot = inp.throttle * handThr, target = foot * clamp((this.rpm - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1);
-      const tau = target > this.boost ? T.lag : 0.25;
+      const tau = target > this.boost ? T.lag : T.sc ? 0.06 : 0.25;
       this.boost += (target - this.boost) * Math.min(1, dt / tau);
       // アクセルを急に戻した時、過給が残っていればブローオフ（音で使う）
-      if (this.prevThr - inp.throttle > 0.4 && this.boost > 0.35) this.blowoff = this.boost;
+      if (!T.sc && this.prevThr - inp.throttle > 0.4 && this.boost > 0.35) this.blowoff = this.boost;
       this.prevThr = inp.throttle;
     }
     const Te = this.engineTorque(this.rpm, thr);
