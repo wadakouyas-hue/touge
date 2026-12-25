@@ -63,11 +63,11 @@ export const KIZASHI = make({
 });
 
 export const ELISE111R = make({
-  // タイヤは前 175/55R16・後 225/45R17（計算は4輪とも後輪の大きさ）。6速・後退の比は記憶による値
+  // タイヤは前 175/55R16・後 225/45R17。6速・後退の比は記憶による値
   id: 'elise_111r', name: 'Lotus Elise 111R (Series 2, 2004, 6MT)', engineLayout: 'i4', cc: 1796,
   exhaust: { spread: 0.3, merge: '4-2-1', pipeLen: 0.9, pipeDia: 55, center: 0.2, rear: 'chamber', tips: 2, side: 'center' },
   length: 3.8, width: 1.72, height: 1.13, wheelbase: 2.3, trackF: 1.457, trackR: 1.503,
-  mass: 880, frontWeight: 0.39, cgHeight: 0.43, wheelMass: 14, tireSize: [225, 45, 17],
+  mass: 880, frontWeight: 0.39, cgHeight: 0.43, wheelMass: 14, tireSize: [175, 55, 16], tireSizeR: [225, 45, 17],
   hz: [1.6, 1.8], arb: [1.0, 0.1], turnR: 5.2, steerRatio: 15.8,
   idleRpm: 850, redline: 8000, limiter: 8500, engineInertia: 0.09, vtecRpm: 6200,
   power: { ps: 192, psRpm: 7800, nm: 181, nmRpm: 6800 },

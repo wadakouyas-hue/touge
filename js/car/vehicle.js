@@ -607,6 +607,9 @@ export class Vehicle {
       if (inp.throttle < 0.05 && transRpm < s.idleRpm + 100) engage = 0;
     } else engage = clutchEngage(inp.clutch);
     engage *= handClutch;
+    // 発進で駆動輪が空転した時は、トラクションコントロールがクラッチも弱める。アクセルだけだと、はずみ車の勢いで空転が続き、
+    // その後アクセルを絞りすぎて失速していた（v0.83、8C の 0-100km/h が 4.9→4.6秒）。割合は [推]
+    if (tcCut < 1 && this.autoClutch && !this.clutchLocked) engage *= 0.3 + 0.7 * tcCut;
 
     if (s.turbo) {
       // 過給の目標：アクセルと回転数（spoolStart から spoolFull で立ち上がる）。上がる時は遅れ（ターボラグ）

@@ -3,11 +3,11 @@
 import { make } from './make.js';
 
 export const BEAT = make({
-  // タイヤは前 155/65R13・後 165/60R14（計算は4輪とも後輪の大きさ）
+  // タイヤは前 155/65R13・後 165/60R14
   id: 'beat_pp1', name: 'Honda Beat (PP1, 1991, 5MT)', engineLayout: 'i3', cc: 656,
   exhaust: { spread: 0.8, merge: '3-1', pipeLen: 0.9, pipeDia: 42, center: 0.3, rear: 'chamber', tips: 1, side: 'center' },
   length: 3.295, width: 1.395, height: 1.175, wheelbase: 2.28, trackF: 1.21, trackR: 1.21,
-  mass: 760, frontWeight: 0.43, cgHeight: 0.44, wheelMass: 11, tireSize: [165, 60, 14],
+  mass: 760, frontWeight: 0.43, cgHeight: 0.44, wheelMass: 11, tireSize: [155, 65, 13], tireSizeR: [165, 60, 14],
   hz: [1.55, 1.75], turnR: 4.6, steerRatio: 17.0,
   idleRpm: 900, redline: 8500, limiter: 8800, engineInertia: 0.05,
   power: { ps: 64, psRpm: 8100, nm: 60, nmRpm: 7000 },

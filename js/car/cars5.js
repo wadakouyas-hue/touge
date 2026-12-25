@@ -34,10 +34,10 @@ export const YARIS15 = make({
 
 export const M3E36 = make({
   id: 'm3_e36', name: 'BMW M3 3.2 Coupe (E36, 1996, 6MT)', engineLayout: 'i6', cc: 3201,
-  // タイヤは前 225/45ZR17・後 245/40ZR17（計算は後輪の大きさ）。差動制限は 25%（公表値）を機械式として近似
+  // タイヤは前 225/45ZR17・後 245/40ZR17。差動制限は 25%（公表値）を機械式として近似
   exhaust: { spread: 0.3, merge: '6-2-1', pipeLen: 1.9, pipeDia: 65, center: 0.7, rear: 'chamber', tips: 2, side: 'left' },
   length: 4.433, width: 1.71, height: 1.335, wheelbase: 2.7, trackF: 1.422, trackR: 1.444,
-  mass: 1440, frontWeight: 0.5, cgHeight: 0.48, wheelMass: 20, tireSize: [245, 40, 17],
+  mass: 1440, frontWeight: 0.5, cgHeight: 0.48, wheelMass: 20, tireSize: [225, 45, 17], tireSizeR: [245, 40, 17],
   hz: [1.6, 1.75], arb: [0.9, 0.5], turnR: 5.35, steerRatio: 15.0,
   idleRpm: 850, redline: 7600, limiter: 7700, engineInertia: 0.17,
   power: { ps: 321, psRpm: 7400, nm: 350, nmRpm: 3250 },

@@ -16,7 +16,7 @@ function loft(rows) {
 const blade = (w, c, t, rise) => loft([-1, 1].map((s) => [[s * w / 2, 0, -c / 2], [s * w / 2, t, -c * 0.3], [s * w / 2, rise + t * 0.4, c / 2], [s * w / 2, rise, c / 2]]));
 
 export function buildKit(g, spec, p, mats) {
-  const out = new THREE.Group(), meshes = [], ray = new THREE.Raycaster(), W = spec.width, L = spec.length, R = spec.tireRadius, wb = spec.wheelbase / 2, front = -(wb + (spec.frontOverhang ?? 0.86)), rear = front + L;
+  const out = new THREE.Group(), meshes = [], ray = new THREE.Raycaster(), W = spec.width, L = spec.length, wb = spec.wheelbase / 2, front = -(wb + (spec.frontOverhang ?? 0.86)), rear = front + L;
   g.traverse((o) => { if (o.isMesh) { o.updateMatrix(); meshes.push(o); } });
   // glb だけを原点に置いた状態で当てる（車の動きには関係しない）
   const save = g.parent, pos = g.position.clone(); if (save) save.remove(g); g.position.set(0, 0, 0); g.updateMatrixWorld(true);
@@ -27,6 +27,7 @@ export function buildKit(g, spec, p, mats) {
   if (p.wide === 'wide') {
     const gapIn = 0.045, gapOut = 0.115, over = 0.05; // タイヤとのすき間、板の外側の半径、車体から張り出す量
     for (const z0 of [-wb, wb]) {
+      const R = (z0 > 0 && spec.tireRadiusR) || spec.tireRadius;
       const A = Array.from({ length: 17 }, (_, i) => (-8 + i * 196 / 16) * Math.PI / 180);
       let xs = A.map((a) => { const h = hit([W, R + Math.sin(a) * (R + gapOut), z0 - Math.cos(a) * (R + gapOut)], [-1, 0, 0]); return h && h.x > W / 2 - 0.16 ? h.x : null; });
       const known = xs.filter((v) => v !== null), base = known.length ? known.sort((a, b) => a - b)[known.length >> 1] : W / 2 - 0.03;

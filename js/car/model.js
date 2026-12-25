@@ -111,9 +111,10 @@ export function buildCarModel(spec, color) {
     const mk = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = mat === tireMat; return q; };
     const set = (g) => { const S = [mk(g.tire, tireMat), mk(g.rim, new THREE.MeshLambertMaterial({ color: spec.rim.color, flatShading: true })), mk(g.back, new THREE.MeshLambertMaterial({ color: 0x232428, flatShading: true, side: THREE.DoubleSide }))];
       if (g.lip) S.push(mk(g.lip, new THREE.MeshLambertMaterial({ color: spec.rim.lip, flatShading: true })));
-      return S; }, f = set(buildWheel(spec));
-    // 後ろのタイヤの大きさが違う車は、後輪だけ別の形にする（ホイールの大きさは同じ）
-    rimSet = [f, spec.tireStagger ? set(buildWheel({ ...spec, tireRadius: spec.tireRadiusR, tireWidth: spec.tireWidth + spec.tireStagger, rim: { ...spec.rim, radius: spec.rim.radius || spec.tireRadius * 0.7 } })) : f];
+      return S; }, K = spec.rimFrontK || 1, R0 = spec.rim.radius || spec.tireRadius * 0.7 / K; // spec.rim の大きさは後輪の物。前のホイールの径が小さい車は K 倍に縮める
+    const f = set(buildWheel(K === 1 ? spec : { ...spec, rim: { ...spec.rim, radius: R0 * K, holes: spec.rim.holes?.map((v, i) => (i ? v * K : v)) } }));
+    // 後ろのタイヤの大きさが違う車は、後輪だけ別の形にする
+    rimSet = [f, spec.tireStagger ? set(buildWheel({ ...spec, tireRadius: spec.tireRadiusR, tireWidth: spec.tireWidth + spec.tireStagger, rim: { ...spec.rim, radius: R0 } })) : f];
   }
   const wheels = [];
   for (let i = 0; i < 4; i++) {

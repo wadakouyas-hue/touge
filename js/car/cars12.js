@@ -4,10 +4,10 @@ import { make } from './make.js';
 
 export const NSXNA1 = make({
   id: 'nsx_na1', name: 'Honda NSX (NA1, 1990, 5MT)', engineLayout: 'v6', cc: 2977,
-  // タイヤは前 205/50ZR15・後 225/50ZR16（計算は後輪の大きさ）。重量配分・切れ角・ばねは [推]
+  // タイヤは前 205/50ZR15・後 225/50ZR16。重量配分・切れ角・ばねは [推]
   exhaust: { spread: 0.5, merge: 'dual', pipeLen: 1.4, pipeDia: 55, center: 0.5, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.43, width: 1.81, height: 1.17, wheelbase: 2.53, trackF: 1.51, trackR: 1.53,
-  mass: 1350, frontWeight: 0.42, cgHeight: 0.44, wheelMass: 18, tireSize: [225, 50, 16],  // 重量配分・重心・ばね下 [推]
+  mass: 1350, frontWeight: 0.42, cgHeight: 0.44, wheelMass: 18, tireSize: [205, 50, 15], tireSizeR: [225, 50, 16],  // 重量配分・重心・ばね下 [推]
   hz: [1.7, 1.9], turnR: 5.8, steerRatio: 15.2,  // 揺れの速さ・ギア比 [推]
   idleRpm: 800, redline: 8000, limiter: 8200, engineInertia: 0.16,
   power: { ps: 280, psRpm: 7300, nm: 294, nmRpm: 5400 },
@@ -24,7 +24,7 @@ export const SUPRADB02 = make({
   // タイヤは前 255/35R19・後 275/35R19。変速比・重さはトヨタの諸元表 2020.4 で確認
   exhaust: { spread: 0.4, merge: '6-2-1', pipeLen: 2.0, pipeDia: 70, center: 0.8, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.38, width: 1.865, height: 1.290, wheelbase: 2.47, trackF: 1.595, trackR: 1.59,
-  mass: 1530, frontWeight: 0.5, cgHeight: 0.46, wheelMass: 22, tireSize: [275, 35, 19],  // 重量配分・重心・ばね下 [推]
+  mass: 1530, frontWeight: 0.5, cgHeight: 0.46, wheelMass: 22, tireSize: [255, 35, 19], tireSizeR: [275, 35, 19],  // 重量配分・重心・ばね下 [推]
   hz: [1.8, 1.9], turnR: 5.2, steerRatio: 15.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 700, redline: 6500, limiter: 7000, engineInertia: 0.17,
   power: { ps: 387, psRpm: 5800, nm: 500, nmRpm: 1800 },

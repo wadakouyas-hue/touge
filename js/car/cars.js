@@ -64,7 +64,7 @@ export const GIULIA = make({
   id: 'giulia', name: 'Alfa Romeo Giulia 2.0 Turbo Ti (952)', engineLayout: 'i4', cc: 1995,
   exhaust: { spread: 0.6, merge: '4-2-1', pipeLen: 2.0, pipeDia: 60, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.645, width: 1.865, height: 1.435, wheelbase: 2.820, trackF: 1.555, trackR: 1.625,
-  mass: 1630, frontWeight: 0.50, cgHeight: 0.52, wheelMass: 21, tireSize: [225, 45, 18],
+  mass: 1630, frontWeight: 0.50, cgHeight: 0.52, wheelMass: 21, tireSize: [225, 45, 18], tireSizeR: [255, 40, 18],
   hz: [1.4, 1.5], arb: [0.9, 0.5], turnR: 5.4, steerRatio: 11.8,
   idleRpm: 750, redline: 5500, limiter: 5800, engineInertia: 0.15,
   power: { ps: 280, psRpm: 5250, nm: 400, nmRpm: 2250 },

@@ -50,7 +50,7 @@ export function make(o) {
   s.tireRadius = tireR(...o.tireSize);
   s.tireWidth = o.tireSize[0];
   // 後ろのタイヤの大きさが前と違う車 tireSizeR = [幅, 扁平率, 径]
-  if (o.tireSizeR) { s.tireRadiusR = tireR(...o.tireSizeR); s.tireStagger = o.tireSizeR[0] - o.tireSize[0]; }
+  if (o.tireSizeR) { s.tireRadiusR = tireR(...o.tireSizeR); s.tireStagger = o.tireSizeR[0] - o.tireSize[0]; s.rimFrontK = o.tireSize[2] / o.tireSizeR[2]; }
   Object.assign(s, suspension(s.mass, s.frontWeight, s.wheelMass, o.hz[0], o.hz[1], o.travel, o.rest, o.arb ? o.arb[0] : 1.0, o.arb ? o.arb[1] : 0.45));
   s.inertia = inertia(s.mass, s.length, s.width, s.height);
   s.maxSteer = steerFrom(s.wheelbase, o.turnR);
