@@ -33,9 +33,10 @@ export const SG9 = make({
   length: 4.455, width: 1.735, height: 1.550, wheelbase: 2.525, trackF: 1.495, trackR: 1.485,
   mass: 1490, frontWeight: 0.59, cgHeight: 0.56, wheelMass: 20, tireSize: [225, 45, 18],
   hz: [1.4, 1.5], travel: 0.20, rest: 0.33, arb: [0.8, 0.5], turnR: 5.4, steerRatio: 15.0,
-  idleRpm: 750, redline: 6500, limiter: 6800, engineInertia: 0.20,
+  // 回転の上限7000 = 当時の計測で2速が99.5km/h まで伸びることから計算（autotrader.co.nz）。redline は自動変速が上の段へ移る目安、メーターの赤は meter.red 6500
+  idleRpm: 750, redline: 7000, limiter: 7000, engineInertia: 0.20,
   power: { ps: 265, psRpm: 5600, nm: 377.6, nmRpm: 3600 },
-  turbo: { naFrac: 0.55, spoolStart: 2000, spoolFull: 3400, lag: 0.55 },
+  turbo: { naFrac: 0.55, spoolStart: 2000, spoolFull: 3400, lag: 0.4 }, // 遅れは「ほんの一瞬」という試乗記から短めに [推]
   gears: [3.545, 0, 3.636, 2.235, 1.521, 1.137, 0.891, 0.707], finalDrive: 3.900, drive: 'AWD',
   awd: { split: 0.5, centerBias: 2.0, frontBias: 1.0 }, lsd: { type: 'torsen', bias: 2.0 }, cdA: 0.80,
   meter: { tachMax: 8, red: 6500, sweep: 220, speed: 'needle', speedMax: 180, face: '#111111', num: '#ffffff', needle: '#e02a1e', light: '#ff5a4a', boost: true },

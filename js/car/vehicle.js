@@ -602,7 +602,7 @@ export class Vehicle {
       const transRpm = Math.abs(wheelAvg * ratio) * 30 / Math.PI;
       // ターボ車は、過給が立ち上がる回転まで上げてからつなぐ（v0.84）。低い回転でつなぐと過給がかからないまま発進し、A45 S の
       // 0-30km/h が2.3秒かかっていた。上げる量 up はアクセルの踏み方に比例。軽く踏んだ時と、過給が低い回転から効く車は前とほぼ同じ [推]
-      const up = s.turbo && !s.turbo.sc && this.gear === 2 ? Math.max(0, s.turbo.spoolStart + 0.6 * (s.turbo.spoolFull - s.turbo.spoolStart) - 2100) * inp.throttle : 0;
+      const up = s.turbo && !s.turbo.sc && this.gear === 2 ? Math.max(0, s.turbo.spoolFull - 2100) * inp.throttle : 0;
       const rpm = this.rpm - up;
       if (transRpm > 1800 + up) engage = 1;
       // AT 車はトルクコンバーターの代わりに、発進時の回転を高め（約2500rpm）に保つ [推]
@@ -620,7 +620,8 @@ export class Vehicle {
       const T = s.turbo;
       // 変速中の一瞬のアクセル抜けでは過給は落ちない（運転者のアクセルで決める）
       const foot = inp.throttle * handThr, target = foot * clamp((this.rpm - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1);
-      const tau = target > this.boost ? T.lag : T.sc ? 0.06 : 0.25;
+      // 人の操作の変速（0.4秒ほど）では、タービンは勢いで回り続けるので過給はゆっくりしか落ちない（v0.85）[推]
+      const tau = target > this.boost ? T.lag : T.sc ? 0.06 : this.hand && inp.throttle > 0.5 ? 1.0 : 0.25;
       this.boost += (target - this.boost) * Math.min(1, dt / tau);
       // アクセルを急に戻した時、過給が残っていればブローオフ（音で使う）
       if (!T.sc && this.prevThr - inp.throttle > 0.4 && this.boost > 0.35) this.blowoff = this.boost;
