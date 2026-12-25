@@ -33,6 +33,7 @@ export const CAR_INFO = {
   svx_cxw: { maker: 'スバル', jp: 'アルシオーネ SVX', sub: 'CXW・1993年' },
   comfort_gtz: { maker: 'トヨタ', jp: 'コンフォート GT-Z', sub: 'SXS13Y・2003年', check: '変速比は同じ車体の5速MTの値、回転の上限は推定' },
   fielder_zze123: { maker: 'トヨタ', jp: 'カローラフィールダー Z', sub: 'ZZE123G・2002年・エアロツアラー', check: '回転の上限は推定、左右のタイヤの間隔は同じ土台の車の値' },
+  s2000_ap1: { maker: 'ホンダ', jp: 'S2000', sub: 'AP1・1999年', check: 'タイヤは前の大きさで計算（実車は後ろが太い）、カムの切り替わる回転は推定' },
   accord_cl1: { maker: 'ホンダ', jp: 'アコード ユーロR', sub: 'CL1・2000年', check: 'LSD の種類と回転の上限は推定' },
   brera_939: { maker: 'アルファロメオ', jp: 'ブレラ 3.2 Q4', sub: '939・2006年' },
   alfa156_gta: { maker: 'アルファロメオ', jp: '156 GTA', sub: '932・2002年' },

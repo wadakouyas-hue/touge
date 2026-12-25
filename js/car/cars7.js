@@ -127,4 +127,19 @@ const FIELDER = make({
   meter: { tachMax: 9, red: 7800, sweep: 240, speed: 'needle', speedMax: 180, face: '#101214', num: '#f4f4f2', needle: '#ff4a2a', light: '#ffb060' },
   frontOverhang: 0.86, color: 0xb9bdc1, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER];
+// S2000（AP1、1999年、6MT。v0.79、yas 2026-12-25「S2000」）。寸法・重さ・出力・トルク・変速比・トレッド・タイヤはホンダの主要諸元（1999年4月）。前後の重さは 50:50（同社の発表）
+// 最終減速比は 1次 1.160 × 2次 4.100 = 4.756。タイヤは前 205/55R16・後 225/50R16 だが、計算は前の大きさ。重心の高さ・ばね・回転の限界・カムの切り替わる回転・空気抵抗は [推]
+const S2000 = make({
+  id: 's2000_ap1', name: 'Honda S2000 (AP1, 1999, 6MT)', engineLayout: 'i4', cc: 1997,
+  exhaust: { spread: 0.25, merge: '4-1', pipeLen: 2.6, pipeDia: 60, center: 0.65, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.135, width: 1.75, height: 1.285, wheelbase: 2.4, trackF: 1.47, trackR: 1.51,
+  mass: 1240, frontWeight: 0.50, cgHeight: 0.45, wheelMass: 19, tireSize: [205, 55, 16],
+  hz: [1.7, 1.8], turnR: 5.4, steerRatio: 14.9,
+  idleRpm: 850, redline: 9000, limiter: 9200, engineInertia: 0.10, vtecRpm: 5850,
+  power: { ps: 250, psRpm: 8300, nm: 218, nmRpm: 7500 },
+  gears: [2.8, 0, 3.133, 2.045, 1.481, 1.161, 0.97, 0.81], finalDrive: 4.756, drive: 'FR',
+  lsd: { type: 'torsen', bias: 2.4 }, cdA: 0.72,
+  meter: { tachMax: 10, red: 9000, sweep: 180, speed: 'digital', speedMax: 180, face: '#0c0b0a', num: '#ff9a3c', needle: '#ff7a1e', light: '#ff9a3c' },
+  frontOverhang: 0.71, color: 0xb4b7bc, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000];
