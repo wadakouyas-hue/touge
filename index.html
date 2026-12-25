@@ -143,7 +143,7 @@
       <div class="row"><label>ベスト</label><span id="mBest"></span><button id="mClearBest">記録を消す</button></div>
     </section>
     <section data-sec="view">
-      <div class="row"><label>視点</label><select id="mView"><option value="cockpit">運転席</option><option value="bonnet">ボンネット</option><option value="chase">3人称</option></select></div>
+      <div class="row"><label>視点</label><select id="mView"><option value="bonnet">ボンネット</option><option value="chase">後ろから</option></select></div>
       <div class="row"><label>メーター</label><select id="mMeter"><option value="bar">横棒</option><option value="dial">車ごとの丸いメーター</option></select></div>
       <div class="row"><label>マップ</label><select id="mMiniMap"><option value="both">全体とまわり</option><option value="all">コース全体だけ</option><option value="near">車のまわりだけ</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>測点（スタートからの m）</label><select id="mStations"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
@@ -170,7 +170,9 @@
       <p class="note">保存されるもの：りんごチケット・開放した車やコース・パーツ・設定・ベストとゴースト・ランキング。リプレイは入りません。ブラウザの閲覧データを自分で消すと、端末の中の控えも消えます。ファイルにも残しておくと安心です。</p>
     </section>
     <section data-sec="ctl">
-      <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指でなぞる</option></select></div>
+      <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指で左右になぞる</option><option value="wheel">ハンドル：指で絵を回す</option></select></div>
+      <div class="row" id="mTurnRow"><label>ハンドルを回す量</label><select id="mTurn"><option value="90">少し（90°で目いっぱい）</option><option value="120">標準（120°で目いっぱい）</option><option value="180">多め（180°で目いっぱい、細かく動かせる）</option></select></div>
+      <div class="row" id="mLayRow"><label>画面の配置</label><button id="mLay">位置・大きさ・透過を変える</button></div>
       <div class="row"><label>ハンコンの割り当て</label><button id="mMap">割り当てをやり直す</button></div>
       <div class="row"><label>ハンコンの回転角</label><select id="mRange"><option value="900">900°（G29の標準）</option><option value="540">540°</option><option value="360">360°</option></select></div>
       <div class="row"><label>ハンドルの手ごたえ</label><select id="mFfbOn"><option value="on">あり</option><option value="off">なし</option></select><button id="mFfbConnect">ハンコンにつなぐ</button></div>

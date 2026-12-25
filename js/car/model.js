@@ -96,48 +96,7 @@ export function buildCarModel(spec, color) {
   grille.position.set(0, groundY + 0.52, frontZ + 0.03);
   outer.add(grille);
 
-  // 室内（運転席視点用）：ダッシュボード、ハンドル、メーター
-  const interior = new THREE.Group();
-  const inMat = new THREE.MeshLambertMaterial({ color: 0x2c2e32, emissive: 0x16171a, flatShading: true });
-  // 位置は窓の下端（前窓の根元 g0）と屋根（g1）から決める（EP3: g0 = 1.26,0.97）
-  const [g0d, g0h] = GLASS[0], [g1d, g1h] = GLASS[1];
-  // 運転台の短い車（トラック）は、目とハンドルを前へ寄せて後ろの壁を越えないようにする
-  let kd = Math.min(1, (Math.max(...GLASS.map((q) => q[0])) - 0.17 - g0d) / 1.16);
-  if (spec.open) kd = Math.min(kd, 0.68); // 前窓が前寄りの2人乗り：座席に合わせて目を前へ
-  const roofH = topAt(PROFILE, (g1d + GLASS[2][0]) / 2);
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(spec.width - 0.2, 0.2, 0.5), inMat);
-  dash.position.set(0, groundY + g0h - 0.11, frontZ + g0d + 0.32 * kd);
-  interior.add(dash);
-  const wheelGroup = new THREE.Group();
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.018, 6, 20), inMat);
-  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.02), inMat);
-  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.025), new THREE.MeshBasicMaterial({ color: 0xd03030 }));
-  mark.position.y = 0.18;
-  wheelGroup.add(rim, spoke, mark);
-  const driverX = 0.37; // 右ハンドル
-  wheelGroup.position.set(driverX, groundY + g0h - 0.13, frontZ + g0d + 0.67 * kd);
-  wheelGroup.rotation.x = -0.35;
-  interior.add(wheelGroup);
-  // シフトノブ
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshLambertMaterial({ color: 0xaaaaaa }));
-  knob.position.set(0.02, groundY + g0h - 0.25, frontZ + g0d + 0.74 * kd);
-  interior.add(knob);
-  // Aピラーとルーフの内側（視界の枠）
-  const pillarMat = inMat;
-  // Aピラー：窓の下端 (前から1.22m, 高さ0.96m) から屋根 (1.95m, 1.38m) へ
-  const pl = Math.hypot(g1d - g0d, g1h - g0h);
-  for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.05, pl, 0.05), pillarMat);
-    p.position.set(s * (spec.width / 2 - 0.06), groundY + (g0h + g1h) / 2 + 0.02, frontZ + (g0d + g1d) / 2 - 0.03);
-    p.rotation.x = Math.atan2(g1d - g0d, g1h - g0h);
-    interior.add(p);
-  }
-  const roofIn = new THREE.Mesh(new THREE.BoxGeometry(spec.width - 0.12, 0.03, 1.6), pillarMat);
-  roofIn.position.set(0, groundY + roofH - 0.06, frontZ + g1d + 0.85);
-  if (spec.open) { roofIn.scale.z = 0.05; roofIn.position.z = frontZ + g1d + 0.04; } // 幌を開けた車は、前窓の上の枠だけ残す
-  interior.add(roofIn);
-  interior.visible = false;
-  root.add(interior);
+  const g0d = GLASS[0][0]; // 前窓の根元（ボンネットの視点の位置を決める）
 
   // 車輪（物理の車輪中心に毎フレーム置く）
   const tw = (spec.tireWidth || 205) / 1000;
@@ -164,13 +123,11 @@ export function buildCarModel(spec, color) {
     wheels.push({ steerG, spinG });
   }
 
-  const tw0 = spec.tireWidth || 205; let kit = null, kitP = {}, body3d = null; const cabin = [];
+  const tw0 = spec.tireWidth || 205; let kit = null, kitP = {}, body3d = null;
   const m = {
-    root, body, interior, wheels, steeringWheel: wheelGroup, lamps,
+    root, body, wheels, lamps,
     // 視点の位置（車体座標）
-    eyeCockpit: new THREE.Vector3(driverX, groundY + g0h + 0.18, frontZ + g0d + 1.16 * kd),
     eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
-    setInside(v) { interior.visible = v; for (const o of cabin) o.visible = !v; }, // 運転席の視点では、glb の座席・ハンドル（材質名 in_〜）を隠して interior を出す
     setColor(c) { paint.color.set(c); },
     // 見た目のパーツ（羽・オーバーフェンダー）と、タイヤの幅を合わせる。p = { aero, wide }
     setKit(p = kitP) {
@@ -196,7 +153,6 @@ export function buildCarModel(spec, color) {
         o.material = mats[name] || new THREE.MeshLambertMaterial({ color: o.material.color, flatShading: true });
         o.castShadow = name === 'body' || name === 'dark'; o.receiveShadow = name === 'body';
         if (name === 'lamp_front') newLamps.push(o);
-        if (name?.startsWith('in_')) { cabin.push(o); o.visible = !interior.visible; }
       });
       g.position.set(0, groundY, -a + spec.wheelbase / 2);
       outer.visible = false;

@@ -1,0 +1,56 @@
+// iPhone の画面の配置と、ハンドル3方式の確認： node tools/test_layout_ui.mjs /tmp/x（要 http.server 8123）
+import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import { openAll } from './garage_open.mjs';
+const { chromium, devices } = pw, out = process.argv[2] || '/tmp/lay'; let bad = 0;
+const ok = (v, t) => { if (!v) bad++; console.log(v ? 'OK' : 'NG', t); };
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await b.newContext(devices['iPhone 13 landscape']), p = await ctx.newPage(), errs = [];
+p.on('pageerror', (e) => errs.push(e.message)); await openAll(p);
+await p.addInitScript(() => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'mw_gymkhana', touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'cockpit' }); });
+const load = async () => { await p.goto('http://localhost:8123/?touch=1'); await p.waitForFunction(() => window.__game && document.body.classList.contains('titling'), null, { timeout: 60000 }); };
+await load();
+const cdp = await ctx.newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+const drag = async (from, to, n = 8, up = true) => { await T('touchStart', from); for (let i = 1; i <= n; i++) await T('touchMove', from.map((f, k) => [f[0] + (to[k][0] - f[0]) * i / n, f[1] + (to[k][1] - f[1]) * i / n])); if (up) await T('touchEnd', []); };
+const box = (s) => p.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2, o: getComputedStyle(document.querySelector(q)).opacity }; }, s);
+const st = () => p.evaluate(() => window.__touch ?? null), shot = (n) => p.screenshot({ path: `${out}_${n}.png` });
+const steer = () => p.evaluate(() => __game.input.touch.steer), near = (a, c, d = 2) => Math.abs(a - c) <= d;
+ok(await p.evaluate(() => JSON.parse(localStorage['touge.settings']).view !== 'cockpit' || document.getElementById('mView').options.length === 2), '運転席の視点が選べない');
+// 開始画面の設定から
+const openCtl = async () => { await p.evaluate(() => { document.getElementById('tSet').click(); document.querySelector('[data-tab=ctl]').click(); }); };
+await openCtl(); await p.locator('#mLay').scrollIntoViewIfNeeded(); await shot('menu'); await p.tap('#mLay'); await p.waitForSelector('#layEd'); await p.waitForTimeout(700); await shot('edit');
+const b0 = await box('#tBrake'), n = await p.locator('.layBox:visible').count(); ok(n === 12, `動かせる物 ${n} 個（12）`);
+await drag([[b0.cx, b0.cy]], [[b0.cx - 60, b0.cy - 50]]); let q = await box('#tBrake'); ok(near(q.cx, b0.cx - 60) && near(q.cy, b0.cy - 50), 'ブレーキを指で動かせる');
+await drag([[q.cx - 15, q.cy], [q.cx + 15, q.cy]], [[q.cx - 21, q.cy], [q.cx + 21, q.cy]]); let r = await box('#tBrake'); ok(near(r.w / q.w, 1.4, 0.06) && near(r.cx, q.cx, 4), `2本の指で大きさ ${(r.w / q.w).toFixed(2)}倍（1.40）`);
+await p.evaluate(() => { const e = document.getElementById('layT'); e.value = 40; e.dispatchEvent(new Event('input')); }); r = await box('#tBrake'); ok(near(+r.o, 0.6, 0.01), '透過 40%');
+const a0 = await box('#tAccel'); await drag([[a0.cx, a0.cy]], [[a0.cx + 400, a0.cy + 300]]); const a1 = await box('#tAccel'); ok(a1.x + a1.w <= 751 && a1.y + a1.h <= 343, '画面の外へは出ない'); 
+const m0 = await box('#minimap'); await drag([[m0.cx, m0.cy + 20]], [[m0.cx, m0.cy + 60]]); const m1 = await box('#minimap'); ok(near(m1.cy, m0.cy + 40), 'マップを動かせる');
+await p.evaluate(() => { const e = document.getElementById('layK'); e.value = 150; e.dispatchEvent(new Event('input')); }); const m2 = await box('#minimap'); ok(near(m2.w / m0.w, 1.5, 0.02) && near(m2.cx, m1.cx, 25), 'マップの大きさ 150%');
+await shot('moved'); await p.tap('#layOk'); ok(await p.evaluate(() => document.getElementById('menu').classList.contains('open') && !document.getElementById('layEd') && document.body.classList.contains('titling')), '保存すると設定の画面へ戻る');
+await load(); await p.evaluate(() => document.getElementById('startBtn').click()); await p.waitForTimeout(800);
+let s1 = await box('#tBrake'), s2 = await box('#minimap'); ok(near(s1.cx, r.cx) && near(s1.w, r.w) && near(+s1.o, 0.6, 0.01) && near(s2.cx, m2.cx) && near(s2.w, m2.w), '読み直しても配置が残る'); await shot('drive');
+// なぞる
+let w = await box('#tSteer'); await drag([[w.cx, w.cy]], [[w.cx + 105, w.cy]], 6, false); ok(await steer() > 0.97, 'なぞる：右いっぱい'); await shot('swipe'); await T('touchEnd', []); ok(await steer() === 0, 'なぞる：離すと中央');
+await T('touchStart', [[s1.cx, s1.cy + 20]]); await T('touchMove', [[s1.cx, s1.cy - 30]]); ok(await p.evaluate(() => __game.input.touch.brake > 0.2), '動かしたブレーキが効く'); await T('touchEnd', []);
+// 設定のボタンはいつも押せる
+const mb = await box('#menuBtn'); await p.touchscreen.tap(mb.cx, mb.cy); await p.waitForTimeout(200); ok(await p.evaluate(() => document.getElementById('menu').classList.contains('open')), '設定のボタンが押せる');
+await p.evaluate(() => { document.querySelector('[data-tab=ctl]').click(); const e = document.getElementById('mTouch'); e.value = 'wheel'; e.dispatchEvent(new Event('change')); }); await shot('menu2');
+await p.evaluate(() => document.getElementById('mClose').click()); await p.waitForTimeout(400);
+w = await box('#tSteer'); const R = w.w * 0.38, at = (d) => [w.cx + R * Math.sin(d * Math.PI / 180), w.cy - R * Math.cos(d * Math.PI / 180)];
+const turn = async (from, to) => { await T('touchStart', [at(from)]); for (let i = 1; i <= 12; i++) await T('touchMove', [at(from + (to - from) * i / 12)]); };
+await turn(0, 60); let ang = await p.evaluate(() => __game.input.touch.ang); ok(near(ang, 60, 4), `回す：指60°で絵 ${ang.toFixed(0)}°`); ok(await steer() > 0.2 && await steer() < 0.6, `その時の切れ ${(await steer()).toFixed(2)}`); await shot('wheel');
+await T('touchEnd', []); await p.waitForTimeout(1200); ok(await steer() === 0 && await p.evaluate(() => __game.input.touch.ang) === 0, '回す：離すと中央へ戻る');
+await turn(-90, -230); ok(await steer() < -0.97, '回す：左いっぱいで止まる'); await T('touchEnd', []);
+await p.evaluate(() => { const e = document.getElementById('mTurn'); e.value = '180'; e.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1200); await turn(0, 60); const s180 = await steer(); await T('touchEnd', []); ok(s180 < 0.3, `回す量「多め」では同じ動きで切れが小さい ${s180.toFixed(2)}`);
+// 走行中の設定から。やめる・元に戻す・方式ごと
+await p.evaluate(() => { document.getElementById('menuBtn').click(); document.querySelector('[data-tab=ctl]').click(); document.getElementById('mLay').click(); }); await p.waitForTimeout(700); await shot('edit2');
+const x0 = await box('#tSteer'); await drag([[x0.cx, x0.cy]], [[x0.cx + 40, x0.cy - 20]]); ok(near((await box('#tSteer')).cx, x0.cx + 40), '走行中の設定からも動かせる');
+await p.evaluate(() => document.getElementById('layNo').click()); ok(near((await box('#tSteer')).cx, x0.cx, 1), '「やめる」で前の配置に戻る');
+await p.evaluate(() => { document.getElementById('mLay').click(); document.getElementById('layAll').click(); document.getElementById('layOk').click(); document.getElementById('mClose').click(); }); await p.waitForTimeout(300);
+const z = await box('#minimap'), z2 = await box('#tBrake'); ok(near(z.w, m0.w, 1) && near(z.cx, m0.cx, 1) && +z2.o < 0.3, '「全部元に戻す」で初めの配置');
+// 視点は2つ
+const vs = []; for (let i = 0; i < 3; i++) { await p.evaluate(() => document.getElementById('tView').click()); await p.waitForTimeout(500); vs.push(await p.evaluate(() => document.getElementById('info').textContent.match(/ボンネット|後ろから|運転席/)?.[0])); } ok(new Set(vs).size === 2 && !vs.includes('運転席'), '視点の切り替え ' + vs.join('→'));
+ok(!errs.length, 'エラーなし ' + errs.join(' / '));
+// PC では何も変わらない
+const pc = await b.newPage({ viewport: { width: 1200, height: 700 } }); await pc.goto('http://localhost:8123/'); await pc.waitForFunction(() => window.__game, null, { timeout: 60000 });
+ok(await pc.evaluate(() => getComputedStyle(document.getElementById('mLayRow')).display === 'none' && !document.getElementById('touch') && !document.getElementById('minimap').style.translate), 'Mac では配置の項目も操作部も出ない');
+await b.close(); console.log(bad ? `NG ${bad} 件` : '全部OK'); process.exit(bad ? 1 : 0);

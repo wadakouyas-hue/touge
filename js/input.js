@@ -1,4 +1,5 @@
 // 入力：G29 ハンコン、PS4 コントローラー、キーボード
+import { TOUCH_NAMES } from './touch.js';
 // G29 は機種や設定で軸の番号が違うことがあるので、「割り当て」画面で実際に動かして覚えさせる。
 
 const LS_KEY = 'touge.wheelMap.v1';
@@ -174,7 +175,7 @@ export class Input {
     // 画面の操作（iPhone など、試す用）
     if (this.touch && this.touch.enabled) {
       const T = this.touch;
-      s.device = 'touch'; s.deviceName = '画面（' + (T.mode === 'tilt' ? '傾き' : 'なぞる') + '）';
+      s.device = 'touch'; s.deviceName = '画面（' + TOUCH_NAMES[T.mode] + '）';
       const tv = T.steerValue(dt), lim = widen(1 / (1 + speed / 25), tv); // 速い時は切れ角を小さく（指や傾きは細かく操作しにくいため）[推]
       s.steer = tv * lim; s.steerWheelDeg = s.steer * steerLockDeg;
       s.throttle = T.throttle; s.brake = T.brake; s.handbrake = 0; s.clutch = 0;

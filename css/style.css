@@ -111,18 +111,33 @@ body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) 
 /* ---------- 画面の操作（iPhone など、試す用） ---------- */
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; display: none; }
 #touch .tped, #touch .tpad, #touch .tbtns button { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
-#touch .tped { position: absolute; bottom: 4vh; width: 12vw; height: 46vh; border-radius: 18px; background: rgba(255,255,255,0.03); border: 1.5px solid rgba(255,255,255,0.12); overflow: hidden; }
-#touch .tped span, #touch .tpad span { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: rgba(255,255,255,0.22); font-size: 12px; }
+#touch .tped { position: absolute; bottom: 4vh; width: 12vw; height: 46vh; border-radius: 16px; background: linear-gradient(#ffffff2e, #ffffff14); border: 1.5px solid rgba(255,255,255,0.5); overflow: hidden; }
+#touch .tped::after { content: ''; position: absolute; inset: 12px 18% 30px; background: repeating-linear-gradient(#ffffff38 0 3px, transparent 3px 14px); }
+#touch .tped span, #touch .tpad span { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: rgba(255,255,255,0.9); font: 700 12px NJ, sans-serif; }
 #touch .tfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
 #tAccel .tfill { background: rgba(80,200,120,0.55); }
 #tBrake .tfill { background: rgba(230,80,80,0.55); }
 #touch.tilt #tAccel { right: max(3vw, env(safe-area-inset-right)); }
 #touch.tilt #tBrake { left: max(3vw, env(safe-area-inset-left)); }
 #touch.tilt #tSteer { display: none; }
-#touch.swipe #tAccel { right: max(3vw, env(safe-area-inset-right)); }
-#touch.swipe #tBrake { right: calc(max(3vw, env(safe-area-inset-right)) + 14vw); }
-#touch .tpad { position: absolute; left: max(3vw, env(safe-area-inset-left)); bottom: 4vh; width: 29vw; height: 27vh; border-radius: 18px; background: rgba(255,255,255,0.03); border: 1.5px solid rgba(255,255,255,0.10); }
-#touch .tknob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255,255,255,0.18); }
+#touch.pad #tAccel { right: max(3vw, env(safe-area-inset-right)); }
+#touch.pad #tBrake { right: calc(max(3vw, env(safe-area-inset-right)) + 14vw); }
+/* 透け具合は js/ui/layout.js が要素ごとの opacity で付ける（元は 25%）。ここの色は濃い状態 */
+#touch .tpad { position: absolute; left: max(3vw, env(safe-area-inset-left)); bottom: 4vh; width: 29vw; height: 27vh; }
+/* なぞる：左右の帯。真ん中の印から、切った分だけ緑が伸びる */
+#touch.swipe .tpad { border-radius: 16px; background: linear-gradient(#ffffff2e, #ffffff14); border: 1.5px solid rgba(255,255,255,0.5); }
+#touch.swipe .tpad svg, #touch.wheel .tsw { display: none; }
+.tsw { position: absolute; inset: 0 0 18px; } .tsw > * { position: absolute; top: 50%; }
+.ttrk { left: 9%; right: 9%; height: 10px; margin-top: -5px; border-radius: 5px; background: repeating-linear-gradient(90deg, #ffffff70 0 2px, transparent 2px 5%), #00000060; }
+.tbar { height: 10px; margin-top: -5px; border-radius: 5px; background: var(--ac); }
+.tmid { left: 50%; width: 3px; height: 30px; margin: -15px 0 0 -1.5px; background: #fff; }
+#touch .tknob { left: 50%; width: 38px; height: 46px; margin: -23px 0 0 -19px; border-radius: 12px; background: #f4f4f0; box-shadow: 0 2px 6px #0008; }
+#touch .tknob::before { content: '◀ ▶'; position: absolute; inset: 0; display: grid; place-items: center; color: #14181c; font: 700 10px/1 sans-serif; }
+/* 回す：丸いハンドルの絵 */
+#touch.wheel .tpad { width: 50vh; height: 50vh; border-radius: 50%; }
+#touch.wheel .tpad span { display: none; }
+#touch .tpad svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wo { fill: none; stroke: #0c0e11; stroke-width: 26; } .wr { fill: none; stroke: #d9dde1; stroke-width: 19; } .ws { fill: #d9dde1; stroke: #0c0e11; stroke-width: 3; } .wh { fill: #0c0e11; } .wm { fill: var(--ac); } .warc { fill: none; stroke: var(--ac); stroke-width: 6; }
 #touch .tbtns { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
 #touch .tbtns button { font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.35); color: #fff; }
 body.touchmode { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
@@ -141,7 +156,8 @@ body.touchmode #msg { font-size: 15px; padding: 6px 18px; top: 32%; }
 body.touchmode #ticketGet { top: 82px; padding: 4px 16px 4px max(14px, env(safe-area-inset-left)); gap: 8px; font-size: 11px; } body.touchmode #ticketGet .tkMark { width: 34px; height: 21px; } body.touchmode #ticketGet small { font-size: 9px; }
 body.touchmode #credit { top: auto; bottom: 1px; font-size: 8px; opacity: .45; }
 body.touchmode #touch .tped { height: 35vh; }
-#touch .tfill { opacity: 0.3; }
+#touch .tfill { opacity: 1; }
+body.touchmode #hud { z-index: 6; } /* 配置を変えても「設定」のボタンが必ず押せるように、操作より上 */
 #touch .tbtns button { background: rgba(0,0,0,0.2); border-color: rgba(255,255,255,0.25); }
 #fsHelp { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; max-width: 80vw; background: rgba(20,22,26,0.95); color: #fff; padding: 14px 18px; border-radius: 12px; font-size: 14px; line-height: 1.6; }
 #fsHelp button { margin-top: 6px; padding: 6px 16px; border-radius: 8px; border: 1px solid #888; background: #333; color: #fff; }
@@ -254,3 +270,15 @@ body.lesson :is(#hud, #touch, #ffbAsk) { display: none !important; }
 
 /* ---------- 記録（セーブデータ、v0.63） ---------- */
 .row > button.hot { background: var(--ac); color: #08130c; font-weight: 700; } [data-sec=save] .note { margin: 6px 14px; font-size: 13px; line-height: 1.6; opacity: .85; } #mSaveMsg:empty { display: none; } #mSaveMsg.note { color: var(--ac); opacity: 1; font-weight: 700; } #mSnapGo { flex: none; } #mAuto { flex: none; margin-left: auto; }
+/* ---------- iPhone の画面の配置を変える（js/ui/layout.js） ---------- */
+body:is(.replaying, .lesson) :is(#tl, #minimap, #minimapNear, #profile, #bar, #meter, #gpanel, #menuBtn) { translate: none !important; scale: none !important; }
+body.laying :is(#title, #msg, #ticketGet, #ffbAsk, #fps, #info, #result) { display: none !important; }
+#layEd { position: fixed; inset: 0; z-index: 34; touch-action: none; font-family: NJ, sans-serif; font-weight: 500; isolation: isolate; }
+.layBox { position: absolute; border: 1.5px dashed #ffffffb0; touch-action: none; }
+.layBox span { position: absolute; left: 0; top: 0; padding: 1px 5px; background: #000000a0; font-size: 9px; white-space: nowrap; pointer-events: none; }
+.layBox.on { border: 2px solid var(--ac); background: #2fe07a1c; } .layBox.on span { background: var(--ac); color: var(--ink); font-weight: 700; }
+#layPanel { position: absolute; z-index: 100000; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 372px; padding: 6px 12px 8px; background: #0d0f12e8; border-left: 5px solid var(--ac); font-size: 12px; }
+#layEd.moving #layPanel { opacity: .25; }
+.layHead { display: flex; align-items: baseline; gap: 10px; padding: 2px 0 4px; touch-action: none; cursor: move; } .layHead b { font-size: 14px; color: var(--ac); white-space: nowrap; } .layHead small { font-size: 9px; color: var(--sub); }
+#layPanel label { display: flex; align-items: center; gap: 8px; height: 27px; } #layPanel label span { width: 52px; } #layPanel input { flex: 1; min-width: 0; height: 26px; margin: 0; accent-color: var(--ac); } #layPanel i { width: 48px; text-align: right; font-style: normal; } #layPanel select { flex: 1; font-size: 12px; padding: 2px 4px; }
+.layBtns { display: flex; gap: 5px; margin-top: 5px; } .layBtns button { flex: auto; padding: 7px 4px; font-size: 11px; } .layBtns .hot { background: var(--ac); color: var(--ink); border-color: var(--ac); font-weight: 900; }

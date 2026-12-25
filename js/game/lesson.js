@@ -6,7 +6,7 @@
 import * as THREE from '../../vendor/three.module.js';
 
 export const LESSON_COURSE = 'gunsai_b';
-export const CAMS = { chase: '後ろ', side: '真横', above: '上', cockpit: '運転席' };
+export const CAMS = { chase: '後ろ', side: '真横', above: '上', bonnet: 'ボンネット' };
 // from・stop・to = 記録の時刻（秒）、speed = 再生の速さ、hl = 説明で枠を付ける所（car 車とタイヤ、pedal ペダル、trace ペダルの動き、speed 速さ）
 export const SCENES = [
   { title: 'タイヤにかかる重さ', from: -4.3, stop: -4.3, to: -4.3, speed: 1, cam: 'chase', hl: 'car', still: true, tag: '図の見方',

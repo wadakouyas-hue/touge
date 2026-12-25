@@ -17,6 +17,7 @@ import { Sky } from './world/sky.js';
 import { rollSky, clockAt, applySky, skyLabel, valleyMist, mountainFog, FLOW } from './world/climate.js';
 import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
+import { TouchLayout } from './ui/layout.js';
 import { Sound } from './audio/sound.js';
 import { surround } from './audio/surround.js';
 import { tireFeel } from './car/tirefeel.js';
@@ -38,14 +39,14 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.72.0';
+export const VERSION = '0.73.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const savedBack = await initSave(); // 控えを作る・ゴーストを移す。保存が消えていたら控えから戻す（設定を読む前に）
 const settings = Object.assign({
-  time: 14.0, timeMode: 'auto', flow: FLOW, weather: 'auto', view: 'cockpit', autoShift: true, autoClutch: true, abs: true,
+  time: 14.0, timeMode: 'auto', flow: FLOW, weather: 'auto', view: 'bonnet', autoShift: true, autoClutch: true, abs: true,
   engineSound: 'auto', map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式は「車に合わせる」が初期値
@@ -160,7 +161,6 @@ const ghosts = {};
 function ghostOf(who) { // who = AIS の名前、null = 自分のベスト
   const ai = who && AIS[who], k = who || 'best'; if (ghosts[k]) return ghosts[k];
   const sp = ai ? carById(ai.car) : spec, m = buildCarModel(sp, ai ? ai.color : 0x9fd0ff), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, root: m.root, wheels: m.wheels, mats: new Set() };
-  m.setInside(false);
   if (!ai) m.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide });
   m.wheels.forEach((w, i) => { w.steerG.position.set((i % 2 ? 1 : -1) * (i < 2 ? sp.trackF : sp.trackR) / 2, 0, i < 2 ? -a : sp.wheelbase - a); m.root.add(w.steerG); });
   const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } o.castShadow = false; }); G.fade(G.op); };
@@ -223,50 +223,38 @@ placeAtStart();
 car.input.brake = 1; for (let k = 0; k < 400; k++) car.step(1 / PHYS_HZ); car.input.brake = 0;
 
 // ---------- 視点 ----------
-const VIEWS = ['cockpit', 'bonnet', 'chase'];
-const VIEW_LABEL = { cockpit: '運転席', bonnet: 'ボンネット', chase: '3人称' };
+const VIEWS = ['bonnet', 'chase'];
+const VIEW_LABEL = { bonnet: 'ボンネット', chase: '後ろから' };
+if (!VIEWS.includes(settings.view)) settings.view = 'bonnet'; // 運転席の視点は v0.73 で廃止（yas 2026-12-25）
 let view = settings.view;
-const chasePos = new THREE.Vector3(), chaseLook = new THREE.Vector3();
-let chaseInit = false;
-const headOffset = new THREE.Vector3();
-const lastVel = new THREE.Vector3();
+const chaseDir = new THREE.Vector3(), chaseF = new THREE.Vector3(), chaseLook = new THREE.Vector3();
+let chaseInit = false, chaseY = 0;
 // 速いほど視野を少し広げる（200km/h で +7°）。景色が外へ流れて速さを感じやすくなる
 let fovAdd = 0;
 const speedFov = () => (fovAdd += (Math.min(1, car.speed / 55) * 7 - fovAdd) * 0.05);
 function updateCamera(dt) {
   const q = car.quat;
-  model.setInside(view === 'cockpit');
   for (const l of model.lamps) l.visible = view !== 'bonnet';
   if (view === 'chase') {
     camera.fov = 62 + speedFov();
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0; fwd.normalize();
-    const target = car.pos.clone().addScaledVector(fwd, -5.6); target.y += 2.37 - spec.cgHeight;
-    const look = car.pos.clone().addScaledVector(fwd, 3); look.y += 1.17 - spec.cgHeight;
-    if (!chaseInit) { chasePos.copy(target); chaseLook.copy(look); chaseInit = true; }
-    chasePos.lerp(target, 1 - Math.exp(-dt * 6));
-    chaseLook.lerp(look, 1 - Math.exp(-dt * 12));
-    // 地面にもぐらない
-    const gh = course.heightAt(chasePos.x, chasePos.z, null, car.pos.y).h;
-    if (chasePos.y < gh + 0.6) chasePos.y = gh + 0.6;
-    camera.position.copy(chasePos);
+    // 車の後ろの端から約 2.8m、背の高い車は全体が入るようにもう少し後ろ（v0.73 で近くした。前は車の中心から 5.6m で、速いほどさらに離れていた）。速い時だけ少し離れる [推]
+    const fwd = chaseF.set(0, 0, -1).applyQuaternion(q); fwd.y = 0; fwd.normalize();
+    const back = spec.length - spec.frontOverhang - spec.wheelbase / 2 + 2.8 + Math.max(0, spec.height - 1.45) * 1.4 + Math.min(0.5, car.speed * 0.012), ground = car.pos.y - spec.cgHeight;
+    if (Math.abs(ground - chaseY) > 3) chaseInit = false;
+    if (!chaseInit) { chaseDir.copy(fwd); chaseY = ground; chaseInit = true; }
+    // 遅れて付いてくるのは向きと上下だけ。距離は遅れない
+    chaseDir.lerp(fwd, 1 - Math.exp(-dt * 7)).normalize(); chaseY += (ground - chaseY) * (1 - Math.exp(-dt * 12));
+    const p = camera.position.copy(car.pos).addScaledVector(chaseDir, -back); p.y = chaseY + spec.height + 0.55;
+    p.y = Math.max(p.y, course.heightAt(p.x, p.z, null, car.pos.y).h + 0.6); // 地面にもぐらない
     camera.up.set(0, 1, 0);
-    camera.lookAt(chaseLook);
+    camera.lookAt(chaseLook.copy(car.pos).addScaledVector(fwd, 3).setY(chaseY + spec.height * 0.6));
   } else {
     chaseInit = false;
-    camera.fov = (view === 'cockpit' ? 58 : 62) + speedFov();
-    // 加速度で頭が少し揺れる（体に感じる G の代わり）
-    const acc = car.vel.clone().sub(lastVel).divideScalar(Math.max(dt, 1e-3));
-    const accB = acc.applyQuaternion(q.clone().invert());
-    const want = new THREE.Vector3(-accB.x * 0.0035, -accB.y * 0.002, -accB.z * 0.004).clampLength(0, 0.06);
-    headOffset.lerp(want, 1 - Math.exp(-dt * 8));
-    const eye = (view === 'cockpit' ? model.eyeCockpit : model.eyeBonnet).clone();
-    if (view === 'cockpit') eye.add(headOffset);
-    camera.position.copy(eye.applyQuaternion(q).add(car.pos));
+    camera.fov = 62 + speedFov();
+    camera.position.copy(model.eyeBonnet).applyQuaternion(q).add(car.pos);
     camera.quaternion.copy(q);
-    // 少し下向き
-    camera.rotateX(view === 'cockpit' ? -0.06 : -0.03);
+    camera.rotateX(-0.03); // 少し下向き
   }
-  lastVel.copy(car.vel);
   camera.updateProjectionMatrix();
 }
 
@@ -517,14 +505,24 @@ $('mCourse').onclick = $('tCourse').onclick = () => pickCourse();
 $('tRank').innerHTML = barHtml('ランキング', 'コースごとの記録'); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
 $('titleVer').textContent = 'v' + VERSION;
 $('mTitle').onclick = () => location.reload();
-$('mTouchRow').style.display = touch ? '' : 'none';
+for (const id of ['mTouchRow', 'mTurnRow', 'mLayRow']) $(id).style.display = touch ? '' : 'none';
+function touchVal() { return touch.mode + (touch.mode === 'tilt' && touch.tiltFlip ? '-flip' : ''); }
+function setTouchMode(v) {
+  touch.setMode(v.replace('-flip', '')); if (touch.mode === 'tilt') touch.tiltFlip = v.endsWith('-flip');
+  settings.touchSteer = touch.mode; settings.tiltFlip = touch.tiltFlip; saveSettings();
+  $('mTouch').value = v; $('mTurnRow').style.display = touch.mode === 'wheel' ? '' : 'none'; layout.apply();
+  if (touch.mode === 'tilt') touch.requestTilt();
+}
+const layout = touch && new TouchLayout({ get: () => settings.layout, put: (d) => { settings.layout = d; saveSettings(); }, touch, modes: { get: touchVal, set: setTouchMode, html: $('mTouch').innerHTML.replaceAll('ハンドル：', '') } });
 if (touch) {
-  $('mTouch').value = (touch.mode) + (touch.tiltFlip ? '-flip' : '');
+  $('mTouch').value = touchVal();
   $('mTouch').onchange = (e) => {
-    const v = e.target.value; touch.setMode(v.startsWith('swipe') ? 'swipe' : 'tilt'); touch.tiltFlip = v.endsWith('-flip');
-    settings.touchSteer = touch.mode; settings.tiltFlip = touch.tiltFlip; saveSettings();
-    if (touch.mode === 'tilt') touch.requestTilt();
+    setTouchMode(e.target.value);
   };
+  touch.turn = settings.touchTurn || 120; $('mTurn').value = String(touch.turn);
+  $('mTurn').onchange = (e) => { touch.turn = settings.touchTurn = Number(e.target.value); saveSettings(); };
+  $('mTurnRow').style.display = touch.mode === 'wheel' ? '' : 'none';
+  $('mLay').onclick = () => { menu.classList.remove('open'); layout.edit(() => openMenu(true, 'ctl')); }; // 走行は止めたまま
 }
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };
 $('ffbAsk').onclick = async () => { await ffb.request(input.wheelRange); $('ffbAsk').blur(); };
@@ -583,7 +581,7 @@ let started = false, paused = false;
 async function begin(drive = true) {
   $('title').style.display = 'none'; document.body.classList.remove('titling');
   started = true; camera.clearViewOffset(); chaseInit = false;
-  if (touch) { touch.show(true); if (touch.mode === 'tilt') touch.requestTilt(); }
+  if (touch) { touch.show(true); layout.apply(); if (touch.mode === 'tilt') touch.requestTilt(); }
   try { await sound.start(engineLayout()); applyEngineSound(); } catch (e) { console.warn('音が出せません', e); }
   if (!drive) return;
   if (input.pads().some((p) => input.isWheel(p) && !input.mapFor(p))) startMapping();
@@ -631,7 +629,7 @@ function updateTitleCamera(now) {
   camera.position.y = Math.max(car.pos.y + 0.75, course.heightAt(camera.position.x, camera.position.z, null, car.pos.y).h + 0.5);
   camera.up.set(0, 1, 0); camera.lookAt(car.pos.x, car.pos.y + 0.45, car.pos.z); camera.fov = 42;
   camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, -innerHeight * 0.03, innerWidth, innerHeight);
-  model.setInside(false); for (const l of model.lamps) l.visible = true;
+  for (const l of model.lamps) l.visible = true;
 }
 // ---------- ゴール後の結果画面 ----------
 const resultEl = $('result');
@@ -670,8 +668,8 @@ $('menuBtn').onclick = () => openMenu(!paused);
 // ---------- リプレイ ----------
 const recorder = new Recorder();
 let player = null, rpView = 'tv', recPrev = 'ready', recPost = 0, trackCams = null;
-const RP_VIEWS = ['tv', 'chase', 'cockpit', 'bonnet'];
-const RP_NAMES = { tv: '道ばた', chase: '3人称', cockpit: '運転席', bonnet: 'ボンネット' };
+const RP_VIEWS = ['tv', 'chase', 'bonnet'];
+const RP_NAMES = { tv: '道ばた', chase: '後ろから', bonnet: 'ボンネット' };
 const RP_SPEEDS = [0.25, 0.5, 1, 2, 4];
 const rpKey = (kind) => ta.key + '.' + kind;
 // 走り始めてからの秒数（時計を進めるのは、計測している間とリプレイの間だけ）
@@ -744,7 +742,7 @@ function updateReplayCamera(dt, sCar) {
   ear = { key: c.from, d: dist, back: bk.dot(rpCamPos.clone().sub(look)) / Math.max(1, dist), speed: player.speed };
   camera.fov = Math.max(8, Math.min(60, 2 * Math.atan(9 / dist) * 180 / Math.PI));
   camera.updateProjectionMatrix();
-  model.setInside(false); for (const l of model.lamps) l.visible = true;
+  for (const l of model.lamps) l.visible = true;
 }
 
 // ---------- 走り方のレクチャー ----------
@@ -793,7 +791,7 @@ const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 const slideSteer = () => { const s = car.slideInfo(); return s.k * s.dir / spec.maxSteer; };
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
-const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
+const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper || layout?.editing ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
 syncTitle(); syncTitleReplay(); if (lessonRep) startLesson();
 // iPhone の発熱を減らす（v0.64）：走っていない画面は1秒に約20回、走行中は60回まで（設定「画面のなめらかさ」で30回）。車の計算はいつも同じ細かさ
 const EASY = 45, frameGap = () => (!started || paused && !player || resultOpen() && !player || player && !player.playing && !lesson ? EASY : settings.fps30 ? 30 : 12);
@@ -812,6 +810,7 @@ function frame(now) {
   car.input.clutch = inp.clutch;
   for (const ev of input.events) {
     if (lesson) { if (ev === 'menu') exitLesson(); continue; }
+    if (layout?.editing) continue;
     if (ev === 'menu' && !picker.opened && !mapper) { if (resultOpen() && !paused) closeResult(); else openMenu(!paused); }
     if (inUi || paused || mapper) continue;
     if (player) { if (ev === 'camera') $('rpCam').onclick(); if (ev === 'reset' || ev === 'restart') endReplay(); continue; }
@@ -890,7 +889,6 @@ function frame(now) {
     m.steerG.quaternion.copy(car.quat).multiply(steerQ);
     m.spinG.rotation.x = -w.rot;
   });
-  model.steeringWheel.rotation.z = -((player ? player.steerDeg : inp.steerWheelDeg) || 0) * Math.PI / 180;
   const roofed = !!roadInfo && (course.kind[roadInfo.i] === 2 || !!course.shed[roadInfo.i]);
   headL.intensity = sky.sunElev < 4 || sky.weather !== 'clear' && sky.weather !== 'cloudy' || sky.mist || roofed ? 400 - 310 * Math.max(0, Math.min(1, sky.sunElev / 8)) * (roofed ? 0 : 1) : 0; // 昼の雨や霧では弱く見える
 
@@ -907,7 +905,7 @@ function frame(now) {
   }
 
   if (!started) updateTitleCamera(now);
-  else if (lesson) { if (lesson.cam === 'side' || lesson.cam === 'above') { chaseInit = false; model.setInside(false); for (const l of model.lamps) l.visible = true; lessonCamera(camera, lesson.cam, car, course, roadInfo); } else { const v0 = view; view = lesson.cam; if (lesson.jumped) chaseInit = false; updateCamera(dt); view = v0; } }
+  else if (lesson) { if (lesson.cam === 'side' || lesson.cam === 'above') { chaseInit = false; for (const l of model.lamps) l.visible = true; lessonCamera(camera, lesson.cam, car, course, roadInfo); } else { const v0 = view; view = lesson.cam; if (lesson.jumped) chaseInit = false; updateCamera(dt); view = v0; } }
   else if (player) { if (rpView === 'tv') updateReplayCamera(dt, roadInfo ? roadInfo.s : 0); else { const v0 = view; view = rpView; updateCamera(dt); view = v0; } }
   else updateCamera(dt);
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
@@ -919,7 +917,7 @@ function frame(now) {
   }
   if (!player || lesson || rpView !== 'tv') ear = null;
   sound.listen(ear, dt);
-  sound.update(car, lesson ? (lesson.cam === 'cockpit' ? 'cockpit' : 'chase') : player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
+  sound.update(car, lesson ? (lesson.cam === 'bonnet' ? 'bonnet' : 'chase') : player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
   if (lesson) drawLesson(roadInfo); else updateHud(roadInfo);
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;
