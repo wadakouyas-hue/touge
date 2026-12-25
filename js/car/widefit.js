@@ -39,4 +39,5 @@ export const WIDE_LIP = {
   fielder_zze123: [896,902],
   s2000_ap1: [885,923],
   alfa_8c: [972,981],
+  primera_p10: [893,893],
 };

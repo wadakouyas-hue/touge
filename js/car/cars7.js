@@ -157,4 +157,18 @@ const ALFA8C = make({
   meter: { tachMax: 9, red: 7300, sweep: 240, speed: 'needle', speedMax: 320, face: '#121214', num: '#f3f3ee', needle: '#e8252a', light: '#ffd9d0' },
   frontOverhang: 0.868, color: 0xa8101a, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C];
+// 日産 プリメーラ 2.0Te（P10、5MT）。寸法・重さ・出力・変速比は公表値（カタログ）、cdA は輸出仕様の最高速 220km/h に合わせた [推]、前後の重さの配分・重心の高さ・ばね・回転の上限は [推]
+const PRIMERA_P10 = make({
+  id: 'primera_p10', name: 'Nissan Primera 2.0Te (P10, 1990, 5MT)', engineLayout: 'i4', cc: 1998,
+  exhaust: { spread: 0.35, merge: '4-2-1', pipeLen: 2.5, pipeDia: 50, center: 0.85, rear: 'chamber', tips: 1, side: 'right' },
+  length: 4.4, width: 1.695, height: 1.385, wheelbase: 2.55, trackF: 1.47, trackR: 1.46,
+  mass: 1180, frontWeight: 0.625, cgHeight: 0.49, wheelMass: 16, tireSize: [195, 60, 14],
+  hz: [1.45, 1.6], turnR: 5.4, steerRatio: 16.0,
+  idleRpm: 800, redline: 7200, limiter: 7400, engineInertia: 0.15,
+  power: { ps: 150, psRpm: 6400, nm: 186.3, nmRpm: 4800 },
+  gears: [3.153, 0, 3.063, 1.826, 1.207, 0.926, 0.756], finalDrive: 4.176, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.6,
+  meter: { tachMax: 8, red: 7200, sweep: 240, speed: 'needle', speedMax: 180, face: '#17181a', num: '#f0efe8', needle: '#e8502a', light: '#ffc890' },
+  frontOverhang: 0.905, color: 0x464953, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10];
