@@ -8,6 +8,7 @@ import { lighten, cullSmall } from './lighten.js';
 import * as THREE from 'three';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
 import { buildScenery, bake } from './scenery.js';
+import { planWorks, workAt } from './works.js';
 import { setupPads, padMethods, buildPads } from './pads.js';
 import { setupTown, buildTown, townGround, townGuides, stoneTexture, groundColor, facade } from './town.js';
 
@@ -155,7 +156,7 @@ export class Course {
     this.setWeather('clear');
     this.classify();
     this.buildProfile();
-    if (data.pads) { setupPads(this); return; } // 広い舗装面を自由に走る施設（エムウェーブ練習場）。道の代わりに pads.js の作りを使う
+    if (data.pads) { setupPads(this); planWorks(this); return; } // 広い舗装面を自由に走る施設（エムウェーブ練習場）。道の代わりに pads.js の作りを使う
     this.withLap(() => planRoadside(this));
     if (this.loop) for (const side of [0, 1]) {
       const r = new Uint8Array(n), w = new Float32Array(n);
@@ -164,6 +165,7 @@ export class Course {
     }
     if (data.town) setupTown(this); // 街なかの作り込み（善光寺周回）
     this.conformTerrain();
+    this.withLap(() => planWorks(this)); // 擁壁の上の法面（works.js）
   }
 
   // 群サイの大きなうねり（走行記事「路面のうねりが大きく高低差も激しい」「ジャンピングスポットあり」）。大きさは [推]
@@ -917,13 +919,17 @@ export class Course {
   buildRoadMesh() {
     const g = new THREE.Group();
     const anis = this.anisotropy || 8;
-    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide });
+    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide, vertexColors: true });
     const conc = this.concS.length ? (i) => this.isConc(this.s[i]) : null;
     // 横に4分割して、中央の盛り上がりも形にする（補修跡などの高さと合わせる）
     const surface = (mat, filter) => {
       for (const [a, b] of [[-1, -0.5], [-0.5, 0], [0, 0.5], [0.5, 1]]) {
-        const m = new THREE.Mesh(this.ribbon((hw) => hw * a, (hw) => hw * b, 0.01, filter), mat);
-        m.receiveShadow = true; g.add(m);
+        const geo = this.ribbon((hw) => hw * a, (hw) => hw * b, 0.01, filter);
+        if (mat === this.roadMat) { // 片車線ずつ敷いた時期の差：打ちかえの区画ごとに、左右の車線の色を少し変える
+          const cl = []; for (let i = 0; i < this.n; i++) { const s = this.s[i], blk = Math.floor(s / 180), q = s < blk * 180 + 20 + hash(blk * 29 + 3) * 140 ? blk * 2 : blk * 2 + 1, v = 0.965 + (hash(q * 41 + 11) - 0.5) * 0.1 + (hash(q * 41 + (a < 0 ? 17 : 23)) - 0.5) * 0.13; cl.push(v, v, v, v, v, v); }
+          geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+        }
+        const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m);
       }
     };
     const stone = this.town ? (i) => this.town.stone[i % this.town.N] === 1 : null;
@@ -1010,6 +1016,14 @@ export class Course {
       const across = (c, w) => drape(c - w / 2, w, 0, this.hw[this.idxAtS(c)] * 2, 0.018);
       col.setHex(0x2e3033); for (const c of cuts) across(c, 0.06);
       col.setHex(0x5d5a53); for (const c of slabs) across(c, 0.05);
+      // 道路の中心の舗装の打ち継ぎ目（片車線ずつ敷いた跡。yas 2026-12-26）：中央線のすぐ横を細く続き、ところどころ開き、一部はシール材（黒い帯）で埋めてある
+      for (let i = 1, on = false; i < this.n && this.s[i] < L; i++) {
+        const s = this.s[i], skip = this.kind[i] !== 0 || this.kind[i - 1] !== 0 || this.isConc(s) || this.isStone(s); if (skip) { on = false; continue; }
+        const lane = this.hw[i] >= 2.75 && !this.circuit, mid = (lane ? 0.115 : 0) + 0.035 * noise1(s / 7.3 + 4) + 0.02 * noise1(s / 1.9), open = noise1(s / 23 + 31) + 0.5, seal = noise1(s / 110 + 57) > 0.27, w = seal ? 0.032 + 0.012 * noise1(s / 1.3) : 0.007 + 0.02 * Math.max(0, open - 0.35);
+        if (seal) col.setHex(0x26272a); else col.setHex(0x303235).lerp(new THREE.Color(0x4c4e50), 1 - Math.min(1, open * 1.4));
+        for (const e of [-w, w]) { const o = this.roadPoint(s, mid + e).pos; pos.push(o.x, o.y + 0.0185, o.z); cols.push(col.r, col.g, col.b); }
+        const v = pos.length / 3; if (on) idx.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2); on = true;
+      }
       if (this.data.rings) for (const [a, b] of this.concS) {
         // 七曲り：中央の縦の目地と、下り車線（データの向きの右側）の赤い滑り止めの帯。帯はすり減ってまだら（写真による。場所は折り返しの手前と下の直線 [推]）
         col.setHex(0x4b463e); drape(a + 0.5, b - a - 1, 0, 0.05, 0.018);
@@ -1546,6 +1560,7 @@ export class Course {
     const wet = new Map();
     const poly = (X, Z) => { const e = { X, Z }; for (let i = Math.floor(Math.min(...X) / 40); i <= Math.floor(Math.max(...X) / 40); i++) for (let j = Math.floor(Math.min(...Z) / 40); j <= Math.floor(Math.max(...Z) / 40); j++) { const k = i * 100000 + j; if (!wet.has(k)) wet.set(k, []); wet.get(k).push(e); } };
     for (const w of this.data.river || []) poly(w.filter((_, i) => i % 3 === 0), w.filter((_, i) => i % 3 === 2));
+    for (const w of this.data.frames || []) poly(w.map((q) => q[0]), w.map((q) => q[1])); // 法枠の中
     for (const w of this.data.field || []) poly(w.filter((_, i) => i % 2 === 1), w.filter((_, i) => i > 0 && i % 2 === 0));
     const mouth = (i) => { for (const [a, b, k] of this.data.kinds || []) if (k === 4 && (i > a - 14 && i < a || i > b && i < b + 14)) return true; return false; }; // スノーシェッドの入口の前
     const blocked = (x, z, r) => {
@@ -1562,7 +1577,7 @@ export class Course {
         for (let i = 0, j = X.length - 1; i < X.length; j = i++) if ((Z[i] > z) !== (Z[j] > z) && x < (X[j] - X[i]) * (z - Z[i]) / (Z[j] - Z[i]) + X[i]) c = !c;
         if (c) return true;
       }
-      for (const [sx, sz, sr] of this.data.yard || []) if ((x - sx) ** 2 + (z - sz) ** 2 < sr * sr) return true;
+      for (const [sx, sz, sr] of [...(this.data.yard || []), ...(this.data.open || [])]) if ((x - sx) ** 2 + (z - sz) ** 2 < sr * sr) return true; // open = 木だけ置かない（ダムのまわり）
       for (const [ax, az, bx, bz, w] of this.data.clear || []) {
         const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
         if (Math.hypot(x - ax - dx * t, z - az - dz * t) < w) return true;
@@ -1571,13 +1586,14 @@ export class Course {
     };
     // 見晴らしのために木を減らす範囲（data.thin = [x, z, 半径, 残す割合]）。残す木も低い広葉樹にする
     const thinAt = (x, z) => { let k = 1; for (const [a, b, r, q] of this.data.thin || []) if ((x - a) ** 2 + (z - b) ** 2 < r * r) k = Math.min(k, q); return k; };
-    const add = (x, z, v, near) => {
+    const add = (x, z, v, near, r) => {
       const th = thinAt(x, z);
-      if (th < 1) { if (rnd() > th) return; spots[1].push([x, this.terrainRaw(x, z), z, 3.5 + rnd() * 4, rnd()]); return; }
+      if (th < 1) { if (rnd() > th) return; const w = workAt(this, r), e = [3.5 + rnd() * 4, rnd()]; if (!w || w.ok) spots[1].push([x, w ? w.y : this.terrainRaw(x, z), z, ...e]); return; }
       let k = kindAt(v, x, z);
       if (near && this.data.birch && k === 1 && rnd() < 0.4) { const r = this.nearestRoad(x, z, null); if (r && inR(this.data.birch, r.s)) k = 2; }
       const H = k === 0 ? 14 + rnd() * 12 : k === 2 ? 11 + rnd() * 6 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
-      spots[k].push([x, this.terrainRaw(x, z), z, (v === 4 ? (mead ? 0.35 : 0.5) : near ? 0.8 + rnd() * 0.25 : 1) * H, rnd()]);
+      const H1 = (v === 4 ? (mead ? 0.35 : 0.5) : near ? 0.8 + rnd() * 0.25 : 1) * H, w = workAt(this, r), e = rnd();
+      if (!w) spots[k].push([x, this.terrainRaw(x, z), z, H1, e]); else if (w.ok) spots[k].push([x, w.y, z, H1, e]); // 擁壁の上の法面：吹付・法枠の中には植えない
     };
     // 1) 遠くの森（地形の上にばらまく）
     const W = (T.nx - 1) * T.cell, D = (T.nz - 1) * T.cell;
@@ -1592,7 +1608,7 @@ export class Course {
       const r = this.nearestRoad(x, z, null);
       if (this.pads ? this.padOut(x, z) < 45 : r && r.d < r.hw + 9) continue;
       if (nearBld(x, z) || blocked(x, z, r)) continue;
-      add(x, z, v, false);
+      add(x, z, v, false, r);
     }
     // 2) 道ぞいの森。区間ごとに密度を変え、森の区間は道の両側に何列も並べる（木のトンネル）
     for (const [x, z, h] of this.data.trees || []) spots[this.town && h > 11 && rnd() < 0.3 ? 0 : 1].push([x, this.terrainRaw(x, z), z, h, rnd()]); // 場所の決まった立ち木
@@ -1615,8 +1631,20 @@ export class Course {
           const r = this.nearestRoad(x, z, null);
           if (r && r.d < r.hw + this.shoulder + (this.circuit ? 0.6 : 1.5)) continue;
           if (nearBld(x, z) || blocked(x, z, r)) continue;
-          add(x, z, v, true);
+          add(x, z, v, true, r);
         }
+      }
+    }
+    // 2b) 擁壁と切土の上の森（草の法面の上のほうと、切土の外の元の山）
+    for (let i = 2; i < this.n - 2 && this.works; i += this.lowDetail ? 4 : 2) for (const side of [0, 1]) {
+      const p = this.works[side][i]; if (!p) continue;
+      const a = this.px[i + 1] - this.px[i - 1], b = this.pz[i + 1] - this.pz[i - 1], L = Math.hypot(a, b) || 1, u = (k) => hash(i * 37 + side * 5 + k * 101), o0 = p.oc + 1.8;
+      for (let row = 0; row < 3; row++) {
+        const o = o0 + row * 4.5 + u(row) * 3.5; if (o > p.E - 0.5) break;
+        const sg = side ? 1 : -1, x = this.px[i] - b / L * sg * o + (u(row + 10) - 0.5) * 2, z = this.pz[i] + a / L * sg * o + (u(row + 20) - 0.5) * 2, v = this.vegAt(x, z);
+        if (v > 2 || u(row + 30) > (v === 0 ? 0.22 : 0.6) * thinAt(x, z) || town(x, z)) continue;
+        const r = this.nearestRoad(x, z, null), w = workAt(this, r); if (!w || !w.ok || nearBld(x, z) || blocked(x, z, r)) continue;
+        const k = kindAt(v, x, z); spots[k].push([x, w.y, z, k === 0 ? 11 + u(row + 40) * 11 : 6 + u(row + 40) * 7, u(row + 50)]);
       }
     }
     // 3) 境内（data.sacred の円）：太く背の高い杉とケヤキ（20〜32m）[推]

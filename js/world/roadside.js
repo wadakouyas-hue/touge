@@ -2,6 +2,7 @@
 // スピード感を出すための見た目。物理（車の動き）は変えない。ただしガードレールと擁壁には当たる（course.barrier）。
 // 置き方はすべてコースの形と元の地形から自動で決める（同じコースなら毎回同じ）。
 import * as THREE from 'three';
+import { buildDam, buildRails, buildWorks } from './works.js';
 
 const LEFT = 0, RIGHT = 1;
 function h32(i) { i = (i ^ 61) ^ (i >>> 16); i = i + (i << 3); i = i ^ (i >>> 4); i = Math.imul(i, 0x27d4eb2d); i = i ^ (i >>> 15); return (i >>> 0) / 4294967295; }
@@ -162,21 +163,6 @@ export function gravelTexture(anis) {
   });
   t.anisotropy = anis; return t;
 }
-// 間知（けんち）ブロック積み：ひし形に並んだブロック
-function blockTexture(anis) {
-  const t = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#9d9a92'; g.fillRect(0, 0, w, h);
-    let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const s = 64;
-    for (let y = -s; y < h + s; y += s / 2) for (let x = -s; x < w + s; x += s) {
-      const ox = ((y / (s / 2)) % 2) * (s / 2);
-      const v = 150 + rnd() * 30 | 0;
-      g.fillStyle = `rgb(${v},${v - 2},${v - 8})`;
-      g.beginPath(); g.moveTo(x + ox, y - s / 2 + 3); g.lineTo(x + ox + s / 2 - 3, y); g.lineTo(x + ox, y + s / 2 - 3); g.lineTo(x + ox - s / 2 + 3, y); g.closePath(); g.fill();
-    }
-  });
-  t.anisotropy = anis; return t;
-}
 function signTexture(kind) {
   return canvasTex(128, 128, (g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -217,24 +203,8 @@ export function buildRoadside(c, anis) {
     g.add(im); return im;
   };
 
-  // ガードレール（白い鋼板の帯 + 4m ごとの支柱、3本に1本の支柱に反射板）
-  const railMat = new THREE.MeshLambertMaterial({ color: 0xe9e9e4, side: THREE.DoubleSide });
-  const posts = [], refl = [];
-  for (const side of [LEFT, RIGHT]) {
-    const sg = side === LEFT ? -1 : 1;
-    const on = (i) => c.rail[side][i] && c.rail[side][i - 1];
-    g.add(c.wall((hw) => sg * (hw + 0.55), 0.5, 0.82, on, railMat));
-    let cnt = 0;
-    for (let i = 0; i < n; i += 2) {
-      if (!c.rail[side][i]) continue;
-      const [x, z] = at(i, sg * (c.hw[i] + 0.62)), y = edgeY(i, sg);
-      posts.push([x, y + 0.4, z, 0]);
-      if (cnt++ % 3 === 0) refl.push([x, y + 0.86, z, frame(i).yaw]);
-    }
-  }
-  inst(new THREE.BoxGeometry(0.1, 0.8, 0.1), railMat, posts);
+  const railPosts = buildRails(c, g); // ガードレール（除雪で押されて曲がった形、works.js）
   const reflMat = new THREE.MeshBasicMaterial({ color: 0xffa630 });
-  inst(new THREE.BoxGeometry(0.1, 0.08, 0.02), reflMat, refl, false);
 
   // 視線誘導標（カーブの外側、ガードレールの無い所に白いポール）
   const delin = [], delinTop = [];
@@ -250,28 +220,8 @@ export function buildRoadside(c, anis) {
   inst(new THREE.CylinderGeometry(0.045, 0.05, 1.1, 6), white, delin);
   inst(new THREE.BoxGeometry(0.09, 0.09, 0.03), reflMat, delinTop, false);
 
-  // 擁壁（ブロック積み）。高さは場所ごと
-  const blockMat = new THREE.MeshLambertMaterial({ map: blockTexture(anis), color: 0xffffff, side: THREE.DoubleSide });
-  for (const side of [LEFT, RIGHT]) {
-    const sg = side === LEFT ? -1 : 1;
-    const pos = [], uv = [], idx = []; let vi = 0, prev = false;
-    for (let i = 0; i < n; i++) {
-      const h = c.wallH[side][i];
-      const on = h > 0;
-      const off = sg * (c.hw[i] + c.shoulder + 0.05);
-      const [x, z] = at(i, off), y = edgeY(i, sg) - 0.3;
-      pos.push(x, y, z, x - frame(i).rx * sg * 0.25 * h * 0.0, y + (on ? h + 0.3 : 0), z); // ほぼ垂直
-      uv.push(c.s[i] / 1.5, 0, c.s[i] / 1.5, (on ? h + 0.3 : 0) / 1.5);
-      if (i > 0 && on && prev) idx.push(vi - 2, vi - 1, vi, vi - 1, vi + 1, vi);
-      prev = on; vi += 2;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geo.setIndex(idx); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, blockMat); m.receiveShadow = true; m.castShadow = true; g.add(m);
-    // 擁壁の上の笠（コンクリート）
-  }
+  if (c.data.dam || c.data.frames) buildDam(c, g, anis); // 浅川ダムと、まわりの法枠
+  buildWorks(c, g, anis); // 擁壁・側溝・法枠・吹付（works.js）
 
   // トンネルの照明（両側の壁の上、8m ごと。オレンジのナトリウム灯）
   const lamps = [];
@@ -324,9 +274,9 @@ export function buildRoadside(c, anis) {
     if (c.rail[side][i]) side = 1 - side;
     if (c.shed[i] || c.shed[Math.min(n - 1, i + 15)] || c.shed[Math.max(0, i - 15)] || c.kind[i] !== 0 || c.kind[Math.min(n - 1, i + 15)] !== 0 || c.kind[Math.max(0, i - 15)] !== 0 || c.rail[side][i]) { last = null; continue; }
     const sg = side === LEFT ? -1 : 1;
-    const off = sg * (c.hw[i] + c.shoulder + (c.wallH[side][i] > 0 ? -0.35 : 0.7));
+    const wk = c.works[side][i], off = sg * (wk ? wk.o2 - (wk.foot ? 0 : 0.25) : c.hw[i] + c.shoulder + 0.7); // 擁壁のある所は、天端の後ろに立てる
     const [x, z] = at(i, off);
-    const base = c.wallH[side][i] > 0 ? edgeY(i, sg) : c.terrainRaw(x, z);
+    const base = wk ? wk.top : c.terrainRaw(x, z);
     const yaw = frame(i).yaw;
     poles.push([x, base + 5.5, z, 0]);
     arms.push([x, base + 10.2, z, yaw]);
@@ -352,7 +302,7 @@ export function buildRoadside(c, anis) {
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   g.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2a2a2a })));
 
-  c.roadsideCounts = { rail: posts.length, delineator: delin.length, signs: signL.length + signR.length + limit.length, tunnelLamps: lamps.length, poles: poles.length };
+  c.roadsideCounts = { rail: railPosts, delineator: delin.length, signs: signL.length + signR.length + limit.length, tunnelLamps: lamps.length, poles: poles.length };
   return g;
 }
 
