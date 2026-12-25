@@ -1,8 +1,8 @@
 // iPhone の発熱対策の確認：開始画面・走行中・30回の設定・設定画面・結果で、1秒に景色を描く回数。リプレイの道ばたのカメラの後に、隠した物が戻るか
 //   node tools/test_heat.mjs [画像.png]（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium, devices } = pw; let bad = 0;
+import pw from './browser.mjs'; const { chromium, devices } = pw; let bad = 0;
 const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }); const p = await ctx.newPage(); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
 await p.addInitScript(() => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'gunsai_b', touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'chase' }); });
 await p.goto('http://localhost:8123/index.html?touch=1'); await p.waitForFunction('window.__game&&window.__game.course.group', null, { timeout: 60000 });

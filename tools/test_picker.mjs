@@ -1,8 +1,8 @@
 // 選択画面の確認：実際にボタンを押して、全車・全コースが出るか、選んだものに切り替わるか
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { openAll } from './garage_open.mjs';
 const out = process.argv[2] || '/tmp/pk', phone = process.argv[3] === 'phone';
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(phone ? { ...pw.devices['iPhone 13 landscape'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('response', (r) => { if (r.status() >= 400) console.log(r.status(), r.url()); });
 const saved = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('touge.settings') || '{}'); return [s.car, s.course, window.__game.car.spec.id, window.__game.course.data.id, s.reverse ? '逆走' : '順走', window.__game.course.reverse]; });

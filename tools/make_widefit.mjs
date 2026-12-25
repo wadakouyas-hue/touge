@@ -2,8 +2,8 @@
 //   node tools/make_widefit.mjs        … 作る（最後に、作った表で確かめる）
 //   node tools/make_widefit.mjs check  … 表とモデルが合っているか、タイヤの面が縁とそろっているかだけ確かめる
 import { writeFileSync } from 'node:fs';
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+import pw from './browser.mjs';
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const run = async () => {
   const p = await b.newPage(); await p.route('**/kit.html', (r) => r.fulfill({ contentType: 'text/html', body: '<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>' }));
   await p.goto('http://localhost:8123/kit.html');

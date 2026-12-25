@@ -1,8 +1,8 @@
 // 何台もまとめて撮り、1枚に並べる材料を作る: node tools/car/shots.mjs <glb のフォルダ> <保存先のフォルダ> id id ...（要 http.server 8123）
 import fs from 'fs';
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from '../browser.mjs';
 const [dir, out, ...ids] = process.argv.slice(2);
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message));
 await p.route('**/models/*.glb', (r) => { const f = dir + '/' + r.request().url().split('/').pop(); return fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f), contentType: 'model/gltf-binary' }) : r.continue(); });
 await p.goto('http://localhost:8123/tools/car/view.html'); await p.waitForFunction('window.ready');

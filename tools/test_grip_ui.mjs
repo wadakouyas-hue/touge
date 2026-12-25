@@ -1,6 +1,6 @@
 // 本番の画面で、グリップの知らせの大きさをエンジン音と比べる：node tools/test_grip_ui.mjs [画像.png]（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium, devices } = pw; let ng = 0; const ok = (c, m) => { if (!c) ng++; console.log(c ? 'OK ' : 'NG ', m); };
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+import pw from './browser.mjs'; const { chromium, devices } = pw; let ng = 0; const ok = (c, m) => { if (!c) ng++; console.log(c ? 'OK ' : 'NG ', m); };
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const c = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }), p = await c.newPage(); p.on('pageerror', (e) => { ng++; console.log('ERR', e.message, (e.stack || '').split('\n').slice(1, 4).join(' | ')); });
 await p.addInitScript(() => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'mw_gymkhana', touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'bonnet' }); });
 await p.goto('http://localhost:8123/index.html?touch=1'); await p.waitForFunction('window.__game&&window.__game.course.group', null, { timeout: 60000 });

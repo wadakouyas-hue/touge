@@ -1,7 +1,7 @@
 // 見た目のパーツ（エアロ・オーバーフェンダー）を付けた車の写真を並べる：node tools/shot_kit.mjs <保存先.png> <車,車,…> [aero = gt/sport/stock] [wide = wide/stock]（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 const [out, ids, aero = 'gt', wide = 'wide'] = process.argv.slice(2);
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const list = ids.split(','), p = await b.newPage({ viewport: { width: 1200, height: 250 * list.length } }); p.on('pageerror', (e) => console.log('エラー', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text()));
 await p.route('**/kit.html', (r) => r.fulfill({ contentType: 'text/html', body: '<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><body style="margin:0"><canvas id=c></canvas>' }));
 await p.goto('http://localhost:8123/kit.html');

@@ -1,6 +1,6 @@
 // クラッチペダルとシフターを、にせの G29 で画面から確かめる：node tools/test_clutch_ui.mjs [画像.png]
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+import pw from './browser.mjs';
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'OK ' : 'NG ', n, x); };
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => ok('エラー ' + e.message, false));
 await p.addInitScript(() => {

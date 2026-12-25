@@ -1,8 +1,8 @@
 // ランキングの確認：node tools/test_ranking_ui.mjs [phone]（要 http.server 8123）。前のベスト記録も混ざるか、順位、周回数ごと、消した時、群サイAの後始末
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { openAll } from './garage_open.mjs';
 const phone=process.argv[2]==='phone',o='/tmp/rk'+(phone?'p':'');let bad=0;const ok=(c,t)=>{if(!c)bad++;console.log(c?'OK ':'NG ',t)};
-const b=await pw.chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const b=await pw.chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage(phone?{...pw.devices['iPhone 13 landscape'],defaultBrowserType:undefined}:{viewport:{width:1280,height:720}});p.on('pageerror',e=>{bad++;console.log('ERR',e.message)});p.on('dialog',d=>d.accept());
 await openAll(p);await p.addInitScript(()=>{if(localStorage.x)return;localStorage.x=1;const B=(t)=>JSON.stringify({time:t,splits:[],ghost:[],date:'2026-12-22T03:00:00Z'});
  localStorage['touge.settings']=JSON.stringify({course:'gunsai_a',car:'ep3',view:'chase',touchVer:2});const g=JSON.parse(localStorage['touge.garage']);g.courses.push('gunsai_a');g.used=1;localStorage['touge.garage']=JSON.stringify(g);

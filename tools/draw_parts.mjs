@@ -1,8 +1,8 @@
 // iPhone の画面で、道ぞいの何か所かについて、何をどれだけ描いているか（面の数・描く回数）を種類ごとに出す
 //   node tools/draw_parts.mjs <コースid,…> [port] [場所の数]
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium, devices } = pw; import { openAll } from './garage_open.mjs';
+import pw from './browser.mjs'; const { chromium, devices } = pw; import { openAll } from './garage_open.mjs';
 const [,, ids = 'togakushi', port = '8123', N = '12'] = process.argv;
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 await Promise.all(ids.split(',').map(async (cid) => {
   const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await openAll(p);
   await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'chase', rival: 'off' })), cid);

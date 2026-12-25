@@ -1,7 +1,7 @@
 // 描く量を測る：コース上の5か所で面の数と描く回数を出す。node tools/draw_load.mjs <port> <コースid> <名前> [1=iPhone 0=PC]、絵は /tmp/c_名前_コース_n.jpg
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium, devices } = pw;
+import pw from './browser.mjs'; const { chromium, devices } = pw;
 const [,, port, cid, tag, touch='1'] = process.argv;
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext(touch==='1'?{ ...devices['iPhone 13 landscape'] }:{viewport:{width:1280,height:720}}); const p = await ctx.newPage();
 p.on('pageerror', e=>console.log('ERR',e.message));
 await p.addInitScript((c)=>{localStorage.setItem('touge.settings',JSON.stringify({course:c,touchVer:2,touchSteer:'swipe'})); let n=0; const raf=window.requestAnimationFrame.bind(window); window.requestAnimationFrame=(f)=>{ if(window.__stop) {window.__f=f; return 0;} return raf(f);} },cid);

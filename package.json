@@ -12,5 +12,8 @@
   "dependencies": {
     "three": "^0.187.0"
   },
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
 }

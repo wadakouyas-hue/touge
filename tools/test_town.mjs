@@ -1,7 +1,7 @@
 // 善光寺周回の案内（パイロン・矢印看板）の確認：node tools/test_town.mjs <保存先> [phone]（要 http.server 8123）。PC は逆走・iPhone は順走の画面を撮り、当てて倒れるか、加算が 0 かを見る
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { openAll } from './garage_open.mjs';
-const out = process.argv[2] || '/tmp/town', phone = process.argv[3] === 'phone', b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const out = process.argv[2] || '/tmp/town', phone = process.argv[3] === 'phone', b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(phone ? { ...pw.devices['iPhone 13 landscape'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } }); p.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 200)); }); p.on('pageerror', (e) => console.log('ERR', e.message)); await openAll(p);
 await p.goto('http://localhost:8123/index.html'); await p.evaluate((rev) => { localStorage['touge.settings'] = JSON.stringify({ course: 'zenkoji', car: 'ep3', view: 'chase', touchVer: 2, reverse: rev, rival: 'off' }); }, !phone); await p.reload(); await p.waitForFunction('window.__game && __game.cones', null, { timeout: 60000 }); await p.click('#startBtn');
 let k = 0; for (const m of phone ? [1085, 1500] : [440, 1130, 1528, 1665]) { await p.evaluate((m) => { const G = __game, c = G.course, i = c.idxAtS(c.sOfPt(m)); G.car.place(c.px[i], c.pz[i], c.runYawAt(i)); }, m); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}_${k++}.png` }); }

@@ -1,9 +1,9 @@
 // 天気・時刻の確認（v0.53）：抽選の割合、真っ暗にならないこと、路面と気温が変わらないこと、設定の画面、リプレイの空
 // 使い方: node tools/test_sky.mjs /tmp/x [phone] [コースid]
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { openAll } from './garage_open.mjs';
 const [out, dev, course = 'venus'] = process.argv.slice(2), phone = dev === 'phone';
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });
 let bad = 0; const ok = (n, v, x = '') => { console.log(v ? 'OK' : 'NG', n, x); if (!v) bad++; };
 p.on('pageerror', (e) => ok('ページのエラー ' + e.message, false));

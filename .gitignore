@@ -1,3 +1,5 @@
 node_modules/
 tools/car/__pycache__/
 /pc_*.png
+.venv/
+.tools/

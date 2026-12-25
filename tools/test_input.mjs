@@ -1,7 +1,7 @@
 // 入力の確認：触っていない機器・割り当て違い・値が届いていない軸で、カーソルやハンドルが勝手に動かないか
 // 使い方: node tools/test_input.mjs（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+import pw from './browser.mjs';
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const MAP = { steer: { axis: 0, sign: 1 }, throttle: { axis: 2, rest: 1, full: -1 }, brake: { axis: 5, rest: 1, full: -1 }, buttons: { up: 4, down: 5, menu: 9 } };
 const W = 'G29 Driving Force Racing Wheel', P = 'DUALSHOCK 4';
 const pad = (id, axes) => ({ id, axes, index: 0, connected: true, timestamp: 1, mapping: id === P ? 'standard' : '' });

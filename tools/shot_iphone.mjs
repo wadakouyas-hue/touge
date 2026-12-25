@@ -1,5 +1,5 @@
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium, devices } = pw;
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+import pw from './browser.mjs'; const { chromium, devices } = pw;
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext({ ...devices['iPhone 13 landscape'] });
 const page = await ctx.newPage();
 const logs = []; page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); }); page.on('pageerror', (e) => logs.push('PAGEERR ' + e.message));

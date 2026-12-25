@@ -1,6 +1,6 @@
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium } = pw;
+import pw from './browser.mjs'; const { chromium } = pw;
 const out = process.argv[2] || '/tmp/shot';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const logs = [];
 page.on('console', (m) => logs.push(m.type() + ': ' + m.text()));

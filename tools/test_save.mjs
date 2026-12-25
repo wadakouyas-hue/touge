@@ -1,10 +1,10 @@
 // セーブデータの保護の確認：ゴーストの引っ越し・上限5MB・控え・自動で戻す・ファイルの保存と読み込み・自動保存
 //   node tools/test_save.mjs /tmp/x [phone]（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const out = process.argv[2] || '/tmp/save', phone = process.argv[3] === 'phone'; let bad = 0;
 const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext({ acceptDownloads: true, ...(phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }) });
 const p = await ctx.newPage(); p.on('console', (m) => { if (m.type() === 'warning' && /保存|Error/.test(m.text())) console.log('WARN', m.text().slice(0, 200)); }); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
 await p.addInitScript(() => { window.showDirectoryPicker = () => navigator.storage.getDirectory(); });

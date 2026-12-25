@@ -1,8 +1,8 @@
 // iPhone の画面で走っている時に、何に時間を使っているか：node tools/prof_phone.mjs [コースid] [port] [秒]
 //   計算（JS）は関数ごとの時間、描画は面の数・描く回数（影と本番を分ける）、1秒に描いた回数
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; const { chromium, devices } = pw;
+import pw from './browser.mjs'; const { chromium, devices } = pw;
 const [,, cid = 'togakushi', port = '8123', secs = '8'] = process.argv;
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }); const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message));
 const { openAll } = await import('./garage_open.mjs'); await openAll(p);
 await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, touchSteer: 'swipe', v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'chase', rival: 'crx' })), cid);

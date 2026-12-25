@@ -1,8 +1,8 @@
 // 画面の確認：PS4／G29 のつもりの入力だけで、開始→設定→走行→ゴール→結果→リプレイ→もう一度 ができるか
 // 使い方: node tools/test_ui.mjs /tmp/ui1 [pad|wheel] [コース]（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 const out = process.argv[2] || '/tmp/ui1', kind = process.argv[3] || 'pad', course = process.argv[4] || 'gunsai_b';
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('response', (r) => { if (r.status() >= 400) console.log(r.status(), r.url()); });
 await p.addInitScript(([kind, course]) => {

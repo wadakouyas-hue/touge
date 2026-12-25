@@ -1,9 +1,9 @@
 // iPhone の画面の配置と、ハンドル3方式の確認： node tools/test_layout_ui.mjs /tmp/x（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { openAll } from './garage_open.mjs';
 const { chromium, devices } = pw, out = process.argv[2] || '/tmp/lay'; let bad = 0;
 const ok = (v, t) => { if (!v) bad++; console.log(v ? 'OK' : 'NG', t); };
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext(devices['iPhone 13 landscape']), p = await ctx.newPage(), errs = [];
 p.on('pageerror', (e) => errs.push(e.message)); await openAll(p);
 await p.addInitScript(() => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'mw_gymkhana', touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'cockpit' }); });

@@ -1,8 +1,8 @@
 // AIのゴーストの確認：node tools/test_ai_ui.mjs <保存先> [phone]（要 http.server 8123）。選ぶ → 読み直しても残る → 走行中の表示と差 → 結果の勝ち負け → 自分のベストに戻す → 善光寺は2周
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { openAll } from './garage_open.mjs';
 const o = process.argv[2] || '/tmp/ai_ui', phone = process.argv[3] === 'phone'; let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(phone ? { ...pw.devices['iPhone 13 landscape'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
 const open = async (course) => { await p.evaluate((c) => { const s = JSON.parse(localStorage['touge.settings'] || '{}'); s.course = c; s.car = 'ep3'; s.view = 'chase'; s.touchVer = 2; localStorage['touge.settings'] = JSON.stringify(s); }, course); await p.reload(); await p.waitForFunction('window.__game', null, { timeout: 60000 }); await p.waitForTimeout(800); };
 await openAll(p); await p.goto('http://localhost:8123/index.html'); await p.waitForFunction('window.__game', null, { timeout: 60000 }); await open('gunsai_b');

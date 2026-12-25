@@ -1,8 +1,8 @@
 // 設定画面の確認：タイヤの幅が純正±1サイズ、種類・サスペンション・マフラーの切り替え、チケットでの開放、古い設定（幅）の引き継ぎ
 //   node tools/test_setup_ui.mjs /tmp/x [phone]（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 const out = process.argv[2] || '/tmp/su', phone = process.argv[3] === 'phone'; let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 for (const [car, old, want, txt] of [['zn8', 'up', 'up', '1サイズ下 205mm|純正 215mm|1サイズ上 225mm'], ['sambar_tt2', 'auto', 'auto', '1サイズ下 135mm|純正 145mm|1サイズ上 155mm']].slice(...(process.env.PART ? [+process.env.PART, +process.env.PART + 1] : [0]))) { // PART=0 / 1 で1台ずつ（2つ同時に走らせると早い）
   const ctx = await b.newContext(phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
   await p.addInitScript(([car, old]) => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'gunsai_b', car, v8: true, tireWidth: old, view: 'chase', touchVer: 2 }); }, [car, old]);

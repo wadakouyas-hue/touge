@@ -1,9 +1,9 @@
 // デベロッパーモードの確認：違うパスワードでは入れない → 入ると全部使える → 読み直しても続く → 終わると元の開放とチケットに戻る
 //   PW=パスワード node tools/test_dev.mjs /tmp/x [phone]（要 http.server 8123。パスワードは repo に書かない）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 const out = process.argv[2] || '/tmp/dev', phone = process.argv[3] === 'phone', PW = process.env.PW; let bad = 0;
 const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext(phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });
 const p = await ctx.newPage(); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
 const ready = async () => { await p.waitForFunction('window.__game', null, { timeout: 60000 }); await p.waitForTimeout(400); };

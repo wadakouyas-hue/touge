@@ -1,8 +1,8 @@
 // エムウェーブ練習場の画面の確認：スラロームの真ん中を走ってパイロンを倒す → 結果 → リプレイで倒れる・戻る → やり直しで元どおり
 // 使い方: node tools/test_mwave_ui.mjs /tmp/x [phone]（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 const out = process.argv[2] || '/tmp/mw', phone = process.argv[3] === 'phone';
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: phone ? { width: 844, height: 390 } : { width: 1280, height: 720 }, hasTouch: phone, isMobile: phone });
 p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); }); let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
 await p.addInitScript(() => localStorage.setItem('touge.settings', JSON.stringify({ course: 'mw_slalom', car: 'ep3', view: 'chase', time: 11, touchVer: 2, touchSteer: 'swipe' })));

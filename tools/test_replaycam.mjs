@@ -1,9 +1,9 @@
 // リプレイの道ばたのカメラから、車が見える割合：node tools/test_replaycam.mjs <コースid,…> [画面の保存先]（要 http.server 8123）
 // 見える・見えないは、カメラを決める計算とは別に three.js の Raycaster でも確かめる
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { openAll } from './garage_open.mjs';
 const [list, out, old] = process.argv.slice(2); let bad = 0;
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 await Promise.all(list.split(',').map(async (id) => {
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', (e) => { bad++; console.log('ERR', id, e.message); });
   await openAll(p); await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, v53: true, weather: 'clear', timeMode: 'fixed', time: 12 })), id);

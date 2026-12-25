@@ -1,9 +1,9 @@
 // 測点を指定して画面を撮る（車は置かず、道の上のカメラから進む向きを見る）
 // 使い方: node tools/shot_at.mjs togakushi /tmp/x '[{"m":100},{"m":8150,"h":3,"yaw":20,"off":2,"back":0}]'  → /tmp/x_100.png …
 // h=路面からの高さ、yaw=右向きの角度(度)、off=右への距離、pitch=上向きの角度(度)、look=[x,z] でその座標の方を見る、time・weather・rev も可
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 const [course, out, list] = process.argv.slice(2);
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('エラー', e.message));
 await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c })), course);

@@ -1,7 +1,7 @@
 // 開始画面の「黒いCR-X（AI）にチャレンジ！」と排気音のつまみの確認：node tools/test_rival_card.mjs [phone]（要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 const phone = process.argv[2] === 'phone'; let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage(phone ? { ...pw.devices['iPhone 13 landscape'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
 const load = async () => { await p.waitForFunction('window.__game', null, { timeout: 60000 }); await p.evaluate(() => { __game.renderer && (__game.renderer.render = () => {}); }); await p.waitForFunction(() => document.getElementById('tRvTime').textContent, null, { timeout: 20000 }); };
 await p.goto('http://localhost:8123/index.html'); await load();

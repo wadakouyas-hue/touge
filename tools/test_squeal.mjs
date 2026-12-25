@@ -1,7 +1,7 @@
 // スキール音の音色が v0.56 までと同じか：node tools/test_squeal.mjs（要 http.server 8123）
 //   Chrome の中で、当時の作り（発振器＋フィルター）と今の tire-worklet.js を同じ条件で鳴らし、1/3オクターブごとの大きさを比べる
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; let ng = 0; const ok = (c, m) => { if (!c) ng++; console.log(c ? 'OK ' : 'NG ', m); };
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome' }), p = await b.newPage(); await p.goto('http://localhost:8123/css/style.css');
+import pw from './browser.mjs'; let ng = 0; const ok = (c, m) => { if (!c) ng++; console.log(c ? 'OK ' : 'NG ', m); };
+const b = await pw.chromium.launch({ }), p = await b.newPage(); await p.goto('http://localhost:8123/css/style.css');
 const R = await p.evaluate(async () => {
   const sr = 48000, T = 4, bands = []; for (let f = 270; f < 13000; f *= 2 ** (1 / 3)) bands.push(f);
   const N = 8192, look = (d) => { const P = new Float64Array(N / 2); let c = 0; for (let o = sr; o + N < sr * T; o += N) { c++; const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = d[o + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); for (let i = 1, j = 0; i < N; i++) { let q = N >> 1; for (; j & q; q >>= 1) j ^= q; j ^= q; if (i < j) [re[i], re[j]] = [re[j], re[i]]; } for (let L = 2; L <= N; L <<= 1) for (let i = 0; i < N; i += L) for (let k = 0; k < L / 2; k++) { const a = -2 * Math.PI * k / L, x = i + k, y = x + L / 2, r = re[y] * Math.cos(a) - im[y] * Math.sin(a), s = re[y] * Math.sin(a) + im[y] * Math.cos(a); re[y] = re[x] - r; im[y] = im[x] - s; re[x] += r; im[x] += s; } for (let i = 0; i < N / 2; i++) P[i] += re[i] ** 2 + im[i] ** 2; }

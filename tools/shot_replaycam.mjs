@@ -1,8 +1,8 @@
 // リプレイの道ばたのカメラの絵を1枚に並べる：node tools/shot_replaycam.mjs <コースid> <保存先.png> [始まりm] [間隔m]（12枚、要 http.server 8123）
-import pw from '/opt/node-tools/node_modules/playwright/index.js';
+import pw from './browser.mjs';
 import { openAll } from './garage_open.mjs';
 const [id, out, a = 40, d = 70] = process.argv.slice(2);
-const b = await pw.chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', (e) => console.log('ERR', e.message));
 await openAll(p); await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, v53: true, weather: 'clear', timeMode: 'fixed', time: 12, view: 'chase' })), id);
 await p.goto('http://localhost:8123/index.html'); await p.waitForFunction(() => window.__game?.course?.group, null, { timeout: 60000 }); await p.click('#startBtn'); await p.waitForTimeout(500);

@@ -1,9 +1,9 @@
 // iPhone の画面で、山の陰を隠す仕組み（js/world/unseen.js）が、見える物まで隠していないか：道ぞいの N か所を、入り・切りで撮って画素を比べる
 //   node tools/test_unseen.mjs <コースid,…> [N=16] [画像の保存先]（要 http.server 8123。コースを足した時・地形やトンネルを直した時に。違いは0が正しい）
 //   OLD=1 を付けると、8124 番で動かした前の版の絵も保存する
-import pw from '/opt/node-tools/node_modules/playwright/index.js'; import fs from 'fs'; const { chromium, devices } = pw; import { openAll } from './garage_open.mjs';
+import pw from './browser.mjs'; import fs from 'fs'; const { chromium, devices } = pw; import { openAll } from './garage_open.mjs';
 const [,, ids, N = '16', out = '/tmp/unseen'] = process.argv; fs.mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const shots = async (cid, port) => { const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', port, e.message)); await openAll(p);
   await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'chase', rival: 'off' })), cid);
   await p.goto(`http://localhost:${port}/index.html?touch=1`); await p.waitForFunction('window.__game&&window.__game.course&&window.__game.course.group', null, { timeout: 90000 }); await p.waitForTimeout(1200);
