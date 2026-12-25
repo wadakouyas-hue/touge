@@ -17,8 +17,8 @@ export class Cones {
     const r = (y) => 0.03 + (R - 0.03) * (1 - y / H), band = new THREE.CylinderGeometry(r(0.42) + 0.002, r(0.3) + 0.002, 0.12, SEG).translate(0, 0.36, 0);
     this.body = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), this.L.length);
     this.band = new THREE.InstancedMesh(band, new THREE.MeshLambertMaterial({ color: 0xf6f6f2 }), this.L.length);
-    this.band.instanceMatrix = this.body.instanceMatrix;
-    this.own.forEach((o, i) => this.body.setColorAt(i, C.setHex(o ? 0xf0401c : 0xe8b420)));
+    this.band.instanceMatrix = this.body.instanceMatrix; this.body.setColorAt(0, C);
+    this.tint = this.own.map((o) => new THREE.Color(o ? 0xf0401c : 0xe8b420)); this.mats = new Float32Array(this.L.length * 16); this.packAt = null;
     for (const m of [this.body, this.band]) { m.castShadow = true; m.frustumCulled = false; scene.add(m); }
     // 矢印看板（板・裏・足）。パイロンと同じ動きで倒れる。種類のちがう番号は大きさ 0 で隠す
     this.boards = [];
@@ -28,11 +28,17 @@ export class Cones {
       const lg = [new THREE.BoxGeometry(1.2, 0.8, 0.04).translate(0, 0.85, 0), new THREE.BoxGeometry(0.05, 0.5, 0.05).translate(-0.45, 0.25, 0), new THREE.BoxGeometry(0.05, 0.5, 0.05).translate(0.45, 0.25, 0), new THREE.BoxGeometry(0.08, 0.05, 0.7).translate(-0.45, 0.025, 0), new THREE.BoxGeometry(0.08, 0.05, 0.7).translate(0.45, 0.025, 0)];
       const P = lg.flatMap((g) => [...g.toNonIndexed().attributes.position.array]), G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.computeVertexNormals(); this.boards.push([9, F(G, leg)]);
     }
-    this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.qy = new THREE.Quaternion();
+    this.qy = new THREE.Quaternion();
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.ax = new THREE.Vector3();
     this.reset();
   }
-  reset() { this.hit = new Array(this.L.length).fill(null); this.t = 0; this.t0 = null; this.L.forEach((_, i) => this.pose(i, null, 0)); this.body.instanceMatrix.needsUpdate = true; }
+  reset() { this.hit = new Array(this.L.length).fill(null); this.t = 0; this.t0 = null; this.L.forEach((_, i) => this.pose(i, null, 0)); }
+  // 描く物だけを前に詰めて並べる（v0.76）。iPhone は 250m より遠い物を描かない（高さ 0.7m は約0.8画素）。動いた時か、カメラが 15m 進んだ時だけ作り直す
+  pack(cam) {
+    const far = this.c.lowDetail ? 250 : Infinity; if (this.packAt && (far === Infinity || Math.hypot(cam.x - this.packAt.x, cam.z - this.packAt.z) < 15)) return;
+    this.packAt = cam.clone(); const put = (m, ok) => { let n = 0; this.L.forEach((q, i) => { if (!ok(q[3] || 0) || Math.hypot(q[0] - cam.x, q[1] - cam.z) > far) return; m.instanceMatrix.array.set(this.mats.subarray(i * 16, i * 16 + 16), n * 16); if (m.instanceColor) m.setColorAt(n, this.tint[i]); n++; }); m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; return n; };
+    this.band.count = put(this.body, (k) => !k); this.band.visible = this.band.count > 0; for (const [k, b] of this.boards) put(b, (q) => q && (k === q || k === 9));
+  }
   // e = [当たった時刻, 向きx, 向きz, 速さ, 回る速さ]。tau 秒後の姿にする
   pose(i, e, tau) {
     const [x, z] = this.L[i];
@@ -45,17 +51,16 @@ export class Cones {
       this.q.premultiply(this.q2.setFromAxisAngle(this.ax.set(0, 1, 0), e[4] * te));
     }
     const kd = this.L[i][3] || 0; if (kd) this.q.multiply(this.qy.setFromAxisAngle(this.ax.set(0, 1, 0), this.L[i][4]));
-    this.m.compose(this.v, this.q, this.one); this.body.setMatrixAt(i, kd ? this.zero : this.m);
-    for (const [k, b] of this.boards) { b.setMatrixAt(i, kd && (k === kd || k === 9) ? this.m : this.zero); b.instanceMatrix.needsUpdate = true; }
+    this.m.compose(this.v, this.q, this.one); this.m.toArray(this.mats, i * 16); this.packAt = null;
   }
   // taTime = 計測中の時刻（計測していない時は null）。戻り値 = 新しく当たった本数（all 全部、own 今の種目）
   update(dt, car, taTime) {
     this.t += dt; if (taTime !== null) this.t0 = this.t - taTime; // リプレイの時刻に合わせるための差
     if (!this.box) { const X = car.hullPts.map((h) => h.x), Z = car.hullPts.map((h) => h.z); this.box = [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)]; }
-    const [x0, x1, z0, z1] = this.box, iq = this.q2.copy(car.quat).invert(), out = { all: 0, own: 0 }; let moved = false;
+    const [x0, x1, z0, z1] = this.box, iq = this.q2.copy(car.quat).invert(), out = { all: 0, own: 0 }; 
     for (let i = 0; i < this.L.length; i++) {
       const e = this.hit[i];
-      if (e) { const tau = this.t - e[0]; if (tau < e[3] / DEC + 0.6) { this.pose(i, e, tau); iq.copy(car.quat).invert(); moved = true; } continue; }
+      if (e) { const tau = this.t - e[0]; if (tau < e[3] / DEC + 0.6) { this.pose(i, e, tau); iq.copy(car.quat).invert(); } continue; }
       const dx = this.L[i][0] - car.pos.x, dz = this.L[i][1] - car.pos.z; if (dx * dx + dz * dz > 25) continue;
       const p = this.v.set(dx, 0, dz).applyQuaternion(iq), cx = Math.max(x0, Math.min(x1, p.x)), cz = Math.max(z0, Math.min(z1, p.z));
       if (Math.hypot(p.x - cx, p.z - cz) > (this.L[i][3] ? 0.45 : R)) continue;
@@ -64,7 +69,6 @@ export class Cones {
       let ux = wx + dx / L * (0.3 * s + 0.5), uz = wz + dz / L * (0.3 * s + 0.5); const U = Math.hypot(ux, uz) || 1; ux /= U; uz /= U;
       this.hit[i] = [this.t, ux, uz, Math.min(11, 0.6 + s * 0.75), ((i % 5) - 2) * 2.2]; out.all++; if (this.own[i]) out.own++;
     }
-    if (moved || out.all) this.body.instanceMatrix.needsUpdate = true;
     return out;
   }
   // リプレイに入れる記録：[番号, 計測の時刻, 向きx, 向きz, 速さ, 回る速さ]
@@ -72,7 +76,6 @@ export class Cones {
   replay(hits, t) {
     const by = new Map((hits || []).map((h) => [h[0], h.slice(1)]));
     this.L.forEach((_, i) => { const e = by.get(i); this.pose(i, e || null, e ? t - e[0] : 0); });
-    this.body.instanceMatrix.needsUpdate = true;
   }
 }
 

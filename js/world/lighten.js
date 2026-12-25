@@ -34,7 +34,7 @@ function splitGeometry(o) {
   const g = o.geometry, P = g.attributes.position; if (!P || Array.isArray(o.material) || g.groups.length > 1 || Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute)) return null;
   const I = g.index, n = I ? I.count : P.count; if (n / 3 < MIN_TRI) return null;
   g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()); if (Math.max(s.x, s.z) < WIDE) return null;
-  const CELL_M = o.castShadow ? 300 : 1000; // 影を作る物は、影の範囲（140m角）に合わせて細かく分ける
+  const CELL_M = o.castShadow ? (o.name === '路面' || o.parent.name === '路面' ? 600 : 300) : 1000; // 影を作る物は、影の範囲（140m角）に合わせて細かく分ける（路面は影が少ないので大きめ）
   const at = (k) => (I ? I.getX(k) : k), cells = new Map();
   for (let t = 0; t < n; t += 3) {
     const a = at(t), b = at(t + 1), c = at(t + 2), k = `${Math.floor((P.getX(a) + P.getX(b) + P.getX(c)) / 3 / CELL_M)},${Math.floor((P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3 / CELL_M)}`;
@@ -73,14 +73,14 @@ function mergeSmall(course, list) {
     inv.copy(root.matrixWorld).invert(); const parts = L.map((o) => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), m = inv.clone().multiply(o.matrixWorld); g.applyMatrix4(m); if (m.determinant() < 0) for (const a of Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { const p = (i + 1) * a.itemSize + c, q = p + a.itemSize, t = a.array[p]; a.array[p] = a.array[q]; a.array[q] = t; } return g; });
     const geo = new THREE.BufferGeometry();
     for (const n of Object.keys(parts[0].attributes)) { const w = parts[0].attributes[n].itemSize, out = new Float32Array(parts.reduce((a, g) => a + g.attributes[n].count * w, 0)); let at = 0; for (const g of parts) { const A = g.attributes[n]; if (A.normalized) for (let i = 0; i < A.count; i++) for (let c = 0; c < w; c++) out[at + i * w + c] = A.getComponent(i, c); else out.set(A.array, at); at += A.count * w; } geo.setAttribute(n, new THREE.BufferAttribute(out, w)); }
-    const m = new THREE.Mesh(geo, L[0].material); m.castShadow = L[0].castShadow; m.receiveShadow = L[0].receiveShadow; m.renderOrder = L[0].renderOrder; root.add(m);
+    const m = new THREE.Mesh(geo, L[0].material); { let q = L[0]; while (q && !q.name) q = q.parent; m.name = q ? q.name : ''; } m.castShadow = L[0].castShadow; m.receiveShadow = L[0].receiveShadow; m.renderOrder = L[0].renderOrder; root.add(m); course.plainCells.push(m);
     for (const o of L) { gone.add(o); o.parent.remove(o); }
   }
   return gone;
 }
 
 export function lighten(course) {
-  const skip = new Set([...(course.treeCells || []).flatMap((c) => [c.lo, ...(c.hi || [])]), ...(course.treeSupers || []).map((c) => c.m)]), list = []; course.lightCells = [];
+  const skip = new Set([...(course.treeCells || []).flatMap((c) => [c.lo, ...(c.hi || [])]), ...(course.treeSupers || []).map((c) => c.m)]), list = []; course.lightCells = []; course.plainCells = [];
   course.group.traverse((o) => { if (o.isMesh && !skip.has(o) && !o.children.length && o.material !== course.terrainMat && o.material !== course.farMat) list.push(o); });
   course.group.updateMatrixWorld(true); const gone = mergeSmall(course, list);
   for (const o of list) {
@@ -97,5 +97,6 @@ export function lighten(course) {
 }
 // 毎コマ：小さすぎて見えない区画を隠す。zoom = 望遠の倍率（リプレイの道ばたのカメラ）
 export function cullSmall(course, cam, zoom = 1) {
-  for (const { m, box: b, lim } of course.lightCells || []) m.visible = Math.hypot(Math.max(b[0] - cam.x, 0, cam.x - b[1]), Math.max(b[2] - cam.z, 0, cam.z - b[3])) < lim * zoom;
+  for (const { m, box: b, lim } of course.lightCells || []) m.visible = !(m.unseen && m.unseen.off) && Math.hypot(Math.max(b[0] - cam.x, 0, cam.x - b[1]), Math.max(b[2] - cam.z, 0, cam.z - b[3])) < lim * zoom;
+  for (const m of course.plainCells || []) m.visible = !(m.unseen && m.unseen.off);
 }

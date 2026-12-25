@@ -39,7 +39,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.75.0';
+export const VERSION = '0.76.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -921,7 +921,8 @@ function frame(now) {
   if (lesson) drawLesson(roadInfo); else updateHud(roadInfo);
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;
-    course.updateDetail(camera.position, sky.fog.far, Math.max(1, 0.577 / Math.tan(camera.fov * Math.PI / 360)));
+    cones?.pack(camera.position);
+    course.updateDetail(camera.position, sky.fog.far, Math.max(1, 0.577 / Math.tan(camera.fov * Math.PI / 360)), car.pos);
     renderer.render(scene, camera);
   }
 

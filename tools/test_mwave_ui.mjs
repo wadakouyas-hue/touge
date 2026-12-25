@@ -21,7 +21,7 @@ await p.waitForFunction(() => __game.mode.result, null, { timeout: 60000 }); awa
 const R = await p.evaluate(() => { const t = __game.ta; return { total: t.total, time: t.time, cones: t.cones, miss: t.miss, best: t.best.time, txt: document.querySelector('#rsDiff').innerText, rep: __game.lastRep.time, hits: __game.lastRep.hits.length }; }); console.log(JSON.stringify(R));
 ok(R.cones >= 8 && Math.abs(R.total - R.time - R.cones * 5 - R.miss * 10) < 1e-6 && R.best === R.total && R.rep === R.total && R.hits >= R.cones, '加算・ベスト・リプレイの記録');
 await p.click('#rsReplay'); await p.waitForFunction(() => __game.player, null, { timeout: 8000 });
-const down = (t) => p.evaluate((t) => { const g = __game; g.player.playing = false; g.player.seek(t); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => { const m = g.cones.body.instanceMatrix.array; let n = 0; g.cones.L.forEach((_, i) => { if (Math.abs(m[i * 16 + 5]) < 0.7) n++; }); r(n); }))); }, t);
+const down = (t) => p.evaluate((t) => { const g = __game; g.player.playing = false; g.player.seek(t); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => { const m = g.cones.mats; let n = 0; g.cones.L.forEach((_, i) => { if (Math.abs(m[i * 16 + 5]) < 0.7) n++; }); r(n); }))); }, t);
 const d1 = await down(R.time), d0 = await down(0.1), d2 = await down(R.time * 0.5); await p.waitForTimeout(500); await p.screenshot({ path: out + '_replay.png' });
 console.log('倒れている本数 終わり・初め・途中', d1, d0, d2); ok(d1 >= R.cones && d0 === 0 && d2 > 0 && d2 < d1, 'リプレイでパイロンが時刻に合う');
 await p.click('#rpExit'); await p.waitForTimeout(300); ok(await p.evaluate(() => __game.cones.hit.every((h) => !h) && __game.ta.pen === 0), 'やり直しで元どおり');

@@ -3,6 +3,7 @@
 //  { id, name, pts: [[x, z, y, 幅, 印], ...] (約2m間隔の道路中心線。印 1 = 橋・トンネル・ループ橋),
 //    terrain: { x0, z0, cell, nx, nz, h }, startIdx, finishIdx, attribution }
 // 座標: x = 東、z = 南（北が -z）、y = 標高 m
+import { Unseen, boxOf } from './unseen.js';
 import { lighten, cullSmall } from './lighten.js';
 import * as THREE from 'three';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
@@ -57,12 +58,22 @@ function mergeGeos(list) {
 const CROWN = 0.06; // 橋の端の下がり m
 const EMAX = 0.06; // 道路横断勾配の上限 6%（yas 2026-12-23「片勾配と両勾配で0〜6%」）
 
-// 粗い面（2×2マスを1つに）の三角形。B マス角の区画のふちでは、となりの細かい面とぴったり合うよう、途中の点も使う
-function fan(ix, iz, B, V) {
-  const u = ix % B, v = iz % B, ring = [V(ix, iz)];
-  if (u === 0) ring.push(V(ix, iz + 1)); ring.push(V(ix, iz + 2)); if (v === B - 2) ring.push(V(ix + 1, iz + 2)); ring.push(V(ix + 2, iz + 2)); if (u === B - 2) ring.push(V(ix + 2, iz + 1)); ring.push(V(ix + 2, iz)); if (v === 0) ring.push(V(ix + 1, iz));
+// 粗い面（n×n マスを1つに）の三角形。B マス角の区画のふちでは、となりがどの細かさでもぴったり合うよう、元のマスの点を全部使う
+function fan(ix, iz, B, V, n = 2) {
+  const u = ix % B, v = iz % B, ring = [], side = (edge, f) => { for (let k = 0; k < (edge ? n : 1); k++) ring.push(f(k)); };
+  side(u === 0, (k) => V(ix, iz + k)); side(v === B - n, (k) => V(ix + k, iz + n)); side(u === B - n, (k) => V(ix + n, iz + n - k)); side(v === 0, (k) => V(ix + n - k, iz));
   if (ring.length === 4) return [[...ring[0], ...ring[1], ...ring[3]], [...ring[2], ...ring[3], ...ring[1]]];
-  const m = V(ix + 1, iz + 1); return ring.map((p, k) => [...m, ...p, ...ring[(k + 1) % ring.length]]);
+  const m = V(ix + n / 2, iz + n / 2); return ring.map((p, k) => [...m, ...p, ...ring[(k + 1) % ring.length]]);
+}
+// 区画（B マス角）ごとの面の大きさ（何マスを1つにするか）。far = [[道からの距離 m, 大きさ], …]。格子のはしの半端な区画は細かいまま
+function levels(course, G, B, far) {
+  const S = B * G.cell, w = Math.ceil(G.nx / B), h = Math.ceil(G.nz / B), L = new Uint8Array(w * h).fill(1); if (!course.lowDetail) return () => 1;
+  for (let bz = 0; (bz + 1) * B < G.nz; bz++) for (let bx = 0; (bx + 1) * B < G.nx; bx++) {
+    const x = G.x0 + bx * S, z = G.z0 + bz * S; let d = 1e9;
+    for (let i = 0; i < course.n; i += 5) d = Math.min(d, Math.hypot(Math.max(x - course.px[i], 0, course.px[i] - x - S), Math.max(z - course.pz[i], 0, course.pz[i] - z - S)));
+    for (const [m, n] of far) if (d >= m) L[bz * w + bx] = n;
+  }
+  return (ix, iz) => L[Math.floor(iz / B) * w + Math.floor(ix / B)];
 }
 
 // 大きな面（地形）を cell(m) ごとの区画に分ける。形は同じで、画面に入らない区画を描かずに済む
@@ -718,23 +729,30 @@ export class Course {
   buildMeshes(scene) { return this.withLap(() => this._buildMeshes(scene)); }
   _buildMeshes(scene) {
     if (this.pads) return buildPads(this, scene);
-    const group = new THREE.Group();
-    group.add(this.buildTerrainMesh());
-    if (this.data.far) group.add(this.buildFarMesh());
-    group.add(this.buildRoadMesh());
-    group.add(this.buildLines());
-    group.add(this.buildStructures());
-    if (this.data.bld && this.data.bld.length) group.add(this.buildBuildings());
-    if (this.data.side && this.data.side.length) group.add(this.buildSideRoads());
-    if (this.town) group.add(buildTown(this));
-    group.add(this.buildTrees());
-    group.add(buildScenery(this));
-    group.add(this.buildMarkers());
-    group.add(this.stationSigns = buildStations(this));
-    group.add(buildRoadside(this, this.anisotropy || 8));
+    const group = new THREE.Group(), put = (name, o) => { o.name ||= name; group.add(o); }; // 名前は、描く量を種類ごとに調べる時に使う（tools/draw_parts.mjs）
+    put('地形', this.buildTerrainMesh());
+    if (this.data.far) put('遠くの山', this.buildFarMesh());
+    put('路面', this.buildRoadMesh());
+    put('白線', this.buildLines());
+    put('橋・トンネル', this.buildStructures());
+    if (this.data.bld && this.data.bld.length) put('建物', this.buildBuildings());
+    if (this.data.side && this.data.side.length) put('横道', this.buildSideRoads());
+    if (this.town) put('街なか', buildTown(this));
+    put('木', this.buildTrees());
+    put('景色の目印', buildScenery(this));
+    put('門', this.buildMarkers());
+    put('測点の札', this.stationSigns = buildStations(this));
+    put('道ばたの物', buildRoadside(this, this.anisotropy || 8));
     scene.add(group);
     this.group = group;
-    if (this.lowDetail) lighten(this);
+    if (this.lowDetail) {
+      lighten(this);
+      // 山の陰で見えない物を隠す（unseen.js）。区画ごとの物だけ登録する
+      const U = this.unseen = new Unseen(this); group.traverse((o) => { if (o.isMesh && (o.material === this.terrainMat || o.material === this.farMat)) this.plainCells.push(o); });
+      for (const m of this.plainCells) U.add(m, boxOf(m), m.material !== this.terrainMat && m.material !== this.farMat);
+      for (const { m } of this.lightCells) U.add(m, boxOf(m), true);
+      for (const t of this.treeCells) U.add(t, t.box, true); for (const t of this.treeSupers) U.add(t, t.box, true);
+    }
     return group;
   }
 
@@ -752,21 +770,18 @@ export class Course {
     const cForest = new THREE.Color(0x34492c), cField = new THREE.Color(0x9aab62), cMeadow = new THREE.Color(0x9fae5c), cTown = new THREE.Color(0x8e8b84), cStone = new THREE.Color(0xb3ab9a);
     let hmin = 1e9, hmax = -1e9;
     for (const v of T.h) { hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
-    // iPhone：道から150m以上離れた区画（384m角）は、24m の粗い面にする（面の数は約1/4。区画のふちは細かいままにして、すき間を作らない）
-    const B = 32, coarse = new Set();
-    if (this.lowDetail) {
-      const near = new Set(), S = B * T.cell; for (let i = 0; i < this.n; i += 5) for (let a = -150; a <= 150; a += 150) for (let b = -150; b <= 150; b += 150) near.add(Math.floor((this.pz[i] + b - T.z0) / S) * 1000 + Math.floor((this.px[i] + a - T.x0) / S));
-      for (let bz = 0; (bz + 1) * B < T.nz; bz++) for (let bx = 0; (bx + 1) * B < T.nx; bx++) if (!near.has(bz * 1000 + bx)) coarse.add(bz * 1000 + bx);
-    }
+    // iPhone：道から離れた区画（192m角）は、24m・48m の粗い面にする（区画のふちは細かいままにして、すき間を作らない）
+    const holes = this.holes = []; // 描かなかったマス（トンネルの入口のすき間。奥が見えるので unseen.js が使う）
+    const B = 16, level = levels(this, T, B, [[120, 2], [600, 4]]);
     for (let iz = 0; iz < T.nz - 1; iz++) for (let ix = 0; ix < T.nx - 1; ix++) {
-      const big = coarse.has(Math.floor(iz / B) * 1000 + Math.floor(ix / B)); if (big && (iz % 2 || ix % 2)) continue;
+      const lv = level(ix, iz), big = lv > 1; if (big && (iz % lv || ix % lv)) continue;
       const x0 = T.x0 + ix * T.cell, z0 = T.z0 + iz * T.cell, x1 = x0 + T.cell, z1 = z0 + T.cell;
       const a = T.h[iz * T.nx + ix], b = T.h[iz * T.nx + ix + 1], cc = T.h[(iz + 1) * T.nx + ix], d = T.h[(iz + 1) * T.nx + ix + 1];
       const tri = (p, salt) => {
         // トンネルの中に入り込む地形は描かない（入口付近）
         const cxm = (p[0] + p[3] + p[6]) / 3, czm = (p[2] + p[5] + p[8]) / 3, cym = Math.min(p[1], p[4], p[7]);
         const rt = this.nearestRoad(cxm, czm, null);
-        if (rt && rt.kind === 2 && rt.d < rt.hw + 8 && cym < rt.y + 7) return;
+        if (rt && rt.kind === 2 && rt.d < rt.hw + 8 && cym < rt.y + 7) { holes.push(ix, iz); return; }
         // 傾きと高さで色を変える（平らな所は明るい緑、急な所は茶色）
         const ux = p[3] - p[0], uy = p[4] - p[1], uz = p[5] - p[2], vx = p[6] - p[0], vy = p[7] - p[1], vz = p[8] - p[2];
         const ny = Math.abs(uz * vx - ux * vz) / Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
@@ -787,7 +802,7 @@ export class Course {
         for (let k = 0; k < 9; k++) pos.push(p[k]);
         for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
       };
-      if (big) { fan(ix, iz, B, (i, j) => [T.x0 + i * T.cell, T.h[j * T.nx + i], T.z0 + j * T.cell]).forEach(tri); continue; }
+      if (big) { fan(ix, iz, B, (i, j) => [T.x0 + i * T.cell, T.h[j * T.nx + i], T.z0 + j * T.cell], lv).forEach(tri); continue; }
       tri([x0, a, z0, x0, cc, z1, x1, b, z0], 1);
       tri([x1, d, z1, x1, b, z0, x0, cc, z1], 2);
     }
@@ -796,7 +811,7 @@ export class Course {
     geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.terrainMat = mat;
-    return splitMesh(geo, mat, 800, true); // 見えている区画だけ描く
+    return splitMesh(geo, mat, this.lowDetail ? 576 : 800, true); // 見えている区画だけ描く
   }
 
   // 遠くの山（粗い地形）。詳しい地形の範囲は抜く
@@ -806,17 +821,15 @@ export class Course {
     const pos = [], col = [];
     const c = new THREE.Color(), cLow = new THREE.Color(0x6d8a52), cMid = new THREE.Color(0x4d6640), cRock = new THREE.Color(0x7d7668), cSnow = new THREE.Color(0xe8ecef);
     const H = (ix, iz) => F.h[iz * F.nx + ix] - 4;
-    // iPhone：道から6km以上離れた山は、倍の大きさの面にする（この距離の120mは約6画素）。ふちはすき間が出ないようにつなぐ
-    const FB = 16, near = new Set(), FS = FB * F.cell, R = Math.ceil(6000 / FS);
-    if (this.lowDetail) for (let i = 0; i < this.n; i += 50) { const cx = Math.floor((this.px[i] - F.x0) / FS), cz = Math.floor((this.pz[i] - F.z0) / FS); for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) near.add((cz + b) * 1000 + cx + a); }
-    const coarse = (ix, iz) => { const bx = Math.floor(ix / FB), bz = Math.floor(iz / FB); return this.lowDetail && (bx + 1) * FB < F.nx && (bz + 1) * FB < F.nz && !near.has(bz * 1000 + bx); };
+    // iPhone：遠い山ほど大きな面にする（4km の120mは約9画素、9km の240mは約8画素）
+    const FB = 16, level = levels(this, F, FB, [[4000, 2], [9000, 4]]);
     for (let iz = 0; iz < F.nz - 1; iz++) for (let ix = 0; ix < F.nx - 1; ix++) {
-      const big = coarse(ix, iz); if (big && (ix % 2 || iz % 2)) continue;
+      const lv = level(ix, iz), big = lv > 1; if (big && (ix % lv || iz % lv)) continue;
       const x0 = F.x0 + ix * F.cell, z0 = F.z0 + iz * F.cell, x1 = x0 + F.cell, z1 = z0 + F.cell;
       if (x0 >= ix0 && x1 <= ix1 && z0 >= iz0 && z1 <= iz1) continue;
       const a = H(ix, iz), b = H(ix + 1, iz), cc = H(ix, iz + 1), d = H(ix + 1, iz + 1);
       const V = (i, j) => [F.x0 + i * F.cell, H(i, j), F.z0 + j * F.cell];
-      for (const p of big ? fan(ix, iz, FB, V) : [[x0, a, z0, x0, cc, z1, x1, b, z0], [x1, d, z1, x1, b, z0, x0, cc, z1]]) {
+      for (const p of big ? fan(ix, iz, FB, V, lv) : [[x0, a, z0, x0, cc, z1, x1, b, z0], [x1, d, z1, x1, b, z0, x0, cc, z1]]) {
         const hh = (p[1] + p[4] + p[7]) / 3;
         if (hh < 700) c.copy(cLow); else if (hh < 1500) c.copy(cLow).lerp(cMid, (hh - 700) / 800);
         else if (this.data.meadow && hh < 1950) c.copy(cMid).lerp(cLow, (hh - 1500) / 450 * 0.8); // 霧ヶ峰のまわりは高い所も草原
@@ -831,7 +844,7 @@ export class Course {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     this.farMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    return splitMesh(geo, this.farMat, 4000, false);
+    return splitMesh(geo, this.farMat, this.lowDetail ? 2880 : 4000, false);
   }
 
   // 道に沿った位置 sm・横の位置 lat の、路面の上の点（ribbon と同じ形になるよう、点ごとの右方向でつなぐ）
@@ -1629,7 +1642,7 @@ export class Course {
     const up = new THREE.Vector3(0, 1, 0);
     // 描き方：地図を区画に分け、画面に入る区画だけ描く。近い区画は細かい形＋幹＋影、遠い区画は簡単な形（面の数は約1/4、影なし）
     // 道から離れた区画は近くならないので、大きくまとめて簡単な形だけにする
-    const NEAR = this.treeNear = this.lowDetail ? 150 : 450, CELL = this.lowDetail && this.n > 2500 ? 450 : 300, BIG = 2000;
+    const NEAR = this.treeNear = this.lowDetail ? 110 : 450, CELL = this.lowDetail ? 200 : 300, BIG = 2000;
     const whiteMat = new THREE.MeshLambertMaterial({ color: 0xe6e2d8, flatShading: true });
     const birchTrunk = new THREE.CylinderGeometry(0.007, 0.012, 0.8, 5).translate(0, 0.4, 0);
     const farBall = (rx, y0, y1) => new THREE.OctahedronGeometry(1, 0).scale(rx, (y1 - y0) / 2, rx).translate(0, (y0 + y1) / 2, 0);
@@ -1671,8 +1684,8 @@ export class Course {
         this.treeCells.push({ box, lo, hi });
       }
     });
-    if (this.lowDetail) { // iPhone：3×3区画をまとめた遠くの木。まわり全部が遠い時は、こちらを1回で描く
-      this.treeSupers = []; const S = new Map(), C3 = CELL * 3;
+    if (this.lowDetail) { // iPhone：4×4区画をまとめた遠くの木。まわり全部が遠い時は、こちらを1回で描く
+      this.treeSupers = []; const S = new Map(), C3 = CELL * 4;
       for (const t of this.treeCells) { if (!t.hi) continue; const k = [t.lo.geometry.uuid, Math.floor((t.box[0] + t.box[1]) / 2 / C3), Math.floor((t.box[2] + t.box[3]) / 2 / C3)].join(); if (!S.has(k)) S.set(k, []); S.get(k).push(t); }
       for (const L of S.values()) {
         if (L.length < 2) continue;
@@ -1687,16 +1700,21 @@ export class Course {
 
 
   // 毎コマ：カメラからの距離で、木の区画の細かい形と簡単な形を切り替える。霧で見えない区画は描かない
-  updateDetail(cam, fogFar, zoom = 1) {
+  // car = 影の範囲（140m角）の中心。リプレイの道ばたのカメラは車から離れているので、影を作る木は車からの距離で決める
+  updateDetail(cam, fogFar, zoom = 1, car = cam) {
+    const out = (b, p) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[1]), Math.max(b[2] - p.z, 0, p.z - b[3])), NEAR = this.lowDetail ? this.treeNear * Math.min(2, zoom) : this.treeNear; // 望遠では、その分だけ遠くの木まで細かい形
+    if (this.unseen) this.unseen.update(cam);
     if (this.lightCells) cullSmall(this, cam, zoom);
-    for (const { box: b, lo, hi } of this.treeCells || []) {
-      const d = Math.hypot(Math.max(b[0] - cam.x, 0, cam.x - b[1]), Math.max(b[2] - cam.z, 0, cam.z - b[3]));
-      const near = !!hi && d < this.treeNear;
+    for (const { box: b, lo, hi, unseen } of this.treeCells || []) {
+      if (unseen?.off) { lo.visible = false; if (hi) hi[0].visible = hi[1].visible = false; continue; }
+      const d = out(b, cam), near = !!hi && d < NEAR;
       lo.visible = !near && d < fogFar + 30;
       if (hi) hi[0].visible = hi[1].visible = near && d < fogFar + 30;
+      if (near && this.lowDetail) hi[0].castShadow = hi[1].castShadow = out(b, car) < 85; // 影の範囲（140m角）に届く区画だけ
     }
-    for (const { m, L, box: b } of this.treeSupers || []) {
-      const d = Math.hypot(Math.max(b[0] - cam.x, 0, cam.x - b[1]), Math.max(b[2] - cam.z, 0, cam.z - b[3])), far = d >= this.treeNear;
+    for (const { m, L, box: b, unseen } of this.treeSupers || []) {
+      if (unseen?.off) { m.visible = false; continue; }
+      const d = out(b, cam), far = d >= NEAR;
       m.visible = far && d < fogFar + 30; if (far) for (const t of L) t.lo.visible = false;
     }
   }
