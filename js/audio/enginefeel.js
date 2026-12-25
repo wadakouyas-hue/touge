@@ -11,19 +11,19 @@ export class EngineFeel {
   //   clack = 変速の音（0 = なし）、burst = 全開変速の破裂の数、bang = 大きな破裂音「パァン！」の強さ（0 = なし）、whine = ギアのうなり [ギアの高さ Hz, 強さ, 最終ギアの高さ Hz, 強さ]
   update(car, dt, live = true) {
     const s = car.spec, g = car.gear, thr = car.input.throttle, auto = car.autoShift && s.automatic, dct = s.id === 'a45_amg' || !!s.shiftTime;
-    const out = { rpm: car.rpm, load: car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, bang: 0, whine: [0, 0, 0, 0] };
+    const out = { rpm: car.rpm, load: car.handCut ? -0.5 : car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, bang: 0, whine: [0, 0, 0, 0] };
     const hi = clamp01((car.rpm / s.redline - 0.4) / 0.45), soft = auto && !dct ? 0.4 : 1; // トルクコンバーターの AT はなめらか
     if (this.gear !== null && g !== this.gear) {
       const up = g > this.gear, moving = car.speed > 2;
       if (g !== 1) out.clack = (moving ? 0.55 + 0.45 * hi : 0.5) * (auto ? 0.45 : 1);
       if (moving && g > 1 && this.gear > 1) {
         // 空ぶかし：クラッチが自動で、アクセルを踏んでいない減速の変速
-        if (!up && car.autoClutch && thr < 0.4 && car.rpm > 1500) this.blip = this.blipLen;
+        if (!up && car.autoClutch && (thr < 0.4 || car.handCut) && car.rpm > 1500) this.blip = this.blipLen;
         // 上の段へ：アクセルを一瞬戻すので、音も一瞬途切れる（クラッチペダルの時は、運転者が自分で戻す）
-        if (up && car.autoClutch) this.off = (s.shiftTime || (auto ? 0.05 : 0.12)) - 0.02;
+        if (up && car.autoClutch && !car.handCut) this.off = (s.shiftTime || (auto ? 0.05 : 0.12)) - 0.02;
         if (up && thr > 0.8 && car.rpm > s.redline * 0.7 && !s.exhaust?.diesel) out.burst = dct || s.turbo ? 2 : 1;
       }
-      if (!live && moving && g > 1) this.wait = 0.13;
+      if (!live && moving && g > 1) this.wait = car.handCut ? 0.24 : 0.13; // 人の操作の時は、つながるのが少し遅い
     }
     // 大きな破裂音「パァン！」：高い回転で踏み続けた後、アクセルを戻した時と変速の時に「時々」鳴る（v0.59、yas）
     //   実車では、燃え残った燃料と空気が熱い排気管の中でまとめて燃える音。鳴りやすさは pop（マフラー・ターボ・ECU。純正は 0）

@@ -97,6 +97,7 @@ export class Vehicle {
     this.clutchLocked = false;
     this.autoShift = true;
     this.autoClutch = true;
+    this.hand = null; // 自動変速で MT 車を走らせる時の、人の操作の途中（startHand）
     this.shiftTimer = 0;
     this.limiterCut = false;
     this.boost = 0; this.blowoff = 0; this.prevThr = 0;  // ターボの過給の割合 0〜1、ブローオフ（音用）
@@ -127,7 +128,7 @@ export class Vehicle {
     this.quat.setFromAxisAngle(new V3(0, 1, 0), yaw);
     this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
     for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - (w.susp.sag ?? 0.08); }
-    this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30;
+    this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30; this.hand = null; this.handCut = false;
     this.odometer = 0;
     if (!keepTemps) { this.resetTireTemps(); this.brakeTemp = [this.ambient, this.ambient, this.ambient, this.ambient]; }
   }
@@ -203,12 +204,36 @@ export class Vehicle {
     if (g !== 1 && this.input.clutch < CLUTCH.shift) { this.gear = 1; return false; }
     this.gear = g; return true;
   }
+  // 自動変速で MT 車を走らせる時の変速（v0.75、yas）。人と同じ順番で操作する：
+  //   out = アクセルを戻しながらクラッチを切る → lever = シフトを動かす（真ん中で段が変わる）→ join = アクセルを踏み足しながらつなぐ
+  //   急いでいる時（全開・高い回転・強いブレーキ）は速く、ゆっくり走る時はていねい。大きいトラックは 1.35倍。時間はすべて [推]
+  //   AT・CVT・DCT・AGS の車（spec.automatic）は機械が変速するので使わない。手動変速と AI の走り（autoShift = false）も前のまま
+  get handShift() { return this.autoShift && !this.spec.automatic; }
+  startHand(to) {
+    const s = this.spec, inp = this.input, up = to > this.gear, c01 = (x) => clamp(x, 0, 1);
+    const hurry = Math.max(c01(0.5 * inp.throttle + 0.5 * c01((this.rpm / s.redline - 0.4) / 0.5)), c01(inp.brake * 1.4));
+    const mix = (slow, fast) => (slow + (fast - slow) * hurry) * ((s.stockMass ?? s.mass) > 3000 ? 1.35 : 1);
+    if (s.turbo && up && inp.throttle > 0.5 && this.boost > 0.35) this.blowoff = this.boost; // アクセルを戻すので、残った過給が抜ける
+    this.hand = { t: 0, from: this.gear, to, up, out: mix(0.1, 0.07), lever: mix(up ? 0.3 : 0.26, up ? 0.17 : 0.16), join: mix(up ? 0.3 : 0.24, up ? 0.17 : 0.13) };
+  }
+  // 1刻み進める。戻り値 [クラッチのつながり 0〜1, アクセルの倍率 0〜1]
+  stepHand(dt) {
+    const h = this.hand; h.t += dt;
+    if (this.gear !== h.from && this.gear !== h.to) { this.hand = null; return [1, 1]; } // 途中でほかの操作（後退など）が入った
+    if (h.t < h.out) { const k = 1 - h.t / h.out; return [k, k]; }
+    if (h.t >= h.out + h.lever / 2) this.gear = h.to;
+    const k = (h.t - h.out - h.lever) / h.join;
+    if (k >= 1) { this.hand = null; return [1, 1]; }
+    return k > 0 ? [k ** 1.6, k] : [0, 0];
+  }
   shiftUp() {
+    if (this.handShift && this.gear >= 2) { if (!this.hand && this.gear < this.spec.gears.length - 1) this.startHand(this.gear + 1); return true; }
     if (this.pedalShift) { if (this.input.clutch < CLUTCH.shift) return false; if (this.gear < this.spec.gears.length - 1) this.gear++; return true; }
     if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.shiftTime || (this.spec.automatic ? 0.06 : 0.12); }
     return true;
   }
   shiftDown() {
+    if (this.handShift && this.gear > 2) { if (!this.hand) this.startHand(this.gear - 1); return true; }
     if (this.pedalShift) { if (this.input.clutch < CLUTCH.shift) return false; if (this.gear > 0) this.gear--; return true; }
     if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12; }
     return true;
@@ -529,18 +554,22 @@ export class Vehicle {
     // 自動変速
     if (this.shiftTimer > 0) this.shiftTimer -= dt;
     if (this.blipDown > 0) this.blipDown -= dt;
-    if (this.autoShift && this.shiftTimer <= 0 && !(this.blipDown > 0)) {
+    if (this.hand && !this.handShift) this.hand = null;
+    if (this.autoShift && this.shiftTimer <= 0 && !(this.blipDown > 0) && !this.hand) {
       if (this.gear >= 2) {
         // 変速の直後はエンジンの回転がまだ下がりきっていないので、駆動輪の回転から見ても高い時だけ上げる（続けて何段も上がるのを防ぐ）
         const dw = this.driveWheels(), wheelRpm = dw.reduce((a, i) => a + W[i].spin, 0) / dw.length * s.gears[this.gear] * s.finalDrive * 30 / Math.PI;
-        if (this.rpm > s.redline - 200 && wheelRpm > s.redline - 700 && this.gear < s.gears.length - 1) this.shiftUp();
+        // 駆動輪が空転して回転だけ高い時は、上げてもすぐ下げることになるので上げない（人の操作は時間がかかるので、むだな上げ下げをしない）
+        const road = Math.abs(fwdSpeed) / R * s.finalDrive * 30 / Math.PI;
+        const early = this.handShift && road * s.gears[this.gear] < s.redline - 1200 && road * s.gears[this.gear + 1] < 3900;
+        if (this.rpm > s.redline - 200 && wheelRpm > s.redline - 700 && this.gear < s.gears.length - 1 && !early) this.shiftUp();
         else if (this.gear > 2) {
           const ratioDown = s.gears[this.gear - 1] * s.finalDrive;
           const wheelW = (W[0].spin + W[1].spin) / 2;
           const rpmDown = wheelW * ratioDown * 30 / Math.PI;
           if (rpmDown < s.redline - 1200 && this.rpm < 3800 && inp.throttle > 0.1) this.shiftDown();
           // しっかりブレーキを踏んでいる時は、回転を合わせながら早めに落とす（v0.58、オートブリッピング。1速へは低い回転だけ）[推]
-          else if (inp.brake > 0.3 && inp.throttle < 0.1 && Math.max(wheelW * R, fwdSpeed) / R * ratioDown * 30 / Math.PI < s.redline * (this.gear === 3 ? 0.45 : 0.72)) { this.shiftDown(); this.shiftTimer = 0.2; this.blipDown = 0.34; }
+          else if (inp.brake > 0.3 && inp.throttle < 0.1 && Math.max(wheelW * R, fwdSpeed) / R * ratioDown * 30 / Math.PI < s.redline * (this.gear === 3 ? 0.45 : 0.72)) { this.shiftDown(); if (!this.hand) { this.shiftTimer = 0.2; this.blipDown = 0.34; } }
           else if (rpmDown < Math.min(4500, s.redline * 0.8) && inp.brake > 0.2 && this.rpm < 3200) this.shiftDown();
         }
       }
@@ -557,7 +586,9 @@ export class Vehicle {
       tcCut = this.tcs;
     }
     // エンジントルク
-    const thr = this.shiftTimer > 0 ? 0 : inp.throttle * tcCut;
+    const [handClutch, handThr] = this.hand ? this.stepHand(dt) : [1, 1];
+    this.handCut = handThr < 0.5; // 変速でアクセルを戻している間（音で使う）
+    const thr = this.shiftTimer > 0 ? 0 : inp.throttle * tcCut * handThr;
     const ratio = this.totalRatio();
     const driveWheels = this.driveWheels();
     const wheelAvg = driveWheels.reduce((acc, i) => acc + W[i].spin, 0) / driveWheels.length;
@@ -574,12 +605,13 @@ export class Vehicle {
       else engage = clamp((this.rpm - 1100) / 1800, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
       if (inp.throttle < 0.05 && transRpm < s.idleRpm + 100) engage = 0;
     } else engage = clutchEngage(inp.clutch);
+    engage *= handClutch;
 
     if (s.turbo) {
       // 過給の目標：アクセルと回転数（spoolStart から spoolFull で立ち上がる）。上がる時は遅れ（ターボラグ）
       const T = s.turbo;
       // 変速中の一瞬のアクセル抜けでは過給は落ちない（運転者のアクセルで決める）
-      const target = inp.throttle * clamp((this.rpm - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1);
+      const foot = inp.throttle * handThr, target = foot * clamp((this.rpm - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1);
       const tau = target > this.boost ? T.lag : 0.25;
       this.boost += (target - this.boost) * Math.min(1, dt / tau);
       // アクセルを急に戻した時、過給が残っていればブローオフ（音で使う）
@@ -591,6 +623,13 @@ export class Vehicle {
     if (this.shiftTimer > 0 && this.gear !== 1) {
       const tW = wheelAvg * this.totalRatio();
       if (tW > s.idleRpm * Math.PI / 30) this.engW += (tW - this.engW) * Math.min(1, dt / (this.blipDown > 0 ? 0.06 : 0.04));
+    }
+
+    // 人の操作：次の段の回転に合わせてからつなぐ（上の段へはアクセルを戻して回転が落ちるのを待ち、下の段へは空ぶかしで上げる）。
+    // 合わせずにつなぐと、はずみ車の勢いで駆動輪が空転する。合わせる速さは [推]
+    if (this.hand && this.hand.t > this.hand.out / 2) {
+      const tW = Math.min(wheelAvg * s.gears[this.hand.to] * s.finalDrive, s.redline * Math.PI / 30);
+      if (tW > s.idleRpm * Math.PI / 30) this.engW += (tW - this.engW) * Math.min(1, dt / (this.hand.up ? 0.1 : 0.05));
     }
 
     // 車輪にかかるトルク（ブレーキ以外）
