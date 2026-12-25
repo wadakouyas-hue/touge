@@ -41,7 +41,8 @@ export function buildWheel(spec) {
     for (let i = 0; i < r.spokes; i++) for (const q of r.double ? [-1, 1] : [0]) {
       const a = i / r.spokes * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a), off = q * (r.double || 0);
       const P = (x, y, z) => [x, y * ca - z * sa, y * sa + z * ca];
-      const o0 = off * 0.25, y0 = hub * 0.7, y1 = rr - 0.008, xo = xf - 0.004, xe = W - 0.014;
+      // root = 二またの根元の開き（先に対する割合）。0 にすると、となりと交差する網目のホイールになる
+      const o0 = off * (r.root ?? 0.25), y0 = hub * 0.7, y1 = r.root === undefined ? rr - 0.008 : Math.sqrt((rr - 0.008) ** 2 - off ** 2), xo = xf - 0.004, xe = W - 0.014;
       const A = [P(xo, y0, o0 - w0 / 2), P(xo, y0, o0 + w0 / 2), P(xe, y1, off + w1 / 2), P(xe, y1, off - w1 / 2)];
       const B = [P(xb, y0, o0 - w0 / 2 - 0.004), P(xb, y0, o0 + w0 / 2 + 0.004), P(xb, y1, off + w1 / 2 + 0.004), P(xb, y1, off - w1 / 2 - 0.004)];
       const F = [[A[0], A[3], A[2]], [A[0], A[2], A[1]], [A[1], A[2], B[2]], [A[1], B[2], B[1]], [A[0], B[0], B[3]], [A[0], B[3], A[3]]];

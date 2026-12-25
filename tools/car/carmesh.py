@@ -11,7 +11,7 @@ from shapely.geometry import Polygon, MultiPolygon, GeometryCollection
 from shapely import constrained_delaunay_triangles
 
 MATS = {'body': (.9, .9, .88), 'glass': (.11, .14, .17), 'dark': (.09, .09, .1), 'lamp_front': (1, .96, .87), 'lamp_rear': (.69, .09, .09),
-        'in_dark': (.09, .09, .1), 'in_trim': (.2, .2, .21), 'in_lens': (.70, .73, .75), 'clear': (.62, .72, .74), 'smoke': (.36, .05, .08), 'pale': (.90, .92, .90), 'plate': (.86, .87, .84), 'amber': (.85, .42, .08), 'yellow': (.93, .70, .13), 'metal': (.55, .56, .58), 'trim': (.2, .2, .21), 'lens': (.70, .73, .75), 'glasscut': (.80, .83, .85), 'red': (.75, .05, .07)}
+        'in_dark': (.09, .09, .1), 'in_trim': (.2, .2, .21), 'in_lens': (.70, .73, .75), 'clear': (.62, .72, .74), 'smoke': (.36, .05, .08), 'pale': (.90, .92, .90), 'plate': (.86, .87, .84), 'amber': (.85, .42, .08), 'yellow': (.93, .70, .13), 'housing': (.33, .34, .33), 'metal': (.55, .56, .58), 'trim': (.2, .2, .21), 'lens': (.70, .73, .75), 'glasscut': (.80, .83, .85), 'red': (.75, .05, .07)}
 VIEW = {'side': (0, 1), 'front': (2, 1), 'rear': (2, 1), 'top': (0, 2)}  # 見る向きごとに使う座標（d,h,w の番号）
 
 

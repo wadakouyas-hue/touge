@@ -36,4 +36,5 @@ export const WIDE_LIP = {
   brera_939: [954,960],
   accord_cl1: [903,904],
   comfort_gtz: [893,889],
+  fielder_zze123: [896,902],
 };

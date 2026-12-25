@@ -16,7 +16,7 @@ class Car:
     nose[8つの(h,off)] 前の顔の縦の形 / plan[(w,off)] 上から見た前の丸み / hs ボンネットの先の d / h0 幅いっぱいになる d
     cowl header: ((端 d,h,w), (中心 d,h)) 前窓の下と上 / cd 屋根のふちが中心より低い量
     細かく作る車（v0.69、156 GTA から）: jn = 線の間を割る数（なめらかな曲線）、sculpt(d,h,w) → (d,h,w) = 細かくした点を動かして張り出し・段・くぼみを付ける、hbv = 肩の線に沿ってドアの線を上げ下げする
-    後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで） endw eb（ふたの後ろの角の幅の割合と、丸みの割合） ef（ボンネットの先の丸みの割合） dropr（ふたの角の下がり） open（幌を開けた車。cabin() も呼ぶ）。 planr[(w,off)]"""
+    後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで） endw eb（ふたの後ろの角の幅の割合と、丸みの割合） ef（ボンネットの先の丸みの割合） dropr（ふたの角の下がり） open（幌を開けた車。cabin() も呼ぶ） bow bowc（前後の窓のふくらみ mm と、中央だけに掛ける倍率）。 planr[(w,off)]"""
 
     def __init__(s, c):
         s.c = c; g = c.get; s.top = F(c['top']); s.crease = F(c['crease']); s.belt = F(c['belt'])
@@ -48,7 +48,7 @@ class Car:
         def glass(a0, b0, a1, b1, w0, w1):
             for t in (0, 1 / 3, 2 / 3, 1):
                 bow = A([0, g('bow', 26) * np.sin(np.pi * t), 0])
-                a = A(a0) * (1 - t) + A(a1) * t + bow; b = A([b0[0], b0[1], 0]) * (1 - t) + A([b1[0], b1[1], 0]) * t + bow
+                a = A(a0) * (1 - t) + A(a1) * t + bow; b = A([b0[0], b0[1], 0]) * (1 - t) + A([b1[0], b1[1], 0]) * t + bow * g('bowc', 1)
                 m = a * .3 + b * .7; m[2] = a[2] * .55; m[1] = (a[1] + b[1]) / 2 + 6; r = w0 * (1 - t) + w1 * t; d = a[0]
                 P.append(side(d) + [(d, max(a[1] - 12, s.belt(d) + 22), min(a[2] + r, s.wbelt(d) - 8)), tuple(a), tuple(m), tuple(b)])
         s.hard.append(len(P)); i0 = len(P); gw = g('gw', (40, 68)); glass(cS, cC, hS, hC, *gw); s.hard.append(len(P) - 1); s.ws = [(i0, len(P) - 1)]

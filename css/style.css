@@ -195,7 +195,7 @@ body.touchmode.replaying #minimap { top: 40px; left: max(8px, env(safe-area-inse
 .pkMini { width: 96px; flex: none; }
 .pkName { font-size: 14px; line-height: 1.4; }
 .pkName small, #picker h3 small { display: block; font-size: 11px; font-weight: 400; opacity: .65; }
-.pkNow { position: absolute; right: 8px; bottom: 6px; font-size: 10px; font-weight: 700; color: var(--ac); }
+.pkNow { position: absolute; left: 10px; bottom: 6px; font-size: 10px; font-weight: 700; color: var(--ac); }
 .pkDetail { flex: 1; min-width: 270px; max-width: 460px; display: flex; flex-direction: column; background: #ffffff0c; border-left: 7px solid var(--ac); padding: 14px 18px; }
 .pkInfo { flex: 1; min-height: 0; overflow-y: auto; }
 .pkBig, .pkMap, .pkProf { display: block; width: 100%; }

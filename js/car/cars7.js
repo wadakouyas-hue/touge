@@ -112,4 +112,19 @@ const COMFORT_GTZ = make({
   meter: { tachMax: 8, red: 6400, sweep: 240, speed: 'needle', speedMax: 180, face: '#121314', num: '#f2f2f0', needle: '#ff5a2a', light: '#ffc070', boost: true },
   frontOverhang: 0.76, color: 0xf1f2f0, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ];
+
+// カローラフィールダー Z エアロツアラー（v0.78、yas 2026-12-25、写真5枚）。出典は 車両諸元_カローラフィールダーZ_v0.78.csv。190PS の 2ZZ-GE（6200rpm で高回転用のカムに切り替わる）＋6速MT。2002年の試乗記事の車（1190kg、195/55R16）に合わせた。見た目のホイールは写真の網目で、16インチより少し大きい
+const FIELDER = make({
+  id: 'fielder_zze123', name: 'Toyota Corolla Fielder Z Aero Tourer (ZZE123G, 2002, 6MT)', engineLayout: 'i4', cc: 1795,
+  exhaust: { spread: 0.4, merge: '4-2-1', pipeLen: 2.7, pipeDia: 50, center: 0.7, rear: 'chamber', tips: 1, side: 'right' },
+  length: 4.41, width: 1.695, height: 1.52, wheelbase: 2.6, trackF: 1.48, trackR: 1.46,
+  mass: 1190, frontWeight: 0.61, cgHeight: 0.54, wheelMass: 17, tireSize: [195, 55, 16],
+  hz: [1.5, 1.65], turnR: 5.1, steerRatio: 16.0,
+  idleRpm: 800, redline: 7800, limiter: 8200, engineInertia: 0.11, vtecRpm: 6200,
+  power: { ps: 190, psRpm: 7600, nm: 180, nmRpm: 6800 },
+  gears: [3.25, 0, 3.166, 2.05, 1.481, 1.166, 0.916, 0.725], finalDrive: 4.529, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.72,
+  meter: { tachMax: 9, red: 7800, sweep: 240, speed: 'needle', speedMax: 180, face: '#101214', num: '#f4f4f2', needle: '#ff4a2a', light: '#ffb060' },
+  frontOverhang: 0.86, color: 0xb9bdc1, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER];
