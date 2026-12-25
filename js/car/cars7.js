@@ -171,4 +171,21 @@ const PRIMERA_P10 = make({
   meter: { tachMax: 8, red: 7200, sweep: 240, speed: 'needle', speedMax: 180, face: '#17181a', num: '#f0efe8', needle: '#e8502a', light: '#ffc890' },
   frontOverhang: 0.905, color: 0x464953, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10];
+
+// BMW M635CSi（E24、1985年・5MT、v0.87、yas 2026-12-25）。出典は 車両諸元_M635CSi_v0.87.csv
+// 変速比（後退も）は公表値が見つからず記憶による値 [推]。最高速255km/h・6500rpm と、当時の試乗記事の各段の速度におおよそ合う。cdA は Cd 0.39（公表）× 前面の面積 [推]
+const M635CSI = make({
+  id: 'm635csi_e24', name: 'BMW M635CSi (E24, 1985, 5MT)', engineLayout: 'i6', cc: 3453,
+  exhaust: { spread: 0.28, merge: '6-2-1', pipeLen: 2.4, pipeDia: 65, center: 0.75, rear: 'chamber', tips: 2, side: 'right' },
+  length: 4.755, width: 1.725, height: 1.355, wheelbase: 2.625, trackF: 1.43, trackR: 1.464,
+  mass: 1500, frontWeight: 0.57, cgHeight: 0.5, wheelMass: 21, tireSize: [240, 45, 16.34],  // 注文品の TRX 240/45VR415（415mm = 16.34インチ）
+  hz: [1.45, 1.55], turnR: 5.6, steerRatio: 16.5,
+  idleRpm: 850, redline: 6800, limiter: 6900, engineInertia: 0.2,
+  power: { ps: 286, psRpm: 6500, nm: 340, nmRpm: 4500 },
+  gears: [3.71, 0, 3.51, 2.08, 1.35, 1.0, 0.81], finalDrive: 3.73, drive: 'FR',
+  lsd: { type: 'mechanical', bias: 1.7, preload: 40 }, cdA: 0.76,
+  meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'needle', speedMax: 280, face: '#101112', num: '#f4f4f4', needle: '#e8402a', light: '#ff8a2a' },
+  frontOverhang: 0.96, color: 0x4e6c88, spoiler: null,
+});
+M635CSI.info.tire = '240/45VR415';
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI];

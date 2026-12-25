@@ -40,4 +40,5 @@ export const WIDE_LIP = {
   s2000_ap1: [885,923],
   alfa_8c: [972,976],
   primera_p10: [893,893],
+  m635csi_e24: [902,907],
 };
