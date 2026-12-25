@@ -39,7 +39,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.81.0';
+export const VERSION = '0.82.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -472,7 +472,7 @@ const backup = () => { if (!LESSON) { garage.save(); snapshot().catch(console.wa
 // 車とコースの選択画面で使う鍵
 const lockOf = (kind) => ({ has: (id) => garage.has(kind, id), tickets: () => garage.tickets, nextKm: () => garage.nextKm, open: (id) => garage.open(kind, id) });
 addEventListener('pagehide', () => garage.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) garage.save(); });
-function showWidths() { for (const [k, t] of [['down', '1サイズ下'], ['auto', spec.wideTire ? '標準' : '純正'], ['up', '1サイズ上']]) $('mWidth').querySelector(`[value=${k}]`).textContent = `${t} ${widthFor(spec, k)}mm`; }
+function showWidths() { for (const [k, t] of [['down', '1サイズ下'], ['auto', spec.wideTire ? '標準' : '純正'], ['up', '1サイズ上']]) $('mWidth').querySelector(`[value=${k}]`).textContent = `${t} ${spec.tireStagger ? `前${widthFor(spec, k)}・後${widthFor(spec, k) + spec.tireStagger}` : widthFor(spec, k)}mm`; }
 showWidths();
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker'));
@@ -899,7 +899,7 @@ function frame(now) {
     const ai = !!ta.rival, G = ghostOf(ai ? settings.rival : null), lift = ai ? 0 : recordLift(spec, ta.best), ground = ai ? ta.rival.h : spec.cgHeight;
     ghostSeen = true; G.root.visible = true;
     const v = G.last ? Math.hypot(ghostPos.x - G.last.x, ghostPos.z - G.last.z) : 0; G.last = ghostPos.clone();
-    for (const w of G.wheels) { w.steerG.position.y = G.spec.tireRadius - ground; if (v < 5) w.spinG.rotation.x -= v / G.spec.tireRadius; }
+    G.wheels.forEach((w, i) => { const R = (i > 1 && G.spec.tireRadiusR) || G.spec.tireRadius; w.steerG.position.y = R - ground; if (v < 5) w.spinG.rotation.x -= v / R; });
     G.root.position.copy(ghostPos).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(ghostQuat), lift); G.root.quaternion.copy(ghostQuat);
     if (ai) G.fade(Math.max(0.3, Math.min(1, (ghostPos.distanceTo(car.pos) - 5) / 9))); // 重なっている時は前が見えるように、うすくする
   }

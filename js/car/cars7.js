@@ -96,13 +96,13 @@ const ACCORD_CL1 = make({
   frontOverhang: 0.945, color: 0xeef0ee, spoiler: null,
 });
 // 変速比は同じ車体の 5MT（メーカーの諸元表）の値で、GT-Z と同じかは未確認 [推]。前後の重さの配分・重心・ばね・回転の上限・過給の割合・空気抵抗も [推]
-// タイヤは前 205/60R15・後 215/60R15（計算は前の大きさ）。LSD は注文品なので純正は「なし」。出典は 車両諸元_コンフォートGT-Z_v0.77.csv
+// タイヤは前 205/60R15・後 215/60R15。LSD は注文品なので純正は「なし」。出典は 車両諸元_コンフォートGT-Z_v0.77.csv
 // turbo.sc = スーパーチャージャー（エンジンの力で直接回すので、遅れがほとんど無く低い回転から効く）
 const COMFORT_GTZ = make({
   id: 'comfort_gtz', name: 'Toyota Comfort GT-Z Supercharger (SXS13Y, 2003, 5MT)', engineLayout: 'i4', cc: 1998,
   exhaust: { spread: 0.45, merge: '4-2-1', pipeLen: 2.7, pipeDia: 50, center: 0.8, rear: 'chamber', tips: 1, side: 'left', pop: 1 },
   length: 4.59, width: 1.695, height: 1.48, wheelbase: 2.68, trackF: 1.475, trackR: 1.45,
-  mass: 1320, frontWeight: 0.55, cgHeight: 0.53, wheelMass: 18, tireSize: [205, 60, 15],
+  mass: 1320, frontWeight: 0.55, cgHeight: 0.53, wheelMass: 18, tireSize: [205, 60, 15], tireSizeR: [215, 60, 15],
   hz: [1.55, 1.65], turnR: 4.9, steerRatio: 17.5,
   idleRpm: 750, redline: 6400, limiter: 6600, engineInertia: 0.16,
   turbo: { sc: true, naFrac: 0.80, spoolStart: 300, spoolFull: 1800, lag: 0.04 },
@@ -128,12 +128,12 @@ const FIELDER = make({
   frontOverhang: 0.86, color: 0xb9bdc1, spoiler: null,
 });
 // S2000（AP1、1999年、6MT。v0.79、yas 2026-12-25「S2000」）。寸法・重さ・出力・トルク・変速比・トレッド・タイヤはホンダの主要諸元（1999年4月）。前後の重さは 50:50（同社の発表）
-// 最終減速比は 1次 1.160 × 2次 4.100 = 4.756。タイヤは前 205/55R16・後 225/50R16 だが、計算は前の大きさ。重心の高さ・ばね・回転の限界・カムの切り替わる回転・空気抵抗は [推]
+// 最終減速比は 1次 1.160 × 2次 4.100 = 4.756。タイヤは前 205/55R16・後 225/50R16。重心の高さ・ばね・回転の限界・カムの切り替わる回転・空気抵抗は [推]
 const S2000 = make({
   id: 's2000_ap1', name: 'Honda S2000 (AP1, 1999, 6MT)', engineLayout: 'i4', cc: 1997,
   exhaust: { spread: 0.25, merge: '4-1', pipeLen: 2.6, pipeDia: 60, center: 0.65, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.135, width: 1.75, height: 1.285, wheelbase: 2.4, trackF: 1.47, trackR: 1.51,
-  mass: 1240, frontWeight: 0.50, cgHeight: 0.45, wheelMass: 19, tireSize: [205, 55, 16],
+  mass: 1240, frontWeight: 0.50, cgHeight: 0.45, wheelMass: 19, tireSize: [205, 55, 16], tireSizeR: [225, 50, 16],
   hz: [1.7, 1.8], turnR: 5.4, steerRatio: 14.9,
   idleRpm: 850, redline: 9000, limiter: 9200, engineInertia: 0.10, vtecRpm: 5850,
   power: { ps: 250, psRpm: 8300, nm: 218, nmRpm: 7500 },
@@ -148,7 +148,7 @@ const ALFA8C = make({
   id: 'alfa_8c', name: 'Alfa Romeo 8C Competizione (2007, 6AT)', engineLayout: 'v8', cc: 4691,
   exhaust: { spread: 0.8, merge: 'dual', pipeLen: 2.9, pipeDia: 64, center: 0.45, rear: 'straight', tips: 4, side: 'both' },
   length: 4.381, width: 1.894, height: 1.341, wheelbase: 2.646, trackF: 1.61, trackR: 1.58,
-  mass: 1585, frontWeight: 0.49, cgHeight: 0.47, wheelMass: 25, tireSize: [245, 35, 20],
+  mass: 1585, frontWeight: 0.49, cgHeight: 0.47, wheelMass: 25, tireSize: [245, 35, 20], tireSizeR: [285, 35, 20],
   hz: [1.75, 1.85], turnR: 6.0, steerRatio: 13.5,
   idleRpm: 850, redline: 7300, limiter: 7500, engineInertia: 0.2,
   power: { ps: 450, psRpm: 7000, nm: 480, nmRpm: 4750 },

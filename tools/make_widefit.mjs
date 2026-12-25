@@ -11,10 +11,10 @@ const run = async () => {
     const { buildCarModel } = await import('./js/car/model.js'), { CARS } = await import('./js/car/cars.js'), { Vehicle } = await import('./js/car/vehicle.js'), { widthFor } = await import('./js/car/tires.js'), { WIDE_LIP } = await import('./js/car/widefit.js'), o = [];
     for (const s of CARS) {
       const c = new Vehicle(s, { ground: () => ({ h: 0, nx: 0, ny: 1, nz: 0, surf: { mu: 1, rough: 0, rolling: 0 }, bump: 0 }) }), m = buildCarModel(s); s.stockTireWidth = s.tireWidth; await m.glbReady;
-      const t0 = [s.trackF, s.trackR], face0 = t0.map((t) => t / 2 + s.stockTireWidth / 2000);
+      const t0 = [s.trackF, s.trackR], face0 = t0.map((t, i) => t / 2 + (s.stockTireWidth + (i ? s.tireStagger || 0 : 0)) / 2000);
       c.setParts({ wide: 'wide' }); m.setKit({ wide: 'wide' });
       const raw = m.body.children.find((q) => q.userData.lipRaw).userData.lipRaw, gaps = [];
-      for (const k of ['down', 'auto', 'up']) { c.setTire('sportRadial', widthFor(s, k)); gaps.push([0, 2].map((i) => (WIDE_LIP[s.id]?.[i / 2] ?? 0) - (Math.abs(c.wheels[i].hp.x) * 1000 + s.tireWidth / 2))); }
+      for (const k of ['down', 'auto', 'up']) { c.setTire('sportRadial', widthFor(s, k)); gaps.push([0, 2].map((i) => (WIDE_LIP[s.id]?.[i / 2] ?? 0) - (Math.abs(c.wheels[i].hp.x) * 1000 + (s.tireWidth + (i ? s.tireStagger || 0 : 0)) / 2))); }
       c.setTire('sportRadial', widthFor(s, 'auto'));
       o.push({ id: s.id, lip: raw.map((v, i) => Math.round(Math.max(v, face0[i] + 0.038) * 1000)), now: WIDE_LIP[s.id], gaps, add: [s.trackF - t0[0], s.trackR - t0[1]].map((v) => Math.round(v * 1000)) });
     }

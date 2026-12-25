@@ -49,6 +49,8 @@ export function make(o) {
   }, o);
   s.tireRadius = tireR(...o.tireSize);
   s.tireWidth = o.tireSize[0];
+  // 後ろのタイヤの大きさが前と違う車 tireSizeR = [幅, 扁平率, 径]
+  if (o.tireSizeR) { s.tireRadiusR = tireR(...o.tireSizeR); s.tireStagger = o.tireSizeR[0] - o.tireSize[0]; }
   Object.assign(s, suspension(s.mass, s.frontWeight, s.wheelMass, o.hz[0], o.hz[1], o.travel, o.rest, o.arb ? o.arb[0] : 1.0, o.arb ? o.arb[1] : 0.45));
   s.inertia = inertia(s.mass, s.length, s.width, s.height);
   s.maxSteer = steerFrom(s.wheelbase, o.turnR);
@@ -58,10 +60,10 @@ export function make(o) {
   s.brakeF = Math.round(brakeTotal * fs); s.brakeR = Math.round(brakeTotal * (1 - fs));
   s.torqueCurve = torqueCurve({ ...o.power, limiter: s.limiter, turbo: !!o.turbo, sc: !!o.turbo?.sc, vtec: o.vtecRpm });
   // 選択画面に出す値（power と tireSize は下で消すので写しておく）
-  s.info = { ...o.power, tire: `${o.tireSize[0]}/${o.tireSize[1]}R${o.tireSize[2]}` };
+  s.info = { ...o.power, tire: `${o.tireSizeR ? '前 ' : ''}${o.tireSize[0]}/${o.tireSize[1]}R${o.tireSize[2]}${o.tireSizeR ? `・後 ${o.tireSizeR[0]}/${o.tireSizeR[1]}R${o.tireSizeR[2]}` : ''}` };
   const k = o.cc / 2000;
   s.engineBrake = { base: 12 * k, perRpm: 0.0032 * k };
-  delete s.hz; delete s.power; delete s.turnR; delete s.tireSize;
+  delete s.tireSizeR; delete s.hz; delete s.power; delete s.turnR; delete s.tireSize;
   return s;
 }
 

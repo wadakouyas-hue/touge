@@ -62,7 +62,7 @@ export function applyDriveParts(car, p = {}) {
 // 見た目の車輪もこの値（車輪の取り付け点 hp）に置くので、見た目と走りの計算はいつも同じ。タイヤの幅を変えた時も呼ぶ（vehicle.js setTire）
 export function fitTrack(car) {
   const s = car.spec, S = s.stockDrive, L = s.wideTire && WIDE_LIP[s.id]; if (!S) return;
-  const one = (t, i) => (L ? t + 2 * Math.max(0, Math.min(WIDE.max, L[i] / 1000 - WIDE.gap - s.tireWidth / 2000 - t / 2)) : t);
+  const one = (t, i) => (L ? t + 2 * Math.max(0, Math.min(WIDE.max, L[i] / 1000 - WIDE.gap - (s.tireWidth + (i ? s.tireStagger || 0 : 0)) / 2000 - t / 2)) : t);
   s.trackF = one(S.trackF, 0); s.trackR = one(S.trackR, 1);
   for (const q of car.wheels) q.hp.x = (q.left ? -1 : 1) * (q.front ? s.trackF : s.trackR) / 2;
 }

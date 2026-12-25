@@ -139,7 +139,7 @@ export class Vehicle {
     const s = this.spec;
     for (const w of this.wheels) {
       const load = s.mass * G * (w.front ? s.frontWeight : 1 - s.frontWeight) / 2;
-      w.hp.y = s.tireRadius - load / s.tire.vertStiff + w.susp.rest - (w.susp.sag ?? 0.08) - s.cgHeight;
+      w.hp.y = this.radius(w) - load / s.tire.vertStiff + w.susp.rest - (w.susp.sag ?? 0.08) - s.cgHeight;
     }
   }
 
@@ -173,14 +173,16 @@ export class Vehicle {
     s.camberF = s.stockCamber[0] + (T.camF || 0); s.camberR = s.stockCamber[1] + (T.camR || 0);
     this.setHardpoints();
   }
-  // タイヤの種類と幅を変える
+  // タイヤの種類と幅を変える。width は前輪の幅。後ろが太い車（spec.tireStagger = 後輪が何mm太いか）は、後輪だけ別の値 spec.tireR になる
   setTire(type, width) {
     const s = this.spec;
     s.tire = makeTire(this.baseTire, type, width, 205);
+    s.tireR = s.tireStagger ? makeTire(this.baseTire, type, width + s.tireStagger, 205) : s.tire;
     s.tireType = type; s.tireWidth = width; if (this.wheels) fitTrack(this);
   }
   // startTemp: 温めてから走り出すコース（群サイ）の温度 ℃。null なら気温＋10℃
   resetTireTemps() { for (const w of this.wheels || []) w.temp = this.startTemp ?? this.ambient + 10; }
+  radius(w) { return w.front ? this.spec.tireRadius : (this.spec.tireRadiusR ?? this.spec.tireRadius); } // タイヤの半径（前後で違う車がある）
   driveWheels() { const d = this.spec.drive; return d === 'FF' ? [0, 1] : d === 'AWD' ? [0, 1, 2, 3] : [2, 3]; }
 
   // 後輪が横に流れている時に、前輪を向けると立て直せる角度 dir（rad、右が正）、回る速さ yaw（rad/s、左が正）、流れている度合い k（0〜1）。
@@ -300,7 +302,7 @@ export class Vehicle {
       const bump = g.bump || 0;
       const groundY = g.h + bump;
       const dist = (w.center.y - groundY) * n.y; // 法線方向のおおよその距離
-      const pen = s.tireRadius - dist;
+      const R = this.radius(w), pen = R - dist;
 
       // サスペンション力（体に上向き、車輪に下向き）
       const compression = su.rest - w.ext;
@@ -325,7 +327,7 @@ export class Vehicle {
       let fz = 0;
       if (pen > 0) {
         // 接地点の速度
-        const cp = w.contactPt.copy(w.center).addScaledVector(n, -(s.tireRadius - pen));
+        const cp = w.contactPt.copy(w.center).addScaledVector(n, -(R - pen));
         const rc = cp.clone().sub(this.pos);
         const vc = this.vel.clone().add(tmpC.copy(this.angVel).cross(rc));
         // 車輪中心の速度（車体 + 伸び縮み）
@@ -343,11 +345,11 @@ export class Vehicle {
         const wr = wf.clone().cross(n).normalize();
         const vx = vc.dot(wf), vy = vc.dot(wr);
         const surf = g.surf;
-        const T = s.tire;
+        const T = w.front ? s.tire : s.tireR;
         const absVx = Math.abs(vx);
 
         // 緩和長モデル：たわみ量を積分
-        const slipVelX = w.spin * s.tireRadius - vx;
+        const slipVelX = w.spin * R - vx;
         w.defX += (slipVelX - absVx * w.defX / T.relaxX) * dt;
         w.defY += (vy - absVx * w.defY / T.relaxY) * dt;
         w.defX = clamp(w.defX, -T.relaxX, T.relaxX);
@@ -420,7 +422,7 @@ export class Vehicle {
         w._axisF = fnAxis + alongAxis;
       } else {
         w.contact = false; w.load = 0; w.fx = 0; w.fy = 0; w.slideSpeed = 0; w.sc = 0;
-        w.temp -= (18 + 3.5 * this.speed) * (w.temp - this.ambient) / s.tire.heatCap * dt;
+        w.temp -= (18 + 3.5 * this.speed) * (w.temp - this.ambient) / (w.front ? s.tire : s.tireR).heatCap * dt;
         w.defX *= 0.9; w.defY *= 0.9;
         w._axisF = 0;
       }
@@ -547,8 +549,7 @@ export class Vehicle {
 
   drivetrain(dt) {
     const s = this.spec, inp = this.input;
-    const R = s.tireRadius, Iw = s.wheelInertia;
-    const W = this.wheels;
+    const W = this.wheels, Iw = s.wheelInertia, R = this.radius(W[this.driveWheels()[0]]);
     const fwdSpeed = this.vel.dot(new V3(0, 0, -1).applyQuaternion(this.quat));
 
     // 自動変速
@@ -633,7 +634,7 @@ export class Vehicle {
     }
 
     // 車輪にかかるトルク（ブレーキ以外）
-    const tq = W.map(w => -w.fx * R);
+    const tq = W.map(w => -w.fx * this.radius(w));
     const eff = s.drivetrainEff;
 
     const transW = wheelAvg * ratio; // エンジン側に換算した角速度

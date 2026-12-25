@@ -12,7 +12,7 @@ await p.evaluate(async ([list, aero, wide]) => {
     const s = carById(id), c = new Vehicle(s, { ground: () => ({ h: 0, nx: 0, ny: 1, nz: 0, surf: { mu: 1, rough: 0, rolling: 0 }, bump: 0 }) }); s.stockTireWidth = s.tireWidth; const tw = s.tireWidth;
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb8c4cc); scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(-3, 5, -4); scene.add(d);
     const m = buildCarModel(s); await m.glbReady; c.setParts({ wide, aero }); c.setTire('sportRadial', widthFor(s, 'auto')); m.setKit({ aero: partFits(s, 'aero', aero) ? aero : 'stock', wide }); m.root.position.y = s.cgHeight; scene.add(m.root);
-    c.wheels.forEach((w, i) => { m.wheels[i].steerG.position.set(w.hp.x, s.tireRadius, w.hp.z); if (!w.left) m.wheels[i].spinG.rotation.y = 0; scene.add(m.wheels[i].steerG); });
+    c.wheels.forEach((w, i) => { m.wheels[i].steerG.position.set(w.hp.x, c.radius(w), w.hp.z); if (!w.left) m.wheels[i].spinG.rotation.y = 0; scene.add(m.wheels[i].steerG); });
     const S = Math.max(1, s.length / 4.4), at = new THREE.Vector3(0, s.height * 0.42, 0), y = H * (list.length - 1 - k);
     [[-3.6, 1.5, -4.4], [3.6, 1.8, 4.4], [6.4, 0.9, 0]].forEach((v, i) => { const cam = new THREE.PerspectiveCamera(34, 400 / H, 0.1, 50); cam.position.set(v[0] * S, v[1], v[2] * S); cam.lookAt(at); r.setViewport(i * 400, y, 400, H); r.setScissor(i * 400, y, 400, H); r.clear(); r.render(scene, cam); });
   }
