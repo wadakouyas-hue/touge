@@ -35,6 +35,7 @@ export const CAR_INFO = {
   fielder_zze123: { maker: 'トヨタ', jp: 'カローラフィールダー Z', sub: 'ZZE123G・2002年・エアロツアラー', check: '回転の上限は推定、左右のタイヤの間隔は同じ土台の車の値' },
   primera_p10: { maker: '日産', jp: 'プリメーラ 2.0Te', sub: 'P10・1990年', check: '前後の重さの配分と回転の上限は推定' },
   gtv_916: { maker: 'アルファロメオ', jp: 'GTV 3.0 V6 24V', sub: '916・1999年', check: '変速比は後の3.2Lの値' },
+  crosstrek_tb: { maker: 'スバル', jp: 'クロストレック tb', sub: '1.8Lターボ・2027年発表予定', gear: 'CVT', check: '発表前の試作車の値。変速は近似' },
   m635csi_e24: { maker: 'BMW', jp: 'M635CSi', sub: 'E24・1985年', check: '変速比は推定' },
   alfa_8c: { maker: 'アルファロメオ', jp: '8C コンペティツィオーネ', sub: '2007年', check: '変速比・最終減速比は公表値が見つからず推定' },
   s2000_ap1: { maker: 'ホンダ', jp: 'S2000', sub: 'AP1・1999年', check: 'カムの切り替わる回転は推定' },

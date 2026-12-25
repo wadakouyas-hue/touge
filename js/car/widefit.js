@@ -42,4 +42,5 @@ export const WIDE_LIP = {
   primera_p10: [893,893],
   m635csi_e24: [902,907],
   gtv_916: [935,931],
+  crosstrek_tb: [956,959],
 };

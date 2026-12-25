@@ -202,4 +202,21 @@ const GTV916 = make({
   meter: { tachMax: 8, red: 7000, sweep: 240, speed: 'needle', speedMax: 260, face: '#121214', num: '#f6f2ea', needle: '#ff5a2a', light: '#ffc9a0' },
   frontOverhang: 0.925, color: 0xb30f1e, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916];
+// クロストレック tb（v0.89、yas 2026-12-26「まだ発売前だけど笑 色は黒で」）: 試作車の発表値（全長・全幅・全高・軸距・重さ・出力・トルク・最低地上高・回転半径・タイヤ）。
+// 変速比・後退・最終減速比・ハンドルの比は同じエンジンのレヴォーグ／レイバック（CB18）の公表値、トレッドは今のクロストレックの公表値で、tb と同じかは未発表 [推]
+// CVT は手動モードの8段で近似。重量配分・重心・ばね・前後の力の配分（60:40）・過給の始まり・cdA は [推]
+export const CROSSTREK_TB = make({
+  id: 'crosstrek_tb', name: 'Subaru Crosstrek tb (2027, prototype, CVT)', engineLayout: 'b4', cc: 1795,
+  exhaust: { spread: 0.1, merge: '4-2-1', pipeLen: 2.3, pipeDia: 54, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.515, width: 1.82, height: 1.55, wheelbase: 2.67, trackF: 1.56, trackR: 1.57,
+  mass: 1510, frontWeight: 0.6, cgHeight: 0.57, wheelMass: 21, tireSize: [225, 60, 17],
+  hz: [1.4, 1.5], travel: 0.20, rest: 0.33, turnR: 5.4, steerRatio: 13.5,
+  idleRpm: 700, redline: 5900, limiter: 6100, engineInertia: 0.16,
+  power: { ps: 177, psRpm: 5600, nm: 300, nmRpm: 1600 },
+  turbo: { naFrac: 0.6, spoolStart: 1100, spoolFull: 1700, lag: 0.35 },
+  gears: [3.900, 0, 4.066, 2.600, 1.827, 1.377, 1.061, 0.836, 0.667, 0.559], finalDrive: 4.379, drive: 'AWD',
+  awd: { split: 0.6, centerBias: 2.0, frontBias: 1.0 }, lsd: { type: 'open', bias: 1 }, cdA: 0.80, automatic: true, tcs: true,
+  meter: { tachMax: 7, red: 6000, sweep: 240, speed: 'needle', speedMax: 260, face: '#0c0d10', num: '#f4f6f8', needle: '#e8402e', light: '#ffffff', boost: true },
+  frontOverhang: 0.965, color: 0x2b2e34, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB];
