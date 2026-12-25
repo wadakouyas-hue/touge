@@ -80,4 +80,19 @@ const BRERA = make({
   frontOverhang: 0.94, color: 0xa3101f, spoiler: null,
 });
 
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA];
+// アコード ユーロR（CL1、2000〜2002年、yas 2026-12-25「アコードユーロr」）。長さ・重さ・出力・変速比・トレッド・最小回転半径は、同じ中身のトルネオ ユーロR のメーカー諸元表と国内カタログの値。
+// 前後の重さの配分・重心・ばね・回転の上限・LSD の種類と効き・空気抵抗は [推]。出典は 車両諸元_アコードユーロR_v0.72.csv
+const ACCORD_CL1 = make({
+  id: 'accord_cl1', name: 'Honda Accord Euro R (CL1, 2000, 5MT)', engineLayout: 'i4', cc: 2156,
+  exhaust: { spread: 0.35, merge: '4-2-1', pipeLen: 2.4, pipeDia: 56, center: 0.8, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.68, width: 1.72, height: 1.405, wheelbase: 2.665, trackF: 1.485, trackR: 1.485,
+  mass: 1330, frontWeight: 0.625, cgHeight: 0.49, wheelMass: 19, tireSize: [205, 50, 16],
+  hz: [1.6, 1.75], turnR: 5.6, steerRatio: 15.0,
+  idleRpm: 800, redline: 7600, limiter: 7900, engineInertia: 0.15, vtecRpm: 5200,
+  power: { ps: 220, psRpm: 7200, nm: 221, nmRpm: 6700 },
+  gears: [3.0, 0, 3.285, 2.090, 1.481, 1.071, 0.812], finalDrive: 4.266, drive: 'FF',
+  lsd: { type: 'helical', bias: 2.2 }, cdA: 0.63,
+  meter: { tachMax: 9, red: 7600, sweep: 230, speed: 'needle', speedMax: 180, face: '#e9e9e4', num: '#1c1c1c', needle: '#e03020', light: '#ffb070' },
+  frontOverhang: 0.945, color: 0xeef0ee, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1];
