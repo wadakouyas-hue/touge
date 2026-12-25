@@ -234,7 +234,7 @@ export class Sound {
     this.gust += ((Math.random() - 0.5) * 0.08 - this.gust * 0.02);
     const wv = (v / 50) ** 2 * (1 + this.gust);
     this.windF.frequency.setTargetAtTime(300 + v * 9, t, 0.2);
-    this.windG.gain.setTargetAtTime(Math.min(0.45, wv * (inside ? 0.18 : this.ear ? 0.12 : 0.42)), t, 0.1);
+    this.windG.gain.setTargetAtTime(Math.min(0.45, wv * (inside ? 0.18 : this.ear ? 0.12 : 0.27)), t, 0.1);
     this.whistleF.frequency.setTargetAtTime(1200 + v * 16, t, 0.3);
     this.whistleG.gain.setTargetAtTime(inside ? Math.min(0.05, Math.max(0, v - 22) / 30 * 0.03 * (1 + this.gust * 2)) : 0, t, 0.2);
     // ターボ

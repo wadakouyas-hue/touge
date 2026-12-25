@@ -223,14 +223,6 @@ export function buildRoadside(c, anis) {
   if (c.data.dam || c.data.frames) buildDam(c, g, anis); // 浅川ダムと、まわりの法枠
   buildWorks(c, g, anis); // 擁壁・側溝・法枠・吹付（works.js）
 
-  // トンネルの照明（両側の壁の上、8m ごと。オレンジのナトリウム灯）
-  const lamps = [];
-  for (let i = 0; i < n; i += 4) {
-    if (c.kind[i] !== 2) continue;
-    for (const sg of [-1, 1]) { const [x, z] = at(i, sg * (c.hw[i] + 0.72)); lamps.push([x, c.py[i] + 4.3, z, frame(i).yaw]); }
-  }
-  inst(new THREE.BoxGeometry(0.18, 0.14, 1.1), new THREE.MeshBasicMaterial({ color: 0xffb35a }), lamps, false);
-
   if (c.circuit) { buildFence(c, g, at, edgeY, inst, anis); buildLeafBand(c, g, at, edgeY, anis); buildLitter(c, g, at, edgeY); }
 
   // 標識：急なカーブの約 60m 手前（左側）に警戒標識、2km ごとに速度制限
@@ -302,7 +294,7 @@ export function buildRoadside(c, anis) {
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   g.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2a2a2a })));
 
-  c.roadsideCounts = { rail: railPosts, delineator: delin.length, signs: signL.length + signR.length + limit.length, tunnelLamps: lamps.length, poles: poles.length };
+  c.roadsideCounts = { rail: railPosts, delineator: delin.length, signs: signL.length + signR.length + limit.length, tunnelLamps: c.tunnelLamps, poles: poles.length };
   return g;
 }
 

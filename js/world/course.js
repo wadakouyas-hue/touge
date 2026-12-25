@@ -6,6 +6,7 @@
 import { Unseen, boxOf } from './unseen.js';
 import { lighten, cullSmall } from './lighten.js';
 import * as THREE from 'three';
+import { buildTunnels, TUNNEL_SIDE } from './tunnels.js';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
 import { buildScenery, bake } from './scenery.js';
 import { planWorks, workAt } from './works.js';
@@ -620,12 +621,24 @@ export class Course {
   }
 
   // 一番近い橋までの点の数（8以上は 8）
+  // トンネルまでの点の数（0 = 中、9 = 近くに無い）
+  tunnelDist(i) { for (let k = 0; k < 9; k++) if (this.kind[i - k] === 2 || this.kind[i + k] === 2) return k; return 9; }
   bridgeDist(i) { for (let d = 1; d < 8; d++) if (this.kind[i + d] === 1 || this.kind[i - d] === 1) return d - 1; return 8; }
 
   // 橋の欄干（車が落ちないように押し戻す）。戻り値: 押し戻す向きと量
   barrier(x, z, hint, yRef) {
     const r = this.nearestRoad(x, z, hint, yRef);
     if (!r) return null;
+    // トンネル：監査廊の縁石か壁。手前16mから、なめらかに寄せる（v0.92。前は壁をすり抜けられた）
+    const td = r.kind === 1 ? 9 : this.tunnelDist(r.i);
+    if (td < 9 && r.kind !== 1) {
+      const over = r.d - (r.hw + TUNNEL_SIDE + td * 0.16);
+      if (over > 0 && over <= 1.5 && !(yRef !== undefined && yRef > r.y + 4)) {
+        const i = r.i, dx = this.px[i + 1] - this.px[i], dz = this.pz[i + 1] - this.pz[i], L = Math.hypot(dx, dz) || 1, s = r.lat > 0 ? -1 : 1;
+        return { pen: over, nx: s * (-dz / L), nz: s * (dx / L) };
+      }
+      if (r.kind === 2) return null;
+    }
     if (r.kind === 0 && this.rail) {
       // ガードレールと擁壁
       const side = r.lat > 0 ? 1 : 0;
@@ -921,29 +934,32 @@ export class Course {
     const anis = this.anisotropy || 8;
     this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide, vertexColors: true });
     const conc = this.concS.length ? (i) => this.isConc(this.s[i]) : null;
+    const dim = (i) => { if (this.kind[i] !== 2) return 1; let d = 0; while (d < 8 && this.kind[i - d] === 2 && this.kind[i + d] === 2) d++; return 1 - 0.5 * d / 8; }; // トンネルの中は日が届かないので、口から16mかけて暗くする
+    const tint = (geo) => { const cl = []; for (let i = 0; i < this.n; i++) { const v = dim(i); cl.push(v, v, v, v, v, v); } geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); return geo; };
     // 横に4分割して、中央の盛り上がりも形にする（補修跡などの高さと合わせる）
     const surface = (mat, filter) => {
       for (const [a, b] of [[-1, -0.5], [-0.5, 0], [0, 0.5], [0.5, 1]]) {
         const geo = this.ribbon((hw) => hw * a, (hw) => hw * b, 0.01, filter);
         if (mat === this.roadMat) { // 片車線ずつ敷いた時期の差：打ちかえの区画ごとに、左右の車線の色を少し変える
-          const cl = []; for (let i = 0; i < this.n; i++) { const s = this.s[i], blk = Math.floor(s / 180), q = s < blk * 180 + 20 + hash(blk * 29 + 3) * 140 ? blk * 2 : blk * 2 + 1, v = 0.965 + (hash(q * 41 + 11) - 0.5) * 0.1 + (hash(q * 41 + (a < 0 ? 17 : 23)) - 0.5) * 0.13; cl.push(v, v, v, v, v, v); }
+          const cl = []; for (let i = 0; i < this.n; i++) { const s = this.s[i], blk = Math.floor(s / 180), q = s < blk * 180 + 20 + hash(blk * 29 + 3) * 140 ? blk * 2 : blk * 2 + 1, v = 0.965 + (hash(q * 41 + 11) - 0.5) * 0.1 + (hash(q * 41 + (a < 0 ? 17 : 23)) - 0.5) * 0.13, w = v * dim(i); cl.push(w, w, w, w, w, w); }
           geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
         }
+        else tint(geo);
         const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m);
       }
     };
     const stone = this.town ? (i) => this.town.stone[i % this.town.N] === 1 : null;
     surface(this.roadMat, stone ? (i) => !stone(i) : conc ? (i) => !conc(i) : undefined);
-    if (stone) surface(this.stoneMat = new THREE.MeshLambertMaterial({ color: 0xcfccc5, map: stoneTexture(anis), side: THREE.DoubleSide }), stone);
+    if (stone) surface(this.stoneMat = new THREE.MeshLambertMaterial({ color: 0xcfccc5, map: stoneTexture(anis), vertexColors: true, side: THREE.DoubleSide }), stone);
     if (conc) {
-      this.concMat = new THREE.MeshLambertMaterial({ color: 0xcbc6ba, map: this.data.rings ? ringTexture(anis) : concreteTexture(anis), side: THREE.DoubleSide });
+      this.concMat = new THREE.MeshLambertMaterial({ color: 0xcbc6ba, map: this.data.rings ? ringTexture(anis) : concreteTexture(anis), vertexColors: true, side: THREE.DoubleSide });
       surface(this.concMat, conc);
     }
-    const sh = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x5d6440 : 0x8b8272, map: gravelTexture(anis), side: THREE.DoubleSide });
+    const sh = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x5d6440 : 0x8b8272, map: gravelTexture(anis), vertexColors: true, side: THREE.DoubleSide });
     this.shoulderMat = sh;
     const notBridge = (i) => this.kind[i] !== 1 && this.kind[i - 1] !== 1;
-    const l = new THREE.Mesh(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, notBridge), sh);
-    const r = new THREE.Mesh(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, notBridge), sh);
+    const l = new THREE.Mesh(tint(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, notBridge)), sh);
+    const r = new THREE.Mesh(tint(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, notBridge)), sh);
     l.receiveShadow = r.receiveShadow = true;
     if (!this.town) g.add(l, r); // 街なかは town.js が側溝・歩道を作る
     // マンホールのふた（見た目）
@@ -1155,10 +1171,8 @@ export class Course {
   buildStructures() {
     const g = new THREE.Group();
     const concrete = new THREE.MeshLambertMaterial({ color: 0xa9a59c, flatShading: true, side: THREE.DoubleSide });
-    const dark = new THREE.MeshLambertMaterial({ color: 0x3a3a3c, side: THREE.DoubleSide });
     this.structMats = [concrete];
     const isB = (i) => this.kind[i] === 1 && this.kind[i - 1] === 1;
-    const isT = (i) => this.kind[i] === 2 && this.kind[i - 1] === 2;
     for (const sgn of [-1, 1]) {
       g.add(this.wall((hw) => sgn * (hw + 0.4), -1.2, 0.9, isB, concrete)); // 側面 + 欄干の外側
       g.add(this.wall((hw) => sgn * (hw + 0.15), 0, 0.9, isB, concrete));   // 欄干の内側
@@ -1181,25 +1195,7 @@ export class Course {
     g.add(pm);
     for (const q of this.data.arch || []) this.buildArch(g, q);
     this.buildSheds(g, concrete);
-    // トンネル（壁と天井）と入口の枠
-    for (const sgn of [-1, 1]) g.add(this.wall((hw) => sgn * (hw + 0.8), -0.2, 5.2, isT, dark));
-    g.add(new THREE.Mesh(this.ribbon((hw) => -hw - 0.8, (hw) => hw + 0.8, 5.2, isT), dark));
-    for (let i = 1; i < this.n; i++) {
-      if ((this.kind[i] === 2) === (this.kind[i - 1] === 2)) continue;
-      const hw = this.hw[i];
-      const portal = new THREE.Group();
-      const pl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 6.5, 1), concrete); pl.position.set(-hw - 1.4, 3.0, 0);
-      const pr = pl.clone(); pr.position.x = hw + 1.4;
-      const top = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 4, 1.5, 1), concrete); top.position.set(0, 5.95, 0);
-      // 入口の上と横の壁（地形の穴をふさぐ）
-      const head = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 26, 9, 0.8), concrete); head.position.set(0, 11.2, 0.3);
-      const wl = new THREE.Mesh(new THREE.BoxGeometry(11, 7, 0.8), concrete); wl.position.set(-hw - 7.5, 3.3, 0.3);
-      const wr = wl.clone(); wr.position.x = hw + 7.5;
-      portal.add(pl, pr, top, head, wl, wr);
-      portal.position.set(this.px[i], this.py[i] - 0.2, this.pz[i]);
-      portal.rotation.y = this.yawAt(i);
-      g.add(bake(portal));
-    }
+    this.tunnelLamps = buildTunnels(this, g, this.anisotropy || 8); // トンネル（tunnels.js）
     return g;
   }
 

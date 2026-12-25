@@ -1,6 +1,6 @@
 // 測点を指定して画面を撮る（車は置かず、道の上のカメラから進む向きを見る）
 // 使い方: node tools/shot_at.mjs togakushi /tmp/x '[{"m":100},{"m":8150,"h":3,"yaw":20,"off":2,"back":0}]'  → /tmp/x_100.png …
-// h=路面からの高さ、yaw=右向きの角度(度)、off=右への距離、pitch=上向きの角度(度)、look=[x,z] でその座標の方を見る、time・weather・rev も可
+// CLEAN=1 で文字やメーターを消す。h=路面からの高さ、yaw=右向きの角度(度)、off=右への距離、pitch=上向きの角度(度)、look=[x,z] でその座標の方を見る、time・weather・rev も可
 import pw from './browser.mjs';
 const [course, out, list] = process.argv.slice(2);
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -27,7 +27,7 @@ for (const [k, q] of JSON.parse(list).entries()) {
       g._r(sc, cam);
     };
   }, q);
-  await p.addStyleTag({ content: 'body > *:not(canvas):not(#app) { }' });
+  await p.addStyleTag({ content: process.env.CLEAN ? '#hud, #message, .msg, #msg { visibility: hidden !important; } #hud * { visibility: hidden !important; }' : '' });
   await p.waitForTimeout(1800);
   await p.screenshot({ path: `${out}_${k}.png` });
 }
