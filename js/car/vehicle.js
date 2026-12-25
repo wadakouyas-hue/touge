@@ -560,9 +560,9 @@ export class Vehicle {
       if (this.gear >= 2) {
         // 変速の直後はエンジンの回転がまだ下がりきっていないので、駆動輪の回転から見ても高い時だけ上げる（続けて何段も上がるのを防ぐ）
         const dw = this.driveWheels(), wheelRpm = dw.reduce((a, i) => a + W[i].spin, 0) / dw.length * s.gears[this.gear] * s.finalDrive * 30 / Math.PI;
-        // 駆動輪が空転して回転だけ高い時は、上げてもすぐ下げることになるので上げない（人の操作は時間がかかるので、むだな上げ下げをしない）
-        const road = Math.abs(fwdSpeed) / R * s.finalDrive * 30 / Math.PI;
-        const early = this.handShift && road * s.gears[this.gear] < s.redline - 1200 && road * s.gears[this.gear + 1] < 3900;
+        // 駆動輪が空転して回転だけ高い時は上げない：車の実際の速さから見た回転が、変速の目安の85%に届くまで待つ（v0.86、全車）[推]
+        // 横に滑りながら進んでいる時のために、前後だけでなく横も合わせた速さで見る
+        const early = Math.max(Math.abs(fwdSpeed), Math.hypot(this.vel.x, this.vel.z)) / R * s.gears[this.gear] * s.finalDrive * 30 / Math.PI < s.redline * 0.85;
         if (this.rpm > s.redline - 200 && wheelRpm > s.redline - 700 && this.gear < s.gears.length - 1 && !early) this.shiftUp();
         else if (this.gear > 2) {
           const ratioDown = s.gears[this.gear - 1] * s.finalDrive;

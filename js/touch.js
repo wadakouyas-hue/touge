@@ -1,6 +1,6 @@
 // iPhone など画面で操作する時の入力（試す用）
 // アクセル・ブレーキ：縦に長いペダル。指が下の方なら弱く、上に滑らせるほど強い（0〜1）
-// ハンドル：「傾き」= 本体をハンドルのように左右に傾ける / 「なぞる」= 左下の場所を指で左右になぞる
+// ハンドル：「傾き」= 本体をハンドルのように左右に回す。回した角度でハンドルの回転量（度）が決まる（v0.86、速さでは変わらない。前は車の切れ角を決めていた） / 「なぞる」= 左下の場所を指で左右になぞる
 // 「回す」（v0.73）= 絵のハンドルを指で回す。中心のまわりに指が回った角度だけ絵が回り、離すと真ん中へ戻る
 const WHEEL_SVG = `<svg viewBox="-100 -100 200 200"><path class="warc"/><g class="wrot"><circle r="76" class="wo"/><circle r="76" class="wr"/><path class="ws" d="M-68 -7H68V9C40 10 26 20 17 34L12 70H-12L-17 34C-26 20 -40 10 -68 9Z"/><circle r="19" class="wh"/><path class="wm" d="M-7 -86H7V-66H-7Z"/></g></svg>`;
 export const TOUCH_NAMES = { tilt: '傾き', swipe: 'なぞる', wheel: '回す' };
@@ -12,7 +12,7 @@ export class TouchControls {
     this.mode = mode;
     this.steer = 0; this.throttle = 0; this.brake = 0;
     this.events = [];
-    this.tiltRaw = 0; this.tiltCenter = 0; this.tiltFlip = false;
+    this.tiltRaw = 0; this.tiltCenter = 0; this.flat = false; this.tiltGain = 1; this.lock = 470; this.tiltFlip = false;
     this.root = document.createElement('div');
     this.root.id = 'touch';
     this.root.innerHTML = `
@@ -43,7 +43,10 @@ export class TouchControls {
       // 画面の右の向き（端末の座標）：縦 0° → +x、横 90° → -y、横 -90°(270°) → +y
       const a = ((ang % 360) + 360) % 360;
       const v = a === 90 ? -g.y : a === 270 ? g.y : a === 180 ? -g.x : g.x;
-      this.tiltRaw = Math.asin(Math.max(-1, Math.min(1, v / 9.81))) * 180 / Math.PI;
+      // 画面の上下の向きの成分。立てて持っている時は、2つの比から本体が回った角度そのものが出る（寝かせ気味でも小さく出ない）
+      this.up = Math.abs(a === 90 || a === 270 ? g.x : g.y) / 9.81;
+      this.tiltRaw = (this.flat ? Math.asin(Math.max(-1, Math.min(1, v / 9.81))) : Math.atan2(v, Math.max(0.05, this.up) * 9.81)) * 180 / Math.PI;
+      if (this.recenter) { this.recenter = false; this.tiltCenter = this.tiltRaw; }
     });
     this.setMode(mode);
   }
@@ -55,7 +58,8 @@ export class TouchControls {
     } catch (e) { console.warn('傾きが使えません', e); }
     setTimeout(() => this.calibrate(), 400);
   }
-  calibrate() { this.tiltCenter = this.tiltRaw; }
+  // 今の持ち方を真ん中にする。画面がほぼ上を向く持ち方（水平から約20°以内）の時だけ、左右の傾きで測る
+  calibrate() { const flat = this.up !== undefined && this.up < 0.35; this.recenter = flat !== this.flat; this.flat = flat; this.tiltCenter = this.tiltRaw; }
 
   setMode(m) {
     if (!TOUCH_NAMES[m]) m = 'swipe';
@@ -90,9 +94,9 @@ export class TouchControls {
     if (this.mode === 'swipe') {
       this.knob.style.left = 50 + this.steer * 38 + '%';
       this.bar.style.left = 50 + Math.min(0, this.steer) * 38 + '%'; this.bar.style.width = Math.abs(this.steer) * 38 + '%';
-    } else if (this.mode === 'wheel') {
+    } else {
       this.rot.style.transform = `rotate(${this.ang.toFixed(1)}deg)`;
-      const a = this.ang * Math.PI / 180, q = (x) => `${(94 * Math.sin(x)).toFixed(1)} ${(-94 * Math.cos(x)).toFixed(1)}`; // 切った量の緑の弧
+      const c = Math.max(-359, Math.min(359, this.ang)), a = c * Math.PI / 180, q = (x) => `${(94 * Math.sin(x)).toFixed(1)} ${(-94 * Math.cos(x)).toFixed(1)}`; // 切った量の緑の弧
       this.arc.setAttribute('d', Math.abs(this.ang) < 1 ? '' : `M${q(0)}A94 94 0 ${Math.abs(this.ang) > 180 ? 1 : 0} ${a > 0 ? 1 : 0} ${q(a)}`);
     }
   }
@@ -101,8 +105,9 @@ export class TouchControls {
   steerValue(dt) {
     if (this.mode === 'tilt') {
       let d = this.tiltRaw - this.tiltCenter; if (this.tiltFlip) d = -d;
-      const target = shape(d / 28, 0.12, 1.6); // 28° 傾けて目いっぱい、中央の ±3.4° は遊び [推]
-      this.steer += (target - this.steer) * Math.min(1, dt * 12); // 手ぶれを少しならす
+      const target = Math.max(-this.lock, Math.min(this.lock, tiltToWheel(d) * this.tiltGain));
+      this.ang += (target - this.ang) * Math.min(1, dt * 14); // 手ぶれを少しならす
+      this.steer = this.ang / this.lock;
       this.draw();
     } else if (this.mode === 'wheel' && this.ang && ![...this.touches.values()].some((h) => h.kind === 'steer')) {
       this.ang *= Math.exp(-dt * 9); if (Math.abs(this.ang) < 0.5) this.ang = 0; // 離すと約0.3秒で真ん中へ [推]
@@ -110,6 +115,12 @@ export class TouchControls {
     }
     return this.steer;
   }
+}
+
+// 本体の傾き（度）→ ハンドルの回転量（度）。真ん中の近くはゆっくり、大きく傾けるほど多く回る（標準：10°で33°、20°で105°、30°で209°、45°で433°）[推]
+export function tiltToWheel(d) {
+  const a = Math.max(0, Math.abs(d) - 1.5); // ±1.5° は手ぶれの遊び
+  return Math.sign(d) * a * (2.5 + 0.17 * a);
 }
 
 // 中央の遊び（dz）と、中央付近をゆるやかにする曲がり方（p）。x は -1〜1

@@ -28,7 +28,7 @@ export class TouchLayout {
   }
   key(o) { const m = this.touch.mode; return !o.ctl ? o.id : o.id === 'steer' ? `${m}.steer` : m === 'tilt' ? `tilt.${o.id}` : o.id; } // 傾きだけはブレーキが左なので、ペダルを別に覚える
   val(o) {
-    const d = this.data[this.key(o)] || {}, big = o.id === 'steer' && this.touch.mode === 'wheel'; // 回るハンドルは、絵が分かるように少し濃く
+    const d = this.data[this.key(o)] || {}, big = o.id === 'steer' && this.touch.mode !== 'swipe'; // 回るハンドルは、絵が分かるように少し濃く
     return { x: num(d.x, 0), y: num(d.y, 0), k: clamp(num(d.k, 1), KMIN, KMAX), t: clamp(num(d.t, big ? 0.5 : o.t), 0, o.max) };
   }
   set(o, v) { this.data[this.key(o)] = { ...this.val(o), ...v }; this.applyOne(o); }

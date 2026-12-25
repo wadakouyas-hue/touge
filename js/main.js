@@ -39,7 +39,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.85.0';
+export const VERSION = '0.86.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -507,12 +507,13 @@ $('mCourse').onclick = $('tCourse').onclick = () => pickCourse();
 $('tRank').innerHTML = barHtml('ランキング', 'コースごとの記録'); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
 $('titleVer').textContent = 'v' + VERSION;
 $('mTitle').onclick = () => location.reload();
-for (const id of ['mTouchRow', 'mTurnRow', 'mLayRow']) $(id).style.display = touch ? '' : 'none';
+for (const id of ['mTouchRow', 'mTurnRow', 'mTiltRow', 'mLayRow']) $(id).style.display = touch ? '' : 'none';
 function touchVal() { return touch.mode + (touch.mode === 'tilt' && touch.tiltFlip ? '-flip' : ''); }
+function turnRows() { $('mTurnRow').style.display = touch.mode === 'wheel' ? '' : 'none'; $('mTiltRow').style.display = touch.mode === 'tilt' ? '' : 'none'; }
 function setTouchMode(v) {
   touch.setMode(v.replace('-flip', '')); if (touch.mode === 'tilt') touch.tiltFlip = v.endsWith('-flip');
   settings.touchSteer = touch.mode; settings.tiltFlip = touch.tiltFlip; saveSettings();
-  $('mTouch').value = v; $('mTurnRow').style.display = touch.mode === 'wheel' ? '' : 'none'; layout.apply();
+  $('mTouch').value = v; turnRows(); layout.apply();
   if (touch.mode === 'tilt') touch.requestTilt();
 }
 const layout = touch && new TouchLayout({ get: () => settings.layout, put: (d) => { settings.layout = d; saveSettings(); }, touch, modes: { get: touchVal, set: setTouchMode, html: $('mTouch').innerHTML.replaceAll('ハンドル：', '') } });
@@ -523,7 +524,9 @@ if (touch) {
   };
   touch.turn = settings.touchTurn || 120; $('mTurn').value = String(touch.turn);
   $('mTurn').onchange = (e) => { touch.turn = settings.touchTurn = Number(e.target.value); saveSettings(); };
-  $('mTurnRow').style.display = touch.mode === 'wheel' ? '' : 'none';
+  touch.tiltGain = settings.tiltGain || 1; $('mTilt').value = String(touch.tiltGain);
+  $('mTilt').onchange = (e) => { touch.tiltGain = settings.tiltGain = Number(e.target.value); saveSettings(); };
+  turnRows();
   $('mLay').onclick = () => { menu.classList.remove('open'); layout.edit(() => openMenu(true, 'ctl')); }; // 走行は止めたまま
 }
 $('mFfbConnect').onclick = async () => { await ffb.request(input.wheelRange); syncMenu(); };

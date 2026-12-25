@@ -119,7 +119,9 @@ body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) 
 #tBrake .tfill { background: rgba(230,80,80,0.55); }
 #touch.tilt #tAccel { right: max(3vw, env(safe-area-inset-right)); }
 #touch.tilt #tBrake { left: max(3vw, env(safe-area-inset-left)); }
-#touch.tilt #tSteer { display: none; }
+/* 傾き：今のハンドルの回転量を見せるだけの小さな絵（触っても動かない） */
+#touch.tilt #tSteer { left: calc(max(3vw, env(safe-area-inset-left)) + 14vw); width: 27vh; height: 27vh; border-radius: 50%; pointer-events: none; }
+#touch.tilt .tpad span, #touch.tilt .tsw { display: none; }
 #touch.pad #tAccel { right: max(3vw, env(safe-area-inset-right)); }
 #touch.pad #tBrake { right: calc(max(3vw, env(safe-area-inset-right)) + 14vw); }
 /* 透け具合は js/ui/layout.js が要素ごとの opacity で付ける（元は 25%）。ここの色は濃い状態 */

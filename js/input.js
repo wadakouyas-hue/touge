@@ -176,7 +176,9 @@ export class Input {
     if (this.touch && this.touch.enabled) {
       const T = this.touch;
       s.device = 'touch'; s.deviceName = '画面（' + TOUCH_NAMES[T.mode] + '）';
-      const tv = T.steerValue(dt), lim = widen(1 / (1 + speed / 25), tv); // 速い時は切れ角を小さく（指や傾きは細かく操作しにくいため）[推]
+      T.lock = steerLockDeg;
+      // 傾きは、ハンコンと同じでハンドルの回転量をそのまま使う（v0.86）。指の操作は、速い時は切れ角を小さく
+      const tv = T.steerValue(dt), lim = T.mode === 'tilt' ? 1 : widen(1 / (1 + speed / 25), tv); // （指では細かく操作しにくいため）[推]
       s.steer = tv * lim; s.steerWheelDeg = s.steer * steerLockDeg;
       s.throttle = T.throttle; s.brake = T.brake; s.handbrake = 0; s.clutch = 0;
       this.pollKeysEvents();
