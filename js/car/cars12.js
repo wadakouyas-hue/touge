@@ -56,10 +56,10 @@ export const ROADSTERNCEC = make({
 
 export const A45AMG = make({
   id: 'a45_amg', name: 'Mercedes-AMG A45 S 4MATIC+ (W177, 8DCT)', engineLayout: 'i4', cc: 1991,
-  // 重さ・8速DCTの変速比・最終減速比・前後配分は [推]
+  // 重さは公表値1670kg（webCG）。8速DCTの変速比・最終減速比・前後配分は [推]
   exhaust: { spread: 0.4, merge: '4-1', pipeLen: 1.9, pipeDia: 70, center: 0.5, rear: 'chamber', tips: 4, side: 'both', popStock: 0.3 },
   length: 4.419, width: 1.796, height: 1.44, wheelbase: 2.729, trackF: 1.567, trackR: 1.567,
-  mass: 1680, frontWeight: 0.59, cgHeight: 0.5, wheelMass: 21, tireSize: [245, 35, 19],  // 重量配分・重心・ばね下 [推]
+  mass: 1670, frontWeight: 0.59, cgHeight: 0.5, wheelMass: 21, tireSize: [245, 35, 19],  // 重量配分・重心・ばね下 [推]
   hz: [1.8, 1.9], turnR: 5.6, steerRatio: 13.5,  // 揺れの速さ・ギア比 [推]
   idleRpm: 800, redline: 7200, limiter: 7300, engineInertia: 0.13,
   power: { ps: 421, psRpm: 6750, nm: 500, nmRpm: 5000 },

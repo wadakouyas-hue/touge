@@ -600,10 +600,14 @@ export class Vehicle {
     else if (this.autoClutch) {
       // 発進時は回転数に応じて半クラッチ
       const transRpm = Math.abs(wheelAvg * ratio) * 30 / Math.PI;
-      if (transRpm > 1800) engage = 1;
+      // ターボ車は、過給が立ち上がる回転まで上げてからつなぐ（v0.84）。低い回転でつなぐと過給がかからないまま発進し、A45 S の
+      // 0-30km/h が2.3秒かかっていた。上げる量 up はアクセルの踏み方に比例。軽く踏んだ時と、過給が低い回転から効く車は前とほぼ同じ [推]
+      const up = s.turbo && !s.turbo.sc && this.gear === 2 ? Math.max(0, s.turbo.spoolStart + 0.6 * (s.turbo.spoolFull - s.turbo.spoolStart) - 2100) * inp.throttle : 0;
+      const rpm = this.rpm - up;
+      if (transRpm > 1800 + up) engage = 1;
       // AT 車はトルクコンバーターの代わりに、発進時の回転を高め（約2500rpm）に保つ [推]
-      else if (s.automatic) engage = clamp((this.rpm - 1700) / 1600, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
-      else engage = clamp((this.rpm - 1100) / 1800, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
+      else if (s.automatic) engage = clamp((rpm - 1700) / 1600, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
+      else engage = clamp((rpm - 1100) / 1800, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
       if (inp.throttle < 0.05 && transRpm < s.idleRpm + 100) engage = 0;
     } else engage = clutchEngage(inp.clutch);
     engage *= handClutch;

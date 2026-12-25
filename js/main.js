@@ -39,14 +39,14 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.83.0';
+export const VERSION = '0.84.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const savedBack = await initSave(); // 控えを作る・ゴーストを移す。保存が消えていたら控えから戻す（設定を読む前に）
 const settings = Object.assign({
-  time: 14.0, timeMode: 'auto', flow: FLOW, weather: 'auto', view: 'bonnet', autoShift: true, autoClutch: true, abs: true,
+  time: 14.0, timeMode: 'auto', flow: FLOW, weather: 'auto', view: 'bonnet', autoShift: true, autoClutch: true, abs: true, tcs: true,
   engineSound: 'auto', map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式は「車に合わせる」が初期値
@@ -141,7 +141,7 @@ for (const k of ['tireType', 'tireWidth', 'susp', 'muffler', 'camberF', 'camberR
 saveSettings();
 let fit = lessonRep ? { ...lessonRep.fit } : garage.fit(spec.id);
 const widthOf = () => widthFor(spec, fit.width);
-car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs;
+car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs; car.tcsOn = settings.tcs !== false;
 if (spec.automatic) settings.hShifter = false;
 car.setLayout(driveOf()); car.setParts(fit);
 car.setTire(fit.tire, widthOf());
@@ -333,6 +333,8 @@ function syncMenu() {
   $('mFfbStr').value = ffb.strength; $('mFfbRoad').value = ffb.road; $('mFfbSlip').value = ffb.slip; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
   $('mClutch').value = settings.autoClutch ? 'auto' : 'pedal';
+  // トラクションコントロールは、実車に付いている車だけ切り替えられる
+  $('mTcs').value = !spec.tcs ? 'none' : settings.tcs !== false ? 'on' : 'off'; $('mTcs').disabled = !spec.tcs;
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound; $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
   $('mVol').value = sound.volume; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
@@ -531,6 +533,7 @@ $('mFfbSlip').oninput = (e) => { ffb.slip = Number(e.target.value); ffb.save(); 
 $('mFfbRoad').oninput = (e) => { ffb.road = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
 $('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(); if (!ffb.enabled) ffb.setForce(0); };
+$('mTcs').onchange = (e) => { settings.tcs = car.tcsOn = e.target.value === 'on'; saveSettings(); };
 $('mClutch').onchange = (e) => { settings.autoClutch = e.target.value === 'auto'; saveSettings(); };
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
 $('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };

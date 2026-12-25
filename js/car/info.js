@@ -9,7 +9,7 @@ export const CAR_INFO = {
   nsx_na1: { maker: 'ホンダ', jp: 'NSX', sub: 'NA1・1990年' },
   supra_db02: { maker: 'トヨタ', jp: 'GR スープラ RZ', sub: '2020年' },
   roadster_ncec: { maker: 'マツダ', jp: 'ロードスター RS', sub: 'NCEC・2005年' },
-  a45_amg: { maker: 'メルセデスAMG', jp: 'A45 S 4MATIC+', sub: 'W177', check: '重さ・変速比は推定' },
+  a45_amg: { maker: 'メルセデスAMG', jp: 'A45 S 4MATIC+', sub: 'W177', check: '変速比は推定' },
   swift_zc31s: { maker: 'スズキ', jp: 'スイフトスポーツ', sub: 'ZC31S・2005年', check: '変速比は要確認' },
   cx5_kf: { maker: 'マツダ', jp: 'CX-5 XD', sub: 'KF・2017年 ディーゼル', gear: '6速AT', check: '変速比は推定' },
   vezel_rv5: { maker: 'ホンダ', jp: 'ヴェゼル e:HEV Z', sub: 'RV5・2022年', gear: '電気式CVT', check: '出力はモーターの値。変速は近似' },
