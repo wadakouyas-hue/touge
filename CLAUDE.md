@@ -241,6 +241,11 @@
   - 抽選（climate.js）: 季節は4つ同じ割合で、続けて同じにしない。雪は冬だけ（24%）、雨は冬以外（8%）＝全体でどちらも約6%。時間帯に夜を追加（14%）。日の出・日の入りも季節の日付で計算（sky.setSeason）。季節はリプレイの rep.sky に残る（無い古い記録は夏の色）
   - 時間の流れは FLOW 24倍（5分で2時間）に固定、始まりの時刻と時間の流れの設定は削除。天気の選択は残した（雪を選ぶと冬、雨を選ぶと冬以外）。settings.timeMode 'fixed' は試験とレクチャーだけ（v93: true と一緒に書く）
   - 雨の音と水はねは約3割小さく。確認は `node tools/test_sky.mjs /tmp/x [phone]`、shot_at.mjs の season
+- 灯（v0.94、yas 2026-12-26「真ん中から1灯照らすだけ → 現実に近く、色温度含め。ブレーキランプも」）。数値は [推]
+  - 照らし方: js/world/headbeam.js。スポットライトは1つ（main.js headL）のまま、three.js の getSpotLightInfo を差し替えて、左右2灯の配光（すれ違い用 = 左上がりの境、走行用）と後ろの赤い照り返しを1回で計算する（iPhone の描く量はほぼ同じ）。**ゲームの中のスポットライトは前照灯だけ。ほかに足すと形が狂う**。retro(材質) = 白線・反射板（昼は元の色、夜は当たった所だけ光を返す）
+  - 車ごと: js/car/lights.js。種類 HID・LED の表（ほかはハロゲン。3200・4300・5700K、EP3・ER34・センチュリーのハロゲンだけカタログで確認、ほかは [推]）、灯の位置は glb の lamp_front / lamp_rear の面から自動（合わない車は FRONT）、高い所の制動灯 HIGH、NSX だけ立ち上がる灯。**車を足したら** 種類の表に入れ、`node tools/shot_lamps_all.mjs /tmp/x.png` で全車の灯を見る
+  - main.js updateLights: 暗い郊外を約32km/h以上で走る間は自動でハイビーム（街 data.town・練習場 data.pads・雨雪霧・トンネルではすれ違い用）。制動灯は input.brake、ゴーストは減速の強さから。光の玉 Flares は4枚
+  - 確認は `node tools/test_lights.mjs [phone]`、絵は `node tools/shot_lights.mjs <車> <コース> <保存先> '[…]' [phone]`
 - 天気の割合と雨の音（v0.64、yas）: 晴54・曇32・雨8・雪6%（v0.53 の割合より優先）。雨音と水はねは v0.54.1 の半分
 - iPhone の画面の配置とハンドル（v0.73、yas 2026-12-25）
   - js/ui/layout.js TouchLayout: 12か所の位置・大きさ（50〜200%）・透過を、css の配置からのずれとして settings.layout に保存（translate vw/vh・scale・opacity）。TOUCH の時だけ。画面の外へは出さない、ペダル・ハンドル・設定ボタンは完全には消せない。ハンドルは方式ごと、ペダルは傾きの時だけ別に覚える。リプレイ・レクチャー中は位置と大きさを元に戻す（css）。#touch の色は濃く書き、薄さは要素の opacity（元は透過75%）で付ける。画面に動かせる物を足す時は ITEMS に加える

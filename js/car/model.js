@@ -1,6 +1,7 @@
 // 車の簡素な3Dモデル（EP3 シビックタイプR の横からの形を元に作る）。
 // 原点 = 重心。前方 = -Z。
 import * as THREE from 'three';
+import { lampMaterials, fitLights } from './lights.js';
 import { buildWheel } from './wheel.js';
 import { buildKit } from './bodykit.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
@@ -60,10 +61,9 @@ export function buildCarModel(spec, color) {
   const paint = new THREE.MeshLambertMaterial({ color, flatShading: true });
   const glass = new THREE.MeshLambertMaterial({ color: 0x1d242c, flatShading: true });
   const dark = new THREE.MeshLambertMaterial({ color: 0x18191b, flatShading: true });
-  const lamp = new THREE.MeshBasicMaterial({ color: 0xfff6dd });
+  const lampM = lampMaterials(spec), lamp = lampM.front, tail = lampM.tail; // 灯の光り方は lights.js
   const clear = new THREE.MeshLambertMaterial({ color: 0x9fb4ba, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }); // 幌を開けた車の前窓
   const lamps = [];
-  const tail = new THREE.MeshBasicMaterial({ color: 0xb01818 });
 
   const shell = new THREE.Mesh(extrudeProfile(PROFILE, spec.width, frontZ, groundY), paint);
   shell.castShadow = true; shell.receiveShadow = true;
@@ -129,7 +129,8 @@ export function buildCarModel(spec, color) {
 
   const tw0 = spec.tireWidth || 205; let kit = null, kitP = {}, body3d = null;
   const m = {
-    root, body, wheels, lamps,
+    root, body, wheels, lamps, lampM,
+    lamp: { front: [spec.width / 2 - 0.3, groundY + 0.65, frontZ + 0.18], rear: [spec.width / 2 - 0.15, groundY + 0.8, frontZ + L - 0.05], pop: null }, // 灯の位置（車体座標、右側）
     // 視点の位置（車体座標）
     eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
     setColor(c) { paint.color.set(c); },
@@ -157,11 +158,14 @@ export function buildCarModel(spec, color) {
         o.material = mats[name] || new THREE.MeshLambertMaterial({ color: o.material.color, flatShading: true });
         o.castShadow = name === 'body' || name === 'dark'; o.receiveShadow = name === 'body';
         if (name === 'lamp_front') newLamps.push(o);
+        if (name === 'red') o.userData.lampRed = true;
       });
       g.position.set(0, groundY, -a + spec.wheelbase / 2);
+      const fl = fitLights(g, spec, lampM, paint), sh = (q) => [q[0], q[1] + g.position.y, q[2] + g.position.z];
+      m.lamp = { front: sh(fl.front), rear: sh(fl.rear), pop: fl.pop };
       outer.visible = false;
       body.add(g); body3d = g; m.setKit();
-      lamps.length = 0; lamps.push(...newLamps);
+      lamps.length = 0; lamps.push(...newLamps, ...(m.lamp.pop ? m.lamp.pop.children : []));
       resolve(g);
     }, undefined, () => resolve(null));  // 無い・読めない時は今までの形のまま
   });

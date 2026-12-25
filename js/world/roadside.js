@@ -1,6 +1,7 @@
 // 道ばたの物：ガードレール、視線誘導標、標識、トンネル照明、擁壁、電柱と電線、路面の模様
 // スピード感を出すための見た目。物理（車の動き）は変えない。ただしガードレールと擁壁には当たる（course.barrier）。
 // 置き方はすべてコースの形と元の地形から自動で決める（同じコースなら毎回同じ）。
+import { retro } from './headbeam.js';
 import * as THREE from 'three';
 import { buildDam, buildRails, buildWorks } from './works.js';
 
@@ -204,7 +205,7 @@ export function buildRoadside(c, anis) {
   };
 
   const railPosts = buildRails(c, g); // ガードレール（除雪で押されて曲がった形、works.js）
-  const reflMat = new THREE.MeshBasicMaterial({ color: 0xffa630 });
+  const reflMat = retro(new THREE.MeshBasicMaterial({ color: 0xffa630 }), 6);
 
   // 視線誘導標（カーブの外側、ガードレールの無い所に白いポール）
   const delin = [], delinTop = [];

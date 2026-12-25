@@ -3,6 +3,7 @@
 //  { id, name, pts: [[x, z, y, 幅, 印], ...] (約2m間隔の道路中心線。印 1 = 橋・トンネル・ループ橋),
 //    terrain: { x0, z0, cell, nx, nz, h }, startIdx, finishIdx, attribution }
 // 座標: x = 東、z = 南（北が -z）、y = 標高 m
+import { retro } from './headbeam.js';
 import { Unseen, boxOf } from './unseen.js';
 import { lighten, cullSmall } from './lighten.js';
 import * as THREE from 'three';
@@ -1153,7 +1154,7 @@ export class Course {
   }
 
   buildLines() {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xeeeeea, side: THREE.DoubleSide });
+    const mat = retro(new THREE.MeshBasicMaterial({ color: 0xeeeeea, side: THREE.DoubleSide }));
     const g = new THREE.Group();
     // 群サイ：外側の線は古くてところどころ消えている [推]。車線（中央線）は無い
     const worn = this.circuit ? (i) => noise1(i * 0.11 + 5) + 0.3 * noise1(i * 0.9) > -0.12 : undefined;
@@ -1162,7 +1163,7 @@ export class Course {
     g.add(new THREE.Mesh(this.ribbon((hw) => -hw + 0.15, (hw) => -hw + 0.30, 0.025, worn || ((i) => !bare(i))), mat));
     g.add(new THREE.Mesh(this.ribbon((hw) => hw - 0.30, (hw) => hw - 0.15, 0.025, worn || ((i) => !bare(i))), mat));
     // 中央線（破線）：道幅 5.5m 以上の所だけ
-    const cm = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide });
+    const cm = retro(new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide }));
     if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75 && !bare(i) && !(this.town && this.town.D.noCenter.some(([a, b]) => this.town.mOf(i) >= a && this.town.mOf(i) < b))), cm));
     this.lineMats = [mat, cm];
     return g;
@@ -1758,7 +1759,7 @@ export class Course {
       bar.position.set(0, 4.1, 0);
       gate.add(p1, p2, bar);
       for (const m of gate.children) m.castShadow = true;
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 0.5), retro(new THREE.MeshBasicMaterial({ color: 0xffffff })));
       line.rotation.x = -Math.PI / 2; line.position.y = 0.04;
       gate.add(line);
       gate.position.set(this.px[idx], this.py[idx], this.pz[idx]);

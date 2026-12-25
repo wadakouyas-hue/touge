@@ -3,6 +3,7 @@
 //   谷側：除雪で押されて曲がったガードレールと、傾いた支柱
 //   浅川ダム（data.dam）と、まわりの法枠（data.frames）
 // 見た目だけ。車の動きと当たり（course.barrier）は変えない。どこに何を置くかは、地形の高さと場所ごとの乱数で決める [推]
+import { retro } from './headbeam.js';
 import { seasonal } from './season.js';
 import * as THREE from 'three';
 
@@ -286,7 +287,7 @@ export function buildRails(c, g) {
   const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.057, 0.057, 1, c.lowDetail ? 6 : 10), new THREE.MeshLambertMaterial({ color: 0xffffff }), posts.length);
   posts.forEach(([f, t, col], k) => { d.set(t[0] - f[0], t[1] - f[1], t[2] - f[2]); const L = d.length(); q.setFromUnitVectors(Y, d.divideScalar(L)); im.setMatrixAt(k, m4.compose(p.set((f[0] + t[0]) / 2, (f[1] + t[1]) / 2, (f[2] + t[2]) / 2), q, one.set(1, L, 1))); im.setColorAt(k, K.fromArray(col)); });
   im.castShadow = im.receiveShadow = true; g.add(im);
-  const rf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.09, 0.03), new THREE.MeshBasicMaterial({ color: 0xffa630 }), refl.length); one.set(1, 1, 1);
+  const rf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.09, 0.03), retro(new THREE.MeshBasicMaterial({ color: 0xffa630 }), 6), refl.length); one.set(1, 1, 1);
   refl.forEach(([t, yaw], k) => rf.setMatrixAt(k, m4.compose(p.set(t[0], t[1] + 0.06, t[2]), q.setFromAxisAngle(Y, yaw + Math.PI / 2), one))); g.add(rf);
   return posts.length;
 }

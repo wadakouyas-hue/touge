@@ -1,6 +1,7 @@
 // 広い舗装面を自由に走る施設（エムウェーブの架空の走行練習場、data/mwave*.json、作り方は tools/course/mwave/make.py）
 // 道（中心線）は計測・ゴースト・マップの基準に使うだけで、路面は舗装面（data.pads の長方形）そのもの
 // pads = { o 角, u 横の向き, w 横の長さ, h 縦の長さ, y [a,b,c] 高さ = a*x + b*z + c }
+import { retro } from './headbeam.js';
 import * as THREE from 'three';
 import { asphaltTexture } from './roadside.js';
 import { bake } from './scenery.js';
@@ -112,7 +113,7 @@ export function buildPads(c, scene) {
     const S = P.map(([x, z], i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, y = padY(x, z) + lift; return [[x + dz / L * w / 2, y, z - dx / L * w / 2], [x - dz / L * w / 2, y, z + dx / L * w / 2]]; });
     for (let i = 0; i + 1 < S.length; i++) if (!dash || dash(i)) pos.push(...S[i][0], ...S[i][1], ...S[i + 1][0], ...S[i + 1][0], ...S[i][1], ...S[i + 1][1]);
   };
-  const lineMat = flat(0xeeeeea, 1);
+  const lineMat = retro(flat(0xeeeeea, 1));
   { const pos = []; for (const r of D.paint || []) { const P = []; for (let i = 1; i + 1 < r.length; i += 2) P.push([r[i], r[i + 1]]); strip(P, r[0], 0.02, pos); } g.add(new THREE.Mesh(geo(pos), lineMat)); }
   const guideMat = flat(0x2fe07a, 2, { transparent: true, opacity: 0.6, depthWrite: false });
   { // 走る道筋：破線と、10m おきの向きの印（メニューで消せる）

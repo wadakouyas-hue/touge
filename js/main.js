@@ -13,6 +13,8 @@ import { FFB } from './ffb.js';
 import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
 import { makeTestCourse } from './world/testcourse.js';
+import { BEAM, RETRO } from './world/headbeam.js';
+import { LAMPS, lampKind, kelvin, lightMats, Flares } from './car/lights.js';
 import { Sky } from './world/sky.js';
 import { rollSky, clockAt, applySky, skyLabel, valleyMist, mountainFog } from './world/climate.js';
 import { Input, WheelMapper } from './input.js';
@@ -39,7 +41,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.93.0';
+export const VERSION = '0.94.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -152,16 +154,43 @@ const ffb = new FFB();
 const model = buildCarModel(spec, LESSON ? AIS.crx.color : undefined);
 scene.add(model.root); const showKit = () => model.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide }); showKit();
 for (const w of model.wheels) scene.add(w.steerG);
-// ヘッドライト
-const headL = new THREE.SpotLight(0xfff2d8, 0, 150, 0.45, 0.5, 1.0);
-headL.position.set(0, 0.2, -1.6); headL.target.position.set(0, -0.6, -20);
+// 前照灯（左右2灯の照らし方は world/headbeam.js、位置と色は car/lights.js）
+const lampK = LAMPS[lampKind(spec.id)], lampColor = kelvin(lampK.k);
+const headL = new THREE.SpotLight(lampColor, 0, 0, 1);
 model.root.add(headL, headL.target);
+const flares = new Flares(model.root), lit = { on: 0, hi: 0, stop: 0, pop: 0 };
+// 灯の点き具合を決めて、照らす強さ・レンズ・光の玉に反映する。roofed = トンネルなど
+function updateLights(dt, roofed) {
+  const near = (k, v, rate) => (lit[k] += (v - lit[k]) * Math.min(1, dt * rate));
+  const want = sky.sunElev < 4 || (sky.weather !== 'clear' && sky.weather !== 'cloudy') || sky.mist || roofed;
+  const day = roofed ? 0 : Math.max(0, Math.min(1, sky.sunElev / 8)); // 昼の雨や霧では弱く見える
+  const pop = model.lamp.pop; if (pop) { near('pop', want ? 1 : 0, 5); pop.visible = lit.pop > 0.03;
+    pop.position.y = (lit.pop - 1) * 0.17; }
+  near('on', want && (!pop || lit.pop > 0.8) ? 1 : 0, 12);
+  // 走行用（ハイビーム）：対向車がいないので、暗い郊外の道を走る間は自動で切り替わる。街・練習場・雨・雪・霧・トンネルではすれ違い用
+  const dark = sky.darkness > 0.25 && !roofed && !sky.mist && (sky.weather === 'clear' || sky.weather === 'cloudy') && !course.data.town && !course.data.pads;
+  near('hi', dark && car.speed > (lit.hi > 0.5 ? 6 : 9) ? 1 : 0, 6);
+  near('stop', car.input.brake > 0.02 ? 1 : 0, 30);
+  if (lit.on < 0.005) lit.on = 0; if (lit.stop < 0.01) lit.stop = 0;
+  const F = model.lamp.front, R = model.lamp.rear, B = BEAM.beamP.value, night = 1 - 0.8 * day;
+  headL.position.set(0, F[1], F[2]); headL.target.position.set(0, F[1], F[2] - 10);
+  headL.intensity = HEAD_POWER * lampK.power * lit.on * night;
+  B.x = F[0]; B.y = lampK.sharp; B.z = lit.hi; B.w = R[2] - F[2];
+  const back = Math.max(lit.on * 0.16, lit.stop) * night * 5; Object.assign(BEAM.beamR.value, { x: back, y: back * 0.03, z: back * 0.02 });
+  lightMats(Object.values(model.lampM), lit.on, lit.stop);
+  // 白線・反射板が返す光
+  const w = retroV.set(0, F[1], F[2]).applyQuaternion(car.quat).add(car.pos), I = headL.intensity * 0.055, set = (u, v) => { u.value.x = v.x; u.value.y = v.y; u.value.z = v.z; };
+  set(RETRO.retroP, w); RETRO.retroP.value.w = 1 - 0.93 * sky.darkness;
+  set(RETRO.retroF, retroV.set(0, 0, -1).applyQuaternion(car.quat)); set(RETRO.retroU, retroV.set(0, 1, 0).applyQuaternion(car.quat));
+  set(RETRO.retroC, { x: lampColor.r * I, y: lampColor.g * I, z: lampColor.b * I });
+}
+const retroV = new THREE.Vector3(), HEAD_POWER = 60; // 照らす強さ [推]
 
 // ゴースト：自分のベスト（今の車・うすい水色）と、AI の車（rival.js の AIS）。使う方だけ作る
 const ghosts = {};
 function ghostOf(who) { // who = AIS の名前、null = 自分のベスト
   const ai = who && AIS[who], k = who || 'best'; if (ghosts[k]) return ghosts[k];
-  const sp = ai ? carById(ai.car) : spec, m = buildCarModel(sp, ai ? ai.color : 0x9fd0ff), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, root: m.root, wheels: m.wheels, mats: new Set() };
+  const sp = ai ? carById(ai.car) : spec, m = buildCarModel(sp, ai ? ai.color : 0x9fd0ff), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, model: m, root: m.root, wheels: m.wheels, mats: new Set() };
   if (!ai) m.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide });
   m.wheels.forEach((w, i) => { w.steerG.position.set((i % 2 ? 1 : -1) * (i < 2 ? sp.trackF : sp.trackR) / 2, 0, i < 2 ? -a : sp.wheelbase - a); m.root.add(w.steerG); });
   const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } o.castShadow = false; }); G.fade(G.op); };
@@ -892,7 +921,7 @@ function frame(now) {
     m.spinG.rotation.x = -w.rot;
   });
   const roofed = !!roadInfo && (course.kind[roadInfo.i] === 2 || !!course.shed[roadInfo.i]);
-  headL.intensity = sky.sunElev < 4 || sky.weather !== 'clear' && sky.weather !== 'cloudy' || sky.mist || roofed ? 400 - 310 * Math.max(0, Math.min(1, sky.sunElev / 8)) * (roofed ? 0 : 1) : 0; // 昼の雨や霧では弱く見える
+  updateLights(paused && !player ? 0 : dt, roofed);
 
   // ゴースト
   for (const g of Object.values(ghosts)) g.root.visible = false;
@@ -902,6 +931,8 @@ function frame(now) {
     ghostSeen = true; G.root.visible = true;
     const v = G.last ? Math.hypot(ghostPos.x - G.last.x, ghostPos.z - G.last.z) : 0; G.last = ghostPos.clone();
     G.wheels.forEach((w, i) => { const R = (i > 1 && G.spec.tireRadiusR) || G.spec.tireRadius; w.steerG.position.y = R - ground; if (v < 5) w.spinG.rotation.x -= v / R; });
+    // ゴーストの灯：記録に踏み方は無いので、減速の強さから制動灯を決める
+    const dv = G.v === undefined || dt <= 0 ? 0 : (G.v - v / dt) / dt; G.v = dt > 0 ? v / dt : G.v; G.dec = (G.dec || 0) + (dv - (G.dec || 0)) * Math.min(1, dt * 8); G.stop = G.dec > (G.stop ? 1 : 2) ? 1 : 0; lightMats(G.mats, lit.on, G.stop); if (G.model.lamp.pop) G.model.lamp.pop.visible = lit.on > 0.5;
     G.root.position.copy(ghostPos).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(ghostQuat), lift); G.root.quaternion.copy(ghostQuat);
     if (ai) G.fade(Math.max(0.3, Math.min(1, (ghostPos.distanceTo(car.pos) - 5) / 9))); // 重なっている時は前が見えるように、うすくする
   }
@@ -924,6 +955,7 @@ function frame(now) {
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;
     cones?.pack(camera.position);
+    const dim = 0.35 + 0.65 * Math.min(1, Math.max(0, (6 - sky.sunElev) / 8)); flares.update(model.root, camera.position, model.lamp.front, model.lamp.rear, lampColor, lit.on * dim, Math.max(lit.on * 0.16, lit.stop * 0.75) * dim);
     course.updateDetail(camera.position, sky.fog.far, Math.max(1, 0.577 / Math.tan(camera.fov * Math.PI / 360)), car.pos);
     renderer.render(scene, camera);
   }
@@ -934,4 +966,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { TrackCams, model, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
