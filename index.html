@@ -31,6 +31,7 @@
   <div id="info"></div>
   <div id="fps"></div>
   <div id="credit"></div>
+  <button id="sBtn" title="Sモード（F）：オンの間は高い回転を保つ" hidden>S</button>
   <button id="menuBtn" title="メニュー (Esc)">≡</button>
 </div>
 
@@ -105,6 +106,7 @@
       <div class="row"><label>りんごチケット</label><span id="mTicket"></span></div>
       <div class="row"><label>車</label><button id="mCar"></button></div>
       <div class="row"><label>変速</label><select id="mShift"><option value="at">自動（AT）</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>
+      <div class="row"><label>Sモード</label><select id="mSmode"><option value="off">オフ（アクセルの量に合わせて変速）</option><option value="on">オン（高い回転を保つ）</option><option value="none" hidden>自動変速の時だけ</option></select></div>
       <div class="row"><label>駆動方式</label><select id="mDrive"><option value="auto">車に合わせる</option><option value="FF">FF（前輪駆動）</option><option value="FR">FR（後輪駆動）</option><option value="MR">MR（ミッドシップ）</option><option value="RR">RR（リアエンジン）</option><option value="AWD">AWD（4輪駆動）</option></select></div>
       <div class="row"><label>クラッチ</label><select id="mClutch"><option value="auto">自動</option><option value="pedal">ペダルを使う</option></select></div>
       <div class="row"><label>ABS</label><select id="mAbs"><option value="on">あり</option><option value="off">なし</option></select></div>
@@ -187,6 +189,7 @@
     <tr><td>ハンドル</td><td>ハンドル</td><td>左スティック</td><td>← →</td></tr>
     <tr><td>アクセル / ブレーキ</td><td>ペダル</td><td>R2 / L2</td><td>↑ / ↓</td></tr>
     <tr><td>シフト上 / 下</td><td>右 / 左パドル（シフターも可）</td><td>R1 / L1</td><td>E / Q</td></tr>
+    <tr><td>Sモード</td><td>割り当て</td><td>□</td><td>F</td></tr>
     <tr><td>視点</td><td>割り当て</td><td>△</td><td>C</td></tr>
     <tr><td>道に戻す</td><td>割り当て</td><td>R3（右スティック押し込み）</td><td>R</td></tr>
     <tr><td>スタートからやり直す</td><td>割り当て</td><td>○</td><td>T</td></tr>

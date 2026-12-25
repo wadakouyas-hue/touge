@@ -18,7 +18,7 @@ ok(await p.evaluate(() => JSON.parse(localStorage['touge.settings']).view !== 'c
 // 開始画面の設定から
 const openCtl = async () => { await p.evaluate(() => { document.getElementById('tSet').click(); document.querySelector('[data-tab=ctl]').click(); }); };
 await openCtl(); await p.locator('#mLay').scrollIntoViewIfNeeded(); await shot('menu'); await p.tap('#mLay'); await p.waitForSelector('#layEd'); await p.waitForTimeout(700); await shot('edit');
-const b0 = await box('#tBrake'), n = await p.locator('.layBox:visible').count(); ok(n === 12, `動かせる物 ${n} 個（12）`);
+const b0 = await box('#tBrake'), n = await p.locator('.layBox:visible').count(); ok(n === 13, `動かせる物 ${n} 個（13）`);
 await drag([[b0.cx, b0.cy]], [[b0.cx - 60, b0.cy - 50]]); let q = await box('#tBrake'); ok(near(q.cx, b0.cx - 60) && near(q.cy, b0.cy - 50), 'ブレーキを指で動かせる');
 await drag([[q.cx - 15, q.cy], [q.cx + 15, q.cy]], [[q.cx - 21, q.cy], [q.cx + 21, q.cy]]); let r = await box('#tBrake'); ok(near(r.w / q.w, 1.4, 0.06) && near(r.cx, q.cx, 4), `2本の指で大きさ ${(r.w / q.w).toFixed(2)}倍（1.40）`);
 await p.evaluate(() => { const e = document.getElementById('layT'); e.value = 40; e.dispatchEvent(new Event('input')); }); r = await box('#tBrake'); ok(near(+r.o, 0.6, 0.01), '透過 40%');

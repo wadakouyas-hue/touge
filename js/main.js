@@ -41,14 +41,14 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.94.0';
+export const VERSION = '0.95.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const savedBack = await initSave(); // 控えを作る・ゴーストを移す。保存が消えていたら控えから戻す（設定を読む前に）
 const settings = Object.assign({
-  weather: 'auto', view: 'bonnet', autoShift: true, autoClutch: true, abs: true, tcs: true,
+  weather: 'auto', view: 'bonnet', autoShift: true, sMode: false, autoClutch: true, abs: true, tcs: true,
   engineSound: 'auto', map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式は「車に合わせる」が初期値
@@ -144,7 +144,7 @@ for (const k of ['tireType', 'tireWidth', 'susp', 'muffler', 'camberF', 'camberR
 saveSettings();
 let fit = lessonRep ? { ...lessonRep.fit } : garage.fit(spec.id);
 const widthOf = () => widthFor(spec, fit.width);
-car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs; car.tcsOn = settings.tcs !== false;
+car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch = settings.autoClutch; spec.abs = settings.abs; car.tcsOn = settings.tcs !== false; car.sMode = !!settings.sMode;
 if (spec.automatic) settings.hShifter = false;
 car.setLayout(driveOf()); car.setParts(fit);
 car.setTire(fit.tire, widthOf());
@@ -343,7 +343,7 @@ function updateHud(roadInfo) {
   put(hud.split, player ? '' : !ta.loop ? `${Math.floor(prog * 100)}%${drift && Math.abs(drift.now) >= 5 ? `・${Math.round(Math.abs(drift.now))}°` : ''}` : ta.state === 'ready' ? `${ta.laps}周` : `${Math.min(ta.laps, Math.floor(prog * ta.laps) + 1)}/${ta.laps}周`);
   profile.draw(ta.loop && (player || prog < 1) ? (prog * ta.laps) % 1 : prog, roadInfo ? Math.round(course.ptOf(roadInfo.s)) : null);
   const hh = Math.floor(sky.time), mm = Math.floor((sky.time - hh) * 60);
-  put(hud.info, `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${skyLabel(sky, skySt).sky}  ${VIEW_LABEL[view]}  ${car.autoShift ? 'AT' : 'MT'}  ${input.state.deviceName}`);
+  put(hud.info, `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${skyLabel(sky, skySt).sky}  ${VIEW_LABEL[view]}  ${!car.autoShift ? 'MT' : car.sMode ? 'AT（S）' : 'AT'}  ${input.state.deviceName}`);
 }
 
 // ---------- メニュー ----------
@@ -354,7 +354,7 @@ function showTab(k) { for (const b of tabBtns) b.classList.toggle('on', b.datase
 for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
 function syncMenu() {
   $('mWeather').value = settings.weather;
-  $('mView').value = view;
+  $('mView').value = view; syncS();
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
   $('mWidth').value = fit.width; syncParts();
@@ -387,7 +387,7 @@ $('mView').onchange = (e) => { view = e.target.value; settings.view = view; save
 $('mShift').onchange = (e) => {
   if (spec.automatic && e.target.value === 'h') { e.target.value = 'at'; return; }
   car.autoShift = e.target.value === 'at'; settings.autoShift = car.autoShift;
-  settings.hShifter = e.target.value === 'h'; saveSettings();
+  settings.hShifter = e.target.value === 'h'; saveSettings(); syncS();
   if (settings.hShifter && !input.wheelMap?.shifter) alert('シフターの位置がまだ覚えられていません。「ハンコンの割り当て」をやり直して、シフターの段で各ギアに入れてください。');
 };
 $('mDrive').onchange = (e) => {
@@ -561,6 +561,15 @@ $('mFfbSlip').oninput = (e) => { ffb.slip = Number(e.target.value); ffb.save(); 
 $('mFfbRoad').oninput = (e) => { ffb.road = Number(e.target.value); ffb.save(); };
 $('mFfbInv').onchange = (e) => { ffb.invert = e.target.value === 'on'; ffb.save(); };
 $('mFfbOn').onchange = (e) => { ffb.enabled = e.target.value === 'on'; ffb.save(); if (!ffb.enabled) ffb.setForce(0); };
+// Sモード（v0.95）：自動変速の時だけ。オン = 高い回転を保つ、オフ = アクセルの量に合わせる
+function syncS() {
+  $('sBtn').hidden = !car.autoShift; $('sBtn').classList.toggle('on', car.sMode);
+  $('mSmode').value = !car.autoShift ? 'none' : car.sMode ? 'on' : 'off'; $('mSmode').disabled = !car.autoShift;
+}
+function setS(on) { if (!car.autoShift) return; settings.sMode = car.sMode = on; saveSettings(); syncS(); }
+syncS();
+$('sBtn').onclick = (e) => { setS(!car.sMode); e.currentTarget.blur(); };
+$('mSmode').onchange = (e) => setS(e.target.value === 'on');
 $('mTcs').onchange = (e) => { settings.tcs = car.tcsOn = e.target.value === 'on'; saveSettings(); };
 $('mClutch').onchange = (e) => { settings.autoClutch = e.target.value === 'auto'; saveSettings(); };
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
@@ -848,6 +857,7 @@ function frame(now) {
     if (ev === 'shiftUp' && !car.shiftUp()) needClutch();
     if (ev === 'shiftDown' && !car.shiftDown()) needClutch();
     if (ev === 'camera') { view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]; settings.view = view; saveSettings(); }
+    if (ev === 'smode') setS(!car.sMode);
     if (ev === 'reset') placeOnRoad();
     if (ev === 'restart') placeAtStart();
   }

@@ -34,6 +34,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #info { position: absolute; left: 24px; bottom: 6px; font: 500 11px NJ, sans-serif; opacity: .75; text-shadow: 0 1px 3px #000; }
 #fps { position: absolute; right: 66px; top: 24px; font-size: 11px; opacity: .45; }
 #credit { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; font-size: 10px; opacity: .55; white-space: nowrap; }
+#sBtn { pointer-events: auto; position: absolute; right: 16px; bottom: 166px; width: 58px; height: 40px; padding: 0; border: 0; border-left: 4px solid rgba(255,255,255,.35); border-radius: 0; background: var(--bg); color: rgba(255,255,255,.7); font: 700 24px BC, sans-serif; transform: skewX(-10deg); cursor: pointer; }
+#sBtn.on { background: var(--ac); border-left-color: #fff; color: #06140c; }
+#sBtn[hidden], body:is(.replaying, .lesson, .titling) #sBtn { display: none; }
+body.touchmode #sBtn { right: max(16px, env(safe-area-inset-right)); top: 118px; bottom: auto; touch-action: manipulation; }
 #menuBtn { pointer-events: auto; position: absolute; right: 16px; top: 16px; width: 42px; height: 34px; padding: 0; border: 0; border-radius: 0; background: var(--bg); color: #fff; font-size: 19px; transform: skewX(-10deg); }
 #gpanel { position: absolute; left: 0; bottom: 24px; width: 250px; height: 118px; }
 body.titling #hud > :not(#credit) { display: none !important; }

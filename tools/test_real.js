@@ -28,6 +28,8 @@ for (const sAt of [1130, 1506, 5402, 5698].filter((v) => v / 2 < course.n - 2)) 
 // 自動運転で全区間
 const car = new Vehicle(EP3, course); if (process.env.TIRE) car.setTire(process.env.TIRE, car.spec.tireWidth); if (process.env.SUSP) car.setSuspension(process.env.SUSP); // 例 TIRE=flagship SUSP=sport
 const si = course.spawnIdx;
+if (process.env.EASY) car.sMode = false; // 普段の走りの自動変速（v0.95）。アクセルも人のように少しずつ踏む
+let shifts = 0, flips = 0, lastG = 1, lastT = -9, lastD = 0, rpmSum = 0, rpmN = 0;
 car.place(course.px[si], course.pz[si], course.runYawAt(si));
 const dt = 1 / 500; let t = 0; const rh = {};
 let maxIdx = 0, minClear = 1e9, resets = 0, wraps = 0, lastS = null, lapT = 0;
@@ -54,7 +56,7 @@ for (let i = 0; i < 500 * 1500; i++) {
       const R = 4 / Math.max(da, 1e-4);
       target = Math.min(target, Math.sqrt(Math.sqrt(GL * 9.81 * R) ** 2 + 2 * 4 * q * 2));
     }
-    car.input.throttle = car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + (GL < 0.5 ? 0.5 : 2) ? 0.5 : 0;
+    car.input.throttle = process.env.EASY ? Math.max(0, Math.min(0.6, (Math.min(target, 60 / 3.6) - car.speed) * 0.12 + 0.12)) : car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + (GL < 0.5 ? 0.5 : 2) ? 0.5 : 0;
     if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; console.log("RESET s", r.s.toFixed(0), "lat", r.lat.toFixed(1), "hw", r.hw.toFixed(1), "y", (car.pos.y-r.y).toFixed(1), "v", (car.speed*3.6).toFixed(0), "kind", r.kind); const j = Math.max(2, Math.min(course.n - 3, r.i - 2 * D)); car.place(course.px[j], course.pz[j], course.runYawAt(j)); rh._ri = j; }
     if (course.loop) { // 周回：2周したら終わり
       const rs = course.runS(r.s); if (lastS !== null && rs - lastS < -course.lapLen / 2) { wraps++; console.log('lap', wraps, (t - lapT).toFixed(1), 's'); lapT = t; }
@@ -63,6 +65,9 @@ for (let i = 0; i < 500 * 1500; i++) {
     } else if (REV ? r.i <= course.lineFinish : r.i >= course.lineFinish) { console.log('FINISHED t', t.toFixed(1), 's'); break; }
   }
   car.step(dt); t += dt;
+  // 変速の数え方：flips = 2.5秒以内に上げてすぐ下げた（または逆）、平均の回転は走っている間
+  if (car.speed > 5) { rpmSum += car.rpm; rpmN++; }
+  if (car.gear !== lastG) { const d = Math.sign(car.gear - lastG); shifts++; if (process.env.LOG && t > +process.env.LOG) console.log(t.toFixed(1), lastG - 1, car.gear - 1, 'rpm', Math.round(car.rpm), 'kmh', (car.speed * 3.6).toFixed(0), 'thr', car.input.throttle.toFixed(2), 'foot', car.foot.toFixed(2), 'br', car.input.brake); if (d !== lastD && t - lastT < 2.5) flips++; lastD = d; lastT = t; lastG = car.gear; }
   if (Number.isNaN(car.pos.x)) { console.log('NaN', t); break; }
 }
-console.log('sim', t.toFixed(0), 's cpu', Date.now() - t0, 'ms maxIdx', maxIdx, '/', course.n, 'resets', resets, 'v', (car.speed*3.6).toFixed(0));
+console.log('sim', t.toFixed(0), 's cpu', Date.now() - t0, 'ms maxIdx', maxIdx, '/', course.n, 'resets', resets, 'v', (car.speed*3.6).toFixed(0), '変速', shifts, '回 すぐ戻した', flips, '回 平均', Math.round(rpmSum / rpmN), '回転');

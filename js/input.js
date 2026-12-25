@@ -30,7 +30,7 @@ export class Input {
     this.state = { steer: 0, throttle: 0, brake: 0, clutch: 0, handbrake: 0, device: 'keyboard', deviceName: 'キーボード' };
     this.kbSteer = 0; this.kbUsed = 0;
     this.guards = {}; // 機器ごとの「一度は離した状態を見たか」
-    this.events = []; // 'shiftUp' 'shiftDown' 'camera' 'reset' 'menu' 'restart'
+    this.events = []; // 'shiftUp' 'shiftDown' 'camera' 'reset' 'menu' 'restart' 'smode'
   }
 
   key(p) { return (p.index ?? 0) + '|' + p.id + '|' + p.axes.length; }
@@ -132,7 +132,7 @@ export class Input {
           s.hGear = 1; // N
           for (const [g, b] of Object.entries(m.shifter)) if (b !== null && wheel.raw.buttons[b]?.pressed) s.hGear = g === 'R' ? 0 : Number(g) + 1;
         }
-        for (const [name, ev] of [['up', 'shiftUp'], ['down', 'shiftDown'], ['camera', 'camera'], ['reset', 'reset'], ['menu', 'menu'], ['restart', 'restart']]) {
+        for (const [name, ev] of [['up', 'shiftUp'], ['down', 'shiftDown'], ['camera', 'camera'], ['reset', 'reset'], ['menu', 'menu'], ['restart', 'restart'], ['smode', 'smode']]) {
           const b = m.buttons?.[name];
           if (b !== undefined && b !== null && wheel.buttons[b] && this.edge('w', b, wheel.buttons[b].pressed)) this.events.push(ev);
         }
@@ -166,7 +166,7 @@ export class Input {
       s.handbrake = pad.buttons[0]?.pressed ? 1 : 0; // ×
       s.clutch = 0;
       // 道に戻す: R3（右スティック押し込み）。SHARE も使えるが Mac ではスクリーンショットに取られることがある
-      const map = [[5, 'shiftUp'], [4, 'shiftDown'], [3, 'camera'], [11, 'reset'], [8, 'reset'], [9, 'menu'], [1, 'restart']];
+      const map = [[5, 'shiftUp'], [4, 'shiftDown'], [3, 'camera'], [11, 'reset'], [8, 'reset'], [9, 'menu'], [1, 'restart'], [2, 'smode']];
       for (const [b, ev] of map) if (pad.buttons[b] && this.edge('p', b, pad.buttons[b].pressed)) this.events.push(ev);
       this.pollKeysEvents();
       return s;
@@ -206,7 +206,7 @@ export class Input {
 
   pollKeysEvents() {
     const k = this.keys;
-    for (const [code, ev] of [['KeyE', 'shiftUp'], ['KeyQ', 'shiftDown'], ['KeyC', 'camera'], ['KeyR', 'reset'], ['Escape', 'menu'], ['KeyT', 'restart']]) {
+    for (const [code, ev] of [['KeyE', 'shiftUp'], ['KeyQ', 'shiftDown'], ['KeyC', 'camera'], ['KeyR', 'reset'], ['Escape', 'menu'], ['KeyT', 'restart'], ['KeyF', 'smode']]) {
       if (this.edge('k', code, k.has(code))) this.events.push(ev);
     }
   }
@@ -235,6 +235,7 @@ export class WheelMapper {
     { id: 'reset', text: '「道に戻す」に使うボタンを押してください。', button: true, optional: true },
     { id: 'restart', text: '「スタートからやり直す」に使うボタンを押してください。', button: true, optional: true },
     { id: 'menu', text: 'メニューを開くボタンを押してください。', button: true, optional: true },
+    { id: 'smode', text: 'Sモードの切り替えに使うボタンを押してください。', button: true, optional: true },
   ];
   current() { return WheelMapper.STEPS[this.step]; }
   // 次へ（軸の段）

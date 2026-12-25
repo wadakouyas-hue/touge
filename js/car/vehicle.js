@@ -96,6 +96,8 @@ export class Vehicle {
     this.engW = this.rpm * Math.PI / 30;
     this.clutchLocked = false;
     this.autoShift = true;
+    this.sMode = true; // 自動変速の決まり：true = 高い回転を保つ（Sモード、v0.94 までの動き）、false = アクセルの量に合わせる普段の走り（main.js の settings.sMode）
+    this.foot = 0; this.shiftWait = 0; this.upWait = 0; // 普段の走り用：ならしたアクセルの量、次の変速までの待ち時間、上の段へ上げるまでの待ち時間
     this.autoClutch = true;
     this.hand = null; // 自動変速で MT 車を走らせる時の、人の操作の途中（startHand）
     this.shiftTimer = 0;
@@ -128,7 +130,7 @@ export class Vehicle {
     this.quat.setFromAxisAngle(new V3(0, 1, 0), yaw);
     this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
     for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - (w.susp.sag ?? 0.08); }
-    this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30; this.hand = null; this.handCut = false;
+    this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30; this.hand = null; this.handCut = false; this.foot = this.shiftWait = this.upWait = 0;
     this.odometer = 0;
     if (!keepTemps) { this.resetTireTemps(); this.brakeTemp = [this.ambient, this.ambient, this.ambient, this.ambient]; }
   }
@@ -239,6 +241,56 @@ export class Vehicle {
     if (this.pedalShift) { if (this.input.clutch < CLUTCH.shift) return false; if (this.gear > 0) this.gear--; return true; }
     if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12; }
     return true;
+  }
+
+  // 踏み込んでいる時に、これより低い回転なら下の段へ落とす
+  easyMin(q, upAt) { return q > 0.3 ? upAt(q) * 0.62 : 0; }
+  // 普段の走りの自動変速（v0.95、yas「アクセルの量に応じて」）。数値はすべて [推]
+  //   アクセルが少ない → 低い回転で早めに上げて巡航。踏むほど高い回転まで引っぱり、踏み込むと下の段へ（一度に何段でも）
+  //   落とした後は少しの間（3秒）上げない。坂：上の段で今の力を楽に出せない時は上げない。下り坂でアクセルを離した時とカーブの途中も上げない
+  easyShift(dt, fwdSpeed, R) {
+    const s = this.spec, inp = this.input, W = this.wheels, top = s.gears.length - 1;
+    // 踏む時はすぐ、戻す時はゆっくり追う（少し戻しただけで上げ下げしないように）
+    this.foot += (inp.throttle - this.foot) * Math.min(1, dt / (inp.throttle > this.foot ? 0.12 : 1.1));
+    if (this.shiftWait > 0) this.shiftWait -= dt;
+    if (this.upWait > 0) this.upWait -= dt;
+    if (this.gear === 1 && inp.throttle > 0.05 && fwdSpeed < 3 && this.shiftTimer <= 0) this.gear = 2;
+    if (this.gear < 2 || this.shiftTimer > 0 || this.blipDown > 0 || this.hand) return;
+    const p = this.foot, off = inp.throttle < 0.04, brake = inp.brake > 0.05;
+    const toRpm = (g) => s.gears[g] * s.finalDrive * 30 / Math.PI;
+    const dw = this.driveWheels(), spin = dw.reduce((a, i) => a + W[i].spin, 0) / dw.length;
+    const road = Math.max(Math.abs(fwdSpeed), Math.hypot(this.vel.x, this.vel.z)) / R; // 車の速さから見た駆動輪の回る速さ
+    const low = Math.max(1100, s.idleRpm * 1.5), full = s.redline - 200;
+    const upAt = (q) => { const a = Math.max(low * 1.15, s.redline * 0.29); return a + (full - a) * clamp((q - 0.12) / 0.78, 0, 1) ** 1.35; };
+    const up = upAt(p), wRpm = spin * toRpm(this.gear), rRpm = road * toRpm(this.gear);
+
+    // 上の段へ
+    if (this.gear < top && this.shiftWait <= 0 && this.rpm > (p > 0.88 ? full : up - 100) && wRpm > (p > 0.88 ? s.redline - 700 : up - 100) && rRpm > (up + 200) * 0.85) {
+      const red = wRpm > full - 200, next = wRpm * s.gears[this.gear + 1] / s.gears[this.gear];
+      const down = new V3(0, 0, -1).applyQuaternion(this.quat).y; // 進む向きの傾き（下りがマイナス）
+      const bend = Math.abs(this.angVel.y * fwdSpeed) > 3.5; // 約0.36G 以上で曲がっている
+      // 上の段で今の速さを保つのに要る踏み方 keep を、坂・空気・転がりの抵抗から出す。すぐ下の段に戻ることになるなら上げない
+      const load = (s.mass * 9.81 * (down + 0.015) + 0.6 * s.cdA * fwdSpeed * fwdSpeed) * R / (s.gears[this.gear + 1] * s.finalDrive * 0.88);
+      const T = s.turbo, air = T ? T.naFrac + (1 - T.naFrac) * 0.6 * clamp((next - T.spoolStart) / (T.spoolFull - T.spoolStart), 0, 1) : 1;
+      const drag = s.engineBrake.base + s.engineBrake.perRpm * next, keep = (load + drag) / (interp(s.torqueCurve, next) * air + drag);
+      const easy = keep < 0.8 && next > 1.12 * Math.max(low, this.easyMin(inp.throttle, upAt), this.easyMin(keep * 1.25, upAt));
+      const wait = this.upWait > 0 || brake || (off && (p > 0.1 || down < -0.012)) || bend;
+      if (red || (p > 0.88 && !off) || (easy && !wait)) { this.shiftUp(); this.shiftWait = p > 0.88 ? 0 : 0.7; return; }
+    }
+
+    // 下の段へ：どの段まで落とすかを先に決めて、一度に落とす
+    const wheel = brake ? Math.max((W[0].spin + W[1].spin) / 2, fwdSpeed / R) : Math.max(0, Math.min(spin, road * 1.1));
+    const want = inp.brake > 0.4 && off ? s.redline * 0.34 : off || brake ? low : Math.max(low, this.easyMin(Math.min(p, inp.throttle), upAt)); // これより低い回転なら落とす
+    const cap = inp.brake > 0.4 && off ? s.redline * 0.52 : Math.max(low * 2.1, Math.min(up * 0.86, s.redline - 1200)); // 落とした後の回転の上限
+    let g = this.gear;
+    while (g > 2 && wheel * toRpm(g) < want && wheel * toRpm(g - 1) < (g === 3 ? Math.min(cap, Math.max(low * 1.5, s.redline * 0.45 * p)) : cap)) g--;
+    if (g < this.gear && (this.shiftWait <= 0 || inp.throttle > 0.5 || brake)) {
+      const hard = inp.brake > 0.4 && off;
+      if (this.handShift) this.startHand(g);
+      else { this.gear = g; this.shiftTimer = hard ? 0.2 : 0.12; if (hard) this.blipDown = 0.34; }
+      // ブレーキや踏み込みで落とした後は、カーブの立ち上がりですぐ上げ直さない
+      this.shiftWait = 0.5; this.upWait = hard || inp.throttle > 0.3 ? 3 : 1;
+    }
   }
 
   totalRatio() { return this.spec.gears[this.gear] * this.spec.finalDrive * (this.gear === 0 ? -1 : 1); }
@@ -556,7 +608,8 @@ export class Vehicle {
     if (this.shiftTimer > 0) this.shiftTimer -= dt;
     if (this.blipDown > 0) this.blipDown -= dt;
     if (this.hand && !this.handShift) this.hand = null;
-    if (this.autoShift && this.shiftTimer <= 0 && !(this.blipDown > 0) && !this.hand) {
+    if (this.autoShift && !this.sMode) this.easyShift(dt, fwdSpeed, R);
+    else if (this.autoShift && this.shiftTimer <= 0 && !(this.blipDown > 0) && !this.hand) {
       if (this.gear >= 2) {
         // 変速の直後はエンジンの回転がまだ下がりきっていないので、駆動輪の回転から見ても高い時だけ上げる（続けて何段も上がるのを防ぐ）
         const dw = this.driveWheels(), wheelRpm = dw.reduce((a, i) => a + W[i].spin, 0) / dw.length * s.gears[this.gear] * s.finalDrive * 30 / Math.PI;
@@ -604,7 +657,9 @@ export class Vehicle {
       // 0-30km/h が2.3秒かかっていた。上げる量 up はアクセルの踏み方に比例。軽く踏んだ時と、過給が低い回転から効く車は前とほぼ同じ [推]
       const up = s.turbo && !s.turbo.sc && this.gear === 2 ? Math.max(0, s.turbo.spoolFull - 2100) * inp.throttle : 0;
       const rpm = this.rpm - up;
-      if (transRpm > 1800 + up) engage = 1;
+      // 普段の走りの2速以上は、低い回転で巡航しても滑らせない（AT のロックアップにあたる）
+      const lock = this.autoShift && !this.sMode && this.gear > 2 ? s.idleRpm * 1.25 : 1800 + up;
+      if (transRpm > lock) engage = 1;
       // AT 車はトルクコンバーターの代わりに、発進時の回転を高め（約2500rpm）に保つ [推]
       else if (s.automatic) engage = clamp((rpm - 1700) / 1600, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
       else engage = clamp((rpm - 1100) / 1800, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
