@@ -49,7 +49,8 @@
   - マフラー settings.muffler = stock/sport/straight。engine-worklet.js MUFFLERS が車ごとの排気系に、タイコの量・管の太さ・響きの高さ・音量の倍率を掛ける。つまみ（タイコ・高さ）は v0.40 で削除
   - 記録は設定ごとに分けていない（車・駆動方式ごと）。確認は `node tools/test_setup.mjs [0〜2]`（全車、3つに分けて同時に走らせる）、`node tools/test_setup_ui.mjs /tmp/x [phone]`（PART=0 と PART=1 を同時に走らせると早い）、`node tools/test_exhaust.mjs`、test_real.js は TIRE=flagship SUSP=sport を付けられる
 - 走りのパーツの追加（v0.62、yas 2026-12-24「全部入れよう」。数値はすべて [推]）: 設定のタブ「パーツ」。1つにつきりんごチケット1枚、車ごと
-  - js/car/driveparts.js（vehicle.js setParts(fit)。タイヤの幅が変わるので setTire の前に呼ぶ）: lsd（機械式）・gear（final = 最終減速比1.1倍、cross = 段の間を詰める＋1.1倍、AT は final だけ）・flywheel（慣性 0.72倍）・brake・steer（切れ角1.3倍、上限0.9rad。画面では「ドリフト」と書かず「切れ角アップ」）・aero（sport / gt）・wide（オーバーフェンダー: 左右 +50mm、タイヤ +20mm）。boost（ターボ車だけ）は engineparts.js の KIT。付けられない車には partFits で出さない（トラック2台はエアロなし）
+  - js/car/driveparts.js（vehicle.js setParts(fit)。タイヤの幅が変わるので setTire の前に呼ぶ）: lsd（機械式）・gear（final = 最終減速比1.1倍、cross = 段の間を詰める＋1.1倍、AT は final だけ）・flywheel（慣性 0.72倍）・brake・steer（切れ角1.3倍、上限0.9rad。画面では「ドリフト」と書かず「切れ角アップ」）・aero（sport / gt）・wide（オーバーフェンダー: タイヤ +20mm、左右の間隔は v0.74 から車ごと = 下の行）。boost（ターボ車だけ）は engineparts.js の KIT。付けられない車には partFits で出さない（トラック2台はエアロなし）
+  - オーバーフェンダーのツライチ（v0.74、yas 2026-12-25「ホイールがフェンダーとツライチに」）: fitTrack() が、今のタイヤの幅でタイヤの外側の面がフェンダーの縁の 3mm 内側に来るトレッドにする（前は全車 +50mm、今は +50〜140mm）。見た目の車輪も物理の取り付け点 hp に置くので両方いつも同じ。縁の位置の表 js/car/widefit.js は `node tools/make_widefit.mjs`（要 http.server 8123）が3Dモデルから作る。**車を足した時・形を直した時は作り直す**。表に無い車はトレッドが変わらない。確かめるだけは末尾に check。キャンターの後輪だけは荷台の下で上限（片側95mm）まで。限界の横G（80km/h、キャンター以外の平均）は純正比 +4.1% → +4.7%。純正の車と AI は変わらない。ホイールを外へ出した時のハンドルの取られ・ばねの効きの変化は計算に入れていない
   - 空気の上下の力: spec.clA = [前, 後]（m²、正 = 押しつける）。**純正の車にも入れた**（yas）。普通の車は少し浮く（STOCK_CLA、車ごと）ので、v0.61 までより高速の限界がわずかに低い
   - ブレーキの熱: car.brakeTemp（4輪）、純正は450℃から効きが落ち 800℃で6割。弱ると画面に案内。道に戻しても冷めない、スタートからやり直すと冷める
   - 切れ角アップの時、ハンドルを回す角度の上限は同じ（切れが速くなる）。コントローラー・キーボード・iPhone は速い時の切れ角が純正と同じになるように抑える（input.js steerK）

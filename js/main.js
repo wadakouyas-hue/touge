@@ -39,7 +39,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.73.0';
+export const VERSION = '0.74.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -395,7 +395,7 @@ const PART_UI = {
   brake: ['mBrake', [['stock', '純正'], ['sport', '強化（効きが強く、長い下りでも熱で弱りにくい）']]],
   steer: ['mSteer', [['stock', `純正 ${deg(spec.stockDrive.maxSteer)}°`], ['wide', `切れ角アップ ${deg(Math.min(Math.max(spec.stockDrive.maxSteer, 0.9), spec.stockDrive.maxSteer * 1.3))}°（小回り・横滑りの立て直し）`]]],
   aero: ['mAero', [['stock', '純正'], ['sport', 'スポーツ（前の板と小さめの羽）'], ['gt', '大型（大きな羽・高速で安定、最高速は下がる）']]],
-  wide: ['mWide', [['stock', '純正'], ['wide', `オーバーフェンダー（左右に広く・タイヤ +${WIDE.tire}mm）`]]],
+  wide: ['mWide', [['stock', '純正'], ['wide', `オーバーフェンダー（ホイールがフェンダーとそろう・タイヤ +${WIDE.tire}mm）`]]],
   weight: ['mWeight', [['stock', `純正 ${spec.stockMass.toLocaleString()}kg`], ['light', `軽量化 ${(spec.stockMass - weightCut(spec.stockMass)).toLocaleString()}kg（-${weightCut(spec.stockMass)}kg）`]]],
 };
 // この車に付けられない物は、選択肢か行ごと消す（ターボの無い車のブーストアップ、AT のクロスミッションなど）

@@ -1,5 +1,6 @@
 // 走りのパーツ（v0.62、yas 2026-12-24）：LSD・変速比・フライホイール・ブレーキ・空力・切れ角・オーバーフェンダー。数値はすべて [推]
 //   ブーストアップ（ターボ車だけ）はエンジンの出力なので engineparts.js にある
+import { WIDE_LIP } from './widefit.js';
 // 空気の押しつける力 = 0.6 × clA × 速度²（N）。clA は m²、[前輪側, 後輪側]、正 = 路面へ押しつける、負 = 浮き上がる。
 // 普通の車は屋根の上を流れる空気で少し浮く。背の高い車ほど大きく、羽の付いた車は小さい。表に無い車は DEFAULT
 const DEFAULT = [-0.08, -0.08];
@@ -15,7 +16,8 @@ const AERO = {
   sport: { f: 0.14, r: 0.20, cd: 0.02 },  // 前の下の板と小さめの羽
   gt: { f: 0.32, r: 0.46, cd: 0.07 },     // 大きい前の板と、支柱つきの大きな羽
 };
-export const STEER_K = 1.3, WIDE = { track: 0.05, tire: 20, cd: 0.015 }, FLYWHEEL = 0.72, FINAL = 1.1;
+// オーバーフェンダー（v0.74、yas 2026-12-25「ホイールがフェンダーとツライチに」）：gap = フェンダーの縁からタイヤの面までの引っ込み、max = 片側に出す上限
+export const STEER_K = 1.3, WIDE = { tire: 20, cd: 0.015, gap: 0.003, max: 0.095 }, FLYWHEEL = 0.72, FINAL = 1.1;
 const MAX_STEER = 0.9; // 切れ角の上限 rad（約52°）
 
 // ブレーキの熱。円盤が熱くなりすぎると効きが落ちる。cap = 1輪の熱のたまる量 J/K（車重1190kg の時）、cool = 冷え方 W/K（止まっている時、速さ m/s ごと）
@@ -49,13 +51,20 @@ export function applyDriveParts(car, p = {}) {
   s.engineInertia = S.engineInertia * (on('flywheel') === 'light' ? FLYWHEEL : 1);
   const B = BRAKES[on('brake')]; car.brakeKit = B; s.brakeF = S.brakeF * B.k; s.brakeR = S.brakeR * B.k;
   s.maxSteer = on('steer') === 'wide' ? Math.min(Math.max(S.maxSteer, MAX_STEER), S.maxSteer * STEER_K) : S.maxSteer;
-  // オーバーフェンダー：左右のタイヤの間を広げ、太いタイヤを履く（幅は tires.js の widthFor が wideTire を足す）
+  // オーバーフェンダー：太いタイヤを履き（幅は tires.js の widthFor が wideTire を足す）、フェンダーの縁とそろう所まで外へ出す（fitTrack）
   const w = on('wide') === 'wide'; s.wideTire = w ? WIDE.tire : 0;
-  s.trackF = S.trackF + (w ? WIDE.track : 0); s.trackR = S.trackR + (w ? WIDE.track : 0);
-  for (const q of car.wheels) q.hp.x = (q.left ? -1 : 1) * (q.front ? s.trackF : s.trackR) / 2;
+  fitTrack(car);
   const A = AERO[on('aero')], c = STOCK_CLA[s.id] || DEFAULT;
   s.clA = [c[0] + (A?.f || 0), c[1] + (A?.r || 0)];
   s.cdA = S.cdA + (A?.cd || 0) + (w ? WIDE.cd : 0);
+}
+// 左右のタイヤの間（トレッド）。オーバーフェンダーの時は、今のタイヤの幅で外側の面がフェンダーの縁とそろう値にする。
+// 見た目の車輪もこの値（車輪の取り付け点 hp）に置くので、見た目と走りの計算はいつも同じ。タイヤの幅を変えた時も呼ぶ（vehicle.js setTire）
+export function fitTrack(car) {
+  const s = car.spec, S = s.stockDrive, L = s.wideTire && WIDE_LIP[s.id]; if (!S) return;
+  const one = (t, i) => (L ? t + 2 * Math.max(0, Math.min(WIDE.max, L[i] / 1000 - WIDE.gap - s.tireWidth / 2000 - t / 2)) : t);
+  s.trackF = one(S.trackF, 0); s.trackR = one(S.trackR, 1);
+  for (const q of car.wheels) q.hp.x = (q.left ? -1 : 1) * (q.front ? s.trackF : s.trackR) / 2;
 }
 // 画面に出す、空気が押す力（150km/h、kg）。正 = 押しつける
 export const downforceAt150 = (spec) => 0.6 * (spec.clA[0] + spec.clA[1]) * (150 / 3.6) ** 2 / 9.807;

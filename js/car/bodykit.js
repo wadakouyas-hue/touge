@@ -1,6 +1,7 @@
 // 見た目のパーツ（v0.62）：前の板・羽（エアロ）と、オーバーフェンダー。車ごとに形を持たず、車体の面に横・前・上から線を当てて、その形に沿わせて作る
 //   g = models/<id>.glb の中身（原点 = ホイールベース中央の地面、前 = -Z）。戻り値も同じ座標
 import * as THREE from 'three';
+import { WIDE_LIP } from './widefit.js';
 
 const geo = (T) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T.flat(2), 3)); g.computeVertexNormals(); return g; };
 const quad = (T, a, b, c, d) => T.push([a, b, c], [a, c, d]);
@@ -32,7 +33,9 @@ export function buildKit(g, spec, p, mats) {
       xs = xs.map((v) => v ?? base); xs = xs.map((v, i) => (xs[Math.max(0, i - 1)] + v + xs[Math.min(xs.length - 1, i + 1)]) / 3);
       // 車体の上の面より上へは出さない（鼻先の低い車）
       const cap = A.map((a) => (hit([W / 2 - 0.13, 3, z0 - Math.cos(a) * (R + 0.08)], [0, -1, 0])?.y ?? 9) + 0.012);
-      const lip = Math.max(...xs, W / 2 - 0.05) + over;
+      // 縁の位置は、走りの計算（driveparts.js）と同じ表を使う。表は tools/make_widefit.mjs がここの raw から作る
+      const raw = Math.max(...xs, W / 2 - 0.05) + over, lip = (WIDE_LIP[spec.id]?.[z0 < 0 ? 0 : 1] ?? raw * 1000) / 1000;
+      (out.userData.lipRaw ||= []).push(raw);
       for (const s of [-1, 1]) add(loft(A.map((a, i) => { const q = (r, x) => [s * x, Math.min(R + Math.sin(a) * r, Math.max(cap[i], R + Math.sin(a) * (R + 0.02))), z0 - Math.cos(a) * r]; return [q(R + gapOut, xs[i] - 0.015), q(R + gapOut - 0.022, Math.max(lip - 0.012, xs[i] + 0.012)), q(R + gapIn, lip), q(R + gapIn, xs[i] - 0.07)]; })), mats.paint);
     }
   }

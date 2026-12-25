@@ -1,7 +1,7 @@
 // 車の動きの計算（自作）。
 // 車体 1 つの剛体 + 4 輪（それぞれ上下に動くバネ下・回転）+ タイヤの力 + エンジン・変速・LSD。
 // 座標: Y 上、車の前方 = -Z、右 = +X（three.js と同じ）。単位は m, kg, s, N。
-import { applyDriveParts, brakeGrip } from './driveparts.js';
+import { applyDriveParts, fitTrack, brakeGrip } from './driveparts.js';
 import * as THREE from 'three';
 import { makeTire, tempGrip, camberGripY, camberGripX } from './tires.js';
 import { SUSPENSIONS, tuneSuspension, weightCut } from './suspension.js';
@@ -176,7 +176,7 @@ export class Vehicle {
   setTire(type, width) {
     const s = this.spec;
     s.tire = makeTire(this.baseTire, type, width, 205);
-    s.tireType = type; s.tireWidth = width;
+    s.tireType = type; s.tireWidth = width; if (this.wheels) fitTrack(this);
   }
   // startTemp: 温めてから走り出すコース（群サイ）の温度 ℃。null なら気温＋10℃
   resetTireTemps() { for (const w of this.wheels || []) w.temp = this.startTemp ?? this.ambient + 10; }
