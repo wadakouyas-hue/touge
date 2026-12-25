@@ -134,10 +134,7 @@
     <section data-sec="road">
       <div class="row"><label>コース</label><button id="mCourse"></button></div>
       <div class="row"><label>走る向き</label><select id="mDir"><option value="fwd">順走</option><option value="rev">逆走</option></select></div>
-      <div class="row"><label>天気</label><select id="mWeather"><option value="auto">おまかせ（走るたびに変わる）</option><option value="clear">晴れ</option><option value="cloudy">くもり</option><option value="rain">雨</option><option value="snow">雪</option><option value="fog">霧</option></select></div>
-      <div class="row"><label>始まりの時刻</label><select id="mTimeMode"><option value="auto">おまかせ（走るたびに変わる・夜なし）</option><option value="fixed">自分で選ぶ（夜も可）</option></select></div>
-      <div class="row" id="mTimeRow"><label>時刻</label><input id="mTime" type="range" min="0" max="23.99" step="0.05"><span id="mTimeLabel"></span></div>
-      <div class="row"><label>時間の流れ</label><select id="mFlow"><option value="0">止める</option><option value="5">ゆっくり（6分走ると30分）</option><option value="10">ふつう（6分走ると1時間）</option><option value="20">はやい（6分走ると2時間）</option><option value="60">とてもはやい（6分走ると6時間）</option></select></div>
+      <div class="row"><label>天気</label><select id="mWeather"><option value="auto">おまかせ（季節・時刻も走るたびに変わる）</option><option value="clear">晴れ</option><option value="cloudy">くもり</option><option value="rain">雨</option><option value="snow">雪</option><option value="fog">霧</option></select></div>
       <div class="row" id="mGuideRow"><label>走る道筋（緑の線）</label><select id="mGuide"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>コースを外れた時</label><select id="mAutoRet"><option value="on">自動で道に戻す</option><option value="off">戻さない</option></select></div>
       <div class="row"><label>ランキング</label><button id="mRank">コースごとの走行記録を見る</button></div>

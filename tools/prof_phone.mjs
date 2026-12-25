@@ -5,7 +5,7 @@ const [,, cid = 'togakushi', port = '8123', secs = '8'] = process.argv;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }); const p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message));
 const { openAll } = await import('./garage_open.mjs'); await openAll(p);
-await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, touchSteer: 'swipe', v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'chase', rival: 'crx' })), cid);
+await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, touchSteer: 'swipe', v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14, view: 'chase', rival: 'crx' })), cid);
 await p.goto(`http://localhost:${port}/index.html?touch=1`); await p.waitForFunction('window.__game&&window.__game.course&&window.__game.course.group', null, { timeout: 60000 }); await p.waitForTimeout(800);
 await p.evaluate(() => { document.querySelector('#startBtn').click(); });
 await p.waitForTimeout(1500);

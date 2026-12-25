@@ -1,6 +1,7 @@
 // 走るたびの天気・開始時刻・霧の抽選（yas 2026-12-24）。割合・速さ・霧の濃さはすべて Claude が決めた値 [推]
 // 見た目だけを変える。路面の滑りやすさ・気温（タイヤの温度）は、いつも晴れの時と同じ
 import { WEATHERS } from './sky.js';
+import { SEASONS } from './season.js';
 
 const pick = (list) => { // [値, 割合] の並びから1つ選ぶ
   let r = Math.random() * list.reduce((a, b) => a + b[1], 0);
@@ -9,17 +10,19 @@ const pick = (list) => { // [値, 割合] の並びから1つ選ぶ
 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
-// 時間帯：日の出（sr）・日の入り（ss）からの時間。真っ暗な時間は「おまかせ」に入れない
+// 時間帯：日の出（sr）・日の入り（ss）からの時間。夜も入れる（yas 2026-12-26）
 const BANDS = {
-  dawn: { p: 22, t: (sr) => [sr - 0.1, sr + 0.4] },
-  morning: { p: 20, t: (sr) => [sr + 0.5, sr + 2.3] },
-  day: { p: 24, t: (sr, ss) => [sr + 2.3, ss - 2.2] },
-  evening: { p: 16, t: (sr, ss) => [ss - 2.2, ss - 1] },
-  dusk: { p: 18, t: (sr, ss) => [ss - 0.9, ss - 0.3] },
+  dawn: { p: 19, t: (sr) => [sr - 0.1, sr + 0.4] },
+  morning: { p: 18, t: (sr) => [sr + 0.5, sr + 2.3] },
+  day: { p: 21, t: (sr, ss) => [sr + 2.3, ss - 2.2] },
+  evening: { p: 14, t: (sr, ss) => [ss - 2.2, ss - 1] },
+  dusk: { p: 14, t: (sr, ss) => [ss - 0.9, ss - 0.3] },
+  night: { p: 14, t: (sr, ss) => [ss + 0.8, 24 + sr - 1.6] },
 };
-const KINDS = [['clear', 54], ['cloudy', 32], ['rain', 8], ['snow', 6]];
-export const FLOW = 10;        // 時間の流れ：実際の何倍か。6分走ると1時間たつ
-const DARK = -1.5;             // おまかせの時、太陽がこの高さ（度）まで沈んだら時計を止める＝夕暮れのまま、真っ暗にしない
+// 雪は冬だけ、雨は冬以外。4つの季節が同じ割合なので、合わせると雨も雪も約6%（yas「雨は雪と同じぐらい」）
+const KINDS = (season) => (season === 'winter' ? [['clear', 48], ['cloudy', 28], ['snow', 24]] : [['clear', 58], ['cloudy', 34], ['rain', 8]]);
+export const FLOW = 24;        // 時間の流れ：実際の何倍か。5分走ると2時間たつ（yas 2026-12-26、変更はできない）
+const DARK = -1.5;             // v0.92 までのリプレイ（auto）だけ：太陽がこの高さ（度）まで沈んだら時計を止める
 
 // コースの標高から、高い所の霧が出る割合
 export function fogChance(course) {
@@ -35,15 +38,15 @@ export function mountainFog(lo, hi) { const r = hi - lo; return { d: rnd(0.0045,
 let last = null; // 前の回（続けて同じ組み合わせにしない）
 export function rollSky(sky, course, set) {
   const ys = course.data.pts.map((p) => p[2]), lo = Math.min(...ys), hi = Math.max(...ys);
-  const { sr, ss } = sky.sunTimes();
-  const auto = set.timeMode !== 'fixed', wAuto = !WEATHERS[set.weather];
-  let band, w, n = 0;
+  const auto = set.timeMode !== 'fixed', wAuto = !WEATHERS[set.weather]; // fixed はレクチャーと試験だけ（画面からは選べない）
+  let band, w, season, n = 0;
   do {
+    season = auto ? pick(Object.keys(SEASONS).filter((k) => wAuto || (set.weather === 'snow' ? k === 'winter' : set.weather !== 'rain' || k !== 'winter')).map((k) => [k, 1])) : set.season || 'summer';
     band = auto ? pick(Object.entries(BANDS).map(([k, b]) => [k, b.p])) : null;
-    w = wAuto ? pick(KINDS) : set.weather;
-  } while (last && (auto || wAuto) && last.band === band && last.w === w && n++ < 8);
-  last = { band, w };
-  const time = auto ? rnd(...BANDS[band].t(sr, ss)) : set.time;
+    w = wAuto ? pick(KINDS(season)) : set.weather;
+  } while (last && auto && (last.season === season || last.band === band && last.w === w) && n++ < 8); // 季節は続けて同じにしない
+  last = { band, w, season }; sky.setSeason(season);
+  const { sr, ss } = sky.sunTimes(), time = auto ? rnd(...BANDS[band].t(sr, ss)) % 24 : set.time;
   let mist = null;
   if (w === 'fog') mist = { d: 0.006, y0: hi + 200, k: 0.01, kind: 'mountain' }; // 「霧」を自分で選んだ時は全体に
   else if (wAuto) {
@@ -51,7 +54,7 @@ export function rollSky(sky, course, set) {
     if (Math.random() < fogChance(course)) mist = mountainFog(lo, hi);
     else if (early && (w === 'clear' || w === 'cloudy') && Math.random() < 0.7) mist = valleyMist(lo, hi);
   }
-  return { weather: w, time, flow: set.flow, auto, mist };
+  return { weather: w, time, flow: set.flow ?? FLOW, auto: false, mist, season };
 }
 
 // 始まりの状態と、走り始めてからの秒数から、今の時刻を出す（リプレイも同じ式なので同じ空になる）
@@ -60,11 +63,11 @@ export function clockAt(sky, st, sec) {
   if (!st.auto) return ((t % 24) + 24) % 24;
   return Math.min(t, sky.sunTimes(DARK).ss);
 }
-export function applySky(sky, st) { sky.weather = st.weather; sky.mist = st.mist; sky.time = clockAt(sky, st, 0); }
+export function applySky(sky, st) { sky.setSeason(st.season); sky.weather = st.weather; sky.mist = st.mist; sky.time = clockAt(sky, st, 0); }
 
 export function skyLabel(sky, st) {
   const { sr, ss } = sky.sunTimes(), t = sky.time;
   const when = t < sr - 1.3 || t > ss + 1.3 ? '夜' : t < sr + 0.6 ? '朝焼け' : t < sr + 2.3 ? '朝' : t < ss - 2.2 ? '昼' : t < ss - 1 ? '夕方' : '夕暮れ';
   const fog = st.weather === 'fog' || !st.mist ? '' : st.mist.kind === 'morning' ? '・朝もや' : '・山に霧';
-  return { when, sky: WEATHERS[st.weather].label + fog };
+  return { when, sky: (SEASONS[st.season] ? SEASONS[st.season].label + '・' : '') + WEATHERS[st.weather].label + fog };
 }

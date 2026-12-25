@@ -6,7 +6,7 @@ const ok = (v, t) => { if (!v) bad++; console.log(v ? 'OK' : 'NG', t); };
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext(devices['iPhone 13 landscape']), p = await ctx.newPage(), errs = [];
 p.on('pageerror', (e) => errs.push(e.message)); await openAll(p);
-await p.addInitScript(() => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'mw_gymkhana', touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'cockpit' }); });
+await p.addInitScript(() => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'mw_gymkhana', touchVer: 2, v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14, view: 'cockpit' }); });
 const load = async () => { await p.goto('http://localhost:8123/?touch=1'); await p.waitForFunction(() => window.__game && document.body.classList.contains('titling'), null, { timeout: 60000 }); };
 await load();
 const cdp = await ctx.newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });

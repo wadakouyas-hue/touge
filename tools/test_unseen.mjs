@@ -5,7 +5,7 @@ import pw from './browser.mjs'; import fs from 'fs'; const { chromium, devices }
 const [,, ids, N = '16', out = '/tmp/unseen'] = process.argv; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const shots = async (cid, port) => { const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', port, e.message)); await openAll(p);
-  await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'chase', rival: 'off' })), cid);
+  await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14, view: 'chase', rival: 'off' })), cid);
   await p.goto(`http://localhost:${port}/index.html?touch=1`); await p.waitForFunction('window.__game&&window.__game.course&&window.__game.course.group', null, { timeout: 90000 }); await p.waitForTimeout(1200);
   return p.evaluate(async (N) => { const g = __game, c = g.course, cam = g.camera, R = g.renderer; window.requestAnimationFrame = () => 0; cam.clearViewOffset(); cam.fov = 60; cam.aspect = 750 / 342; cam.updateProjectionMatrix(); let tri = ""; const o = [], cv = document.createElement('canvas'); cv.width = 750; cv.height = 342; const x = cv.getContext('2d', { willReadFrequently: true }); g.car.pos.y -= 500;
     const snap = () => { R.render(g.scene, cam); x.drawImage(R.domElement, 0, 0, 750, 342); return x.getImageData(0, 0, 750, 342).data; };

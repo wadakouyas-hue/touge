@@ -7,7 +7,7 @@ const ok = (v, t) => { if (!v) bad++; console.log(v ? 'OK' : 'NG', t); }, near =
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext(devices['iPhone 13 landscape']), p = await ctx.newPage(), errs = [];
 p.on('pageerror', (e) => errs.push(e.message)); await openAll(p);
-await p.addInitScript(() => { localStorage['touge.settings'] = JSON.stringify({ course: 'mw_gymkhana', touchVer: 2, touchSteer: 'tilt', v53: true, weather: 'clear', timeMode: 'fixed', time: 14 }); });
+await p.addInitScript(() => { localStorage['touge.settings'] = JSON.stringify({ course: 'mw_gymkhana', touchVer: 2, touchSteer: 'tilt', v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14 }); });
 await p.goto('http://localhost:8123/?touch=1'); await p.waitForFunction(() => window.__game && document.body.classList.contains('titling'), null, { timeout: 60000 });
 await p.evaluate(() => document.getElementById('startBtn').click()); await p.waitForTimeout(2500); // 始めの中央取り（0.4秒後）が済むまで待つ
 // 本体を r 度右へ回し、pitch 度ねかせた時の重力

@@ -3,6 +3,7 @@
 //   坑口：壁・アーチの縁・銘板・笠石など。中：丸い断面の覆工、照明、監査廊（old には無い）
 //   写真に無いトンネルの形と、寸法・色はすべて [推]
 import * as THREE from 'three';
+import { seasonal } from './season.js';
 
 const DS = { side: THREE.DoubleSide };
 const h32 = (i) => { i = (i ^ 61) ^ (i >>> 16); i = i + (i << 3); i = i ^ (i >>> 4); i = Math.imul(i, 0x27d4eb2d); i = i ^ (i >>> 15); return (i >>> 0) / 4294967295; };
@@ -163,12 +164,12 @@ export function buildTunnels(c, g, anis) {
   const mesh = (B, mat, cast) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); if (B.u) q.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); q.computeVertexNormals(); const m = new THREE.Mesh(q, mat); m.castShadow = cast; g.add(m); return m; };
   mesh(bags.wall, wallMat, true); mesh(bags.floor, floorMat, false);
   mesh(solid, lam({ vertexColors: true, flatShading: true }), true).receiveShadow = true;
-  if (earth.p.length) mesh(earth, lam({ vertexColors: true, flatShading: true, ...DS }), true).receiveShadow = true;
+  if (earth.p.length) mesh(earth, seasonal(lam({ vertexColors: true, flatShading: true, ...DS }), 'ground'), true).receiveShadow = true;
   const inst = (geo, mat, L, set) => { if (!L.length) return; const im = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((q, k) => { set(q, k, im); im.setMatrixAt(k, m4); }); g.add(im); return im; };
   const E = new THREE.Euler(0, 0, 0, 'YXZ');
   inst(new THREE.BoxGeometry(0.34, 0.12, 1.1), new THREE.MeshBasicMaterial({ color: 0xfff0d2 }), lamps, ([x, y, z, yaw, roll]) => m4.compose(new THREE.Vector3(x, y, z), quat.setFromEuler(E.set(0, yaw, roll)), one));
   inst(new THREE.BoxGeometry(0.1, 0.1, 0.05), new THREE.MeshBasicMaterial({ color: 0xffa630 }), refl, ([x, y, z]) => m4.makeTranslation(x, y, z));
-  const lv = inst(new THREE.IcosahedronGeometry(1, low ? 0 : 1), lam({ color: 0xffffff, flatShading: true }), ivy, ([i, out, x, y, z, r, q], k, im) => { const yaw = c.yawAt(i) + (out > 0 ? 0 : Math.PI), cs = Math.cos(yaw), sn = Math.sin(yaw); m4.compose(new THREE.Vector3(c.px[i] + x * cs + z * sn, c.py[i] + y, c.pz[i] - x * sn + z * cs), quat.setFromAxisAngle(Y, yaw), new THREE.Vector3(r * 1.1, r * (0.8 + q * 0.7), 0.34)); im.setColorAt(k, new THREE.Color(q < 0.5 ? 0x4a6b2c : 0x5d7d35).multiplyScalar(0.85 + q * 0.3)); });
+  const lv = inst(new THREE.IcosahedronGeometry(1, low ? 0 : 1), seasonal(lam({ color: 0xffffff, flatShading: true }), 'ground'), ivy, ([i, out, x, y, z, r, q], k, im) => { const yaw = c.yawAt(i) + (out > 0 ? 0 : Math.PI), cs = Math.cos(yaw), sn = Math.sin(yaw); m4.compose(new THREE.Vector3(c.px[i] + x * cs + z * sn, c.py[i] + y, c.pz[i] - x * sn + z * cs), quat.setFromAxisAngle(Y, yaw), new THREE.Vector3(r * 1.1, r * (0.8 + q * 0.7), 0.34)); im.setColorAt(k, new THREE.Color(q < 0.5 ? 0x4a6b2c : 0x5d7d35).multiplyScalar(0.85 + q * 0.3)); });
   if (lv) lv.castShadow = lv.receiveShadow = true;
   return lamps.length;
 }

@@ -4,7 +4,7 @@ const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swift
 let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'OK ' : 'NG ', n, x); };
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => ok('エラー ' + e.message, false));
 await p.addInitScript(() => {
-  localStorage.setItem('touge.settings', JSON.stringify({ course: 'gunsai_b', v53: true, weather: 'clear', timeMode: 'fixed', autoReturn: false, autoShift: false, hShifter: true, autoClutch: false }));
+  localStorage.setItem('touge.settings', JSON.stringify({ course: 'gunsai_b', v53: true, weather: 'clear', v93: true, timeMode: 'fixed', autoReturn: false, autoShift: false, hShifter: true, autoClutch: false }));
   const mk = (id, axes, mapping) => ({ id, axes, index: 0, connected: true, timestamp: 1, mapping, buttons: Array.from({ length: 25 }, () => ({ pressed: false, value: 0 })) });
   window.__wheel = mk('G29 Driving Force Racing Wheel', [0, 1, 1, 0, 0, 1, 0, 0, 0, 3.28], ''); window.__ps4 = mk('DUALSHOCK 4', [0, 0, 0, 0], 'standard');
   window.__pads = [__wheel]; navigator.getGamepads = () => window.__pads;

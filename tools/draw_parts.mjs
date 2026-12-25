@@ -5,7 +5,7 @@ const [,, ids = 'togakushi', port = '8123', N = '12'] = process.argv;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 await Promise.all(ids.split(',').map(async (cid) => {
   const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await openAll(p);
-  await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, v53: true, weather: 'clear', timeMode: 'fixed', time: 14, view: 'chase', rival: 'off' })), cid);
+  await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14, view: 'chase', rival: 'off' })), cid);
   const t0 = Date.now(); await p.goto(`http://localhost:${port}/index.html?touch=1`); await p.waitForFunction('window.__game&&window.__game.course&&window.__game.course.group', null, { timeout: 90000 }); const load = Date.now() - t0;
   const r = await p.evaluate(async (N) => {
     const g = __game, c = g.course, gl = g.renderer.getContext(); window.requestAnimationFrame = () => 0; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) gl[k] = () => {};

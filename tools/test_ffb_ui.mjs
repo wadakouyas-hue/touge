@@ -4,7 +4,7 @@ const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swift
 let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'OK ' : 'NG ', n, x); };
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => ok('エラー ' + e.message, false));
 await p.addInitScript(() => {
-  localStorage.setItem('touge.settings', JSON.stringify({ course: 'gunsai_b', v53: true, weather: 'clear', timeMode: 'fixed', autoReturn: false }));
+  localStorage.setItem('touge.settings', JSON.stringify({ course: 'gunsai_b', v53: true, weather: 'clear', v93: true, timeMode: 'fixed', autoReturn: false }));
   localStorage.setItem('touge.wheelMap.v1', JSON.stringify({ steer: { axis: 0, sign: 1 }, throttle: { axis: 2, rest: 1, full: -1 }, brake: { axis: 5, rest: 1, full: -1 }, buttons: { menu: 9 } }));
   const g = { id: 'G29 Driving Force Racing Wheel', axes: [0, 0, 1, 0, 0, 1, 0, 0, 0, 3.28], index: 0, connected: true, timestamp: 1, mapping: '', buttons: Array.from({ length: 25 }, () => ({ pressed: false, value: 0 })) };
   window.__pads = [g]; navigator.getGamepads = () => window.__pads;

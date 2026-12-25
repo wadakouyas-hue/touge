@@ -14,7 +14,7 @@ import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
 import { makeTestCourse } from './world/testcourse.js';
 import { Sky } from './world/sky.js';
-import { rollSky, clockAt, applySky, skyLabel, valleyMist, mountainFog, FLOW } from './world/climate.js';
+import { rollSky, clockAt, applySky, skyLabel, valleyMist, mountainFog } from './world/climate.js';
 import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
 import { TouchLayout } from './ui/layout.js';
@@ -39,14 +39,14 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.92.0';
+export const VERSION = '0.93.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
 
 const savedBack = await initSave(); // 控えを作る・ゴーストを移す。保存が消えていたら控えから戻す（設定を読む前に）
 const settings = Object.assign({
-  time: 14.0, timeMode: 'auto', flow: FLOW, weather: 'auto', view: 'bonnet', autoShift: true, autoClutch: true, abs: true, tcs: true,
+  weather: 'auto', view: 'bonnet', autoShift: true, autoClutch: true, abs: true, tcs: true,
   engineSound: 'auto', map: 'both', meter: 'bar', autoReturn: true, stations: true, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式は「車に合わせる」が初期値
@@ -125,6 +125,7 @@ const sky = new Sky(scene, renderer);
 if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
 // 天気・開始時刻・霧は走るたびに抽選（yas 2026-12-24、world/climate.js）。路面の滑りやすさと気温は、いつも晴れと同じ
 if (!settings.v53) { settings.weather = 'auto'; settings.v53 = true; } delete settings.timeSpeed;
+if (!settings.v93) { for (const k of ['time', 'timeMode', 'flow']) delete settings[k]; settings.v93 = true; } // 時刻と時間の流れは選べなくした（yas 2026-12-26）。timeMode: 'fixed' は試験とレクチャーだけが使う
 let skySt = null; // この回の空
 const AMBIENT = 22; // AI の走りと同じ気温
 function newSky(st) { skySt = st || rollSky(sky, course, settings); applySky(sky, skySt); if (window.__game && !started) syncTitle(); }
@@ -323,9 +324,7 @@ const tabBtns = [...menu.querySelectorAll('[data-tab]')];
 function showTab(k) { for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; }
 for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
 function syncMenu() {
-  $('mTimeMode').value = settings.timeMode; $('mTimeRow').style.display = settings.timeMode === 'fixed' ? '' : 'none';
-  $('mTime').value = settings.time; $('mTimeLabel').textContent = timeLabel(settings.time);
-  $('mFlow').value = String(settings.flow); $('mWeather').value = settings.weather;
+  $('mWeather').value = settings.weather;
   $('mView').value = view;
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
@@ -345,10 +344,8 @@ function syncMenu() {
   $('mVersion').textContent = 'v' + VERSION;
 }
 const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
-// 空の設定を変えたら、その場で反映する（走っている途中なら、今の時刻が選んだ時刻になるように始まりをずらす）
-function resetSky() { saveSettings(); newSky(); const sec = skySec(); if (sec) { if (!skySt.auto) skySt.time -= skySt.flow * sec / 3600; sky.time = clockAt(sky, skySt, sec); } syncMenu(); }
-$('mTimeMode').onchange = (e) => { settings.timeMode = e.target.value; resetSky(); };
-$('mTime').oninput = (e) => { settings.time = Number(e.target.value); $('mTimeLabel').textContent = timeLabel(settings.time); skySt.auto = false; skySt.time = settings.time - skySt.flow * skySec() / 3600; saveSettings(); };
+// 天気の設定を変えたら、その場で反映する
+function resetSky() { saveSettings(); newSky(); const sec = skySec(); if (sec) { sky.time = clockAt(sky, skySt, sec); } syncMenu(); }
 $('mWeather').onchange = (e) => { settings.weather = e.target.value; resetSky(); };
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settings.map).forEach((m, i) => [minimap, minimapNear][i].setMode(m)); saveSettings(); };
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); saveSettings(); };
@@ -357,7 +354,6 @@ $('mGuideRow').style.display = course.pads ? '' : 'none';
 $('mGuide').value = settings.guide === false ? 'off' : 'on';
 $('mGuide').onchange = (e) => { settings.guide = e.target.value === 'on'; showGuide(); saveSettings(); };
 $('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
-$('mFlow').onchange = (e) => { settings.flow = Number(e.target.value); skySt.time += (skySt.flow - settings.flow) * skySec() / 3600; skySt.flow = settings.flow; saveSettings(); };
 $('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
 $('mShift').onchange = (e) => {
   if (spec.automatic && e.target.value === 'h') { e.target.value = 'at'; return; }

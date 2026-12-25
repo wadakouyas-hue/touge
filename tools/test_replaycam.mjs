@@ -6,7 +6,7 @@ const [list, out, old] = process.argv.slice(2); let bad = 0;
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 await Promise.all(list.split(',').map(async (id) => {
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', (e) => { bad++; console.log('ERR', id, e.message); });
-  await openAll(p); await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, v53: true, weather: 'clear', timeMode: 'fixed', time: 12 })), id);
+  await openAll(p); await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 12 })), id);
   await p.goto('http://localhost:8123/index.html'); await p.waitForFunction(() => window.__game?.course?.group, null, { timeout: 60000 });
   const r = await p.evaluate(async (old) => {
     const g = window.__game, C = g.course, T = await import('/vendor/three.module.js'), t0 = performance.now(), cams = new g.TrackCams(C), t1 = performance.now();

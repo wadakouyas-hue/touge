@@ -6,6 +6,7 @@
 import { Unseen, boxOf } from './unseen.js';
 import { lighten, cullSmall } from './lighten.js';
 import * as THREE from 'three';
+import { seasonal } from './season.js';
 import { buildTunnels, TUNNEL_SIDE } from './tunnels.js';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
 import { buildScenery, bake } from './scenery.js';
@@ -825,7 +826,7 @@ export class Course {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.terrainMat = mat;
+    this.terrainMat = seasonal(mat, 'ground');
     return splitMesh(geo, mat, this.lowDetail ? 576 : 800, true); // 見えている区画だけ描く
   }
 
@@ -858,7 +859,7 @@ export class Course {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    this.farMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    this.farMat = seasonal(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'ground');
     return splitMesh(geo, this.farMat, this.lowDetail ? 2880 : 4000, false);
   }
 
@@ -1482,7 +1483,7 @@ export class Course {
     geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
     const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true;
-    this.bldMat = mat;
+    this.bldMat = seasonal(mat, 'roof');
     return m;
   }
 
@@ -1525,9 +1526,9 @@ export class Course {
   buildTrees() {
     // 森：針葉樹（杉のような細長い形）と広葉樹（丸い形）。植生の地図記号で種類と量を変える
     const T = this.T;
-    const leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+    const leaf1 = (kind) => seasonal(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), kind), leafMats = [leaf1('cedar'), leaf1('broad')]; leafMats.push(leafMats[1]); // 白樺は広葉樹と同じ
     const matT = new THREE.MeshLambertMaterial({ color: 0x4e3d30, flatShading: true });
-    this.treeMat = leafMat;
+    this.treeMat = leafMats[1];
     // 針葉樹：高さ1あたりの形（細い円すいを2段）。広葉樹：丸い冠
     const cedar = mergeGeos([
       new THREE.ConeGeometry(0.22, 0.62, 6).translate(0, 0.53, 0),
@@ -1687,7 +1688,7 @@ export class Course {
         cells.get(key).push(i);
       });
       for (const [key, idx] of cells) {
-        const lo = new THREE.InstancedMesh(far[k], leafMat, idx.length);
+        const lo = new THREE.InstancedMesh(far[k], leafMats[k], idx.length);
         const box = [1e9, -1e9, 1e9, -1e9];
         idx.forEach((i, j) => {
           const s = L[i], w = k === 0 ? 0.85 + s[4] * 0.3 : 0.9 + s[4] * 0.5; // 幅のばらつき
@@ -1701,7 +1702,7 @@ export class Course {
         let hi = null;
         if (key[0] !== 'B') {
           const [leaf, tr, tm] = near[k];
-          hi = [new THREE.InstancedMesh(leaf, leafMat, 0), new THREE.InstancedMesh(tr, tm, 0)];
+          hi = [new THREE.InstancedMesh(leaf, leafMats[k], 0), new THREE.InstancedMesh(tr, tm, 0)];
           for (const m of hi) { m.instanceMatrix = lo.instanceMatrix; m.count = idx.length; m.castShadow = true; m.visible = false; g.add(m); } // 位置の表は共用
           hi[0].instanceColor = lo.instanceColor; hi[0].receiveShadow = true;
         }
@@ -1713,7 +1714,7 @@ export class Course {
       for (const t of this.treeCells) { if (!t.hi) continue; const k = [t.lo.geometry.uuid, Math.floor((t.box[0] + t.box[1]) / 2 / C3), Math.floor((t.box[2] + t.box[3]) / 2 / C3)].join(); if (!S.has(k)) S.set(k, []); S.get(k).push(t); }
       for (const L of S.values()) {
         if (L.length < 2) continue;
-        const m = new THREE.InstancedMesh(L[0].lo.geometry, leafMat, L.reduce((a, t) => a + t.lo.count, 0)); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.count * 3), 3); let at = 0;
+        const m = new THREE.InstancedMesh(L[0].lo.geometry, L[0].lo.material, L.reduce((a, t) => a + t.lo.count, 0)); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.count * 3), 3); let at = 0;
         for (const { lo } of L) { m.instanceMatrix.array.set(lo.instanceMatrix.array, at * 16); m.instanceColor.array.set(lo.instanceColor.array.subarray(0, lo.count * 3), at * 3); at += lo.count; }
         m.receiveShadow = true; g.add(m); this.treeSupers.push({ m, L, box: L.reduce((b, t) => [Math.min(b[0], t.box[0]), Math.max(b[1], t.box[1]), Math.min(b[2], t.box[2]), Math.max(b[3], t.box[3])], [1e9, -1e9, 1e9, -1e9]) });
       }

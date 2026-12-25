@@ -3,6 +3,7 @@
 //   谷側：除雪で押されて曲がったガードレールと、傾いた支柱
 //   浅川ダム（data.dam）と、まわりの法枠（data.frames）
 // 見た目だけ。車の動きと当たり（course.barrier）は変えない。どこに何を置くかは、地形の高さと場所ごとの乱数で決める [推]
+import { seasonal } from './season.js';
 import * as THREE from 'three';
 
 const h32 = (i) => { i = (i ^ 61) ^ (i >>> 16); i = i + (i << 3); i = i ^ (i >>> 4); i = Math.imul(i, 0x27d4eb2d); i = i ^ (i >>> 15); return (i >>> 0) / 4294967295; };
@@ -234,7 +235,7 @@ export function buildWorks(c, g, anis) {
     }
   }
   const lam = (o) => new THREE.MeshLambertMaterial({ ...DS, ...o });
-  const out = [[block, lam({ map: blockTex(anis) })], [conc, lam({ map: concTex(anis) })], [shot, lam({ map: shotTex(anis), flatShading: true })], [plain, lam({ vertexColors: true })], [soil, lam({ vertexColors: true, flatShading: true })]];
+  const out = [[block, lam({ map: blockTex(anis) })], [conc, lam({ map: concTex(anis) })], [shot, lam({ map: shotTex(anis), flatShading: true })], [plain, lam({ vertexColors: true })], [soil, seasonal(lam({ vertexColors: true, flatShading: true }), 'ground')]];
   for (const [b, m] of out) if (b.p.length) g.add(b.mesh(m, b !== soil));
   if (heads.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.14, 0.22), lam({ color: 0x8b9092 }), heads.length), m = new THREE.Matrix4(); heads.forEach((v, k) => im.setMatrixAt(k, m.makeTranslation(...v))); im.receiveShadow = true; g.add(im); }
 }

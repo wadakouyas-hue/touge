@@ -59,7 +59,7 @@ function splitGeometry(o) {
 // 小さな形をまとめる。材質が同じ物、または模様が無く色と塗り方が同じ物
 function mergeSmall(course, list) {
   const keep = new Set([course.snowRoofMat, course.concMat]), sets = new Map(), v = new THREE.Vector3(), inv = new THREE.Matrix4();
-  const look = (m) => (m.map || m.emissiveMap || m.transparent || m.alphaTest || keep.has(m) || !m.isMeshLambertMaterial ? m.uuid : [m.color.getHex(), m.emissive.getHex(), m.emissiveIntensity, m.side, m.flatShading, m.vertexColors, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.fog, m.depthWrite].join());
+  const look = (m) => (m.map || m.emissiveMap || m.transparent || m.alphaTest || keep.has(m) || !m.isMeshLambertMaterial ? m.uuid : [m.color.getHex(), m.emissive.getHex(), m.emissiveIntensity, m.side, m.flatShading, m.vertexColors, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.fog, m.depthWrite, m.customProgramCacheKey()].join());
   for (const o of list) {
     const g = o.geometry, P = g.attributes.position; if (o.isInstancedMesh || !P || Array.isArray(o.material) || !o.visible || (g.index ? g.index.count : P.count) / 3 >= MIN_TRI || g.drawRange.count !== Infinity) continue;
     let root = course.group; for (let q = o; q; q = q.parent) if (q === course.stationSigns || q === course.guide || !q.visible) root = q; if (!root.visible && root !== course.stationSigns) continue;

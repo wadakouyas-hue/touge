@@ -1,6 +1,7 @@
 // 空・光・時刻・天気。見た目の変化はすべてここで決める。
 import * as THREE from 'three';
 import { MIST } from './mist.js';
+import { SEASONS, setSeason } from './season.js';
 
 const LAT = 36.65 * Math.PI / 180; // 長野市付近の緯度
 
@@ -141,6 +142,9 @@ export class Sky {
     const north = Math.cos(LAT) * Math.sin(decl) - Math.sin(LAT) * Math.cos(decl) * Math.cos(H);
     return new THREE.Vector3(east, up, -north).normalize();
   }
+
+  // 季節：景色の色と、太陽の通り道（日の出・日の入り）
+  setSeason(k) { this.season = SEASONS[k] ? k : 'summer'; setSeason(this.season); this.dayOfYear = SEASONS[k] ? SEASONS[k].day : dayOfYear(new Date()); this._st = {}; }
 
   // 太陽が高さ el 度を通る時刻（日の出・日の入り）
   sunTimes(el = 0) {
