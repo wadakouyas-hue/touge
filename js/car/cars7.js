@@ -142,4 +142,19 @@ const S2000 = make({
   meter: { tachMax: 10, red: 9000, sweep: 180, speed: 'digital', speedMax: 180, face: '#0c0b0a', num: '#ff9a3c', needle: '#ff7a1e', light: '#ff9a3c' },
   frontOverhang: 0.71, color: 0xb4b7bc, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000];
+// アルファロメオ 8C コンペティツィオーネ（2007年、6段のパドル変速）。V8 は同じ系列のマセラティと共通の設計で、変速機は後輪側にある
+//   公表値: 寸法・重さ・出力・トルク・タイヤ・最高速 292km/h・0-100km/h 4.2秒。変速比と最終減速比は見つからず、同じ変速機の系統の値を参考にした [推]
+const ALFA8C = make({
+  id: 'alfa_8c', name: 'Alfa Romeo 8C Competizione (2007, 6AT)', engineLayout: 'v8', cc: 4691,
+  exhaust: { spread: 0.8, merge: 'dual', pipeLen: 2.9, pipeDia: 64, center: 0.45, rear: 'straight', tips: 4, side: 'both' },
+  length: 4.381, width: 1.894, height: 1.341, wheelbase: 2.646, trackF: 1.61, trackR: 1.58,
+  mass: 1585, frontWeight: 0.49, cgHeight: 0.47, wheelMass: 25, tireSize: [245, 35, 20],
+  hz: [1.75, 1.85], turnR: 6.0, steerRatio: 13.5,
+  idleRpm: 850, redline: 7300, limiter: 7500, engineInertia: 0.2,
+  power: { ps: 450, psRpm: 7000, nm: 480, nmRpm: 4750 },
+  gears: [2.9, 0, 3.21, 2.05, 1.43, 1.11, 0.91, 0.76], finalDrive: 3.73, drive: 'FR', automatic: true, shiftTime: 0.18,
+  lsd: { type: 'mechanical', bias: 2.5 }, cdA: 0.72, tcs: true,
+  meter: { tachMax: 9, red: 7300, sweep: 240, speed: 'needle', speedMax: 320, face: '#121214', num: '#f3f3ee', needle: '#e8252a', light: '#ffd9d0' },
+  frontOverhang: 0.868, color: 0xa8101a, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C];

@@ -38,4 +38,5 @@ export const WIDE_LIP = {
   comfort_gtz: [893,889],
   fielder_zze123: [896,902],
   s2000_ap1: [885,923],
+  alfa_8c: [972,981],
 };
