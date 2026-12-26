@@ -130,6 +130,17 @@ export class Sound {
     this.ready = true;
   }
 
+  // ハイブリッドのモーターの「ヒューン」（v0.122、[推]）。ハイブリッドの車に乗った時だけ作る。発振器2本だけなので軽い
+  //   低い方 = 回転8・16倍の高さを持つ音、高い方 = 力をかけた時に目立つ24倍の細い音
+  motorSound(M, inside, t) {
+    if (!this.motor) {
+      const ctx = this.ctx, w = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 0.55, 1, 0.22, 0.3, 0.08, 0.12])), out = ctx.createGain(); out.connect(this.outside);
+      this.motor = [0, 1].map((k) => { const o = ctx.createOscillator(), g = ctx.createGain(); if (k) o.type = 'sine'; else o.setPeriodicWave(w); g.gain.value = 0; o.connect(g).connect(out); o.start(); return { o, g }; });
+    }
+    const a = M ? (this.engVol ?? 0.7) * M.amp * (inside ? 0.13 : 0.1) : 0;
+    this.motor.forEach((m, k) => { if (M) m.o.frequency.setTargetAtTime(Math.min(9000, M.hz * (k ? 24 : 1)), t, 0.02); m.g.gain.setTargetAtTime(k ? a * 0.45 * M?.bright || 0 : a, t, 0.04); });
+  }
+
   rest(z) { if (!this.ready || z === !!this.resting) return; this.resting = z; if (z) this.ctx.suspend(); else this.ctx.resume(); }
   // exhaust: 車の排気系の設定（null ならエンジン形式ごとの初期値）
   setLayout(layout, exhaust = null) { this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
@@ -216,6 +227,7 @@ export class Sound {
     V.clack.use(EF.clack);
     if (EF.clack) { this.clackG.gain.cancelScheduledValues(t); this.clackG.gain.setValueAtTime(E * EF.clack * (inside ? 0.5 : 0.2), t); this.clackG.gain.setTargetAtTime(0, t + 0.008, 0.016); }
     this.whine.forEach((w, k) => { w.o.frequency.setTargetAtTime(Math.min(6000, EF.whine[k * 2]), t, 0.02); w.g.gain.setTargetAtTime(E * EF.whine[k * 2 + 1] * (inside ? 1 : 0.35), t, 0.04); });
+    if (EF.motor || this.motor) this.motorSound(EF.motor, inside, t);
     if (around) this.echo.set(around, this.ear ? Math.min(2.2, hearAt(this.ear.d, 0).gain ** -0.4) : inside ? 0.8 : 1); // 遠くで聞くほど、響きの割合が増える
     // タイヤの鳴き・こすれ
     const v = car.speed, FE = car.feel;

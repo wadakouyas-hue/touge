@@ -11,7 +11,7 @@ export class EngineFeel {
   //   clack = 変速の音（0 = なし）、burst = 全開変速の破裂の数、bang = 大きな破裂音「パァン！」の強さ（0 = なし）、whine = ギアのうなり [ギアの高さ Hz, 強さ, 最終ギアの高さ Hz, 強さ]
   update(car, dt, live = true) {
     const s = car.spec, g = car.gear, thr = car.input.throttle, auto = car.autoShift && s.automatic, dct = s.id === 'a45_amg' || !!s.shiftTime;
-    const out = { rpm: car.rpm, load: car.handCut ? -0.5 : car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, bang: 0, whine: [0, 0, 0, 0] }, hev = s.hybrid;
+    const out = { rpm: car.rpm, load: car.handCut ? -0.5 : car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, bang: 0, whine: [0, 0, 0, 0], motor: null }, hev = s.hybrid;
     if (hev) { out.load = live ? car.engLoad : !car.hevMode ? 0 : Math.max(0.3, thr); out.mod = clamp01((car.rpm - 250) / 600); } // ハイブリッド：エンジンはアクセルと別に動き、止まっている間は無音
     const hi = clamp01((car.rpm / s.redline - 0.4) / 0.45), soft = auto && !dct ? 0.4 : 1; // トルクコンバーターの AT はなめらか
     if (this.gear !== null && g !== this.gear) {
@@ -63,7 +63,15 @@ export class EngineFeel {
       const shaft = v / s.tireRadius / 6.283185 * s.finalDrive;
       out.whine = [shaft * Math.abs(s.gears[g] || 3) * (g === 0 ? 13 : 17 + 2 * g), (g === 0 ? 0.05 : 0.011 * old) * (0.25 + 0.75 * pull) * clamp01(v / 12), shaft * 13, 0.008 * old * (0.3 + 0.7 * pull) * clamp01(v / 25)];
       if (s.cvt && g > 1) out.whine[0] = car.rpm / 60 * 21; // CVT の金属ベルト・チェーンのうなり（エンジンの回転で高さが決まる）
-      if (hev) { out.whine[0] = shaft / s.finalDrive * hev.ratio * 16; out.whine[1] = (thr > 0.05 ? 0.004 + 0.012 * thr : 0.007) * clamp01(v / 6); } // モーターの「ヒューン」
+      if (hev) out.whine[1] = 0;
+    }
+    // ハイブリッドのモーター（v0.122、yas「動作音欲しい」）：速さで高さが、力で大きさが決まる。踏んだ時・アクセルを離した時・ブレーキの発電で鳴り方が変わる
+    //   エンジンが止まっている間は、これが主役の音になる。hz = 1回転に8回の高さ、amp = 大きさ、bright = 高い成分の多さ
+    if (hev) {
+      const turn = v / s.tireRadius / 6.283185 * hev.ratio * (s.stockDrive ? s.finalDrive / s.stockDrive.finalDrive : 1), brk = car.input.brake || 0;
+      const load = thr > 0.05 ? thr : clamp01((v - 1) / 4) * (g > 1 ? (car.sMode ? 0.5 : 0.3) + 0.6 * clamp01(brk * 1.6) : 0.2), k = 1 - Math.exp(-dt / 0.07);
+      this.mLoad = (this.mLoad || 0) + (load - (this.mLoad || 0)) * k;
+      out.motor = { hz: turn * 8, amp: g === 1 ? 0 : clamp01((v - 0.3) / 2) * (0.3 + 0.7 * Math.sqrt(this.mLoad)), bright: this.mLoad };
     }
     return out;
   }

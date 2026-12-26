@@ -21,6 +21,7 @@ import { Input, WheelMapper } from './input.js';
 import { TouchControls, isTouchDevice, toggleFullscreen, isStandalone, press } from './touch.js';
 import { TouchLayout } from './ui/layout.js';
 import { Sound } from './audio/sound.js';
+import { TrackFx } from './game/trackfx.js';
 import { surround } from './audio/surround.js';
 import { tireFeel } from './car/tirefeel.js';
 import { padRumble } from './padrumble.js';
@@ -51,7 +52,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.121.0';
+export const VERSION = '0.122.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -825,13 +826,13 @@ function recordStep(dt, steerDeg) {
   }
   recPrev = ta.state;
 }
-let lastRep = null, lastPlayed = null;
+let lastRep = null, lastPlayed = null, trackFx = null; // trackFx = リプレイのタイヤ痕と小石
 async function startReplay(kind) {
   const rep = kind === 'last' && lastRep ? lastRep : await loadReplay(rpKey(kind)).catch(() => null);
   if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
   openMenu(false); closeResult();
   if (!trackCams) trackCams = new TrackCams(course);
-  player = new Player(rep); lastPlayed = rep; roadHint._ri = undefined;
+  player = new Player(rep); lastPlayed = rep; roadHint._ri = undefined; trackFx ||= new TrackFx(scene, course);
   if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); } // 走った時の空にする
   document.body.classList.add('replaying');
   $('replayBar').classList.add('on');
@@ -1068,6 +1069,7 @@ function frame(now) {
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;
     cones?.pack(camera.position);
+    if (player && !lesson) trackFx?.update(player, spec, camera, renderer.domElement.height); else trackFx?.hide();
     if (wild) { wild.winter = skySt.season === 'winter'; wild.draw(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position); }
     if (flora) { flora.setSeason(skySt?.season || 'summer', skySt?.flora); flora.update(camera.position, dt, started && !paused && !player ? car.pos : null, onMeet, sky.darkness); }
     const dim = 0.35 + 0.65 * Math.min(1, Math.max(0, (6 - sky.sunElev) / 8)); flares.update(model.root, camera.position, model.lamp.front, model.lamp.rear, lampColor, lit.on * dim, Math.max(lit.on * 0.16, lit.stop * 0.75) * dim);
@@ -1081,4 +1083,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { sights, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { get trackFx() { return trackFx; }, sights, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

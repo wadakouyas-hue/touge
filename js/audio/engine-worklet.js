@@ -92,6 +92,10 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.L = LAYOUTS[name] || LAYOUTS.i4;
     this.layoutName = name;
   }
+  heal() {
+    this.smRpm = 900; this.smLoad = 0; this.angle = 0; this.popEnv = 0; this.hot = 0; this.knock = 0; this.pulses = []; this.pops = []; this.pilot = []; this.comb.fill(0);
+    for (const b of [this.bpMid, this.diffLP, this.mufLP, this.bp1, this.bp2, this.lp, this.hp, this.ind, this.roar, this.lowBody, this.popBP, ...this.knockBP]) b.x1 = b.x2 = b.y1 = b.y2 = 0;
+  }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647 * 2 - 1; }
   process(inputs, outputs, params) {
     const out = outputs[0];
@@ -99,6 +103,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const sr = sampleRate, L = this.L;
     const rpmT = params.rpm[0], loadT = params.load[0], vtec = params.vtec[0], cut = params.cut[0];
     // フィルターの設定（ブロックごと）
+    if (!Number.isFinite(this.smRpm + this.smLoad + this.mufLP.y1 + this.hp.y1 + this.comb[(this.ci + 4095) % 4096])) this.heal(); // 数でない値が1つでも入ると、ずっと無音になるため
     const rpm = this.smRpm += (rpmT - this.smRpm) * 0.25;
     const load = this.smLoad += (loadT - this.smLoad) * 0.2;
     const pos = Math.max(0, load);

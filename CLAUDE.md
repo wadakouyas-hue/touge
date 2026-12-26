@@ -174,6 +174,11 @@
     - data.extra = 足した道 A〜H（本線の合流の手前と分流の先、SA・IC の輪。tools/course/obasute/extra.py）→ course.mates = [反対側の車線, ...足した道]。joinRoads が高さと片勾配を隣の道に合わせ、noEdge[左0/右1][番号] = 隣に舗装がある端（柵・路肩・欄干・植物なし、隣の道へ走って行ける。足した道の外側の柵で止まる）
     - 見た目は js/world/servicearea.js: ゼブラ・矢印・赤白のポール（data.paint・poles）、姨捨SA の建物と広場、赤い帯（highway.red）と法面、緑の防風ネット（highway.net）、更埴IC のコンクリート舗装。highway.flat = 駐車場の中は片勾配なし、curb = 縁石だけで柵なしの範囲。建物・ポールは当たりなし。寸法・色・範囲は [推]
     - tools/test_unseen.mjs は REV=1 で上り線。shot_at.mjs の rev:1 は「後ろを向く」なので、上り線の進む向きは REV=1 だけで撮る
+- ハイブリッドのモーター音と、リプレイのタイヤ痕・小石（v0.122、yas 2026-12-27）。車の動きは変えていない＝AI の作り直し不要。数値はすべて [推]
+  - 「プレリュードで突然音が消える」の原因: EV 走行中はエンジンが止まって無音になり、モーター音がエンジン音の約1/80（約38dB 小さい）しか無かった。計算の誤り（NaN・例外）は見つからなかった。念のため engine-worklet.js の heal() = 数でない値が入ったら元に戻す
+  - モーター音: enginefeel.js の out.motor（hz = 1回転に8回の高さ、amp、bright）→ sound.js motorSound（発振器2本、ハイブリッドの車に乗った時だけ作る）。踏んだ時・足を離した時・ブレーキの発電で大きさが変わる。EV 中の大きさは、エンジンで巡航する時より約13dB 小さい。リプレイでも同じ
+  - js/game/trackfx.js TrackFx: 記録と今の時刻だけから毎コマ作る（覚えない）ので、巻き戻しても残らない。タイヤ痕 = 車輪の sc が MARK.from 1.05 を超えた舗装の上、5秒で消える。小石 = 後輪から最大96個。描く命令は1回ずつ、出ていない時は0。レクチャーでは出さない
+  - 確認は `node tools/test_hybrid_sound.mjs [コース] [秒]`、`PART=1（音）/2（絵） node tools/test_replay_fx.mjs <保存先> [phone]`
 - エムウェーブの走行練習施設（架空、v0.38、yas 2026-12-23）: 定常円 小（mw_circle_s、半径12m×5周）・大（mw_circle_l、25m×5周）・パイロンスラローム（mw_slalom、18m おき12本）・ジムカーナ（mw_gymkhana、約805m）・ドリフト練習（mw_drift、幅11m の白線、506m）の5コース。「定常円台小」は大小と読んだ。舗装面は実際の敷地の南の空き地（230×299m）と東の駐車場（21×330m）の位置、配置・寸法は Claude が決めた。共通のデータは data/mwave.json（地形・建物・舗装面 pads・パイロン cones・白線 paint）、種目は data/mwave_*.json（base:'mwave'、道筋 pts・通る所の決まり gates）。作り直しは tools/course/mwave/make.py（配置図 layout.png が出る。景色も作り直す時は FRESH=1）
   - pads のあるコースは舗装の上を自由に走れる（js/world/pads.js）。pts は計測・ゴースト・マップの基準だけ。nearestRoad は前の番号の±10点だけを探すので、同じ所を何周しても取り違えない。自動復帰は舗装の外へ出た距離で判定。区間アタックは使えない
   - パイロン（js/game/cones.js）: 赤 = 今の種目、黄 = ほかの種目（加算なし）。接触 1本 +5秒、通り間違い 1か所 +10秒（Claude が決めた値、JAF の規則では確かめられていない）。タイム・ベストは加算後の合計（ta.total）。倒れた時刻はリプレイに残る。緑の道筋は設定「道」の「走る道筋」で消せる（settings.guide）。ドリフト練習は結果にドリフト角を出す
