@@ -25,7 +25,7 @@ export const WIDE_LIP = {
   alto_ha36s: [786,785],
   skyline_rv37: [950,955],
   pajero_v55w: [987,985],
-  prelude_bf1: [974,984],
+  prelude_bf1: [983,986],
   kizashi_re91s: [949,955],
   elise_111r: [861,902],
   crx_ef8: [876,880],

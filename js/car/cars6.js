@@ -44,7 +44,7 @@ export const PRELUDEBF1 = make({
   gears: [2.6, 0, 2.62, 2.05, 1.65, 1.36, 1.15, 0.98, 0.85, 0.74], finalDrive: 3.2, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.6, automatic: true, tcs: true,
   meter: { tachMax: 7, red: 6000, sweep: 240, speed: 'digital', face: '#0c0e12', num: '#ffffff', needle: '#3aa0ff', light: '#9fd0ff' },
-  frontOverhang: 0.955, color: 0xeef0f1, spoiler: null,
+  frontOverhang: 0.95, color: 0xeef0f1, spoiler: null,
 });
 
 export const KIZASHI = make({
