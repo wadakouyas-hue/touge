@@ -1,6 +1,7 @@
 // 走りのパーツ（v0.62、yas 2026-12-24）：LSD・変速比・フライホイール・ブレーキ・空力・切れ角・オーバーフェンダー。数値はすべて [推]
 //   ブーストアップ（ターボとスーパーチャージャーの車だけ）はエンジンの出力なので engineparts.js にある
 import { WIDE_LIP } from './widefit.js';
+import { tuned, pct } from './tuning.js';
 // 空気の押しつける力 = 0.6 × clA × 速度²（N）。clA は m²、[前輪側, 後輪側]、正 = 路面へ押しつける、負 = 浮き上がる。
 // 普通の車は屋根の上を流れる空気で少し浮く。背の高い車ほど大きく、羽の付いた車は小さい。表に無い車は DEFAULT
 const DEFAULT = [-0.08, -0.08];
@@ -42,19 +43,22 @@ export function partFits(spec, kind, id) {
 export function applyDriveParts(car, p = {}) {
   const s = car.spec, on = (k) => (p[k] && partFits(s, k, p[k]) ? p[k] : 'stock');
   const S = s.stockDrive ||= { lsd: s.lsd, gears: s.gears, finalDrive: s.finalDrive, engineInertia: s.engineInertia, brakeF: s.brakeF, brakeR: s.brakeR, cdA: s.cdA, maxSteer: s.maxSteer, trackF: s.trackF, trackR: s.trackR };
-  const heavy = s.mass / 1190;
+  const heavy = s.mass / 1190, t = car.tune; // t = 細かい調整（tuning.js）
   s.lsd = on('lsd') === 'sport' ? { type: 'mechanical', bias: Math.max(3.2, S.lsd?.bias || 1), preload: Math.round(70 * heavy) } : S.lsd;
+  if (tuned(t, 'lsd') && s.lsd && s.lsd.type !== 'open') { const q = pct(t, 'lsd'); s.lsd = { ...s.lsd, bias: 1 + (s.lsd.bias - 1) * q, preload: (s.lsd.preload || 0) * q, visc: (s.lsd.visc || 0) * q }; }
   // クロス：いちばん上の段はそのまま、段と段の間を詰める。どちらも最終減速比を1割加速寄りにする
   const g = on('gear'), top = S.gears.at(-1);
   s.gears = g === 'cross' ? S.gears.map((r, i) => (i < 2 ? r : +(top * (r / top) ** 0.85).toFixed(3))) : S.gears;
-  s.finalDrive = S.finalDrive * (g === 'stock' ? 1 : FINAL);
+  s.finalDrive = S.finalDrive * (g === 'stock' ? 1 : FINAL); if (tuned(t, 'final')) s.finalDrive *= pct(t, 'final');
   s.engineInertia = S.engineInertia * (on('flywheel') === 'light' ? FLYWHEEL : 1);
   const B = BRAKES[on('brake')]; car.brakeKit = B; s.brakeF = S.brakeF * B.k; s.brakeR = S.brakeR * B.k;
+  if (tuned(t, 'bias')) { const all = s.brakeF + s.brakeR; s.brakeF = all * Math.min(0.95, s.brakeF / all + t.bias / 100); s.brakeR = all - s.brakeF; } // 合計の強さは同じで、前後の割合だけ変える
   s.maxSteer = on('steer') === 'wide' ? Math.min(Math.max(S.maxSteer, MAX_STEER), S.maxSteer * STEER_K) : S.maxSteer;
   // オーバーフェンダー：太いタイヤを履き（幅は tires.js の widthFor が wideTire を足す）、フェンダーの縁とそろう所まで外へ出す（fitTrack）
   const w = on('wide') === 'wide'; s.wideTire = w ? WIDE.tire : 0;
   fitTrack(car);
-  const A = AERO[on('aero')], c = STOCK_CLA[s.id] || DEFAULT;
+  let A = AERO[on('aero')]; s.aeroKit = !!A; const c = STOCK_CLA[s.id] || DEFAULT;
+  if (A && tuned(t, 'wingF', 'wingR')) { const f = pct(t, 'wingF'), r = pct(t, 'wingR'); A = { f: A.f * f, r: A.r * r, cd: A.cd * (0.3 * f + 0.7 * r) }; }
   s.clA = [c[0] + (A?.f || 0), c[1] + (A?.r || 0)];
   s.cdA = S.cdA + (A?.cd || 0) + (w ? WIDE.cd : 0);
 }

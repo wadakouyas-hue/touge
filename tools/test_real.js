@@ -26,7 +26,7 @@ for (const sAt of [1130, 1506, 5402, 5698].filter((v) => v / 2 < course.n - 2)) 
   console.log('at s', sAt, 'roadY', course.py[i].toFixed(1), 'hint->', r.s.toFixed(0), 'noHint->', r2.s.toFixed(0), 'groundH', g.h.toFixed(2), 'kind', course.kind[i]);
 }
 // 自動運転で全区間
-const car = new Vehicle(EP3, course); if (process.env.TIRE) car.setTire(process.env.TIRE, car.spec.tireWidth); if (process.env.SUSP) car.setSuspension(process.env.SUSP); // 例 TIRE=flagship SUSP=sport
+const car = new Vehicle(EP3, course); if (process.env.TIRE) car.setTire(process.env.TIRE, car.spec.tireWidth); if (process.env.TUNE) car.setTune(JSON.parse(process.env.TUNE)); if (process.env.TUNE) { car.setParts({}); car.setTire(process.env.TIRE || "sportRadial", car.spec.tireWidth); } if (process.env.SUSP || process.env.TUNE) car.setSuspension(process.env.SUSP || "stock"); // 例 TIRE=flagship SUSP=sport
 const si = course.spawnIdx;
 if (process.env.EASY) car.sMode = false; // 普段の走りの自動変速（v0.95）。アクセルも人のように少しずつ踏む
 let shifts = 0, flips = 0, lastG = 1, lastT = -9, lastD = 0, rpmSum = 0, rpmN = 0;

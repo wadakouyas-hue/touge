@@ -25,9 +25,9 @@ export class Picker {
     }, true);
   }
   get opened() { return this.el.classList.contains('open'); }
-  // o: { title, items: [{ id, card, detail(rev) }], current, okLabel, onPick(id, rev), rev = 逆走か（コースだけ） }
+  // o: { title, items: [{ id, card, detail(rev) }], current, start = 始めに見せる物（無ければ current）, okLabel, onPick(id, rev), rev = 逆走か（コースだけ） }
   open(o) {
-    Object.assign(this, { rev: false, lock: null, tools: null, unit: '台', note: '', after: null }, o); this.sure = null; this.rev0 = this.rev; this.all = o.items;
+    Object.assign(this, { rev: false, lock: null, tools: null, unit: '台', note: '', after: null, start: null }, o); this.sure = null; this.rev0 = this.rev; this.all = o.items;
     this.q('h2').textContent = o.title;
     this.q('.pkTools').hidden = !this.tools;
     this.el.classList.add('open');
@@ -35,7 +35,7 @@ export class Picker {
       this.pick = Object.fromEntries(this.tools.map((t) => [t.id, t.options[0].v]));
       this.q('.pkTools').innerHTML = this.tools.map((t) => `<select data-f="${t.id}" aria-label="${esc(t.label)}">${t.options.map((x) => `<option value="${esc(x.v)}">${esc(x.name)}</option>`).join('')}</select>`).join('') + `<span class="pkMemo">${esc(this.note)}</span><span class="pkCount"></span>`;
       this.applyTools();
-    } else this.show(o.current);
+    } else { this.items = o.items; this.show(o.start ?? o.current); }
   }
   // 絞り込みと並べ替え。1台も無くなる組み合わせになった時は、今変えた物だけを残す
   applyTools(changed) {
@@ -45,7 +45,7 @@ export class Picker {
     if (!L.length) { this.pick[changed] = this.tools.find((t) => t.id === changed).options[0].v; L = run(); }
     for (const s of this.q('.pkTools').querySelectorAll('select')) { s.value = this.pick[s.dataset.f]; s.classList.toggle('on', s.selectedIndex > 0); }
     this.q('.pkCount').textContent = `${L.length}${this.unit}`;
-    const keep = changed && this.items[this.i] ? this.items[this.i].id : this.current;
+    const keep = changed && this.items[this.i] ? this.items[this.i].id : this.start ?? this.current;
     this.items = L; this.show(keep);
   }
   // 1つ目の絞り込み（メーカー）を順に切り替える（コントローラー・ハンコンのタブのボタン）

@@ -274,6 +274,11 @@
     - 確認は `node tools/test_flora.mjs [コースのデータ名,…]`、絵は `node tools/shot_flora.mjs <コース> <季節> x.png [id,…] [phone] [時刻]`
   - v0.107（yas 2026-12-26「もっと増やせる？」）: 動物・虫43＋植物64を足して計300種類（動物178・植物122）。形は js/world/critters4.js（番号は最後に足す）、植物は flora.js。実在し、この地域で見られる種類だけ
   - v0.108（yas 2026-12-26「植物系の出現今の半分くらいでいい」「長野らしいものとして山菜とキノコ追加できる？」）: 植物の場所を約半分に（flora.js EVERY 185、全コース・四季の合計 3,097→1,546か所）。山菜19・キノコ25を足して計344種類（動物178・植物166）。足す時は `G('sansai'|'kinoko', …)`（food = 図鑑の絞り込み、BIG = 実物より大きく描く倍率）。田畑にしか無い物は選ばれやすくしてある。**種類や割合を変えると場所の抽選が全部変わる**ので、必ず test_flora で「どこにも咲かない」が無いか見る（出たらその種類の w を上げる）。図鑑の山菜・キノコには「見分けに使わない」の注意を出す。時期・標高は [推]
+- 結果画面の「出会った生きもの」と、設定のタブ「調整」（v0.109、yas 2026-12-26「リザルトで出会ったいきもの見れるように」「チューニングメニュー、追加したい」→ カードで「足回りなどの細かい調整」を選択）
+  - 結果画面: main.js runMet（placeAtStart で消える、id → [回数, 初めてか]）と showRunMet。初めての種類が先、めずらしい順。押すと zukanScreen(zk, その走行の id, 始めに見せる id)。picker.open の start = 始めに見せる物（current は「使用中」の印が付くので使わない）。確認は `node tools/test_result_wild.mjs /tmp/x [phone]`
+  - 調整: js/car/tuning.js の TUNE（20項目: 車高・ばね・減衰・スタビ・キャンバー・トー・空気圧・ブレーキ配分・最終減速比・LSD・前後の駆動配分・羽）。値は今のパーツからの差、garage の fit.tune に車ごとに保存、開放は不要（Claude が決めた）。効き方・範囲はすべて [推]。LSDの無い車・AWD以外・羽なしの時は、その行を出さない（tuneFits）
+  - 物理: vehicle.js setTune(t) → setParts → setTire → setSuspension の順に呼ぶ。**標準（空）の時は計算が前の版と1桁も同じ＝AI の作り直し不要**。前後の車高 = spec.rideDrop、トー = w.toe
+  - つまみの説明文は、横G一定の試験で測った向きに合わせてある（前のばね・スタビは車によって向きが違う）。項目を足す時・効き方を変える時は `IDS=ep3,zn8 node tools/test_tune.mjs x` で測ってから文を書く。全車は `node tools/test_tune.mjs <0〜2> [前の版のフォルダー]` を3つ同時、画面は `node tools/test_tune_ui.mjs /tmp/x [phone]`、コースは `TUNE='{"rideF":-40}' node tools/test_real.js zn8`
 - 季節の一場面（v0.103、yas 2026-12-26「1と6と5めっちゃいいね」の⑤）: js/world/moments.js。見た目だけ。割合・場所・大きさは [推]
   - 花火（夏の夕方〜夜、進む先 1.8〜2.6km の山に隠れにくい向き、50秒上がり22秒休む、音は sound.boom が距離/340秒 遅れて鳴る）・ホタル（夏の夜、街の外・標高1300m以下の spots()）・流れ星（晴れた夜、冬は多い）。抽選は climate.js から rollShow（結果 show はリプレイの rep.sky に残る）。何か出る割合はコースにより13〜18%
   - 雲海（最高1000m超のコース、秋の朝の晴れ・曇り）= 霧の層 mist.js を使う。seaOfClouds、mistP.w = 上の面のうねり。描く量は増えない

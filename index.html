@@ -72,6 +72,7 @@
   <div id="rsTime"></div><div id="rsDiff"></div>
   <table id="rsTable"></table>
   <div class="hz"><button id="rsAgain" class="bar" data-first>もう一度</button><button id="rsReplay" class="bar">リプレイ</button><button id="rsMenu" class="bar">メニュー</button><button id="rsClose" class="bar">閉じる</button></div>
+  <div id="rsWild"><div id="rsWildHead"></div><div id="rsWildList"></div><button id="rsWildBtn" class="bar">図鑑で見る</button></div>
 </div>
 
 <div id="lesson" class="layer">
@@ -102,7 +103,7 @@
     <button id="mReplayBest" class="bar">リプレイ（ベスト）</button>
     <button id="mTitle" class="bar">タイトルに戻る</button>
     <p class="ver" id="mVersion"></p></div>
-  <div class="mnR"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="road">道</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div>
+  <div class="mnR"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="tune">調整</button><button data-tab="road">道</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div>
     <section data-sec="car" class=on>
       <div class="row"><label>りんごチケット</label><span id="mTicket"></span></div>
       <div class="row"><label>車</label><button id="mCar"></button></div>
@@ -133,6 +134,11 @@
       <div class="row"><label>オーバーフェンダー</label><select id="mWide"></select><button class="buy"></button></div>
       <div class="row"><label>エンジンの出力</label><span id="mPower"></span></div>
       <div class="row"><label>空気の力</label><span id="mDown"></span></div>
+    </section>
+    <section data-sec="tune">
+      <div class="row"><label>この車の調整</label><span id="mTuneN"></span><button id="mTuneReset">すべて標準に戻す</button></div>
+      <div id="mTuneList"></div>
+      <p id="mTuneNote" class="note"></p>
     </section>
     <section data-sec="road">
       <div class="row"><label>コース</label><button id="mCourse"></button></div>

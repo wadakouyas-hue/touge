@@ -1,0 +1,23 @@
+// 結果画面の「出会った生きもの」の確認：初めて・回数・並び・図鑑が開く・やり直すと消える・出会いなし。使い方: node tools/test_result_wild.mjs <画像の保存先> [phone]
+import pw from './browser.mjs';
+const ph = process.argv[3] === 'phone', o = process.argv[2] + (ph ? '_p' : '_d'), b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage(ph ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });
+let ng = 0; const is = (n, a, w) => { const ok = JSON.stringify(a) === JSON.stringify(w); if (!ok) ng++; console.log(ok ? 'OK' : 'NG', n, JSON.stringify(a), ok ? '' : '期待 ' + JSON.stringify(w)); };
+p.on('pageerror', (e) => { ng++; console.log('ERR', e.message); });
+await p.addInitScript(() => { if (!localStorage.getItem('touge.zukan')) localStorage.setItem('touge.zukan', JSON.stringify({ v: 1, seen: { sparrow: [3, '2026-12-26T05:00:00Z', '浅川'], crow: [1, '2026-12-26T05:00:00Z', '浅川'] }, gave: 0 })); });
+await p.goto('http://localhost:8123/index.html' + (ph ? '?touch=1' : '')); await p.waitForFunction(() => window.__game?.course?.group, null, { timeout: 40000 }); await p.click('#startBtn');
+const finish = () => p.evaluate(() => { const g = __game, T = g.ta, C = T.course; T.reset(); T.state = 'running'; T.time = 500; T.lastS = T.sFinish - 1; const r = C.runS; C.runS = () => T.sFinish + 1; T.update(0, g.car, { s: 0, d: 0 }); C.runS = r; g.showResult(); });
+const list = () => p.evaluate(() => [...document.querySelectorAll('.rsCard')].map((c) => c.querySelector('span').textContent + (c.classList.contains('new') ? '*' : '')));
+await p.evaluate(() => { __game.flora.calm = 1e9; });
+await finish(); await p.click('#rsAgain'); await p.evaluate(() => { __game.flora.calm = 1e9; }); await finish(); is('出会いなし', await list(), []); is('文', await p.textContent('#rsWildList'), '今回は出会いませんでした。'); await p.screenshot({ path: o + '0.png' });
+await p.click('#rsAgain'); await p.evaluate(() => { __game.flora.calm = 1e9; for (const id of ['sparrow', 'bear', 'sparrow', 'fox']) __game.wild.onMeet(id); }); await finish();
+const L = await list(); is('数', L.length, 3); is('並び（初めてが先、すずめは2回）', [L[0].endsWith('*'), L[1].endsWith('*'), /×2$/.test(L[2])], [true, true, true]);
+is('見出し', await p.textContent('#rsWildHead'), '出会った生きもの 3種類初めて 2'); await p.screenshot({ path: o + '1.png' });
+await p.locator('.rsCard').nth(1).click(); await p.waitForTimeout(300);
+is('図鑑が開く', await p.evaluate(() => [document.querySelectorAll('.pkCard').length, document.querySelector('#picker h2').textContent, document.querySelector('.pkCard.on, .pkCard.sel, .pkCard.foc')?.querySelector('.pkName')?.childNodes[1]?.textContent ?? null]), [3, 'この走行で出会った生きもの　3種類', L[1].replace('*', '')]); await p.screenshot({ path: o + '2.png' });
+await p.click('.pkOk'); is('結果画面へ戻る', await p.evaluate(() => [document.getElementById('picker').classList.contains('open'), __game.mode.result]), [false, true]);
+await p.evaluate(() => { for (const s of __game.ALLIDS || ['serow', 'monkey', 'boar', 'tanuki', 'kite', 'dragonfly', 'crow', 'cat0', 'deer', 'hare', 'badger', 'marten', 'squirrel', 'pheasant', 'swallow', 'heron', 'f_sakura', 'f_himawari', 'f_susuki']) __game.wild.onMeet(s); __game.showResult(); });
+console.log('たくさん', (await list()).length); await p.screenshot({ path: o + '3.png' });
+const fit = await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), w = r('#rsWild'), h = r('#result .hz'), t = r('#rsTable'), l = document.getElementById('rsWildList'); return [w.bottom <= innerHeight && w.right <= innerWidth, w.left >= h.right && w.left >= t.right, l.scrollHeight >= l.clientHeight]; }); is('画面に収まり、左と重ならない', fit, [true, true, true]);
+await p.click('#rsAgain'); await finish(); is('やり直すと消える', await list(), []);
+console.log(ng ? `NG ${ng}件` : '全部OK'); await b.close(); process.exit(ng ? 1 : 0);

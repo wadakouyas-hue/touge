@@ -18,15 +18,16 @@ export function paint(cv, sp, known, winter = false) {
     g.fillStyle = g.strokeStyle = known ? `rgb(${c(0)},${c(1)},${c(2)})` : '#39443e'; g.beginPath(); g.moveTo(ox + X[p] * k, oy - Y[p] * k); g.lineTo(ox + X[q] * k, oy - Y[q] * k); g.lineTo(ox + X[r] * k, oy - Y[r] * k); g.closePath(); g.fill(); g.stroke();
   }
 }
-export function zukanScreen(zk) {
+// run / start = 結果画面から開く時：その走行で出会った種類だけを、選んだ物から見せる
+export function zukanScreen(zk, run = null, start = null) {
   const seen = zk.d.seen, items = ALL.map((s, i) => { const e = seen[s.id], nm = e ? s.name : '？？？';
     return { id: s.id, s, e, card: `<canvas data-z="${i}" width="208" height="128"></canvas><span class="pkName"><small>No.${i + 1}　${star(s.r)}</small>${esc(nm)}<small>${e ? `${e[0]}回` : 'まだ見ていない'}</small></span>`,
-      detail: () => `<canvas class="pkBig" data-z="${i}" width="760" height="440"></canvas><h3><small>No.${i + 1}　めずらしさ ${star(s.r)}</small>${esc(nm)}</h3><p class="pkText">${e ? esc(s.t) : '走っていて近くで出会うと、ここに載ります。'}</p>${s.food ? '<p class="pkText"><small>※ 本物の見分けや、食べられるかの判断には使わないでください。</small></p>' : ''}<table><tr><th>出る所</th><td>${esc(s.at)}</td></tr>${e ? `<tr><th>出会った回数</th><td>${e[0]}回</td></tr><tr><th>初めて見た日</th><td>${day(e[1])}</td></tr><tr><th>初めて見た場所</th><td>${esc(e[2])}</td></tr>` : ''}</table>` }; });
+      detail: () => `<canvas class="pkBig" data-z="${i}" width="760" height="440"></canvas><h3><small>No.${i + 1}　めずらしさ ${star(s.r)}</small>${esc(nm)}</h3><p class="pkText">${e ? esc(s.t) : '走っていて近くで出会うと、ここに載ります。'}</p>${s.food ? '<p class="pkText"><small>※ 本物の見分けや、食べられるかの判断には使わないでください。</small></p>' : ''}<table><tr><th>出る所</th><td>${esc(s.at)}</td></tr>${e ? `<tr><th>出会った回数</th><td>${e[0]}回</td></tr><tr><th>初めて見た日</th><td>${day(e[1])}</td></tr><tr><th>初めて見た場所</th><td>${esc(e[2])}</td></tr>` : ''}</table>` }; }).filter((it) => !run || run.includes(it.id));
   const kind = (s) => { if (s.plant) return 'plant'; const S = shapeOf(s.k, s.v); return S.bug ? 'bug' : S.fly && !S.fur ? 'bird' : 'beast'; }, only = (k) => (it) => kind(it.s) === k;
   const n = zk.count, next = STEP - n % STEP;
-  return { title: `生きもの図鑑　${n} / ${ALL.length}`, items, unit: '種類', current: null, okLabel: '閉じる', onPick() {},
+  return { title: run ? `この走行で出会った生きもの　${items.length}種類` : `生きもの図鑑　${n} / ${ALL.length}`, items, unit: '種類', current: null, start, okLabel: '閉じる', onPick() {},
     note: n >= ALL.length ? '全部そろいました' : n + next <= ALL.length ? `あと${next}種類で りんごチケット1枚（全部そろうと${FULL}枚）` : `あと${ALL.length - n}種類で完成（りんごチケット${FULL}枚）`,
-    tools: [{ id: 'kind', label: '種類', options: [{ v: '', name: 'すべての種類' }, { v: 'bird', name: '鳥', keep: only('bird') }, { v: 'beast', name: 'けもの・小さな生き物', keep: only('beast') }, { v: 'bug', name: '虫', keep: only('bug') }, { v: 'plant', name: '花・植物', keep: only('plant') }, { v: 'sansai', name: '山菜', keep: (it) => it.s.food === 'sansai' }, { v: 'kinoko', name: 'キノコ', keep: (it) => it.s.food === 'kinoko' }] }, { id: 'own', label: '見たか', options: [{ v: '', name: 'すべて' }, { v: '1', name: '見たもの', keep: (it) => !!it.e }, { v: '0', name: 'まだのもの', keep: (it) => !it.e }] },
+    tools: run ? null : [{ id: 'kind', label: '種類', options: [{ v: '', name: 'すべての種類' }, { v: 'bird', name: '鳥', keep: only('bird') }, { v: 'beast', name: 'けもの・小さな生き物', keep: only('beast') }, { v: 'bug', name: '虫', keep: only('bug') }, { v: 'plant', name: '花・植物', keep: only('plant') }, { v: 'sansai', name: '山菜', keep: (it) => it.s.food === 'sansai' }, { v: 'kinoko', name: 'キノコ', keep: (it) => it.s.food === 'kinoko' }] }, { id: 'own', label: '見たか', options: [{ v: '', name: 'すべて' }, { v: '1', name: '見たもの', keep: (it) => !!it.e }, { v: '0', name: 'まだのもの', keep: (it) => !it.e }] },
       { id: 'when', label: '昼夜', options: [{ v: '', name: '昼と夜' }, { v: 'd', name: '昼', keep: (it) => !/^(夜|.*の夜)/.test(it.s.at) }, { v: 'n', name: '夜', keep: (it) => /夜/.test(it.s.at) }] }],
     after: (el) => { for (const c of el.querySelectorAll('canvas[data-z]')) if (!c.done) { const s = ALL[+c.dataset.z]; paint(c, s, !!seen[s.id]); c.done = true; } } };
 }

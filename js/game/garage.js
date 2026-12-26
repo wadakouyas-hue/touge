@@ -46,6 +46,7 @@ export class Garage {
   // いま付けているパーツ。開放していない物は純正に戻す
   fit(car) {
     const f = this.d.fit[car] || {}, o = { width: f.width || 'auto' };
+    o.tune = f.tune || {}; // 細かい調整（car/tuning.js、v0.109）。開放なしで使える [Claude が決めた]
     for (const k of Object.keys(PARTS)) o[k] = f[k] && this.hasPart(car, k, f[k]) ? f[k] : PARTS[k].free[0];
     return o;
   }

@@ -3,6 +3,7 @@
 // 座標: Y 上、車の前方 = -Z、右 = +X（three.js と同じ）。単位は m, kg, s, N。
 import { applyDriveParts, fitTrack, brakeGrip } from './driveparts.js';
 import * as THREE from 'three';
+import { tuned, pct, cleanTune, pressTire } from './tuning.js';
 import { makeTire, tempGrip, camberGripY, camberGripX } from './tires.js';
 import { SUSPENSIONS, tuneSuspension, weightCut } from './suspension.js';
 
@@ -53,6 +54,7 @@ export class Vehicle {
     this.baseTire = { ...s.tire };
     this.brakeTemp = [15, 15, 15, 15];     // ブレーキの円盤の温度 ℃
     this.ambient = 15; this.wet = false;   // 気温 ℃、濡れていると冷えやすい
+    this.tune = {}; s.rideDrop = null; // 細かい調整（tuning.js）。空 = 標準
     this.setTire(s.tireType || 'sportRadial', s.tireWidth || 205);
     const a = s.wheelbase * (1 - s.frontWeight); // 重心→前軸
     const b = s.wheelbase * s.frontWeight;       // 重心→後軸
@@ -137,11 +139,13 @@ export class Vehicle {
 
   // ばねの取付点の高さ：停車した時に、車体の原点（重心）が地面から spec.cgHeight の高さに来るように決める
   // （タイヤのつぶれと、停車時のばねの縮み約8cm を引く。前後で別々に求めて車体を水平にする）
+  // rideDrop = 調整で前・後ろの車高を下げた量 m（s.cgHeight には、重心の所での平均が入っている）
   setHardpoints() {
-    const s = this.spec;
+    const s = this.spec, D = s.rideDrop, mean = D ? D[0] * s.frontWeight + D[1] * (1 - s.frontWeight) : 0;
     for (const w of this.wheels) {
       const load = s.mass * G * (w.front ? s.frontWeight : 1 - s.frontWeight) / 2;
-      w.hp.y = this.radius(w) - load / s.tire.vertStiff + w.susp.rest - (w.susp.sag ?? 0.08) - s.cgHeight;
+      w.hp.y = this.radius(w) - load / (w.front ? s.tire : s.tireR).vertStiff + w.susp.rest - (w.susp.sag ?? 0.08) - s.cgHeight;
+      if (D) w.hp.y += (w.front ? D[0] : D[1]) - mean;
     }
   }
 
@@ -165,14 +169,21 @@ export class Vehicle {
   }
   // 走りのパーツ（driveparts.js）。純正の空気の力もここで入る。タイヤの幅が変わるので、この後に setTire を呼ぶ
   setParts(p) { applyDriveParts(this, p); }
+  // 細かい調整の値を入れる。この後に setParts → setTire → setSuspension を呼ぶと効く
+  setTune(t) { this.tune = cleanTune(t); }
+  awdSplit() { const v = this.spec.awd?.split ?? LAYOUTS.AWD.split, d = this.tune.split; return d ? clamp(v + d / 100, 0.1, 0.9) : v; } // 前輪へ送る割合
   // サスペンションの種類を変える（純正の値 spec.suspF / suspR は残す）。車高を下げた分だけ重心も下がる
   setSuspension(type) {
     const s = this.spec, T = SUSPENSIONS[type] || SUSPENSIONS.stock;
     s.stockCgHeight ??= s.cgHeight;
     s.cgHeight = s.stockCgHeight - (T.lower || 0); s.suspType = type;
-    for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2, s.weightType === 'light');
+    const t = this.tune, K = (f) => (tuned(t, 'spring' + f, 'damp' + f, 'arb' + f) ? { k: pct(t, 'spring' + f), damp: pct(t, 'damp' + f), arb: pct(t, 'arb' + f) } : null), kF = K('F'), kR = K('R');
+    s.rideDrop = tuned(t, 'rideF', 'rideR') ? [-(t.rideF || 0) / 1000, -(t.rideR || 0) / 1000] : null;
+    if (s.rideDrop) s.cgHeight -= s.rideDrop[0] * s.frontWeight + s.rideDrop[1] * (1 - s.frontWeight);
+    for (const w of this.wheels) w.toe = (w.left ? 1 : -1) * ((w.front ? t.toeF : t.toeR) || 0) * Math.PI / 180;
+    for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2, s.weightType === 'light', w.front ? kF : kR);
     s.stockCamber ??= [s.camberF, s.camberR];
-    s.camberF = s.stockCamber[0] + (T.camF || 0); s.camberR = s.stockCamber[1] + (T.camR || 0);
+    s.camberF = s.stockCamber[0] + (T.camF || 0) + (t.camF || 0); s.camberR = s.stockCamber[1] + (T.camR || 0) + (t.camR || 0);
     this.setHardpoints();
   }
   // タイヤの種類と幅を変える。width は前輪の幅。後ろが太い車（spec.tireStagger = 後輪が何mm太いか）は、後輪だけ別の値 spec.tireR になる
@@ -180,6 +191,7 @@ export class Vehicle {
     const s = this.spec;
     s.tire = makeTire(this.baseTire, type, width, 205);
     s.tireR = s.tireStagger ? makeTire(this.baseTire, type, width + s.tireStagger, 205) : s.tire;
+    if (tuned(this.tune, 'presF', 'presR')) { s.tireR = pressTire(s.tireR, this.tune.presR); s.tire = pressTire(s.tire, this.tune.presF); }
     s.tireType = type; s.tireWidth = width; if (this.wheels) fitTrack(this);
   }
   // startTemp: 温めてから走り出すコース（群サイ）の温度 ℃。null なら気温＋10℃
@@ -385,13 +397,13 @@ export class Vehicle {
         // 車輪中心の速度（車体 + 伸び縮み）
         const vWheel = vHp.clone().addScaledVector(down, w.extVel);
         const penRate = -vWheel.dot(n);
-        fz = s.tire.vertStiff * pen + s.tire.vertDamp * penRate;
+        fz = (w.front ? s.tire : s.tireR).vertStiff * pen + s.tire.vertDamp * penRate;
         if (fz < 0) fz = 0;
         w.contact = true;
         w.load = fz;
 
         // タイヤの向き
-        const sq = tmpQ.setFromAxisAngle(up, -w.steer);
+        const sq = tmpQ.setFromAxisAngle(up, w.toe ? -w.steer - w.toe : -w.steer);
         const wf = fwdBody.clone().applyQuaternion(sq);
         wf.addScaledVector(n, -wf.dot(n)).normalize();
         const wr = wf.clone().cross(n).normalize();
@@ -778,6 +790,7 @@ export class Vehicle {
     }
     // 4輪駆動：センターデフ（前 split : 後 1-split に配分、トルク感応で回転差を抑える）
     const L = Object.assign({}, LAYOUTS.AWD, this.spec.awd || {});
+    if (this.tune.split) L.split = this.awdSplit();
     const avg = (W[0].spin + W[1].spin + W[2].spin + W[3].spin) / 4 + dAvg;
     let dFR = (W[0].spin + W[1].spin) / 2 - (W[2].spin + W[3].spin) / 2;
     // dAvg は4輪均等配分なので、配分の偏りと路面からのトルクの差を足す
