@@ -16,6 +16,7 @@ import { buildScenery, bake } from './scenery.js';
 import { blockTex, planWorks, workAt } from './works.js';
 import { planWork, inWorkSpot } from './roadwork.js';
 import { setupPads, padMethods, buildPads } from './pads.js';
+import { serviceGuides } from './servicearea.js';
 import { setupTown, buildTown, townGround, townGuides, stoneTexture, groundColor, facade } from './town.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -263,7 +264,7 @@ export class Course {
   }
   // 道に沿った距離 s → 走る向きに測った距離
   runS(s) { return !this.reverse ? s : this.loop ? this.lapLen - (s % this.lapLen) : this.length - s; }
-  guides() { return this.town ? townGuides(this) : null; } // 案内のパイロンと矢印看板（向きを決めた後に呼ぶ）
+  guides() { return this.town ? townGuides(this) : this.hwy?.guide ? serviceGuides(this) : null; } // 案内のパイロンと矢印看板（向きを決めた後に呼ぶ）
   runYawAt(idx) { return this.yawAt(idx) + (this.reverse ? Math.PI : 0); }
 
   // ---------- 路面の細かい形（実際の道のような、わずかなうねり）----------

@@ -50,29 +50,48 @@ export function highwayLines(c, g, mat) {
 }
 
 // ---- 標識の絵（1枚の絵にまとめる）----
-const SIGNS = {
-  exit1: ['出口', '更埴', '1km'], exit7: ['出口', '更埴', '700m'], exit: ['出口', '更埴', '↖'], sa1: ['SA', '姨捨', '1km'], sa: ['SA', '姨捨', '↖'], jct: ['方面', '長野・上田', '直進'], west: ['方面', '松本・岡谷', '直進'],
-};
+//   出口・SA の予告、方面、川とトンネルの名前、門形の情報板。書き方は本線の写真（yas 2026-12-27）、置く場所と情報板の文は [推]。会社の印は入れない
+const SIGNS = { exit2: ['exit', '2km'], exit1: ['exit', '1km'], exit7: ['exit', '700m'], exit: ['exit', ''], sa2: ['sa', '2km'], sa1: ['sa', '1km'], sa: ['sa', ''], jct: ['way', 'E18', '上信越道', '長野 上田'], west: ['way', 'E19', '長野道', '松本 岡谷'], main: ['way', 'E19', '本線', '更埴 長野'] };
+const BOARDS = { belt: ['E19 長野道', '全席ベルト着用', '命を守る運転を'], slow: ['E19 長野道', '下り坂 速度注意', '車間距離をとろう'], up: ['E19 長野道', '上り坂 速度低下', '車間距離をとろう'], river: ['千曲川', 'Chikuma Riv.'], t0: ['芝山トンネル'], t1: ['八幡トンネル'], t2: ['小坂トンネル'], t3: ['稲荷山トンネル'], t4: ['長谷トンネル'] };
 function sheet(names, W, H, draw) {
   const n = names.length, cols = 4, rows = Math.ceil(n / cols), cv = document.createElement('canvas'); cv.width = W * cols; cv.height = H * rows; const k = cv.getContext('2d'); k.textAlign = 'center'; k.textBaseline = 'middle';
   const at = {}; names.forEach((q, j) => { const x = (j % cols) * W, y = Math.floor(j / cols) * H; k.save(); k.translate(x, y); draw(k, q); k.restore(); at[q] = [x / cv.width, 1 - (y + H) / cv.height, (x + W) / cv.width, 1 - y / cv.height]; });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return { t, at };
 }
-function guide(k, q) { // 緑の案内標識
-  const [tag, name, d] = SIGNS[q]; k.fillStyle = '#0b6b45'; k.fillRect(0, 0, 512, 256); k.strokeStyle = '#fff'; k.lineWidth = 8; k.strokeRect(10, 10, 492, 236);
-  k.fillStyle = '#fff'; k.fillRect(30, 30, 132, 66); k.fillStyle = '#0b6b45'; k.font = 'bold 50px sans-serif'; k.fillText(tag, 96, 65, 120);
-  k.fillStyle = '#fff'; k.font = `bold ${name.length > 3 ? 68 : 104}px sans-serif`; k.fillText(name, 335, 135, 310); k.font = 'bold 60px sans-serif'; k.fillText(d, 96, 180, 140);
+function arrowUp(k, x, y, h, turn) { k.save(); k.translate(x, y); k.rotate(turn); k.beginPath(); for (const [a, b] of [[0, -0.5], [0.34, -0.1], [0.13, -0.1], [0.13, 0.5], [-0.13, 0.5], [-0.13, -0.1], [-0.34, -0.1]]) k.lineTo(a * h, b * h); k.fill(); k.restore(); }
+function guide(k, q) { // 緑の案内標識 512×384
+  const [kind, d, a, b] = SIGNS[q], G = '#00704a', F = (px, w = 'bold') => { k.font = `${w} ${px}px sans-serif`; };
+  k.fillStyle = G; k.fillRect(0, 0, 512, 384); k.strokeStyle = '#fff'; k.lineWidth = 7; k.beginPath(); k.roundRect(9, 9, 494, 366, 22); k.stroke(); k.fillStyle = '#fff';
+  if (kind === 'way') { // 方面
+    k.fillRect(34, 34, 126, 62); k.fillStyle = G; F(50); k.fillText(d, 97, 67, 112); k.fillStyle = '#fff'; F(62); k.fillText(a, 330, 68, 300); F(84); k.fillText(b, 256, 182, 450); arrowUp(k, 256, 306, 112, q === 'main' ? 0.7 : 0); return;
+  }
+  if (kind === 'exit') { // 国道の印・出口の名前・番号・距離
+    k.beginPath(); k.moveTo(208, 34); k.quadraticCurveTo(256, 18, 304, 34); k.quadraticCurveTo(300, 84, 256, 104); k.quadraticCurveTo(212, 84, 208, 34); k.fill(); k.fillStyle = '#1c57a5'; k.beginPath(); k.moveTo(215, 39); k.quadraticCurveTo(256, 25, 297, 39); k.quadraticCurveTo(292, 80, 256, 97); k.quadraticCurveTo(220, 80, 215, 39); k.fill(); k.fillStyle = '#fff'; F(40); k.fillText('18', 256, 58);
+    F(92); k.fillText('更埴 千曲', 256, 160, 440); F(44); k.fillText('Koshoku Chikuma', 256, 236, 440);
+  } else { // SA：名前と、できることの絵（駐車・食事・トイレ）
+    F(92); k.fillText('姨捨 SA', 256, 82, 440); F(40); k.fillText('Obasute Service Area', 256, 150, 440);
+    const box = (x, f) => { k.fillStyle = '#fff'; k.fillRect(x, 182, 78, 78); k.fillStyle = '#1c57a5'; f(x + 39, 221); }; k.lineWidth = 6; k.strokeStyle = '#1c57a5';
+    box(110, (x, y) => { F(66); k.fillText('P', x, y + 4); }); box(217, (x, y) => { for (const e of [-15, -8, -1]) k.fillRect(x + e - 2, y - 28, 4, 20); k.fillRect(x - 11, y - 10, 6, 38); k.fillRect(x - 17, y - 12, 18, 5); k.fillRect(x + 14, y - 28, 6, 56); k.beginPath(); k.ellipse(x + 13, y - 14, 7, 15, 0, 0, 7); k.fill(); }); box(324, (x, y) => { for (const e of [-17, 17]) { k.beginPath(); k.arc(x + e, y - 22, 7, 0, 7); k.fill(); k.beginPath(); if (e < 0) k.rect(x + e - 9, y - 12, 18, 22); else { k.moveTo(x + e, y - 14); k.lineTo(x + e + 13, y + 12); k.lineTo(x + e - 13, y + 12); } k.fill(); k.fillRect(x + e - 6, y + 10, 5, 18); k.fillRect(x + e + 1, y + 10, 5, 18); } k.fillRect(x - 1, y - 30, 2, 60); });
+  }
+  k.fillStyle = '#fff'; k.fillRect(12, 272, 488, 6); if (kind === 'exit') { k.fillRect(118, 272, 6, 100); F(70); k.fillText('7', 66, 326); }
+  const L = kind === 'exit' ? 124 : 12, C = (L + 500) / 2; if (d) { if (kind === 'exit') { F(40); k.fillText('出口', 184, 306); F(30); k.fillText('EXIT', 184, 346); F(78); k.fillText(d, 366, 328, 250); } else { F(80); k.fillText(d, C, 328, 300); } }
+  else { F(60); k.fillText(kind === 'exit' ? '出口' : 'SA', C - 60, 328); arrowUp(k, C + 90, 326, 84, -0.75); }
+}
+function board(k, q) { // 512×256：電光の情報板と、川・トンネルの名前
+  const T = BOARDS[q]; k.textAlign = 'center';
+  if (T.length === 3) { k.fillStyle = '#17181a'; k.fillRect(0, 0, 512, 256); k.fillStyle = '#0b7a4b'; k.fillRect(150, 14, 212, 44); k.fillStyle = '#dff5e6'; k.font = 'bold 32px sans-serif'; k.fillText(T[0], 256, 38, 200); k.fillStyle = '#ffa62b'; k.font = 'bold 66px sans-serif'; k.fillText(T[1], 256, 112, 480); k.fillText(T[2], 256, 194, 480); k.fillStyle = 'rgba(0,0,0,.28)'; for (let v = 0; v < 512; v += 6) k.fillRect(v, 62, 1.5, 194); for (let v = 62; v < 256; v += 6) k.fillRect(0, v, 512, 1.5); return; }
+  k.fillStyle = '#00704a'; k.fillRect(0, 0, 512, 256); k.strokeStyle = '#fff'; k.lineWidth = 7; k.strokeRect(9, 9, 494, 238); k.fillStyle = '#fff'; if (T[1]) { k.font = 'bold 104px sans-serif'; k.fillText(T[0], 256, 98, 460); k.font = 'bold 50px sans-serif'; k.fillText(T[1], 256, 194, 440); } else { k.font = 'bold 84px sans-serif'; k.fillText(T[0], 256, 132, 460); }
 }
 function small(k, q) { // 丸い速度の標識、黄色の注意、料金所の表示
   k.clearRect(0, 0, 256, 256);
   if (/^\d+$/.test(q)) { k.fillStyle = '#fff'; k.beginPath(); k.arc(128, 128, 124, 0, 7); k.fill(); k.lineWidth = 30; k.strokeStyle = '#c4161c'; k.beginPath(); k.arc(128, 128, 106, 0, 7); k.stroke(); k.fillStyle = '#17408f'; k.font = 'bold 118px sans-serif'; k.fillText(q, 128, 134); return; }
-  const [bg, fg, ...T] = { slope: ['#f2c81a', '#17181a', '下り坂', '4%'], care: ['#f2c81a', '#17181a', 'あと5km', '速度注意'], etc: ['#5a2d8c', '#fff', 'ETC', '専用'], gen: ['#0b7a4b', '#fff', '一般', '↓'], toll: ['#0b6b45', '#fff', '料金所', '徐行'] }[q];
+  const [bg, fg, ...T] = { slope: ['#f2c81a', '#17181a', '下り坂', '4%'], care: ['#f2c81a', '#17181a', 'あと5km', '速度注意'], etc: ['#5a2d8c', '#fff', 'ETC', '専用'], gen: ['#0b7a4b', '#fff', '一般', '↓'], toll: ['#0b6b45', '#fff', '料金所', '徐行'], gap0: ['#00704a', '#fff', '車間確認', '0m'], gap5: ['#00704a', '#fff', '車間確認', '50m'], gap1: ['#00704a', '#fff', '車間確認', '100m'], merge: ['#f2c81a', '#17181a', '合流', '注意'] }[q];
   k.fillStyle = bg; k.fillRect(0, 0, 256, 256); k.strokeStyle = fg; k.lineWidth = 8; k.strokeRect(8, 8, 240, 240); k.fillStyle = fg; T.forEach((s, j) => { k.font = 'bold 74px sans-serif'; k.fillText(s, 128, 84 + j * 92, 220); });
 }
 
 export function buildHighway(c) {
   const g = new THREE.Group(), D = c.data, low = c.lowDetail, roads = [c, ...c.mates || []], solid = new Bag(), glow = [], bigS = new Bag(), litS = new Bag(), white = new Bag();
-  const G = sheet(Object.keys(SIGNS), 512, 256, guide), S = sheet(['80', '40', 'slope', 'care', 'etc', 'gen', 'toll'], 256, 256, small);
+  const G = sheet(Object.keys(SIGNS), 512, 384, guide), S = sheet(['80', '40', 'slope', 'care', 'etc', 'gen', 'toll', 'gap0', 'gap5', 'gap1', 'merge'], 256, 256, small), I = sheet(Object.keys(BOARDS), 512, 256, board), infoS = new Bag();
   const surf = surfer(c), steel = 0x9aa1a5, conc = 0xb4b1a8, W1 = [1, 1, 1];
   const panel = (B, f, uv, x, y, w, h, d) => { const [u0, v0, u1, v1] = uv; B.quad(f(x - w / 2, y, d), f(x + w / 2, y, d), f(x + w / 2, y + h, d), f(x - w / 2, y + h, d), W1, [u0, v0], [u1, v0], [u1, v1], [u0, v1]); };
   // 照明：灯の高さ 10m。夜だけ、灯と路面の明かりが出る
@@ -90,13 +109,19 @@ export function buildHighway(c) {
       i = free(i); const o = -r.hw[i] - 1.2 - w / 2, p = on(r, i, o, 0), f = place(p[0], p[1], p[2], yaw(i)); for (const x of w > 1.6 ? [-w / 3, w / 3] : [0]) box(solid, f, x - 0.07, x + 0.07, -2.5, y + h, -0.12, 0, steel);
       box(solid, f, -w / 2, w / 2, y, y + h, -0.05, -0.02, 0x8d9498); panel(B, f, T.at[kind], 0, y, w, h, 0.02);
     };
-    const gantry = (i, kinds) => { // 門形の柱：道の上に案内を下げる
-      i = free(i); const p = on(r, i, 0, 0), f = place(p[0], p[1], p[2], yaw(i)), hw = r.hw[i] + 1.3; for (const s of [-1, 1]) box(solid, f, s * hw - 0.17, s * hw + 0.17, -2.5, 7.6, -0.4, -0.06, steel); for (const y of [6.3, 7.4]) box(solid, f, -hw, hw, y, y + 0.2, -0.35, -0.12, steel);
-      kinds.forEach((q, k) => { const x = kinds.length > 1 ? (k ? hw / 2 : -hw / 2) : 0, w = Math.min(5, hw * 1.02); box(solid, f, x - w / 2, x + w / 2, 5.4, 5.4 + w / 2, -0.08, -0.03, 0x8d9498); panel(bigS, f, G.at[q], x, 5.4, w, w / 2, 0); });
+    const gantry = (i, kinds, back = 0) => { // 門形の柱：道の上に案内と情報板を下げる
+      i = free(i); const p = on(r, i, 0, 0), f = place(p[0], p[1], p[2], yaw(i)), hw = r.hw[i] + 1.3; for (const s of [-1, 1]) box(solid, f, s * hw - 0.17, s * hw + 0.17, -2.5, 8.6, -0.4, -0.06, steel); for (const y of [6.6, 8]) box(solid, f, -hw, hw, y, y + 0.22, -0.35, -0.12, steel);
+      const W = kinds.map((q) => (G.at[q] ? 4.2 : 4)), sum = W.reduce((a, b) => a + b + 0.35, -0.35); let x = -Math.min(sum / 2, hw - 0.3); if (back) x = -hw + 0.2; // 左に寄せる
+      kinds.forEach((q, k) => { const w = W[k], A = G.at[q], h = A ? w * 0.75 : w / 2, y = 7.35 - h / 2 + (A ? 0.35 : 0.2), c0 = x + w / 2; x += w + 0.35; box(solid, f, c0 - w / 2, c0 + w / 2, y, y + h, A ? -0.08 : -0.5, -0.03, A ? 0x8d9498 : 0x3a3d40); panel(A ? bigS : infoS, f, A || I.at[q], c0, y, w, h, 0); });
     };
-    const me = r.s[a1] - s0, ms = r.s[a0] - s0;
-    if (down) { post(idx(me - 1000), 'exit1', 4.6, 2.3, 2.2, bigS, G); post(idx(me - 700), 'exit7', 4.6, 2.3, 2.2, bigS, G); gantry(a1 - 18, ['exit', 'jct']); post(idx(ms + 420), 'slope', 1.7, 1.7); post(idx(ms + 520), 'care', 1.7, 1.7); post(idx(7050), 'care', 1.7, 1.7); }
-    else { post(idx(me - 1000), 'sa1', 4.6, 2.3, 2.2, bigS, G); gantry(a1 - 18, ['sa', 'west']); }
+    const me = r.s[a1] - s0, ms = r.s[a0] - s0, big = (m, q) => post(idx(m), q, 4, 3, 2, bigS, G), name = (m, q, w = 3.2) => post(idx(m), q, w, w / 2, 2.3, infoS, I);
+    if (down) {
+      big(me - 2000, 'exit2'); big(me - 1000, 'exit1'); gantry(idx(me - 700), ['exit7', 'belt'], 1); gantry(a1 - 18, ['exit', 'jct']); gantry(idx(ms + 520), ['slow']);
+      big(ms - 262, 'main'); post(a0 - 45, 'merge', 1.5, 1.5); post(idx(ms + 640), 'slope', 1.7, 1.7); post(idx(ms + 720), 'care', 1.7, 1.7); post(idx(ms + 6346), 'care', 1.7, 1.7);
+    } else { big(me - 2000, 'sa2'); big(me - 1000, 'sa1'); gantry(a1 - 18, ['sa', 'west']); gantry(idx(ms + 1700), ['up']); post(a0 - 45, 'merge', 1.5, 1.5); }
+    { const T = [], B = []; for (let i = 1; i < n; i++) if (r.kind[i] !== r.kind[i - 1]) { if (r.kind[i] === 2) T.push(i); if (r.kind[i] === 1) { let j = i; while (j < n && r.kind[j] === 1) j++; if (j - i > 200) B.push(i); } }
+      T.forEach((i, k) => name(r.s[i] - s0 - 130, 't' + (down ? k : 4 - k))); const i = down ? B[B.length - 1] : B[0]; if (i) name(r.s[i] - s0 - 24, 'river', 2.8); } // トンネルの手前と、千曲川の橋の手前（更埴IC にいちばん近い長い橋）
+    for (const [k, q] of ['gap0', 'gap5', 'gap1'].entries()) post(idx((down ? ms + 4000 : 2150) + k * 50), q, 1.5, 1.5, 1.8); // 車間距離を確かめる標識
     for (let m = ms + 330; m < me - 200; m += 2200) post(idx(m), '80', 1.2, 1.2, 2.2);
     post(down ? a1 + 25 : Math.max(8, a0 - 60), '40', 1.1, 1.1, 2.2);
     // 遮音壁：家の近い左側。4m ごとの柱と、灰緑の板
@@ -127,14 +152,10 @@ export function buildHighway(c) {
     }
   }
 
-  // ---- 姨捨SA：駐車の区切り線・止まっている車・照明 ----
-  const car = (x, y, z, yaw, k, big) => { const f = place(x, y, z, yaw), C = [0xe9e9e6, 0x24272b, 0x8f959a, 0xb7bcc0, 0x8b1f24, 0x2c4a78, 0xdad5c8][Math.floor(H1(k) * 7)];
-    if (big) { box(solid, f, -1.2, 1.2, 0.9, 3.5, -4.4, 2.6, 0xdfe3e4); box(solid, f, -1.15, 1.15, 0.5, 2.7, 2.8, 4.4, C); box(solid, f, -1.0, 1.0, 1.6, 2.4, 4.4, 4.44, 0x22282c); box(solid, f, -1.0, 1.0, 0.1, 0.9, -3.9, 3.9, 0x26282a); return; }
-    box(solid, f, -0.84, 0.84, 0.28, 0.85, -2.05, 2.05, C); box(solid, f, -0.7, 0.7, 0.85, 1.4, -1.5, 0.85, 0x2b3238); box(solid, f, -0.68, 0.68, 1.4, 1.46, -1.3, 0.55, C); box(solid, f, -0.78, 0.78, 0.05, 0.35, -1.6, 1.6, 0x1c1d1f); };
+  // ---- 姨捨SA：駐車の区切り線・照明（止まっている車は置かない、yas 2026-12-27）----
   (D.lots || []).forEach(([x0, z0, x1, z1, w, big], q) => {
     const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, st = big ? 3.6 : 2.6, at = (a, b) => { const x = x0 + ux * a - uz * b, z = z0 + uz * a + ux * b; return [x, surf(x, z) + 0.03, z]; }, N = Math.floor(L / st);
-    for (let k = 0; k <= N; k++) { const a = k * st; white.quad(at(a - 0.07, -w / 2), at(a + 0.07, -w / 2), at(a + 0.07, w / 2), at(a - 0.07, w / 2), W1); if (k === N) break;
-      for (const s of big ? [0] : [-1, 1]) if (H1(q * 97 + k * 7 + s) < (big ? 0.45 : 0.4)) { const p = at(a + st / 2, s * w / 4); /* 走る線にはみ出す所には止めない */ if ([-1, 0, 1].every((e) => { const h = big ? 4.5 : 2.1, r = c.roadAt(p[0] - uz * h * e, p[2] + ux * h * e); return !r || r.d > r.hw + 1.4; })) car(p[0], p[1] - 0.02, p[2], Math.atan2(-uz, ux) + (s < 0 ? Math.PI : 0), q * 50 + k * 3 + s, big); } }
+    for (let k = 0; k <= N; k++) { const a = k * st; for (let e = 0; e < 6; e++) { const b0 = -w / 2 + w * e / 6, b1 = b0 + w / 6, m = at(a, (b0 + b1) / 2), rd = c.roadAt(m[0], m[2]); if (rd && rd.d < rd.hw + 0.8) continue; white.quad(at(a - 0.07, b0), at(a + 0.07, b0), at(a + 0.07, b1), at(a - 0.07, b1), W1); } } // 走る車線の上には引かない
     for (const a of [L * 0.2, L * 0.8]) { const p = at(a, w / 2 + 1.2), t = at(a, 0); if (q % 2 === 0) lamp(p[0], p[1], p[2], t[0] - p[0], t[2] - p[2], 12); }
   });
   if (D.smart) { const [x, z, w] = D.smart, y = surf(x, z), f = place(x, y, z, w); // スマートICのゲート（青い小さな屋根）
@@ -170,7 +191,7 @@ export function buildHighway(c) {
   g.add(solid.mesh(plain()));
   if (homes.p.length) { const m = homes.mesh(seasonal(plain(), 'roof')); m.castShadow = false; g.add(m); }
   if (white.p.length) { const m = white.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, color: 0xeeeeea, ...DS })); m.castShadow = false; g.add(m); }
-  for (const [B, t, cut] of [[bigS, G.t, 0], [litS, S.t, 0.5]]) if (B.p.length) { t.anisotropy = c.anisotropy || 4; const m = B.mesh(new THREE.MeshLambertMaterial({ map: t, alphaTest: cut, vertexColors: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.12, ...DS })); m.castShadow = false; g.add(m); }
+  for (const [B, t, cut] of [[bigS, G.t, 0], [litS, S.t, 0.5], [infoS, I.t, 0]]) if (B.p.length) { t.anisotropy = c.anisotropy || 4; const m = B.mesh(new THREE.MeshLambertMaterial({ map: t, alphaTest: cut, vertexColors: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.12, ...DS })); m.castShadow = false; g.add(m); }
   c.hwyGlow = glow;
   return g;
 }

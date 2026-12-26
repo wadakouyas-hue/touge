@@ -1,6 +1,6 @@
 // 長野自動車道のコースの作り込み：姨捨SA（下り・上り）の建物と広場、更埴IC の料金所まわり、合流・分かれ道のゼブラとポール、本線の赤い帯・防風ネット・法面
 //   場所は航空写真、下りSA の建物・赤い帯・ネット・合流のポールの見た目は yas の写真4枚（2026-12-27）。写真に無い寸法・色・場所は [推]
-//   見た目だけ。当たりは、下りSA の広場の縁石（data.highway.curb → course.fence）と、上りSA の広場の縁石（c.posts）だけ
+//   見た目だけ。当たりは、下り・上りSA の広場の縁石（c.posts）だけ
 import * as THREE from 'three';
 import { Bag, tint } from './usui.js';
 import { retro } from './headbeam.js';
@@ -24,6 +24,16 @@ function plazaTex(anis, pink) {
   k.fillStyle = '#77756c'; k.fillRect(0, 0, 512, 512);
   const A = pink ? [186, 168, 158] : [158, 164, 148], B = pink ? [150, 124, 114] : [134, 108, 98]; lay(0, 0, 9, 9, A); lay(0, 0, 9, 1.3, B); lay(0, 0, 1.3, 9, B); lay(3.4, 3.4, 3.5, 3.5, B); lay(4.2, 4.2, 1.9, 1.9, A);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anis; return t;
+}
+
+// SA の中の案内のパイロンと矢印看板（data.highway.guide = [始まり, 終わり, 左0/右1]、点の番号）。当たると倒れるだけで加算なし（yas 2026-12-27）
+export function serviceGuides(c) {
+  const L = []; for (const [a, b, sd] of c.hwy.guide || []) {
+    const sg = sd ? 1 : -1, at = (i, o) => { const p = c.yawAt(i); return [c.px[i] + Math.cos(p) * sg * o, c.pz[i] - Math.sin(p) * sg * o]; };
+    for (let i = a; i <= b; i += 2) L.push([...at(i, c.hw[i] + 0.5), undefined, 0, 0]);
+    for (let i = a + 5; i <= b; i += 18) { const d = c.yawAt(Math.min(c.n - 1, i + 14)) - c.yawAt(i), t = Math.atan2(Math.sin(d), Math.cos(d)); L.push([...at(i, c.hw[i] + 1.4), undefined, t > 0.35 ? 1 : t < -0.35 ? 2 : 3, c.yawAt(i)]); } // 先の曲がりに合わせた矢印
+  }
+  return L;
 }
 
 export function buildService(c, g, { box, place, solid, on, glow }) {
@@ -100,16 +110,19 @@ export function buildService(c, g, { box, place, solid, on, glow }) {
 
   // ---- 下りSA ----
   {
-    const R = down, side = -1, A = [-116, -91], B = [-87, -44], [i0, i1] = (R.hwy.curb || [[0, 90, 146]])[0].slice(1), inner = [], outer = [], yB = R.py[118] + 0.15, O = [[-134, -122], [-124, -108], [-116, -91], [-101.5, -67.5], [-87, -44], [-80.5, -40.5], [-72, -27], [-62, -24]];
-    const len = [0]; for (let k = 1; k < O.length; k++) len.push(len[k - 1] + Math.hypot(O[k][0] - O[k - 1][0], O[k][1] - O[k - 1][1]));
-    for (let i = i0; i <= i1; i += 2) { const p = on(R, i, -R.hw[i] - 1.05, 0.15), t = (i - i0) / (i1 - i0) * len[len.length - 1]; let k = 1; while (k < O.length - 1 && len[k] < t) k++; const u = (t - len[k - 1]) / (len[k] - len[k - 1]); inner.push(p); outer.push([O[k - 1][0] + (O[k][0] - O[k - 1][0]) * u, yB, O[k - 1][1] + (O[k][1] - O[k - 1][1]) * u]); }
+    const R = down, A = [-116, -91], B = [-87, -44], inner = [], outer = [], C = [[-144.5, -106.1], [-135.5, -93], [-126.5, -79.7], [-117.6, -66.4], [-108.8, -53.1], [-99.9, -39.8], [-95.5, -33.2], [-91, -26.9], [-86.1, -21.7], [-80.6, -18.3]], O = [[-134, -122], [-124, -108], [-116, -91], [-101.5, -67.5], [-87, -44], [-80.5, -40.5], [-72, -27], [-62, -24]];
+    const along = (L, t) => { const d = [0]; for (let k = 1; k < L.length; k++) d.push(d[k - 1] + Math.hypot(L[k][0] - L[k - 1][0], L[k][1] - L[k - 1][1])); let k = 1; while (k < L.length - 1 && d[k] < t * d[L.length - 1]) k++; const u = (t * d[L.length - 1] - d[k - 1]) / (d[k] - d[k - 1]); return [0, 1].map((e) => L[k - 1][e] + (L[k][e] - L[k - 1][e]) * u); };
+    const yB = surf(-112, -57) + 0.15; // C = 広場の縁石、O = 広場の奥
+    for (let k = 0; k <= 28; k++) { const p = along(C, k / 28), q = along(O, k / 28); inner.push([p[0], surf(p[0], p[1]) + 0.15, p[1]]); outer.push([q[0], yB, q[1]]); }
+    if (c === down) for (let k = 0; k <= 72; k++) { const [x, z] = along(C, k / 72); c.posts.push([x + 0.6, z - 0.4, 0.85, yB + 1]); }
     plaza(inner, outer, false); hall(A, B, 16, 1, yB);
     flat([[-80.5, -40.5], [-68.5, -48], [-59, -32.5], [-71, -26]], yB, 4.6, 0xd9d5c9, 0x9db5a6); drum(-75, -25, yB, 3.3, 6.2); flat([[-100, -101], [-92, -106], [-85, -95], [-93, -90]], yB, 3.4, 0xd3cfc4, 0xe4e6e5);
     tent(-89.5, -25, yB, 0.56, 3, 2.6); for (const [x, z] of [[-123, -84], [-113, -68], [-103, -53]]) bench(x, z, yB, 0.56); for (const [x, z] of [[-129, -92], [-117, -74], [-105, -56], [-93, -38]]) lantern(x, z, yB);
-    { const p = on(R, 104, -R.hw[104] - 1.7, 0.15), f = place(p[0], p[1], p[2], R.yawAt(104)); box(solid, f, -0.05, 0.05, 0, 3.6, -0.05, 0.05, 0x8d9498); box(solid, f, -0.36, 0.36, 2.75, 3.6, 0.05, 0.08, 0x1f8a5b); box(solid, f, -0.12, 0.26, 3.1, 3.5, 0.08, 0.1, 0x2457a8); box(solid, f, -0.36, 0.36, 1.9, 2.55, 0.05, 0.08, 0xe4e6e2); }
+    { const p = [-128.2, surf(-131.5, -86.4) + 0.15, -83.4], f = place(p[0], p[1], p[2], -2.55); box(solid, f, -0.05, 0.05, 0, 3.6, -0.05, 0.05, 0x8d9498); box(solid, f, -0.36, 0.36, 2.75, 3.6, 0.05, 0.08, 0x1f8a5b); box(solid, f, -0.12, 0.26, 3.1, 3.5, 0.08, 0.1, 0x2457a8); box(solid, f, -0.36, 0.36, 1.9, 2.55, 0.05, 0.08, 0xe4e6e2); }
     for (const [x, z, r] of [[-131, -118, 1.5], [-126, -122, 1.1], [-121, -117, 1.7], [-127, -112, 0.9], [-118, -124, 1.2]]) { const y = c.terrainRaw(x, z); const n = 6; for (let k = 0; k < n; k++) { const a = k / n * 6.28, b = (k + 1) / n * 6.28, P = (t, h, q) => [x + Math.cos(t) * q * r * (0.8 + H1(x + k) * 0), y + h * r, z + Math.sin(t) * q * r]; solid.quad(P(a, -0.4, 1.1), P(b, -0.4, 1.1), P(b, 0.6, 0.8), P(a, 0.6, 0.8), tint(0x9a958a, 0.8 + 0.2 * H1(k + x))); solid.tri(P(a, 0.6, 0.8), P(b, 0.6, 0.8), [x, y + r * 0.95, z], tint(0xaaa59a, 0.9)); } } // 石の広場
     for (const [x, z] of [[-139, -124], [-133, -130], [-112, -112], [-106, -108]]) bush(x, z, c.terrainRaw(x, z) + 0.1, 1.1);
-    const yaw = 0.35; for (const [x, z, a = 5.5] of [[-165, -110], [-170, -90], [-113, -33], [-107, -24], [-96, -6], [-116, -9], [-73, 0], [-51, 0]]) isle(x, z, yaw, a, 2.3);
+    const yaw = 0.35; isle(-156, -112, -0.95, 13, 3.4); isle(-163.6, -92.5, -0.98, 14, 2.9); // 入口の細長い2つ
+    for (const [x, z, a = 5.5] of [[-113, -33], [-107, -24], [-96, -6], [-116, -9], [-73, 0], [-51, 0]]) isle(x, z, yaw, a, 2.3);
     // スタートの後ろ：下をくぐってくる道の口（コンクリートの枠）
     { const p = on(R, 1, 0, 0), f = place(p[0], p[1], p[2], R.yawAt(1)); box(solid, f, -8, -4.4, -1, 5.6, 0.3, 7, 0xb4b0a4); box(solid, f, 4.4, 8, -1, 5.6, 0.3, 7, 0xb4b0a4); box(solid, f, -8, 8, 4.7, 6, 0.3, 7, 0xb4b0a4); box(solid, f, -4.4, 4.4, -0.5, 4.7, 1.5, 1.7, 0x101214); box(solid, f, -8.2, 8.2, 6, 6.35, 0.1, 7.2, 0xc4c0b4); }
   }
@@ -122,6 +135,14 @@ export function buildService(c, g, { box, place, solid, on, glow }) {
     flat([[86, -110], [101, -117], [108, -101], [93, -95]], yq, 5, 0xd9d5c9, 0x9db5a6); drum(92, -96, yq, 3.3, 6.4); tent(78, -96, yq, 0.5, 3, 2.6); flat([[79, -166], [86, -170], [91, -160], [84, -156]], yq, 3.4, 0xd3cfc4, 0xe4e6e5);
     for (const [x, z] of [[50, -158], [60, -139], [69, -121]]) bench(x, z, yq, 0.45); for (const [x, z] of [[44, -165], [54, -147], [64, -128], [74, -108], [88, -84]]) lantern(x, z, yq); for (const [x, z] of [[50, -152], [54, -147.5], [56, -143]]) bush(x, z, yq, 1);
     for (const [x, z, a = 5.5, w = 0.35] of [[9, -162], [29, -162], [31, -119], [56, -105], [61, -95], [50, -79], [70, -77], [59, -67], [76, -66], [90, -66]]) isle(x, z, w, a, 2.2);
+  }
+  // ---- 路面の大きな文字（下りの道の上。data.highway.letter = [点の番号, 右へ m, 行（遠い順）…]）----
+  for (const [i, o, ...T] of down.hwy.letter || []) {
+    const H = 256, cv = document.createElement('canvas'); cv.width = 320; cv.height = H * T.length; const k = cv.getContext('2d'); k.fillStyle = '#eeeeea'; k.textAlign = 'center'; k.textBaseline = 'middle'; T.forEach((t, j) => { k.save(); k.translate(160, H * (j + 0.5)); k.scale(1, t.length > 1 ? 1.5 : 1.1); k.font = `bold ${t.length > 1 ? 130 : 190}px sans-serif`; k.fillText(t, 0, 0, 300); k.restore(); });
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = c.anisotropy || 4;
+    const B = new Bag(), L = T.length * 2.9, w = 1.5, p = on(down, i, o, 0), y = down.yawAt(i), q = (a, d) => pt(p[0] + a * Math.cos(y) - d * Math.sin(y), p[2] - a * Math.sin(y) - d * Math.cos(y), 0.036), N = 6, M = 2;
+    for (let e = 0; e < N; e++) for (let j = 0; j < M; j++) { const a0 = -w + 2 * w * j / M, a1 = -w + 2 * w * (j + 1) / M, d0 = -L / 2 + L * e / N, d1 = -L / 2 + L * (e + 1) / N; B.quad(q(a0, d0), q(a1, d0), q(a1, d1), q(a0, d1), [1, 1, 1], [j / M, e / N], [(j + 1) / M, e / N], [(j + 1) / M, (e + 1) / N], [j / M, (e + 1) / N]); }
+    const m = B.mesh(retro(new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.4, vertexColors: true, ...DS }))); m.castShadow = false; g.add(m); c.lineMats.push(m.material);
   }
   // ---- 更埴IC：料金所の前後のコンクリート舗装、ETC の車線の青い矢印、中央のポール、管理棟への赤い歩道、細長い車庫 ----
   {

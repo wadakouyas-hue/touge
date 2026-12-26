@@ -56,7 +56,8 @@ for r in R.values():   # 分かれ道の線と本線の線のつなぎ目をな�
     for k in (1, 2):
         v = np.array([q[k] for q in r.lines], float); u = v + (gs(v, 9, mode='nearest') - v) * w
         for i in range(r.n): r.lines[i][k] = round(float(u[i]), 2)
-for i in range(84, 197): R['down'].lines[i][2] = None   # 駐車場の側に線は無い
+iP = lambda *p: near(R['down'], p)   # 下りSA の中の場所 → 点の番号
+for i in range(iP(-164.2, -126.8), iP(-6, 25.5)): R['down'].lines[i][1] = None   # 駐車場の側（左）に線は無い
 # ---- コースにつながる、ほかの道（extra.py）----
 sys.path.insert(0, HERE + 'tools/course/obasute'); import extra
 def ground(x, z):  # 標高データの地面
@@ -66,8 +67,9 @@ tr = []; EX, paint_, poles = extra.build(R, ground, tr); print('\n'.join(tr))
 # ---- 待避所・駐車場・料金所の広場（車で入れる舗装）[左0/右1, 舗装0, 測点, 幅, …] ----
 gd = float(d_.S[near(d_, px('ic', 710, 640))]); up = R['up']; gu = float(up.S[near(up, px('ic', 672, 640))]); W2 = 3.3; ppx = .48
 pl = lambda s, a, b, w, e: [s - a - e, 0, s - a, w, s + b, w, s + b + e, 0]
-Si = lambda i: float(d_.S[i])   # 点の番号 → 測点。建物側の通路の右（西・南）に広がる駐車場
-d_.d['apron'] = [[1, 0, *r1([Si(82), 0, Si(85), 20, Si(96), 31, Si(150), 31, Si(156), 14, Si(168), 14, Si(172), 36, Si(186), 36, Si(195), 0])], [0, 0, *r1(pl(gd, 60, 45, 23, 38))], [1, 0, *r1(pl(gd, 70, 45, 3.9, 30))]]
+Si = lambda i: float(d_.S[i])   # 点の番号 → 測点
+AP = [(-164.2, -126.8, 0), (-170.4, -115.5, 20), (-173, -102.3, 27), (-166.2, -76.3, 31), (-130, -17.5, 31), (-111, 10.5, 38), (-95, 31.5, 38), (-62, 50.2, 36), (-38, 48.4, 30), (-28, 45, 18), (-20, 40.6, 14), (-13, 35, 11), (-7.5, 28.5, 7), (-2, 16, 0)]   # 外側の車線の左（内側）に広がる駐車場 (x, z, 幅)
+d_.d['apron'] = [[0, 0, *r1(v for x, z, w in AP for v in (Si(iP(x, z)), w))], [0, 0, *r1(pl(gd, 60, 45, 23, 38))], [1, 0, *r1(pl(gd, 70, 45, 3.9, 30))]]
 e = float(up.S[-1]); s1 = float(up.S[near(up, px('sa', 738, 404))])
 up.d['apron'] = [[0, 0, *r1([s1 + 4, 0, s1 + 26, 24, e - 40, 30, e, 30])], [0, 0, *r1(pl(gu, 45, 60, 7.5, 34))], [1, 0, *r1(pl(gu, 45, 70, 4.2, 30))]]
 if 'x' in sys.argv: import pickle; pickle.dump({'ex': {k: (x.P, x.w) for k, x in EX.items()}, 'rd': [r.P for r in R.values()], 'paint': paint_, 'poles': poles}, open('/tmp/hx/ex.pkl', 'wb')); sys.exit()
@@ -81,7 +83,8 @@ def ribbon(r, m=0, kinds=(0, 1)):
 road = unary_union([ribbon(r, 1.5) for r in R.values()]); wide = unary_union([ribbon(r, 9) for r in R.values()])
 # ---- 平らな広場（SA の駐車場と料金所）：航空写真の舗装の形。地形も道の高さにそろえる ----
 AS = 0x74767a; field = []
-def pave(col, w, pts, r):
+def pave(col, w, pts, r, a=0, b=None):   # a〜b = 高さを合わせる道の範囲（点の番号）
+    near = lambda r, q: a + int(np.hypot(r.P[a:b, 0] - q[0], r.P[a:b, 1] - q[1]).argmin())
     p = Polygon([px(w, *q) for q in pts]).buffer(0); y = float(r.P[near(r, p.centroid.coords[0]), 2]); cut = p.difference(road)
     for iz in range(T['nz']):
         zz = T['z0'] + iz * cs
@@ -90,12 +93,12 @@ def pave(col, w, pts, r):
             xx = T['x0'] + ix * cs
             if p.bounds[0] - 30 < xx < p.bounds[2] + 30:
                 e = p.distance(Point(xx, zz))
-                if e < 26: k = max(0, 1 - max(0, e - 8) / 18); i = near(r, (xx, zz)); yy = r.P[i, 2] if math.hypot(*(r.P[i, :2] - (xx, zz))) < 60 else y; H[iz, ix] += (yy - .3 - H[iz, ix]) * k
+                if e < 26: k = max(0, 1 - max(0, e - 8) / 18); i = near(r, (xx, zz)); yy = r.P[i, 2] if math.hypot(*(r.P[i, :2] - (xx, zz))) < 80 else y; H[iz, ix] += (yy - .3 - H[iz, ix]) * k
     for q in getattr(cut, 'geoms', [cut]):
         if q.area > 25: field.append([col, *flat(list(q.simplify(.4).exterior.coords)[:-1])])
     return y
 S2 = lambda L: [(330 + x / 2, 180 + y / 2) for x, y in L]   # SA の拡大写真（2倍）の画素
-yd = pave(AS, 'sa', S2([(185, 640), (470, 1085), (610, 1070), (770, 1225), (830, 1230), (790, 1290), (640, 1345), (500, 1310), (400, 1235), (240, 960), (130, 760), (125, 660), (150, 610)]), d_)
+yd = pave(AS, 'sa', S2([(185, 640), (470, 1085), (610, 1070), (770, 1225), (830, 1230), (790, 1290), (640, 1345), (500, 1310), (400, 1235), (240, 960), (130, 760), (125, 660), (150, 610)]), d_, iP(-164.2, -126.8), iP(-1.4, 13.5))   # 建物の裏の道（低い）には合わせない
 yu = pave(AS, 'sa', S2([(800, 420), (980, 445), (1165, 815), (1300, 840), (1355, 1000), (1200, 1300), (1130, 1090), (1040, 900), (920, 610)]), up)
 yg = pave(AS, 'ic', [(655, 470), (725, 480), (762, 590), (764, 735), (735, 790), (700, 850), (655, 800), (648, 640)], d_)
 # ---- 横道：高速道路の線を除き、高速道路と交わる所は、下をくぐる（途切れさせる）か、上を渡る橋にする ----
@@ -207,6 +210,7 @@ t = cKDTree(L); D_ = np.array([len(v) for v in t.query_ball_point(L, 70)]); L = 
 # ---- 木を置かない所：SA のまわり、料金所、見晴らし（姨捨の下り線から善光寺平の側） ----
 op = [[*r1(px('sa', *S2([q])[0])), rr] for q, rr in (((300, 620), 26), ((420, 800), 34), ((560, 960), 30), ((700, 1150), 26), ((300, 1000), 30), ((450, 1200), 34), ((620, 1200), 34), ((1000, 600), 34), ((1120, 480), 30), ((1200, 680), 28), ((1150, 950), 36), ((1250, 1050), 34), ((1180, 1180), 28))]
 op += [[*r1(px('ic', *q)), 26] for q in ((680, 520), (740, 560), (690, 620), (745, 660), (700, 740), (790, 660))]
+op += [[-92, 58, 15], [-68, 66, 15], [-42, 64, 15], [-18, 57, 13], [10, 30, 9], [13, 22, 13], [17, -3, 13], [15, -27, 13]]   # 南の端の外側は草地（航空写真）
 op += [[28, -178, 16], [48, -186, 18], [98, -78, 14]]
 def off(r, s, w): i = int(np.abs(r.S - s).argmin()); f = r.P[min(r.n - 1, i + 1), :2] - r.P[max(0, i - 1), :2]; f /= np.hypot(*f); return [float(r.P[i, 0] - f[1] * w), float(r.P[i, 1] + f[0] * w)]
 thin = []
@@ -227,13 +231,13 @@ lots = [[*r1([*C2(*q[:2]), *C2(*q[2:4])]), round(q[4] / 2 * ppx, 1), q[5]] for q
 g0, g1 = C2(795, 868), C2(790, 935); smart = r1([*g0, math.atan2(g1[0] - g0[0], g1[1] - g0[1])]); smart[2] = round(math.atan2(g1[0] - g0[0], g1[1] - g0[1]), 3)
 ext = [{'pts': [[round(float(a), 2) for a in (q[0], q[1], y, w + .2)] + [0] for q, y, w in zip(x.P, x.y, x.w)], 'lines': x.lines,
         'kinds': [[int(g[0]), int(g[-1]), 1] for g in np.split(np.where(x.kind == 1)[0], np.where(np.diff(np.where(x.kind == 1)[0]) > 1)[0] + 1) if len(g)]} for x in EX.values()]
-sh = 350   # 下りの測点は、建物の裏から始まる分、v0.119 の版より 350m 大きい
+sh = float(d_.S[np.where(d_.ref >= 0)[0][0]]) - 354; print('下りの測点は v0.119 の版より +%.0f m' % sh)   # 建物の裏から始まり、駐車場の外側を回る分
 base = {'extra': ext, 'paint': paint_, 'poles': poles, 'origin': o, 'terrain': T, 'far': far, 'bld': bld, 'facade': facade, 'veg': veg, 'side': side, 'river': river, 'field': field, 'open': op, 'thin': thin, 'over': over, 'shinkansen': shinkansen, 'lots': lots, 'smart': smart, 'homes': town, 'noPole': [[-900, 13400]], 'attribution': at_}
 json.dump(base, open(HERE + 'data/obasute_base.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 TN = {'down': ['芝山トンネル', '八幡トンネル', '小坂トンネル', '稲荷山トンネル', '長谷トンネル']}; TN['up'] = TN['down'][::-1]
 for u, f, name, tw in (('down', 'obasute', '長野自動車道 姨捨', 'obasute_up'), ('up', 'obasute_up', '長野自動車道 姨捨', 'obasute')):
     r, d = R[u], R[u].d; k = [q for q in d['kinds'] if q[2] == 2]; assert len(k) == 5, k
     pts = [[round(float(a[0]), 2), round(float(a[1]), 2), round(float(a[2]), 2), round(float(a[3]), 2), 0] for a in r.P]
-    out = {'id': 'nagano_ex_' + u + ('2' if u == 'down' else ''), 'name': name, 'base': 'obasute_base', 'twin': tw, 'loop': False, 'pts': pts, 'startIdx': d['startIdx'], 'finishIdx': d['finishIdx'], 'kinds': d['kinds'], 'apron': d['apron'], 'skip': 60,
-           'tunnels': [[t, 'new'] for t in TN[u]], 'highway': {'dir': u, 'lines': r.lines, 'gate': round(gd if u == 'down' else gu, 1), **({'flat': 215, 'curb': [[0, 90, 146]], 'red': [[r1([3230 + sh])[0], r1([3500 + sh])[0]]]} if u == 'down' else {'net': [[900, 1100]]})}}
+    out = {'id': 'nagano_ex_' + u + ('3' if u == 'down' else ''), 'name': name, 'base': 'obasute_base', 'twin': tw, 'loop': False, 'pts': pts, 'startIdx': d['startIdx'], 'finishIdx': d['finishIdx'], 'kinds': d['kinds'], 'apron': d['apron'], 'skip': 60,
+           'tunnels': [[t, 'new'] for t in TN[u]], 'highway': {'dir': u, 'lines': r.lines, 'gate': round(gd if u == 'down' else gu, 1), **({'flat': iP(.3, -8), 'guide': [[iP(-158.5, -134), iP(-6, 25.5), 0]], 'letter': [[iP(-.6, 2), 0, 'ETC', 'カード', 'OK?'], [iP(-14, 36), 0, '止', 'ま', 'れ']], 'red': [[r1([3230 + sh])[0], r1([3500 + sh])[0]]]} if u == 'down' else {'net': [[900, 1100]], 'guide': [[int(r.d['finishIdx']) + 8, r.n - 12, 0]]})}}
     json.dump(out, open(HERE + f'data/{f}.json', 'w'), ensure_ascii=False, separators=(',', ':')); print(f, '長さ %.0f m' % (r.S[d['finishIdx']]), '標高 %.0f → %.0f' % (r.P[d['startIdx'], 2], r.P[d['finishIdx'], 2]), 'トンネル', [(t, round(float(r.S[a])), round(float(r.S[b] - r.S[a]))) for t, (a, b, _) in zip(TN[u], k)])
