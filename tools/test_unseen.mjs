@@ -1,11 +1,11 @@
 // iPhone の画面で、山の陰を隠す仕組み（js/world/unseen.js）が、見える物まで隠していないか：道ぞいの N か所を、入り・切りで撮って画素を比べる
 //   node tools/test_unseen.mjs <コースid,…> [N=16] [画像の保存先]（要 http.server 8123。コースを足した時・地形やトンネルを直した時に。違いは0が正しい）
-//   OLD=1 を付けると、8124 番で動かした前の版の絵も保存する
+//   REV=1 で逆走（高速道路は上り線）。OLD=1 を付けると、8124 番で動かした前の版の絵も保存する
 import pw from './browser.mjs'; import fs from 'fs'; const { chromium, devices } = pw; import { openAll } from './garage_open.mjs';
 const [,, ids, N = '16', out = '/tmp/unseen'] = process.argv; fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const shots = async (cid, port) => { const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', port, e.message)); await openAll(p);
-  await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14, view: 'chase', rival: 'off' })), cid);
+  await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c[0], reverse: c[1], touchVer: 2, v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14, view: 'chase', rival: 'off' })), [cid, !!process.env.REV]);
   await p.goto(`http://localhost:${port}/index.html?touch=1`); await p.waitForFunction('window.__game&&window.__game.course&&window.__game.course.group', null, { timeout: 90000 }); await p.waitForTimeout(1200);
   return p.evaluate(async (N) => { const g = __game, c = g.course, cam = g.camera, R = g.renderer; window.requestAnimationFrame = () => 0; cam.clearViewOffset(); cam.fov = 60; cam.aspect = 750 / 342; cam.updateProjectionMatrix(); let tri = ""; const o = [], cv = document.createElement('canvas'); cv.width = 750; cv.height = 342; const x = cv.getContext('2d', { willReadFrequently: true }); g.car.pos.y -= 500;
     const snap = () => { R.render(g.scene, cam); x.drawImage(R.domElement, 0, 0, 750, 342); return x.getImageData(0, 0, 750, 342).data; };

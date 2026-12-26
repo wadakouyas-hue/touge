@@ -51,7 +51,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.120.0';
+export const VERSION = '0.121.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -97,7 +97,7 @@ const COURSES = [
   { id: 'usui', file: 'data/usui.json', area: '群馬県安中市〜長野県軽井沢町', name: '碓氷峠（国道18号 旧道）', text: '坂本の町から軽井沢の県境まで、番号の付いた184のカーブを上る。碓氷湖、レンガのアーチ橋「めがね橋」、熊ノ平の駅の跡を通る、林の中の旧道。' },
   { id: 'azusa', file: 'data/azusa.json', area: '松本市 安曇', name: '梓川のダム街道（国道158号）', text: '島々の先から梓川の谷を上る、上高地への道。稲核・水殿・奈川渡の3つのアーチダムと湖をたどり、せまい古いトンネルを抜けて、奈川渡ダムの堤の上でゴール。' },
   { id: 'shibu', file: 'data/shibu.json', area: '山ノ内町〜群馬県草津町', name: '志賀草津道路 渋峠（国道292号）', text: '硯川から雪よけの屋根を抜けて渋峠へ上り、標高2172mの国道最高地点を越える。山田峠、草津白根山のレストハウス、つづら折りの下りを経て、硫黄のガスで白く荒れた殺生河原まで約20km。' },
-  { id: 'nagano_ex', file: 'data/obasute.json', revFile: 'data/obasute_up.json', dirs: ['下り線', '上り線'], area: '千曲市', name: '長野自動車道（姨捨SA〜更埴IC）', text: '片側2車線の高速道路。下り線は姨捨サービスエリアから、善光寺平を見下ろす長い下り坂と5つのトンネルを抜けて更埴インターの料金所へ。上り線は、料金所から姨捨サービスエリアへ上る。' },
+  { id: 'nagano_ex', file: 'data/obasute.json', revFile: 'data/obasute_up.json', dirs: ['下り線', '上り線'], area: '千曲市', name: '長野自動車道（姨捨SA〜更埴IC）', text: '片側2車線の高速道路。下り線は姨捨サービスエリアの建物の裏から駐車場を通って本線へ合流し、善光寺平を見下ろす長い下り坂と5つのトンネルを抜けて更埴インターの料金所へ。上り線は、料金所から姨捨サービスエリアへ上る。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。石敷きの道と古い町並みを通る。曲がる所は矢印の看板とパイロンが目印。2周のタイムを計る。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
   { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },

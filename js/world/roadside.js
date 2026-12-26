@@ -17,6 +17,7 @@ export function planRoadside(c) {
   c.fence = [new Uint8Array(n), new Uint8Array(n)]; // 群サイの金網フェンス
   if (c.hwy) { // 高速道路：橋とトンネルのほかは、両側ずっとガードレール（SA・料金所の広場は除く）
     for (const side of [0, 1]) for (let i = 0; i < n; i++) if (c.kind[i] === 0 && !(c.apron && c.apron[side][i] > 0.3)) c.rail[side][i] = 1;
+    for (const [side, a, b] of c.hwy.curb || []) for (let i = a; i <= b; i++) { c.rail[side][i] = 0; c.fence[side][i] = 1; } // SA の広場の縁石：柵は無く、当たりだけ
     return;
   }
   const rawRail = [new Uint8Array(n), new Uint8Array(n)], rawWall = [new Float32Array(n), new Float32Array(n)];

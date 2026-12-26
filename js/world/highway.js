@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Bag, tint } from './usui.js';
 import { buildRails } from './works.js';
 import { seasonal } from './season.js';
+import { buildService, surfer } from './servicearea.js';
 
 const H1 = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 const DS = { side: THREE.DoubleSide };
@@ -38,11 +39,11 @@ export function overHighway(c, x, z) {
 
 // ---- 白線：左右の実線、車線の境の破線（白 8m・間 12m）、加速・減速車線の太い破線 ----
 export function highwayLines(c, g, mat) {
-  const L = c.hwy.lines, w = (k, d) => (hw, i) => L[i][k] + d, main = (i) => L[i][0] !== null && L[i - 1][0] !== null;
+  const L = c.hwy.lines, w = (k, d) => (hw, i) => (L[i][k] ?? L[Math.max(0, i - 1)][k] ?? L[Math.min(c.n - 1, i + 1)][k] ?? 0) + d, has = (k) => (i) => L[i][k] !== null && L[i - 1][k] !== null, main = has(0);
   const strip = (a, b, f) => g.add(new THREE.Mesh(c.ribbon(a, b, 0.025, f), mat));
-  strip(w(1, -0.1), w(1, 0.1)); strip(w(2, -0.1), w(2, 0.1));
+  strip(w(1, -0.1), w(1, 0.1), has(1)); strip(w(2, -0.1), w(2, 0.1), has(2)); // null = 合流・分かれ道のゼブラの所（servicearea.js が描く）
   strip((hw, i) => (L[i][0] ?? 0) - 0.075, (hw, i) => (L[i][0] ?? 0) + 0.075, (i) => main(i) && Math.floor(c.s[i] / 2) % 10 < 4);
-  const add = (i) => main(i) && L[i][0] - 3.5 - L[i][1] > 1.3; // 左にもう1車線ある所
+  const add = (i) => main(i) && has(1)(i) && L[i][0] - 3.5 - L[i][1] > 1.3; // 左にもう1車線ある所
   strip((hw, i) => (L[i][0] ?? 0) - 3.72, (hw, i) => (L[i][0] ?? 0) - 3.28, (i) => add(i) && Math.floor(c.s[i] / 2) % 7 < 3);
   c.lineMats = [mat];
   return g;
@@ -70,9 +71,9 @@ function small(k, q) { // 丸い速度の標識、黄色の注意、料金所の
 }
 
 export function buildHighway(c) {
-  const g = new THREE.Group(), D = c.data, low = c.lowDetail, roads = [c, c.mate].filter(Boolean), solid = new Bag(), glow = [], bigS = new Bag(), litS = new Bag(), white = new Bag();
+  const g = new THREE.Group(), D = c.data, low = c.lowDetail, roads = [c, ...c.mates || []], solid = new Bag(), glow = [], bigS = new Bag(), litS = new Bag(), white = new Bag();
   const G = sheet(Object.keys(SIGNS), 512, 256, guide), S = sheet(['80', '40', 'slope', 'care', 'etc', 'gen', 'toll'], 256, 256, small);
-  const steel = 0x9aa1a5, conc = 0xb4b1a8, W1 = [1, 1, 1];
+  const surf = surfer(c), steel = 0x9aa1a5, conc = 0xb4b1a8, W1 = [1, 1, 1];
   const panel = (B, f, uv, x, y, w, h, d) => { const [u0, v0, u1, v1] = uv; B.quad(f(x - w / 2, y, d), f(x + w / 2, y, d), f(x + w / 2, y + h, d), f(x - w / 2, y + h, d), W1, [u0, v0], [u1, v0], [u1, v1], [u0, v1]); };
   // 照明：灯の高さ 10m。夜だけ、灯と路面の明かりが出る
   const lamp = (x, y, z, dx, dz, hgt = 10) => {
@@ -80,7 +81,7 @@ export function buildHighway(c) {
     const p = f(0, hgt - 0.26, 2.2); glow.push([p[0], p[1], p[2], y]);
   };
   for (const r of roads) {
-    buildRails(r, g);
+    buildRails(r, g); if (r.hwy.extra) continue; // 本線の手前・先とインターの輪は、柵と白線だけ
     const down = r.hwy.dir === 'down', n = r.n, L = r.hwy.lines, s0 = r.s[r.startIdx], idx = (m) => r.idxAtS(m + s0), main = (i) => L[i] && L[i][0] !== null, a0 = L.findIndex((q) => q[0] !== null); let a1 = n - 1; while (a1 > 0 && !main(a1)) a1--;
     const yaw = (i) => r.yawAt(i), clear = (i) => r.kind[i] !== 2 && r.kind[Math.max(0, i - 10)] !== 2 && r.kind[Math.min(n - 1, i + 10)] !== 2;
     const free = (i) => { let k = i; while (k < n - 2 && !clear(k)) k++; return k; };
@@ -94,7 +95,7 @@ export function buildHighway(c) {
       kinds.forEach((q, k) => { const x = kinds.length > 1 ? (k ? hw / 2 : -hw / 2) : 0, w = Math.min(5, hw * 1.02); box(solid, f, x - w / 2, x + w / 2, 5.4, 5.4 + w / 2, -0.08, -0.03, 0x8d9498); panel(bigS, f, G.at[q], x, 5.4, w, w / 2, 0); });
     };
     const me = r.s[a1] - s0, ms = r.s[a0] - s0;
-    if (down) { post(idx(me - 1000), 'exit1', 4.6, 2.3, 2.2, bigS, G); post(idx(me - 700), 'exit7', 4.6, 2.3, 2.2, bigS, G); gantry(a1 - 18, ['exit', 'jct']); post(idx(ms + 420), 'slope', 1.7, 1.7); post(idx(ms + 520), 'care', 1.7, 1.7); post(idx(6700), 'care', 1.7, 1.7); }
+    if (down) { post(idx(me - 1000), 'exit1', 4.6, 2.3, 2.2, bigS, G); post(idx(me - 700), 'exit7', 4.6, 2.3, 2.2, bigS, G); gantry(a1 - 18, ['exit', 'jct']); post(idx(ms + 420), 'slope', 1.7, 1.7); post(idx(ms + 520), 'care', 1.7, 1.7); post(idx(7050), 'care', 1.7, 1.7); }
     else { post(idx(me - 1000), 'sa1', 4.6, 2.3, 2.2, bigS, G); gantry(a1 - 18, ['sa', 'west']); }
     for (let m = ms + 330; m < me - 200; m += 2200) post(idx(m), '80', 1.2, 1.2, 2.2);
     post(down ? a1 + 25 : Math.max(8, a0 - 60), '40', 1.1, 1.1, 2.2);
@@ -122,7 +123,7 @@ export function buildHighway(c) {
       for (const d of [-12.6, -8.4, -4.2, 0, 4.2, 8.4, 12.6]) { const q = f(x, 0, d); c.posts.push([q[0], q[2], 0.85, q[1] + 2.5]); }
       const lane = x + (back ? 2.65 : -2.65); if (lane > 27 || lane < -24) continue;
       const etc = back ? lane < 20 : Math.abs(lane) < 1 || lane < -14, ff = back ? (a, b, d) => f(2 * lane - a, b, -d) : f, q = etc ? 'etc' : 'gen'; // 上りは、反対の向きに見せる
-      panel(litS, ff, S.at[q], lane, 4.5, 1.5, 1.5, 6.75); const w = f(lane, 5.95, 0); glow.push([w[0], w[1], w[2], p[1]]);
+      box(solid, ff, lane - 0.75, lane + 0.75, 4.5, 6, 6.67, 6.72, 0x8d9498); panel(litS, ff, S.at[q], lane, 4.5, 1.5, 1.5, 6.75); const w = f(lane, 5.95, 0); glow.push([w[0], w[1], w[2], p[1]]);
     }
   }
 
@@ -131,13 +132,15 @@ export function buildHighway(c) {
     if (big) { box(solid, f, -1.2, 1.2, 0.9, 3.5, -4.4, 2.6, 0xdfe3e4); box(solid, f, -1.15, 1.15, 0.5, 2.7, 2.8, 4.4, C); box(solid, f, -1.0, 1.0, 1.6, 2.4, 4.4, 4.44, 0x22282c); box(solid, f, -1.0, 1.0, 0.1, 0.9, -3.9, 3.9, 0x26282a); return; }
     box(solid, f, -0.84, 0.84, 0.28, 0.85, -2.05, 2.05, C); box(solid, f, -0.7, 0.7, 0.85, 1.4, -1.5, 0.85, 0x2b3238); box(solid, f, -0.68, 0.68, 1.4, 1.46, -1.3, 0.55, C); box(solid, f, -0.78, 0.78, 0.05, 0.35, -1.6, 1.6, 0x1c1d1f); };
   (D.lots || []).forEach(([x0, z0, x1, z1, w, big], q) => {
-    const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, st = big ? 3.6 : 2.6, at = (a, b) => { const x = x0 + ux * a - uz * b, z = z0 + uz * a + ux * b; return [x, c.terrainRaw(x, z) + 0.34, z]; }, N = Math.floor(L / st);
+    const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, st = big ? 3.6 : 2.6, at = (a, b) => { const x = x0 + ux * a - uz * b, z = z0 + uz * a + ux * b; return [x, surf(x, z) + 0.03, z]; }, N = Math.floor(L / st);
     for (let k = 0; k <= N; k++) { const a = k * st; white.quad(at(a - 0.07, -w / 2), at(a + 0.07, -w / 2), at(a + 0.07, w / 2), at(a - 0.07, w / 2), W1); if (k === N) break;
       for (const s of big ? [0] : [-1, 1]) if (H1(q * 97 + k * 7 + s) < (big ? 0.45 : 0.4)) { const p = at(a + st / 2, s * w / 4); /* 走る線にはみ出す所には止めない */ if ([-1, 0, 1].every((e) => { const h = big ? 4.5 : 2.1, r = c.roadAt(p[0] - uz * h * e, p[2] + ux * h * e); return !r || r.d > r.hw + 1.4; })) car(p[0], p[1] - 0.02, p[2], Math.atan2(-uz, ux) + (s < 0 ? Math.PI : 0), q * 50 + k * 3 + s, big); } }
     for (const a of [L * 0.2, L * 0.8]) { const p = at(a, w / 2 + 1.2), t = at(a, 0); if (q % 2 === 0) lamp(p[0], p[1], p[2], t[0] - p[0], t[2] - p[2], 12); }
   });
-  if (D.smart) { const [x, z, w] = D.smart, y = c.terrainRaw(x, z) + 0.1, f = place(x, y, z, w); // スマートICのゲート（青い小さな屋根）
+  if (D.smart) { const [x, z, w] = D.smart, y = surf(x, z), f = place(x, y, z, w); // スマートICのゲート（青い小さな屋根）
     box(solid, f, -4.2, 4.2, 5, 5.5, -2.6, 2.6, 0x3f7fc4); for (const s of [-1, 1]) { box(solid, f, s * 3 - 0.15, s * 3 + 0.15, -1, 5, -0.15, 0.15, steel); box(solid, f, s * 3.2 - 0.5, s * 3.2 + 0.5, -1, 0.2, -4, 4, conc); } box(solid, f, -2.6, 1.6, 0.95, 1.05, 1.4, 1.5, 0xe8e8e4); panel(litS, f, S.at.etc, 0, 3.4, 1.4, 1.4, 2.7); const p = f(0, 4.9, 0); glow.push([p[0], p[1], p[2], y]); }
+
+  buildService(c, g, { box, place, solid, on, glow });
 
   // ---- 本線の上を渡る橋 ----
   for (const [x0, z0, x1, z1, w, col, y] of D.over || []) {

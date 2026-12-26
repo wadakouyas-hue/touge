@@ -168,6 +168,9 @@ export class Course {
     this.withLap(() => planRoadside(this));
     if (data.isMate) return; // 高速道路の反対側の車線：見た目だけ。地形と法面は、走る側の Course がまとめて作る
     if (data.twinData) this.mate = new Course({ ...data.twinData, terrain: data.terrain, origin: data.origin, isMate: true }), this.mate.pair = this;
+    this.mates = this.mate ? [this.mate] : []; // 走る道のほかの、舗装のある道：反対側の車線と、合流・分かれる道（data.extra。本線の手前や先、インターの輪）
+    for (const e of this.mate && data.extra || []) { const m = new Course({ pts: e.pts, kinds: e.kinds, startIdx: 0, finishIdx: e.pts.length - 1, highway: { lines: e.lines, dir: '', extra: true }, terrain: data.terrain, origin: data.origin, isMate: true }); m.pair = this; this.mates.push(m); }
+    if (this.mates.length > 1) this.joinRoads();
     if (this.loop) for (const side of [0, 1]) {
       const r = new Uint8Array(n), w = new Float32Array(n);
       for (let i = 0; i < n; i++) { const j = i < this.lapN ? i : i - this.lapN; r[i] = this.rail[side][j]; w[i] = this.wallH[side][j]; }
@@ -177,6 +180,32 @@ export class Course {
     this.conformTerrain();
     this.withLap(() => planWorks(this)); // 擁壁の上の法面（works.js）
     planWork(this); // 工事現場・除雪車を置ける場所（roadwork.js）
+  }
+
+  // 高速道路の合流・分かれ道：となり合う舗装の高さをそろえ、間の柵・路肩・欄干をなくす（noEdge）
+  joinRoads() {
+    const all = [this, ...this.mates], edge = (R, i, o) => { const a = Math.max(0, i - 1), b = Math.min(R.n - 1, i + 1), dx = R.px[b] - R.px[a], dz = R.pz[b] - R.pz[a], L = Math.hypot(dx, dz) || 1; return [R.px[i] - dz / L * o, R.pz[i] + dx / L * o]; };
+    const top = (Q, x, z, y, w, dy) => { const r = Q.nearestRoad(x, z, null, y); return r && r.d <= r.hw + w && Math.abs(r.y - y) < dy ? r.y + Q.cross(clamp(r.lat, -r.hw, r.hw), r.i, clamp((r.s - Q.s[r.i]) / Math.max(1e-3, Q.s[r.i + 1] - Q.s[r.i]), 0, 1)) : null; };
+    for (let k = 2; k < all.length; k++) { // 足した道の側を、先にある道（コース → 反対側 → 前の道）に合わせる。離れたら約60mで元の高さへ
+      const R = all[k], n = R.n, Y = new Float32Array(n), B = new Float32Array(n), has = [];
+      for (let i = 0; i < n; i++) {
+        const h = R.hw[i], e = [-1, 1].map((sg) => { const [x, z] = edge(R, i, sg * (h + 0.1)); for (const Q of all.slice(0, k)) { const v = top(Q, x, z, R.py[i], 0.7, 4); if (v !== null) return v; } return null; });
+        if (e[0] === null && e[1] === null) continue;
+        const both = e[0] !== null && e[1] !== null, b = both ? clamp((e[0] - e[1]) / (2 * h), -0.08, 0.08) : R.bank[i]; // bank は右が下がる = 正
+        has.push(i); B[i] = b - R.bank[i]; Y[i] = (both ? (e[0] + e[1]) / 2 : e[0] !== null ? e[0] - b * h : e[1] + b * h) - R.py[i];
+      }
+      if (!has.length) continue;
+      const y1 = new Float32Array(n), b1 = new Float32Array(n); let j = 0;
+      for (let i = 0; i < n; i++) { while (j + 1 < has.length && Math.abs(has[j + 1] - i) <= Math.abs(has[j] - i)) j++; const d = Math.abs(has[j] - i), u = clamp(1 - d / 30, 0, 1), w = u * u * (3 - 2 * u); y1[i] = Y[has[j]] * w; b1[i] = B[has[j]] * w; }
+      for (let i = 0; i < n; i++) { R.py[i] += y1[i]; R.bank[i] += b1[i]; if (y1[i]) R.crown[i] = 0; }
+    }
+    for (const R of all) {
+      R.noEdge = [new Uint8Array(R.n), new Uint8Array(R.n)];
+      for (const sd of [0, 1]) for (let i = 0; i < R.n; i++) {
+        const sg = sd ? 1 : -1, y = R.py[i], hit = [0.5, 1.3].some((o) => { const [x, z] = edge(R, i, sg * (R.hw[i] + o)); return all.some((Q) => { if (Q === R) return false; if (top(Q, x, z, y, 0.05, 1.5) !== null) return true; if (!Q.apron) return false; const r = Q.nearestRoad(x, z, null, y); return r && r.d < r.hw + Q.apronAt(r.i, 0, r.lat) && Math.abs(r.y - y) < 1.5; }); });
+        if (hit) { R.noEdge[sd][i] = 1; R.rail[sd][i] = 0; }
+      }
+    }
   }
 
   // 群サイの大きなうねり（走行記事「路面のうねりが大きく高低差も激しい」「ジャンピングスポットあり」）。大きさは [推]
@@ -267,7 +296,7 @@ export class Course {
       let ow = mag * t * calm; if (ow * k0 < 0) ow *= Math.max(0, 1 - Math.abs(k0) * 250); // カーブと逆の片勾配は、ほぼまっすぐな所だけ
       let e = Math.max(-EMAX, Math.min(EMAX, e0 + ow)), cr = Math.min(EMAX - Math.abs(e), mag * (1 - Math.abs(t)) * calm);
       if (this.hwy) { // 高速道路：車線の全部が左へ 2% 下がり、カーブでは内側へ最大 6% [推]
-        const w = Math.min(1, Math.abs(k0) / 0.0006); e = -0.02 * (1 - w) + w * Math.sign(k0) * Math.min(EMAX, 0.01 + Math.abs(k0) * 24); cr = 0;
+        const w = Math.min(1, Math.abs(k0) / 0.0006); e = -0.02 * (1 - w) + w * Math.sign(k0) * Math.min(EMAX, 0.01 + Math.abs(k0) * 24); cr = 0; const f = this.hwy.flat; if (f && i < f) e = 0; // 駐車場の中は平ら
       } else if (this.kind[i] === 1) { e = 0; cr = 0.015; } else if (this.kind[i] !== 0) cr = Math.min(cr, 0.02); // 橋・トンネル・洞門は控えめ
       if (!this.loop) { const u = Math.min(1, i / 30, (n - 1 - i) / 30); e *= u; cr = 0.015 + (cr - 0.015) * u; } // コースの始まりと終わり（交差点）はほぼ平ら
       this.crown[i] = cr;
@@ -613,6 +642,10 @@ export class Course {
         q.surfKey = this.circuit && !bridge && hw - ad < this.leafWidth(r.s, r.lat > 0 ? 1 : 0) ? 'leaves' : this.concS.length && !bridge && this.isConc(r.s) ? 'concrete' : this.town && this.town.stone[r.i % this.town.N] ? 'stone' : 'asphalt';
         return q;
       }
+      if (this.mates?.length) for (const m of this.mates) { // となりの道の舗装の上
+        const e = m.nearestRoad(x, z, null, yRef); if (!e || e.d > e.hw || Math.abs(e.y - (yRef ?? r.y)) > 3) continue;
+        q.h = e.y + m.cross(e.lat, e.i, clamp((e.s - m.s[e.i]) / Math.max(1e-3, m.s[e.i + 1] - m.s[e.i]), 0, 1)); q.surfKey = 'asphalt'; return q;
+      }
       if (bridge) {
         // 橋：欄干の下までは路面、その外は地形（落ちる）
         if (ad <= hw + 0.5) { q.h = this.hwy ? r.y + this.cross(Math.sign(r.lat) * hw, r.i, ct) : r.y - CROWN; q.surfKey = 'asphalt'; return q; }
@@ -673,6 +706,10 @@ export class Course {
   barrier(x, z, hint, yRef) {
     const r = this.nearestRoad(x, z, hint, yRef);
     if (!r) return null;
+    if (this.mates?.length > 1 && r.d > r.hw && this.noEdge[r.lat > 0 ? 1 : 0][r.i]) { // 仕切りのない所を越えて、となりの道にいる：その道の柵に当たる
+      let best = null; for (const m of this.mates) { const e = m.nearestRoad(x, z, null, yRef); if (e && Math.abs(e.y - (yRef ?? r.y)) < 3 && (!best || e.d - e.hw < best[1])) best = [m, e.d - e.hw]; }
+      return best && best[1] > 0 && best[1] < r.d - r.hw ? best[0].barrier(x, z, null, yRef) : null;
+    }
     // トンネル：監査廊の縁石か壁。手前16mから、なめらかに寄せる（v0.92。前は壁をすり抜けられた）
     const td = r.kind === 1 ? 9 : this.tunnelDist(r.i);
     if (td < 9 && r.kind !== 1) {
@@ -704,6 +741,7 @@ export class Course {
       return { pen: over, nx: s * (-dz / L), nz: s * (dx / L) };
     }
     if (r.kind !== 1) return null;
+    if (this.noEdge && this.noEdge[r.lat > 0 ? 1 : 0][r.i]) return null;
     const over = r.d - (r.hw + 0.15);
     if (over <= 0 || over > 1.5) return null;
     if (yRef !== undefined && yRef > r.y + 0.9) return null; // 欄干より上
@@ -717,7 +755,7 @@ export class Course {
   // 横断勾配で道の端が中央より下がる分（10cm までは元のすき間に収まる）
   edgeDrop(i) { return Math.max(0, (Math.abs(this.bank[i]) + this.crown[i]) * this.hw[i] - 0.1); }
   conformTerrain() {
-    const T = this.T, roads = this.mate ? [this, this.mate] : [this]; // 高速道路は、上り・下りの両方に合わせる
+    const T = this.T, roads = [this, ...this.mates || []]; // 高速道路は、上り・下りの両方に合わせる
     const blend = 16;
     const pad = 9; // 地形のマス目（12m）の三角形が路面にかぶらないよう、道の外 9m までは道の高さにそろえる
     for (let iz = 0; iz < T.nz; iz++) for (let ix = 0; ix < T.nx; ix++) {
@@ -792,7 +830,7 @@ export class Course {
     const group = new THREE.Group(), put = (name, o) => { o.name ||= name; group.add(o); }; // 名前は、描く量を種類ごとに調べる時に使う（tools/draw_parts.mjs）
     put('地形', this.buildTerrainMesh());
     if (this.data.far) put('遠くの山', this.buildFarMesh());
-    for (const c of this.mate ? [this, this.mate] : [this]) { // 高速道路は、反対側の車線も描く
+    for (const c of [this, ...this.mates || []]) { // 高速道路は、反対側の車線と、つながる道も描く
       if (c !== this) { c.lowDetail = this.lowDetail; c.anisotropy = this.anisotropy; c.holes = this.holes; }
       put('路面', c.buildRoadMesh()); put('白線', c.buildLines()); put('橋・トンネル', c.buildStructures());
     }
@@ -826,8 +864,9 @@ export class Course {
 
   // いちばん近い道（高速道路は、反対側の車線も含める）
   roadAt(x, z) {
-    const a = this.nearestRoad(x, z, null), b = this.mate?.nearestRoad(x, z, null);
-    return !b || a && a.d - a.hw <= b.d - b.hw ? a : { ...b, mate: true };
+    let a = this.nearestRoad(x, z, null);
+    for (const m of this.mates || []) { const b = m.nearestRoad(x, z, null); if (b && !(a && a.d - a.hw <= b.d - b.hw)) a = { ...b, mate: true }; }
+    return a;
   }
 
   buildTerrainMesh() {
@@ -1035,8 +1074,8 @@ export class Course {
     const sh = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x5d6440 : 0x8b8272, map: gravelTexture(anis), vertexColors: true, side: THREE.DoubleSide });
     this.shoulderMat = sh;
     const notBridge = (i) => this.kind[i] !== 1 && this.kind[i - 1] !== 1;
-    const l = new THREE.Mesh(tint(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, notBridge)), sh);
-    const r = new THREE.Mesh(tint(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, notBridge)), sh);
+    const l = new THREE.Mesh(tint(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, (i) => notBridge(i) && !this.noEdge?.[0][i])), sh);
+    const r = new THREE.Mesh(tint(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, (i) => notBridge(i) && !this.noEdge?.[1][i])), sh);
     l.receiveShadow = r.receiveShadow = true;
     if (this.apron) this.buildApron(g);
     if (!this.town) g.add(l, r); // 街なかは town.js が側溝・歩道を作る
@@ -1236,9 +1275,9 @@ export class Course {
     // 低い所は土の色、高い所（谷側の落差 約1.3m 以上）は積みブロックの擁壁に見せる
     const soil = new THREE.MeshLambertMaterial({ color: 0x5b5344, side: THREE.DoubleSide }), blocks = new THREE.MeshLambertMaterial({ color: 0xd8d6cf, map: blockTex(anis), side: THREE.DoubleSide });
     for (const u of [-1, 1]) {
-      const f = foot(u), off = (hw) => u * (hw + this.shoulder), tall = (i) => Math.min(f[i], f[i - 1] ?? 0) < -1.8;
-      g.add(this.wall(off, (i) => f[i], -0.02, (i) => normal(i) && !tall(i), soil));
-      const w = this.wall(off, (i) => f[i], -0.02, (i) => normal(i) && tall(i), blocks), uv = [];
+      const f = foot(u), off = (hw) => u * (hw + this.shoulder), tall = (i) => Math.min(f[i], f[i - 1] ?? 0) < -1.8, open = (i) => !this.noEdge?.[u > 0 ? 1 : 0][i];
+      g.add(this.wall(off, (i) => f[i], -0.02, (i) => normal(i) && !tall(i) && open(i), soil));
+      const w = this.wall(off, (i) => f[i], -0.02, (i) => normal(i) && tall(i) && open(i), blocks), uv = [];
       for (let i = 0; i < this.n; i++) uv.push(this.s[i] / 3, f[i] / 3, this.s[i] / 3, 0);
       w.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (w.geometry.index.count) g.add(w);
     }
@@ -1281,8 +1320,9 @@ export class Course {
     const g = new THREE.Group();
     const concrete = new THREE.MeshLambertMaterial({ color: 0xa9a59c, flatShading: true, side: THREE.DoubleSide });
     this.structMats = [concrete];
-    const isB = (i) => this.kind[i] === 1 && this.kind[i - 1] === 1, brown = this.data.look ? (i) => this.inRange(this.data.look.brown, i) : null, crest = (i) => this.data.look?.tall && (this.data.noPier || []).some(([a, b]) => i > a && i <= b), isP = brown ? (i) => isB(i) && !brown(i) && !crest(i) : isB; // crest = 奈川渡ダムの堤の上（歩道と欄干は azusa.js）
+    const isB = (i) => this.kind[i] === 1 && this.kind[i - 1] === 1, brown = this.data.look ? (i) => this.inRange(this.data.look.brown, i) : null, crest = (i) => this.data.look?.tall && (this.data.noPier || []).some(([a, b]) => i > a && i <= b), isQ = brown ? (i) => isB(i) && !brown(i) && !crest(i) : isB; // crest = 奈川渡ダムの堤の上（歩道と欄干は azusa.js）
     for (const sgn of [-1, 1]) {
+      const isP = this.noEdge ? (i) => isQ(i) && !this.noEdge[sgn > 0 ? 1 : 0][i] : isQ; // 合流する所は欄干なし
       if (brown) g.add(this.wall((hw) => sgn * (hw + 0.4), -1.2, 0.12, (i) => isB(i) && brown(i), concrete)); // 欄干の代わりに茶色の柵を付ける所（usui.js）は、低い縁だけ
       g.add(this.wall((hw) => sgn * (hw + 0.4), -1.2, 0.9, isP, concrete)); // 側面 + 欄干の外側
       g.add(this.wall((hw) => sgn * (hw + 0.15), 0, 0.9, isP, concrete));   // 欄干の内側
@@ -1297,7 +1337,7 @@ export class Course {
       const gy = this.terrainRaw(this.px[i], this.pz[i]);
       const top = this.py[i] - 1.2;
       if (top - gy < 3) continue;
-      if (this.mate && under(this.mate, this.px[i], this.pz[i], this.py[i])) continue; // 下を通る道の上には立てない
+      if ([this.pair, ...(this.pair || this).mates || []].some((m) => m && m !== this && under(m, this.px[i], this.pz[i], this.py[i]))) continue; // 下を通る道の上には立てない
       { const r = this.hwy && this.nearestRoad(this.px[i], this.pz[i], null, gy); if (r && Math.abs(r.i - i) > 40) continue; }
       piers.push([this.px[i], (top + gy) / 2 - 0.5, this.pz[i], top - gy + 1]);
     }
