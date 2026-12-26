@@ -9,7 +9,7 @@ export const EP3 = {
   name: 'Honda Civic Type R (EP3, 2001)',
   engineLayout: 'i4',            // エンジン音の種類
   vtecRpm: 5800,                 // VTEC の切り替え（音用）[推]
-  color: 0xf2f2ee, frontOverhang: 0.86,
+  color: 0xf2f2ee, frontOverhang: 0.817, // 公式三面図から（形と同じ値）
   rim: { spokes: 7, color: 0xeceae2, width: [0.03, 0.02], double: 0.036 }, // 白い7本（先が二また）。yas 提供の写真から
   // メーター（お手本）[推]：回転計を中央に大きく、速度計は左に針。黒い文字盤・白い数字・赤い針。実物の写真で未確認
   meter: { tachMax: 10, red: 8400, sweep: 240, speed: 'needle', speedMax: 180, face: '#121315', num: '#f4f4f4', needle: '#e3342a', light: '#ffffff' },

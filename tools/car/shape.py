@@ -1,4 +1,4 @@
-# 車ごとの数字（cars.py）から車体を組み立てる。EP3 だけは三面図から直接書いた ep3.py を使う
+# 車ごとの数字（cars.py）から車体を組み立てる。
 # 線（横の並び 0〜12）: 0 床の中心, 1 床の端, 2 すそ, 3〜6 ドア, 7 肩の線, 8 窓の下, 9 屋根のふち（窓の上）, 10 屋根・前窓の端, 11 中間, 12 中心
 import numpy as np
 from shapely.geometry import LineString
