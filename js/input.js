@@ -143,7 +143,8 @@ export class Input {
         s.throttle = 0; s.brake = 0; s.clutch = 0;
         s.needsMapping = true;
       }
-      s.handbrake = 0;
+      const hb = m?.buttons?.hand; // 押している間だけ効く。割り当てが無い時は、手元のキーボードのスペースでも引ける
+      s.handbrake = (hb !== undefined && hb !== null && wheel.buttons[hb]?.pressed) || this.keys.has('Space') ? 1 : 0;
       this.pollKeysEvents();
       return s;
     }
@@ -180,7 +181,7 @@ export class Input {
       // 傾きは、ハンコンと同じでハンドルの回転量をそのまま使う（v0.86）。指の操作は、速い時は切れ角を小さく
       const tv = T.steerValue(dt), lim = T.mode === 'tilt' ? 1 : widen(1 / (1 + speed / 25), tv); // （指では細かく操作しにくいため）[推]
       s.steer = tv * lim; s.steerWheelDeg = s.steer * steerLockDeg;
-      s.throttle = T.throttle; s.brake = T.brake; s.handbrake = 0; s.clutch = 0;
+      s.throttle = T.throttle; s.brake = T.brake; s.handbrake = T.handbrake; s.clutch = 0;
       this.pollKeysEvents();
       this.events.push(...T.events); T.events.length = 0;
       return s;
@@ -236,6 +237,7 @@ export class WheelMapper {
     { id: 'restart', text: '「スタートからやり直す」に使うボタンを押してください。', button: true, optional: true },
     { id: 'menu', text: 'メニューを開くボタンを押してください。', button: true, optional: true },
     { id: 'smode', text: 'Sモードの切り替えに使うボタンを押してください。', button: true, optional: true },
+    { id: 'hand', text: 'サイドブレーキに使うボタンを押してください（押している間だけ効きます）。', button: true, optional: true },
   ];
   current() { return WheelMapper.STEPS[this.step]; }
   // 次へ（軸の段）

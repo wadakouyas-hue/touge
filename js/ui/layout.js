@@ -5,6 +5,7 @@ const ITEMS = [ // sel 対象、name 画面に出す名前、t 元の透過、ma
   { id: 'steer', sel: '#tSteer', name: 'ハンドル', t: 0.75, max: 0.9, ctl: true },
   { id: 'brake', sel: '#tBrake', name: 'ブレーキ', t: 0.75, max: 0.9, ctl: true },
   { id: 'accel', sel: '#tAccel', name: 'アクセル', t: 0.75, max: 0.9, ctl: true },
+  { id: 'hand', sel: '#tHand', name: 'サイドブレーキ', t: 0.6, max: 0.9, ctl: true },
   { id: 'btns', sel: '#touch .tbtns', name: 'ボタン', t: 0, max: 0.8 },
   { id: 'smode', sel: '#sBtn', name: 'Sモード', t: 0, max: 0.8 },
   { id: 'menu', sel: '#menuBtn', name: '設定', t: 0, max: 0.7 },

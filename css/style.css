@@ -124,7 +124,7 @@ body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) 
 
 /* ---------- 画面の操作（iPhone など、試す用） ---------- */
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; display: none; }
-#touch .tped, #touch .tpad, #touch .tbtns button { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
+#touch .tped, #touch .tpad, #touch .thand, #touch .tbtns button { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
 #touch .tped { position: absolute; bottom: 4vh; width: 12vw; height: 46vh; border-radius: 16px; background: linear-gradient(#ffffff2e, #ffffff14); border: 1.5px solid rgba(255,255,255,0.5); overflow: hidden; }
 #touch .tped::after { content: ''; position: absolute; inset: 12px 18% 30px; background: repeating-linear-gradient(#ffffff38 0 3px, transparent 3px 14px); }
 #touch .tped span, #touch .tpad span { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; color: rgba(255,255,255,0.9); font: 700 12px NJ, sans-serif; }
@@ -138,6 +138,11 @@ body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) 
 #touch.tilt .tpad span, #touch.tilt .tsw { display: none; }
 #touch.pad #tAccel { right: max(3vw, env(safe-area-inset-right)); }
 #touch.pad #tBrake { right: calc(max(3vw, env(safe-area-inset-right)) + 14vw); }
+/* サイドブレーキ：押している間だけ効く（v0.125） */
+#touch .thand { position: absolute; bottom: 51.5vh; width: 12vw; height: 14vh; border-radius: 12px; background: linear-gradient(#ffffff38, #ffffff1c); border: 1.5px solid rgba(255,255,255,0.6); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font: 700 10px/1.2 NJ, sans-serif; white-space: nowrap; }
+#touch .thand b { width: 22px; height: 22px; margin-bottom: 3px; border: 2px solid currentColor; border-radius: 50%; font: 700 15px/18px BC, sans-serif; text-align: center; }
+#touch .thand.on { background: #e23c3c; border-color: #fff; opacity: 1 !important; }
+#touch.pad .thand { right: calc(max(3vw, env(safe-area-inset-right)) + 14vw); } #touch.tilt .thand { left: max(3vw, env(safe-area-inset-left)); }
 /* 透け具合は js/ui/layout.js が要素ごとの opacity で付ける（元は 25%）。ここの色は濃い状態 */
 #touch .tpad { position: absolute; left: max(3vw, env(safe-area-inset-left)); bottom: 4vh; width: 29vw; height: 27vh; }
 /* なぞる：左右の帯。真ん中の印から、切った分だけ緑が伸びる */

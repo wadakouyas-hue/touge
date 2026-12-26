@@ -27,6 +27,13 @@ if (out) await p.screenshot({ path: `${out}_run.png` });
 const sb = await at('#sBtn'); await push('#sBtn', -sb.w / 2 - 8, 0); q = await st(); ok(!q.s, 'S MODE：少し外れても反応して、オフ');
 const v0 = q.view; await push('#tView'); q = await st(); ok(q.view !== v0, `視点：運転中に変わる（${v0} → ${q.view}）`); await push('#tView'); q = await st(); ok(q.view === v0, '視点：もう一度で戻る（2回分動かない）'); await keep(a, '視点の後も');
 const f0 = await full(); await push('#tFull'); ok(await full() === f0 + 1 && await p.evaluate(() => window.__act), '全画面：運転中に1回動き、端末の許可の条件も満たす');
+// サイドブレーキ（v0.125）：押している間だけ効き、指がずれても効いたまま、離すと必ず戻る
+const hb = () => p.evaluate(() => { const g = window.__game; return [g.input.touch.handbrake, g.car.input.handbrake]; }), H = await at('#tHand');
+await send('touchStart', [gas, hand, { x: H.x, y: H.y, id: 3 }]); await p.waitForTimeout(250); ok((await hb()).join() === '1,1', 'サイドブレーキ：運転中に押すと効く'); if (out) await p.screenshot({ path: `${out}_hand.png` });
+await send('touchMove', [gas, hand, { x: H.x - 80, y: H.y + 30, id: 3 }]); await p.waitForTimeout(150); ok((await hb())[1] === 1, 'サイドブレーキ：指がずれても効いたまま'); await keep(a, 'サイドブレーキの間も');
+await send('touchEnd', [{ x: H.x - 80, y: H.y + 30, id: 3 }]); await p.waitForTimeout(250); ok((await hb()).join() === '0,0', 'サイドブレーキ：離すと戻る');
+await send('touchStart', [gas, hand, { x: H.x, y: H.y, id: 3 }]); await p.waitForTimeout(100); await p.evaluate(() => window.__game.input.touch.release()); await p.waitForTimeout(200); ok((await hb()).join() === '0,0', 'サイドブレーキ：別のアプリへ移ると解除');
+await send('touchEnd', []); await p.waitForTimeout(100); await send('touchStart', [{ x: A.x, y: A.y + A.h * 0.3, id: 1 }]); await send('touchMove', [gas]); await send('touchStart', [gas, { x: S.x, y: S.y, id: 2 }]); await send('touchMove', [gas, hand]); await p.waitForTimeout(300);
 await push('#tReset'); await p.waitForTimeout(400); await keep(a, '道に戻すの後も');
 await push('#menuBtn'); q = await st(); ok(q.menu, '設定（≡）：運転中に開く'); await send('touchEnd', []); await p.waitForTimeout(300);
 await b.close(); console.log(ng ? `NG ${ng}件` : '全部OK'); process.exit(ng ? 1 : 0);

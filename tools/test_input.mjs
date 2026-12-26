@@ -31,6 +31,14 @@ for (const [name, pads, map] of CASES) {
     await p.evaluate(() => { __pads[0].axes[0] = 0.4; }); await p.waitForTimeout(500); is(name + '：動かすと効く', (await st())[0] > 0.1, true);
     await p.evaluate(() => { __pads[0].axes[0] = 0; }); await p.waitForTimeout(200);
   }
+  // サイドブレーキ：ハンコンは割り当てたボタン（無ければスペース）、コントローラーは ×
+  if (name === CASES[0][0] || pads[0].id === P) {
+    const hb = () => p.evaluate(() => __game.input.state.handbrake), n = pads[0].id === P ? 0 : 7;
+    if (n) { await p.evaluate(() => { __game.input.wheelMap.buttons.hand = 7; }); }
+    await p.evaluate((n) => { __pads[0].buttons[n] = { pressed: true, value: 1 }; }, n); await p.waitForTimeout(300); is(name + '：サイドブレーキ', await hb(), 1);
+    await p.evaluate((n) => { __pads[0].buttons[n] = { pressed: false, value: 0 }; }, n); await p.waitForTimeout(300); is(name + '：サイドブレーキを離す', await hb(), 0);
+    if (n) { await p.evaluate(() => { delete __game.input.wheelMap.buttons.hand; __game.input.keys.add('Space'); }); await p.waitForTimeout(300); is(name + '：割り当て無しはスペース', await hb(), 1); await p.evaluate(() => __game.input.keys.delete('Space')); }
+  }
   await p.evaluate(() => { __game.input.keys.add('KeyA'); __game.input.kbUsed = performance.now(); }); await p.waitForTimeout(400);
   is(name + '：キーボードに切り替わる', (await st())[0] < 0, true); await c.close();
 }

@@ -28,7 +28,7 @@ export class TouchControls {
   constructor(mode = 'tilt') {
     this.enabled = false;
     this.mode = mode;
-    this.steer = 0; this.throttle = 0; this.brake = 0;
+    this.steer = 0; this.throttle = 0; this.brake = 0; this.handbrake = 0; // サイドブレーキは押している間だけ 1（v0.125）
     this.events = [];
     this.tiltRaw = 0; this.tiltCenter = 0; this.flat = false; this.tiltGain = 1; this.lock = 470; this.tiltFlip = false;
     this.root = document.createElement('div');
@@ -37,9 +37,10 @@ export class TouchControls {
       <div class="tpad" id="tSteer"><div class="tsw"><i class="ttrk"></i><i class="tbar"></i><i class="tmid"></i><b class="tknob"></b></div>${WHEEL_SVG}<span>ハンドル</span></div>
       <div class="tped" id="tBrake"><div class="tfill"></div><span>ブレーキ</span></div>
       <div class="tped" id="tAccel"><div class="tfill"></div><span>アクセル</span></div>
+      <div class="thand" id="tHand"><b>P</b><span>サイドブレーキ</span></div>
       <div class="tbtns"><button id="tView">視点</button><button id="tReset">道に戻す</button><button id="tCenter">傾きの中央</button><button id="tFull">全画面</button></div>`;
     document.body.appendChild(this.root);
-    this.el = { steer: this.root.querySelector('#tSteer'), brake: this.root.querySelector('#tBrake'), accel: this.root.querySelector('#tAccel') };
+    this.el = { steer: this.root.querySelector('#tSteer'), brake: this.root.querySelector('#tBrake'), accel: this.root.querySelector('#tAccel'), hand: this.root.querySelector('#tHand') };
     this.knob = this.root.querySelector('.tknob'); this.bar = this.root.querySelector('.tbar'); this.rot = this.root.querySelector('.wrot'); this.arc = this.root.querySelector('.warc');
     this.ang = 0; this.turn = 120; // 絵のハンドルの角度と、目いっぱいになる角度（設定「ハンドルを回す量」）
     this.touches = new Map(); // id → { kind, x0 }
@@ -48,7 +49,7 @@ export class TouchControls {
       el.addEventListener('touchstart', (e) => { e.preventDefault(); for (const t of e.changedTouches) { this.touches.set(t.identifier, { kind: k, x0: t.clientX, x: t.clientX, y: t.clientY }); this.move(t); } }, opt);
     }
     addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (this.touches.has(t.identifier)) { e.preventDefault(); this.move(t); } }, opt);
-    const end = (e) => { for (const t of e.changedTouches) { const h = this.touches.get(t.identifier); if (!h) continue; this.touches.delete(t.identifier); if (h.kind === 'accel') this.throttle = 0; if (h.kind === 'brake') this.brake = 0; if (h.kind === 'steer' && this.mode !== 'wheel') this.steer = 0; } this.draw(); };
+    const end = (e) => { for (const t of e.changedTouches) { const h = this.touches.get(t.identifier); if (!h) continue; this.touches.delete(t.identifier); if (h.kind === 'accel') this.throttle = 0; if (h.kind === 'brake') this.brake = 0; if (h.kind === 'hand') this.handbrake = [...this.touches.values()].some((o) => o.kind === 'hand') ? 1 : 0; if (h.kind === 'steer' && this.mode !== 'wheel') this.steer = 0; } this.draw(); };
     addEventListener('touchend', end); addEventListener('touchcancel', end);
     const btn = (id) => this.root.querySelector(id);
     press(btn('#tView'), () => this.events.push('camera'));
@@ -82,12 +83,12 @@ export class TouchControls {
 
   setMode(m) {
     if (!TOUCH_NAMES[m]) m = 'swipe';
-    this.mode = m; this.steer = this.ang = 0; this.touches.clear(); this.throttle = this.brake = 0;
+    this.mode = m; this.steer = this.ang = 0; this.touches.clear(); this.throttle = this.brake = this.handbrake = 0;
     this.root.className = m === 'tilt' ? 'tilt' : 'pad ' + m;
     this.root.querySelector('#tCenter').style.display = m === 'tilt' ? '' : 'none';
   }
   // 指を全部離したことにする（別のアプリへ移った時。離した知らせが来ず、踏んだままになるのを防ぐ）
-  release() { this.touches.clear(); this.throttle = this.brake = 0; if (this.mode !== 'tilt') this.steer = this.ang = 0; this.draw(); }
+  release() { this.touches.clear(); this.throttle = this.brake = this.handbrake = 0; if (this.mode !== 'tilt') this.steer = this.ang = 0; this.draw(); }
   show(on) { this.enabled = on; this.root.style.display = on ? 'block' : 'none'; }
 
   move(t) {
@@ -102,7 +103,8 @@ export class TouchControls {
         h.x = t.clientX; h.y = t.clientY; this.steer = shape(this.ang / this.turn, 0.03, 1.4);
       // 指を置いた所から左右にどれだけ動かしたか（場所の幅の 48% ＝ 元の大きさで画面の幅の 14% で目いっぱい）
       } else this.steer = shape((t.clientX - h.x0) / (r.width * 0.483), 0.08, 1.5);
-    } else {
+    } else if (h.kind === 'hand') this.handbrake = 1; // 指がボタンの外へずれても、離すまで効く
+    else {
       const r = this.el[h.kind].getBoundingClientRect();
       const v = Math.max(0, Math.min(1, (r.bottom - t.clientY) / r.height * 1.15)); // 一番上の少し手前で 100%
       if (h.kind === 'accel') this.throttle = v; else this.brake = v;
@@ -112,6 +114,7 @@ export class TouchControls {
   draw() {
     this.el.accel.firstElementChild.style.height = (this.throttle * 100).toFixed(0) + '%';
     this.el.brake.firstElementChild.style.height = (this.brake * 100).toFixed(0) + '%';
+    this.el.hand.classList.toggle('on', !!this.handbrake);
     if (this.mode === 'swipe') {
       this.knob.style.left = 50 + this.steer * 38 + '%';
       this.bar.style.left = 50 + Math.min(0, this.steer) * 38 + '%'; this.bar.style.width = Math.abs(this.steer) * 38 + '%';
