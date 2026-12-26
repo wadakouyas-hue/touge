@@ -303,6 +303,7 @@ export function specimen(sp) {
 
 // ---- 場所 ----
 const EVERY = 185, MAXV = 90000;
+export const inGas = (c, i) => { const g = c.data.gasAt, s = g && c.s[i] - c.s[c.startIdx]; return !!g && s > g[0] && s < g[1]; }; // 火山のガスで草木も生きものもいない所（殺生河原）
 export class Flora {
   // wild = 動物（wildlife.js）。その場所の様子 env() と、道の外の空き room() を借りる
   constructor(course, scene, wild) {
@@ -323,6 +324,7 @@ export class Flora {
   scan() {
     const c = this.c; this.spots = []; if (c.pads || !this.wild) return; const n = c.loop ? c.lapN : c.n, base = c.shoulder ?? 0.6, H = rng(Math.round(c.length * 7) + 3);
     for (let i = 8; i < n - 24; i += 6) for (const sd of [0, 1]) {
+      if (inGas(c, i)) continue;
       let len = 0, w = 99; // その先に、何 m 続けて、どれだけの奥行きが空いているか
       for (let j = i; j < Math.min(n - 4, i + 17); j += 2) {
         if (c.kind[j] || c.shed?.[j] || c.apron?.[sd][j] > 0 || c.rail?.[sd][j] || c.wallH?.[sd][j] > 0 || c.works?.[sd][j] || c.fence?.[sd][j]) break;

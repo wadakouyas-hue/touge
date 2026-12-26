@@ -4,9 +4,11 @@
 # 標高 2172m（国道最高地点）は公表値。建物の高さ・色・細かい形、木の陰と雪よけの屋根の下の道幅は [推]
 import json, math, sys, numpy as np
 from scipy.ndimage import median_filter
-from shapely.geometry import Polygon, Point, LineString, box
+from shapely.geometry import Polygon, MultiPolygon, Point, LineString, box
+from shapely.ops import unary_union
 from shapely.affinity import rotate, translate
-CJ = sys.argv[1]; d = json.load(open(CJ)); o = d['origin']; pts = d['pts']; P = np.array([p[:3] for p in pts]); n = len(P)
+CJ = sys.argv[1]; d = json.load(open(CJ)); o = d['origin']; d['finishIdx'] = d['startIdx'] + 10160; d['pts'] = d['pts'][:d['finishIdx'] + 330]; pts = d['pts'];   # ゴールは殺生河原を抜けた先 20320m
+P = np.array([p[:3] for p in pts]); n = len(P)
 kx = 111320 * math.cos(math.radians(o['lat'])); ky = 110950
 S = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]; S -= S[d['startIdx']]; END = float(S[d['finishIdx']])
 xz = lambda lon, lat: (round((lon - o['lon']) * kx, 1), round(-(lat - o['lat']) * ky, 1))
@@ -30,6 +32,7 @@ v = np.array([np.median(q) if q else np.nan for q in w0]); ok = ~np.isnan(v); I 
 W = np.clip(median_filter(np.interp(I, I[ok], v[ok]), 25) - .4, 6.6, 8.6)   # 草との境まで読んでいるので、路肩の分 0.4m を引く [推]
 f = np.diff(P[:, :2], axis=0); a = np.unwrap(np.arctan2(f[:, 1], f[:, 0])); C = np.zeros(n); C[3:-3] = np.abs(a[5:] - a[:-5])[:n - 6] / 10
 hp = np.array([np.clip((C[max(0, i - 5):i + 6].max() - 1 / 30) / (1 / 14 - 1 / 30), 0, 1) for i in range(n)]); W = np.maximum(W, 6.6 + 2.8 * hp)
+W[S > 9800] = np.maximum(W[S > 9800], 7.0)   # 群馬側は写真の色で読めた所が少ない。まっすぐに伸ばした写真で外側の線の間が 6.5〜7m
 for s0, s1, w in ((5440, 5610, 8.6), (7050, 7310, 8.4)): W[(S > s0) & (S < s1)] = np.maximum(W[(S > s0) & (S < s1)], w)
 W = np.convolve(np.pad(W, 10, mode='edge'), np.ones(21) / 21, 'valid')
 for p, w in zip(pts, W): p[3] = round(float(w), 2)
@@ -52,6 +55,15 @@ LOT = [
     (L_, GR, 8595, 0, 8604, 13, 8644, 13, 8654, 0), (R_, AS, 8716, 0, 8740, 14, 8762, 17, 8780, 15, 8786, 0),
     (L_, AS, 8784, 0, 8800, 6, 8828, 5.5, 8846, 0), (R_, GR, 9138, 0, 9146, 6.5, 9370, 6.5, 9384, 0),
     (L_, AS, 9396, 0, 9404, 11, 9432, 10, 9440, 0), (R_, AS, 9384, 0, 9392, 15, 9455, 16, 9464, 7, 9530, 7, 9536, 0),
+    # ここから群馬側（v0.117）
+    (L_, AS, 10132, 0, 10136, 11.4, 10172, 11.3, 10176, 0), (R_, GR, 10906, 0, 10918, 10.3, 10946, 13.4, 10962, 0), (R_, GR, 11536, 0, 11540, 8.1, 11580, 8.5, 11584, 0), (R_, GR, 12054, 0, 12062, 6.1, 12078, 8.9, 12084, 0),
+    (L_, AS, 12738, 0, 12744, 25.5, 12890, 25.5, 12930, 25, 12940, 17, 12978, 12, 13022, 11, 13034, 20, 13046, 15, 13058, 0),   # 草津白根のレストハウスと駐車場
+    (R_, GR, 13012, 0, 13018, 7, 13042, 6.9, 13058, 0), (L_, AS, 13222, 0, 13232, 13, 13248, 8, 13270, 0), (L_, GR, 13522, 0, 13530, 10.1, 13550, 11.2, 13558, 0), (L_, GR, 14218, 0, 14224, 9.9, 14232, 12.7, 14240, 10.3, 14244, 0),
+    (L_, GR, 14442, 0, 14448, 14.3, 14476, 18.3, 14500, 12.1, 14510, 0), (L_, AS, 14816, 0, 14876, 6.6, 14948, 7.8, 14970, 5.9, 14986, 0), (R_, GR, 14894, 0, 14898, 9.1, 14918, 10.7, 14922, 0),
+    (L_, GR, 15414, 0, 15430, 10.6, 15452, 15.2, 15478, 0), (R_, AS, 15448, 0, 15460, 7.4, 15472, 11, 15484, 0), (R_, GR, 15504, 0, 15516, 6.8, 15542, 6.3, 15550, 0),
+    (L_, GR, 16056, 0, 16062, 10, 16088, 10.1, 16092, 0), (R_, GR, 16114, 0, 16116, 12.3, 16130, 13, 16134, 0), (L_, AS, 16732, 0, 16734, 18.3, 16774, 18.5, 16776, 0), (R_, GR, 16762, 0, 16770, 17.5, 16780, 23.9, 16838, 25.8, 16846, 15.7, 16852, 0),
+    (L_, GR, 17924, 0, 17934, 14.5, 17974, 21.2, 17992, 24.3, 18004, 11.3, 18006, 0), (L_, GR, 18152, 0, 18162, 9.6, 18200, 9.4, 18214, 0), (L_, GR, 18490, 0, 18496, 11.9, 18524, 17, 18538, 12.4, 18546, 0),
+    (L_, GR, 19128, 0, 19150, 11.7, 19176, 14.6, 19192, 0), (L_, GR, 19474, 0, 19482, 13.4, 19518, 15.6, 19538, 10.6, 19544, 0), (R_, GR, 20154, 0, 20162, 14.2, 20188, 14.6, 20236, 5.9, 20242, 0),
 ]
 d['apron'] = []; field = []; hid = []
 for sd, k, *q in LOT:
@@ -76,10 +88,23 @@ def pave(col, poly, y=None):
     for q in getattr(p, 'geoms', [p]):
         if q.area > 25: field.append([col, *flat(list(q.simplify(.3).exterior.coords)[:-1])])
 QD = lambda s0, s1, o0, o1: [side(s, o0)[0] for s in np.linspace(s0, s1, 6)] + [side(s, o1)[0] for s in np.linspace(s1, s0, 6)]
+T1 = lambda *q: [(2927 + .44 * x, 4919 + .44 * y) for x, y in q]; T2 = lambda *q: [(5557 + .44 * x, 6094 + .44 * y) for x, y in q]   # 真上からの写真（1画素 0.44m）で読んだ点
 G1 = 0x7f8286; pave(G1, QD(-30, 22, 26.5, 45)); pave(G1, QD(1824, 1902, -32, -9.5)); pave(G1, QD(2017, 2041, -45, -27)); pave(G1, QD(7124, 7172, -45, -27)); pave(G1, QD(7256, 7296, -34, -27)); pave(G1, QD(7110, 7122, 13, 34))
+# 草津白根の駐車場（奥の段と、東の第二駐車場）と、ロープウェイの駅のまわり
+ap = unary_union([Polygon(list(zip(q[1::2], q[2::2]))).buffer(0) for q in hid])
+def deep(col, q, y):
+    r = Polygon(q).buffer(0).difference(ap)
+    for k in getattr(r, 'geoms', [r]):
+        if k.area > 25: pave(col, k, y)
+deep(G1, T1((112, 302), (320, 305), (545, 400), (548, 440), (500, 470), (305, 360), (130, 362)), None); deep(G1, T1((65, 240), (85, 165), (115, 130), (235, 127), (265, 150), (325, 250), (555, 392), (548, 430), (320, 312), (105, 300), (68, 262)), None)
+deep(G1, T1((545, 436), (650, 470), (740, 470), (780, 595), (650, 570), (530, 510)), None); deep(G1, T1((770, 450), (820, 445), (1000, 500), (1090, 530), (1130, 590), (1060, 620), (900, 580), (780, 548), (752, 500)), None)
+deep(G1, T2((345, 195), (440, 160), (620, 150), (770, 110), (840, 240), (900, 262), (900, 295), (780, 290), (735, 250), (620, 235), (470, 235), (360, 225)), None)
+for q in (T2((0, 265), (90, 240), (130, 200), (180, 135), (240, 115), (225, 128), (160, 215), (150, 250), (250, 258), (400, 256), (600, 260), (600, 275), (400, 272), (200, 272), (90, 288), (0, 312)),): field.append([0xb5a78c, *flat(list(Polygon(q).buffer(0).difference(road).simplify(.3).exterior.coords)[:-1])])   # 山の上へ続く砂利の道
 d['field'] = field + hid
 bare = np.random.default_rng(3)   # 横手山の南斜面：赤茶と灰色の崩れた岩肌（写真の範囲、形は [推]）
-for s0, s1, o0, o1, col in ((5560, 5690, -42, -14, 0x9a7f66), (5735, 5790, -34, -13, 0xb08a68), (5835, 5925, -40, -12, 0xa88468), (6070, 6200, -46, -14, 0xa39a8e), (6205, 6340, -40, -17, 0xa07e66), (6380, 6450, -40, -20, 0x928d84), (6560, 6610, -28, -15, 0xb39a80), (6625, 6680, -32, -14, 0xc0ab90), (6815, 6910, -34, -14, 0xb29c86), (2690, 2768, -30, -8, 0xa39a86), (9700, 9790, -36, -12, 0xd4d0c4), (9745, 9775, 9, 24, 0xd8d4c8), (9470, 9505, -30, -14, 0xc2b8a4)):
+for s0, s1, o0, o1, col in ((5560, 5690, -42, -14, 0x9a7f66), (5735, 5790, -34, -13, 0xb08a68), (5835, 5925, -40, -12, 0xa88468), (6070, 6200, -46, -14, 0xa39a8e), (6205, 6340, -40, -17, 0xa07e66), (6380, 6450, -40, -20, 0x928d84), (6560, 6610, -28, -15, 0xb39a80), (6625, 6680, -32, -14, 0xc0ab90), (6815, 6910, -34, -14, 0xb29c86), (2690, 2768, -30, -8, 0xa39a86), (9700, 9790, -36, -12, 0xd4d0c4), (9745, 9775, 9, 24, 0xd8d4c8), (9470, 9505, -30, -14, 0xc2b8a4),
+        (10088, 10122, -18, -7, 0xc0ab90), (11094, 11182, -30, -11, 0xb59a78), (14486, 14594, -44, -30, 0xa8917a), (14872, 14956, -44, -13, 0xb09478), (14966, 15026, -40, -12, 0xb09c80), (15064, 15100, -28, -10, 0xb08c6c), (15568, 15638, -35, -9, 0x8e8470), (15386, 15428, 9, 30, 0x9a8a72),
+        (16706, 16788, -44, -20, 0xa8917a), (17696, 17804, 8, 26, 0x9a968e), (17804, 17920, 8, 42, 0x9a968e), (17734, 17804, -38, -8, 0xa09482), (18144, 18246, -45, -14, 0xa5a29a), (18166, 18188, 9, 45, 0xa5a29a)):
     m = max(2, int((s1 - s0) / 30))
     for k in range(m):
         c = side(s0 + (k + .5) * (s1 - s0) / m + bare.uniform(-5, 5), bare.uniform(o0 + 5, o1 - 5))[0]; r = min(o1 - o0, 26) * bare.uniform(.35, .55)
@@ -96,7 +121,8 @@ def bay(s0, s1, o0, o1, cars):
         tr.append([0xe9e9e4, .14, *side(s, o0)[0], *side(s, o1)[0]])
         if k in cars and s + 2.6 <= s1: car(s + 1.3, (o0 + o1) / 2, math.pi / 2, k * 3 + int(s))
 bay(5462, 5532, 17, 21.5, {0, 1, 3, 4, 7, 8, 9, 12, 15, 16, 20, 23}); bay(7258, 7298, -24, -19.5, {1, 2, 6, 9, 13}); bay(7126, 7176, -25, -20.5, {0, 2, 3, 8, 11, 12, 16}); bay(-24, 18, 20, 24.5, {3, 4, 9}); bay(7897, 7920, -9, -5.4, {6, 7})
-bay(8744, 8776, 10, 13.5, {4, 8}); d['boxes'] = bx; d['lines'] = tr
+bay(8744, 8776, 10, 13.5, {4, 8}); d['island'] = [[3.6, *flat([side(s, -W[idx(s)] / 2 - 4.2)[0] for s in np.arange(a_, b_ + 1, 8)])] for a_, b_ in ((12762, 12922), (12958, 12982))]
+bay(12760, 12886, -21, -16, {2, 3, 5, 9, 14, 15, 21, 27, 28, 36, 41}); bay(16738, 16772, -17, -12.5, {3, 7}); bay(10138, 10170, -11, -6.8, {1, 2, 5, 9}); d['boxes'] = bx; d['lines'] = tr
 
 # ---- 建物の色。渋峠のホテルは県境が真ん中を通り、屋根が2色 ----
 B_ = d['bld']; pol = lambda b: Polygon(list(zip(b[2::2], b[3::2]))).buffer(0); d['facade'] = []
@@ -108,6 +134,10 @@ half = lambda sg: Polygon([c0 + nr * far, c0 - nr * far, c0 - nr * far + ax * sg
 A1, A2 = q.intersection(half(-1)), q.intersection(half(1)); A1, A2 = [max(getattr(z, 'geoms', [z]), key=lambda t: t.area) for z in (A1, A2)]
 B_[k] = [9.5, 3102, *flat(list(A1.exterior.coords)[:-1])]; B_.append([9.5, 3102, *flat(list(A2.exterior.coords)[:-1])]); paint(k, 9.5, 0xe6e0d2, 0xc9ccca); paint(len(B_) - 1, 9.5, 0xe6e0d2, 0xb4553c)
 paint(find(5569, 15), 7.5, 0xd9cfbd, 0x6b5148); paint(find(5469, 16), 4, 0xcfc4b0, 0x5f4b44); paint(find(7171, -42), 7.6, 0xb89a78, 0x5d4a40); paint(find(9799, -15), 3.2, 0x8a6f52, 0x5c4a3e); paint(find(74, -25), 6.4, 0xd9d2c2, 0x55595c)
+GB = []   # 草津白根のレストハウスとロープウェイの駅：高さと色は [推]
+for x, z, h, wc, rc, g_r in ((*T1((590, 490))[0], 7.5, 0xb39c80, 0x4b423e, 2.6), (*T1((680, 520))[0], 9, 0xb39c80, 0x5a4a42, 3), (*T1((600, 400))[0], 4, 0xd8d6cc, 0xc8cbc6, 0), (*T2((670, 290))[0], 9, 0xd8d9d6, 0xe4e6e6, 2.2), (*T2((575, 125))[0], 8, 0x8a7a68, 0x4a4844, 2.6)):
+    k = min(range(len(B_)), key=lambda j: pol(B_[j]).distance(Point(x, z))); print('建物', k, round(pol(B_[k]).distance(Point(x, z))), 'm', round(pol(B_[k]).area), 'm2')
+    if pol(B_[k]).distance(Point(x, z)) < 14: paint(k, h, wc, rc); GB.append((k, h, g_r, rc))
 sh = Polygon(QD(156, 191, -25, -9)); B_[:] = B_; B_.append([5.5, 3102, *flat([*sh.minimum_rotated_rectangle.exterior.coords][:-1])]); d['facade'].append([len(B_) - 1, 0xd8d4ca, 0x5a6068])
 def gable(poly, h, rise, *cols):   # 建物の四角に切妻屋根。色が2つなら、測点の順に半分ずつ
     r = np.array(poly.minimum_rotated_rectangle.exterior.coords); a, b = r[1] - r[0], r[2] - r[1]
@@ -115,6 +145,8 @@ def gable(poly, h, rise, *cols):   # 建物の四角に切妻屋根。色が2つ
     L, B = np.hypot(*a), np.hypot(*b); a = a / L; a = a if a @ dr > 0 else -a; m = np.array(poly.minimum_rotated_rectangle.centroid.coords[0])
     for i, c_ in enumerate(cols): p = m + a * L * ((i + .5) / len(cols) - .5); d.setdefault('gable', []).append([*[round(float(v), 1) for v in p], round(math.atan2(-a[1], a[0]), 3), round(L / len(cols), 1), round(B, 1), h, rise, c_])
 gable(q, 9.5, 4.2, 0xd2d5d3, 0xb4482f); gable(pol(B_[find(5569, 15)]), 7.5, 2.4, 0x6b5148); gable(pol(B_[find(7171, -42)]), 7.6, 3, 0x5d4a40); gable(pol(B_[find(5469, 16)]), 4, 1.4, 0x5f4b44)
+for k, h, rise, rc in GB:
+    if rise: gable(pol(B_[k]), h, rise, rc)
 line = LineString(P[:, :2])
 
 # ---- 植生：5500m までは針葉樹の林。横手山の南はササと低い木、7300m からはササ原にまばらなオオシラビソ、9100m から先は風の強いササ原 ----
@@ -126,9 +158,11 @@ for s in np.arange(-600, S[-1], 70):
         code = 6321 if s < 5350 and (int(s / 70) * 7 + off) % 5 == 0 else 6322 if s < 5520 else 6327
         if 5520 < s < 7050 and off > 120: code = 6322
         if 7050 < s < 7240: code = 6322 if off > 60 or off < -60 else 6327
+        if 18500 < s < 19900: code = 6321 if (int(s / 70) * 5 + off) % 3 else 6322   # 下るほど林になる。殺生河原のまわりは草と低い木
+        if 17500 < s <= 18500 and abs(off) > 100: code = 6321
         d['veg'].append([code, *p])
 d['meadow'] = True; d['alpine'] = 1950
-d['pines'] = [[7230, 8050, .42], [8050, 8450, .3], [8450, 9120, .22], [9120, 10800, .02], [5500, 7050, .07]]   # 道ぞいのまばらなオオシラビソの多さ
+d['pines'] = [[7230, 8050, .42], [8050, 8450, .3], [8450, 9120, .22], [9120, 10940, .02], [5500, 7050, .07], [10940, 12600, .3], [12600, 13500, .06], [13500, 14700, .16], [14700, 16100, .08], [16100, 17000, .12], [17000, 17800, .07], [17800, 18500, .16], [20240, 21200, .12]]   # 道ぞいのまばらなオオシラビソの多さ
 # ---- 目印 ----
 hy = lambda s: round(side(s, 0)[1], 3)
 d['summit'] = [[*side(7908, -11.6)[0], round(hy(7908) - math.pi / 2 + math.pi, 3)]]                # 国道最高地点の碑：駐車帯の外、道の方を向く
@@ -138,20 +172,33 @@ u = np.array(top) - sk1; v_ = u / np.hypot(*u); t1 = np.array(top) - v_ * 22; b2
 d['lift'] = [flat([np.array(sk1) + v_ * 14, t1]), flat([b2, t2])]; print('リフト', [round(math.dist(q[:2], q[2:])) for q in d['lift']])
 d['hut'] = [[*top, .4, 22, 12, 7, 0xd8cdb8, 0x7a4a3c, 0], [*[round(float(v), 1) for v in np.array(top) + [20, 14]], .4, 9, 8, 4, 0xc8c2b4, 0x5f6468, 0]]
 sg = lambda s, off, t: [*side(s, off)[0], hy(s), t]; e = lambda s, k: k * (W[idx(s)] / 2 + 2.6)
-d['passSign'] = [sg(60, e(60, -1), '硯川'), sg(5325, e(5325, -1), '横手山 のぞき'), sg(7040, e(7040, -1), '渋峠 標高2152m'), sg(7332, e(7332, 1), '群馬県 中之条町'), sg(round(END) - 25, e(END - 25, -1), '山田峠')]
+d['passSign'] = [sg(60, e(60, -1), '硯川'), sg(5325, e(5325, -1), '横手山 のぞき'), sg(7040, e(7040, -1), '渋峠 標高2152m'), sg(7332, e(7332, 1), '群馬県 中之条町'), sg(9772, e(9772, 1), '山田峠'), sg(11846, e(11846, 1), '万座三叉路'), sg(12730, e(12730, -1), '草津白根山'), sg(19880, e(19880, -1), '殺生河原')]
 d['bench'] = [[*side(s, -12.4)[0], round(hy(s) - math.pi / 2, 3)] for s in (7899, 7917)]
-d['zebra'] = [7156]; d['snowPole'] = [[2600, 5400, 50], [5620, 7030, 40], [7330, round(END + 300), 40]]   # 雪の時に道の端を示す矢印つきの柱：間隔は [推]
+d['zebra'] = [7156, 13018]; d['snowPole'] = [[2600, 5400, 50], [5620, 7030, 40], [7330, 12700, 40], [13080, 17700, 50]]   # 雪の時に道の端を示す矢印つきの柱：間隔は [推]
 g_ = lambda a, b, sd: [a, b, sd]
 d['noRail'] = [g_(-60, 60, 1), g_(80, 200, 0), g_(2000, 2050, 0)]
-d['noWall'] = [[-640, 400], [6920, 11200]]
-d['noPole'] = [[230, 11200]]
-d['roughZones'] = [[-640, 11200, .15, .3, .4], [2600, 5300, .5, .55, .5], [5700, 7000, .55, .6, .6], [7400, 9700, .5, .55, .5]]   # 冬に凍って傷む高い所の舗装 [推]
+d['noWall'] = [[-640, 400], [6920, 13500], [19900, 21200]]
+d['noPole'] = [[230, 21200]]
+d['roughZones'] = [[-640, 21200, .15, .3, .4], [2600, 5300, .5, .55, .5], [5700, 7000, .55, .6, .6], [7400, 9700, .5, .55, .5], [10200, 12700, .5, .5, .5], [14600, 17900, .5, .55, .5], [19900, 20300, .6, .6, .7]]   # 冬に凍って傷む高い所の舗装 [推]
 d['open'] = [[*side(s, off)[0], 24] for s, off in ((7160, -40), (7280, -28), (7280, 24), (7140, 30), (7880, -28), (7908, -26), (7908, -48), (7935, -30))] + [[*[sk0[j] + (sk1[j] - sk0[j]) * t for j in (0, 1)], 9] for t in np.arange(0, 1.01, .08)]
 for a_, b_ in ((d['lift'][0][:2], d['lift'][0][2:]), (d['lift'][1][:2], d['lift'][1][2:])): m = math.dist(a_, b_); d['open'] += [[a_[0] + (b_[0] - a_[0]) * t, a_[1] + (b_[1] - a_[1]) * t, 11] for t in np.arange(0, 1, 13 / m)]
 d['open'] = [[round(float(v), 1) for v in q] for q in d['open']]; d['skip'] = 20
+# ---- 弓池：道の右下の火口の池。水面は、まわりの地形のいちばん低い所 ----
+pond = Polygon(T1((200, 605), (290, 598), (370, 630), (410, 640), (450, 620), (478, 650), (470, 720), (430, 790), (400, 870), (340, 915), (270, 905), (210, 850), (170, 780), (162, 720), (180, 640))); wl = round(float(np.median([H[iz, ix] for iz, ix, q in cells(pond) if pond.buffer(-14).contains(q)])), 1)
+for iz, ix, q in cells(pond, 14):
+    if pond.buffer(4).contains(q): H[iz, ix] = wl - 1.2
+    elif pond.distance(q) < 14: H[iz, ix] = max(H[iz, ix], wl + .3)
+d['water'] = [[wl, *flat(list(pond.exterior.coords)[:-1])]]; print('弓池の水面 %.1f m、横の道 %.1f m' % (wl, P[idx(12850), 2]))
+# ---- 殺生河原：硫黄のガスで草木の育たない、白い岩と砂の斜面（範囲は真上からの写真。岩の数・噴気の場所は [推]） ----
+GAS = [T2((545, 410), (600, 405), (640, 400), (700, 398), (750, 402), (800, 330), (812, 345), (765, 420), (700, 490), (640, 560), (590, 600), (520, 645), (470, 630), (440, 590), (470, 520), (520, 450)),
+       T2((0, 740), (60, 650), (80, 600), (180, 590), (280, 550), (320, 480), (400, 490), (500, 475), (470, 530), (430, 580), (415, 640), (460, 680), (560, 698), (640, 730), (680, 690), (692, 700), (650, 770), (620, 832), (570, 772), (480, 772), (440, 790), (380, 840), (270, 910), (180, 1000), (0, 1000))]
+GAS = [list(max(getattr(q, 'geoms', [q]), key=lambda t: t.area).exterior.coords)[:-1] for q in (Polygon(q).buffer(4).buffer(0) for q in GAS)]
+d['gas'] = [flat(q) for q in GAS]; d['field'] += [[-1, *flat(q)] for q in GAS]
+d['gasAt'] = [19960, 20270]; d['vent'] = [[round(v, 1) for v in q] for q in T2((655, 440), (600, 520), (530, 600), (560, 560), (370, 560), (330, 640), (390, 700), (240, 700), (540, 730), (600, 790))]
+d['gasSign'] = [[*side(s, o_)[0], round(hy(s) + t, 3)] for s, o_, t in ((19930, 5.6, 0), (20040, -5.8, math.pi), (20090, 5.8, 0), (20225, -5.6, math.pi))]
+for s in np.arange(19990, 20250, 25): d['open'] += [[*side(s, q)[0], 26] for q in (-22, 22)]
 # ---- 横道のうち、直す前の地図の国道の線（今の道のすぐ横に二重に出る）を取る。駐車場の中の短い線も取る ----
 from shapely.prepared import prep
-from shapely.ops import unary_union
 O = prep(unary_union([LineString([xz(*q) for q in json.load(open('path0.json'))]).buffer(3.5), LineString(P[:, :2]).buffer(6.5)] + [Polygon(list(zip(q[1::2], q[2::2]))).buffer(1) for q in hid + field])); new = []; cut = 0
 for q in d['side']:
     pt = list(zip(q[1::2], q[2::2])); L = LineString(pt); m = max(1, int(L.length / 4)); fine = [L.interpolate(i / m, normalized=True) for i in range(m + 1)]; run = []
@@ -163,6 +210,6 @@ for q in d['side']:
         else: run.append((p.x, p.y))
 d['side'] = new; print('横道 %d 本（外した点 %d）、待避所・駐車場 %d、車 %d' % (len(new), cut, len(LOT), len(bx) // 2))
 T['h'] = [round(float(v), 1) for v in H.ravel()]
-d['id'] = 'shibu_r292'; d['name'] = '志賀草津道路 渋峠（国道292号）'
+d['id'] = 'shibu_r292_v2'; d['name'] = '志賀草津道路 渋峠（国道292号）'
 d['attribution'] = '標高・道路の形・建物：国土地理院（数値標高モデル 5mメッシュ、道路中心線、ベクトルタイル、航空写真）を加工して作成'
 json.dump(d, open(CJ, 'w'), ensure_ascii=False, separators=(',', ':')); print('長さ %.0f m、標高 %.0f → 最高 %.0f → %.0f m' % (END, P[d['startIdx'], 2], P[:, 2].max(), P[d['finishIdx'], 2]))

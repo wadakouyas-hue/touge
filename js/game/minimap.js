@@ -66,7 +66,7 @@ export class MiniMap {
       if (len > 0) { const e = Math.max(3, Math.round(L / 250)); c.lineWidth = 2.4; c.strokeStyle = '#2fe07a'; c.lineJoin = 'round'; c.beginPath(); for (let k = 0; k <= len; k += e) { const i = ((st + d * k) % L + L) % L; c.lineTo(...this.toMap(C.px[i], C.pz[i])); } c.lineTo(...this.toMap(car.pos.x, car.pos.z)); c.stroke(); }
     }
     if (this.stations && this.course.stationIdx) { // 長いコースは 2km、短いコースは 500m ごと
-      const C = this.course, st = C.ptMax > 6000 ? 20 : 5;
+      const C = this.course, st = C.ptMax > 19000 ? 50 : C.ptMax > 6000 ? 20 : 5;
       for (let k = st; k < C.stationIdx.length; k += st) { const i = C.stationIdx[k], [x, y] = this.toMap(C.px[i], C.pz[i]); this.dot(c, x, y, 1.8, '#cfe8d8'); this.label(c, x, y, String(k * 100), 8); }
     }
     if (ghost) this.dot(c, ...this.toMap(ghost.x, ghost.z), 3, '#9fd0ff');

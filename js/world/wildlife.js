@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { KIND, shapeOf } from './critters.js';
 import { ZOO, byId, HIGH, starPick } from './zoo.js';
+import { inGas } from './flora.js';
 export { HIGH };
 export const TOWN = 12;          // 市街地：まわり 180m 角の建物の数（木を減らす所と同じ境）
 const GAP = [170, 470];          // 次に出るまでに走る距離 m
@@ -61,6 +62,7 @@ export class Wildlife {
     if (c.pads) return clamp(c.idxAtS(clamp(s, c.s[3], c.s[c.n - 4])), 3, c.n - 4); // 練習場は短いので、端で止める
     if (c.loop) s = ((s % c.lapLen) + c.lapLen) % c.lapLen; else if (s < c.s[2] || s > c.s[c.n - 3]) return -1;
     const i = clamp(c.idxAtS(s), 3, c.n - 4); if (any) return i;
+    if (inGas(c, i)) return -1;
     for (let k = -7; k <= 7; k++) if (c.kind[clamp(i + k, 0, c.n - 1)] !== 0 || c.shed?.[clamp(i + k, 0, c.n - 1)]) return -1;
     return i;
   }

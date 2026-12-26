@@ -33,6 +33,7 @@ import { Cones, DriftMeter } from './game/cones.js';
 import { Wildlife } from './world/wildlife.js';
 import { Flora, PLANTS } from './world/flora.js';
 import { Moments } from './world/moments.js';
+import { Steam } from './world/shibu.js';
 import { Roadwork } from './world/roadwork.js';
 import { TUNE, tuneFits, tuneText, cleanTune } from './car/tuning.js';
 import { Zukan, ALL } from './game/zukan.js';
@@ -48,7 +49,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.116.0';
+export const VERSION = '0.117.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -93,7 +94,7 @@ const COURSES = [
   { id: 'venus', file: 'data/venus.json', area: '諏訪市・茅野市', name: 'ビーナスライン（霧ヶ峰〜白樺湖）', text: '県道40号。霧ヶ峰の草原を上って車山肩へ。富士見台、車山高原を通り、白樺湖のほとりの池の平まで下る、見晴らしのよいコース。' },
   { id: 'usui', file: 'data/usui.json', area: '群馬県安中市〜長野県軽井沢町', name: '碓氷峠（国道18号 旧道）', text: '坂本の町から軽井沢の県境まで、番号の付いた184のカーブを上る。碓氷湖、レンガのアーチ橋「めがね橋」、熊ノ平の駅の跡を通る、林の中の旧道。' },
   { id: 'azusa', file: 'data/azusa.json', area: '松本市 安曇', name: '梓川のダム街道（国道158号）', text: '島々の先から梓川の谷を上る、上高地への道。稲核・水殿・奈川渡の3つのアーチダムと湖をたどり、せまい古いトンネルを抜けて、奈川渡ダムの堤の上でゴール。' },
-  { id: 'shibu', file: 'data/shibu.json', area: '山ノ内町〜群馬県中之条町', name: '志賀草津道路 渋峠（国道292号）', text: '硯川から林の中を上り、のぞき、雪よけの屋根を抜けて渋峠へ。標高2172mの国道最高地点を越え、ササ原の稜線を山田峠まで走る、空の広いコース。' },
+  { id: 'shibu', file: 'data/shibu.json', area: '山ノ内町〜群馬県草津町', name: '志賀草津道路 渋峠（国道292号）', text: '硯川から雪よけの屋根を抜けて渋峠へ上り、標高2172mの国道最高地点を越える。山田峠、草津白根山のレストハウス、つづら折りの下りを経て、硫黄のガスで白く荒れた殺生河原まで約20km。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。石敷きの道と古い町並みを通る。曲がる所は矢印の看板とパイロンが目印。2周のタイムを計る。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
   { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },
@@ -227,6 +228,7 @@ const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
+const steam = new Steam(course, scene, renderer.getPixelRatio()); // 殺生河原の噴気
 const moments = LESSON ? null : new Moments(course, scene, renderer.getPixelRatio()); // 花火・ホタル・流れ星
 const wildSky = () => ({ season: skySt?.season, calm: sky.weather === 'clear' || sky.weather === 'cloudy', rain: sky.weather === 'rain' });
 const zukan = new Zukan(); let zukanT = 0; // 生きもの図鑑の記録
@@ -1040,6 +1042,7 @@ function frame(now) {
   if (!paused || player) sky.time = clockAt(sky, skySt, skySec());
   sky.update(paused ? 0 : dt, car.pos, course, camera.position, car.vel, roofed);
   roadwork?.update(paused && !player ? 0 : dt, camera.position, sky.darkness);
+  steam.update(paused && !player ? 0 : dt, camera.position, sky.darkness, renderer.domElement.height / 2, !!sky.mist);
   moments?.update(paused && !player ? 0 : dt, skySt?.show, sky.darkness, sky.weather === 'clear', sky.time, camera, roofed, started && !paused && !player ? (t, k) => sound.boom(t, k) : null);
   if (settings.echo !== false && now - aroundAt > 100) { // 1秒に10回だけ調べる
     aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);

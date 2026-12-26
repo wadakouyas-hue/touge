@@ -2,8 +2,75 @@
 // 見た目だけで、当たり判定はなし。寸法と色は [推]（標高 2172m は公表値）
 import * as THREE from 'three';
 import { Bag, tint } from './usui.js';
+import { seasonal } from './season.js';
+
+const H = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, e = (t) => t * t * (3 - 2 * t), a = H(i, j), b = H(i + 1, j), p = H(i, j + 1), q = H(i + 1, j + 1); return (a + (b - a) * e(u)) * (1 - e(v)) + (p + (q - p) * e(u)) * e(v); };
+const inside = (P, x, z) => { let k = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) k = !k; return k; };
+
+// 殺生河原：火山のガスで草木の育たない、白い岩と砂の斜面。色のむらと岩の場所は [推]
+function buildGas(c, g) {
+  const D = c.data, S = 4, road = (x, z, m) => { const r = c.nearestRoad(x, z, null); return !!r && r.d < r.hw + m + (c.apronAt ? c.apronAt(r.i, r.t, r.lat) : 0); };
+  const white = new THREE.Color(0xebe8dc), grey = new THREE.Color(0xa9a59b), sulf = new THREE.Color(0xcbbf86), dark = new THREE.Color(0x6c6a64), k = new THREE.Color();
+  for (const w of D.gas) {
+    const P = []; for (let i = 0; i < w.length; i += 2) P.push([w[i], w[i + 1]]);
+    const X = P.map((p) => p[0]), Z = P.map((p) => p[1]), x0 = Math.min(...X), z0 = Math.min(...Z), nx = Math.ceil((Math.max(...X) - x0) / S), nz = Math.ceil((Math.max(...Z) - z0) / S), id = new Map(), pos = [], col = [], tri = [], rock = new Bag();
+    const at = (i, j) => { // 格子の点。ふちは形をくずして、草地との境をまっすぐにしない
+      const key = i * 10000 + j; if (id.has(key)) return id.get(key);
+      const x = x0 + (i + (H(i, j) - 0.5) * 0.7) * S, z = z0 + (j + (H(j, i) - 0.5) * 0.7) * S, m = noise(x / 13, z / 13) * 0.6 + noise(x / 5, z / 5) * 0.4;
+      k.copy(grey).lerp(white, Math.min(1, Math.max(0, (m - 0.3) * 4.5))); if (noise(x / 9 + 40, z / 9) > 0.66) k.lerp(sulf, 0.55); if (m < 0.27) k.lerp(dark, 0.5);
+      pos.push(x, c.terrainRaw(x, z) + 0.22, z); col.push(k.r, k.g, k.b); id.set(key, pos.length / 3 - 1); return pos.length / 3 - 1;
+    };
+    const ok = (i, j) => { const x = x0 + (i + 0.5) * S, z = z0 + (j + 0.5) * S; return inside(P, x + (noise(x / 7, z / 7) - 0.5) * 8, z + (noise(x / 7 + 9, z / 7) - 0.5) * 8) && !road(x, z, 1.9); };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      if (!ok(i, j)) continue; const a = at(i, j), b = at(i + 1, j), e = at(i + 1, j + 1), f = at(i, j + 1); tri.push(a, f, b, b, f, e);
+      // 岩：八面体をゆがめた形
+      const x = x0 + (i + H(i, j + 5)) * S, z = z0 + (j + H(i + 5, j)) * S, big = noise(x / 16 + 3, z / 16); if (H(i + 1, j + 9) > (big > 0.5 ? 0.62 : 0.2) || road(x, z, 3.4)) continue;
+      const r = 0.25 + H(i + 3, j) ** 3 * (big > 0.55 ? 1.7 : 0.8), y = c.terrainRaw(x, z) + 0.2, t = tint(H(j, i + 7) < 0.5 ? 0xa7a398 : H(j, i + 7) < 0.8 ? 0x7f7c74 : 0xc9c5b8, 1), yw = H(i, j + 2) * 6, V = [0, 1, 2, 3].map((q) => [x + Math.cos(yw + q * 1.57) * r * (0.7 + H(i + q, j) * 0.6), y + r * 0.1 * q, z + Math.sin(yw + q * 1.57) * r * (0.7 + H(i, j + q) * 0.6)]), T = [x + (H(i, j) - 0.5) * r * 0.6, y + r * (0.7 + H(i + 4, j) * 0.5), z];
+      const M = r > 0.7 ? V.map((v, q) => [x + (v[0] - x) * (0.5 + H(i, q) * 0.35), y + r * (0.55 + H(q, j) * 0.25), z + (v[2] - z) * (0.5 + H(q + 3, i) * 0.35)]) : null; // 大きい岩は肩のある形
+      for (let q = 0; q < 4; q++) { const u = V[(q + 1) % 4], v = V[q]; if (M) { const o = M[(q + 1) % 4]; rock.quad(M[q], o, u, v, t); rock.tri(T, o, M[q], t); } else rock.tri(T, u, v, t); rock.tri(v, u, [u[0], y - 0.6, u[2]], t); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(tri); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, seasonal(new THREE.MeshLambertMaterial({ vertexColors: true }), 'ground')); m.receiveShadow = true; g.add(m);
+    if (rock.p.length) g.add(rock.mesh(seasonal(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), 'ground')));
+  }
+  // 注意の看板：黄色の板に、有毒ガス・駐停車禁止
+  if (!D.gasSign?.length) return;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 320; const q = cv.getContext('2d'), F = (s, y, z, f) => { q.fillStyle = f; q.font = `bold ${z}px sans-serif`; q.fillText(s, 128, y); }; q.textAlign = 'center'; q.textBaseline = 'middle';
+  q.fillStyle = '#f2c81a'; q.fillRect(0, 0, 256, 320); q.fillStyle = '#17181a'; q.fillRect(0, 0, 256, 72); F('危険', 40, 54, '#f2c81a'); F('有毒ガス', 116, 54, '#c8281e'); F('発生地帯', 176, 46, '#17181a'); q.fillStyle = '#c8281e'; q.fillRect(10, 214, 236, 92); F('駐停車禁止', 260, 44, '#ffffff');
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const mat = new THREE.MeshLambertMaterial({ map: tx }), sign = new Bag(), post = new Bag();
+  for (const [x, z, yaw] of D.gasSign) {
+    const y = c.terrainRaw(x, z), cs = Math.cos(yaw), sn = Math.sin(yaw), V = (a, b, e) => [x + cs * a + sn * e, y + b, z - sn * a + cs * e], w = [1, 1, 1], p = tint(0x8d9498, 1);
+    sign.quad(V(-0.65, 1.3, 0.06), V(0.65, 1.3, 0.06), V(0.65, 2.9, 0.06), V(-0.65, 2.9, 0.06), w, [0, 0], [1, 0], [1, 1], [0, 1]); sign.quad(V(0.65, 1.3, -0.06), V(-0.65, 1.3, -0.06), V(-0.65, 2.9, -0.06), V(0.65, 2.9, -0.06), w, [0, 0], [1, 0], [1, 1], [0, 1]);
+    for (const a of [-0.5, 0.5]) for (const [e, f] of [[[-0.04, -0.04], [0.04, -0.04]], [[0.04, -0.04], [0.04, 0.04]], [[0.04, 0.04], [-0.04, 0.04]], [[-0.04, 0.04], [-0.04, -0.04]]]) post.quad(V(a + e[0], -0.5, e[1]), V(a + f[0], -0.5, f[1]), V(a + f[0], 2.9, f[1]), V(a + e[0], 2.9, e[1]), p);
+  }
+  g.add(sign.mesh(mat), post.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+}
+
+// 噴気：白い湯気。点の集まり1つで、動きは描く計算の中だけ。700m より遠い時と、噴気の無いコースでは描かない
+const PUFF = 9;
+export class Steam {
+  constructor(course, scene, px = 1) {
+    const L = course.data.vent || []; this.L = L; this.t = 0; if (!L.length) return;
+    const pos = [], id = []; L.forEach(([x, z], v) => { const y = course.terrainRaw(x, z); for (let k = 0; k < PUFF; k++) { pos.push(x + (H(v, k) - 0.5) * 3, y, z + (H(k, v) - 0.5) * 3); id.push(k / PUFF + H(v, 3) * 0.1, 0.7 + H(v, 8) * 0.7); } });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('id', new THREE.Float32BufferAttribute(id, 2));
+    this.o = new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, px: { value: px }, h: { value: 700 }, light: { value: 1 }, amp: { value: 1 } },
+      vertexShader: `attribute vec2 id; uniform float t; uniform float px; uniform float h; uniform float amp; varying float vA;
+void main(){ float a = fract(t * 0.11 + id.x), k = id.y; vec3 p = position + vec3(a * a * 9.0 + sin(t * 0.7 + id.x * 30.0) * a, 0.4 + a * 8.0 * k, a * 3.0); vec4 mv = viewMatrix * vec4(p, 1.0); float d = max(-mv.z, 0.5);
+  vA = smoothstep(0.0, 0.15, a) * (1.0 - a) * 0.42 * amp * smoothstep(2.0, 9.0, d) * (1.0 - smoothstep(450.0, 700.0, d)); gl_Position = vA > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = min((1.4 + a * 4.2) * k * projectionMatrix[1][1] * h / d, 260.0 * px); }`,
+      fragmentShader: `uniform float light; varying float vA; void main(){ vec2 q = gl_PointCoord - 0.5; float d = length(q); gl_FragColor = vec4(vec3(0.93, 0.94, 0.93) * light, vA * (1.0 - smoothstep(0.08, 0.5, d)));
+  #include <colorspace_fragment>
+}` }));
+    this.o.frustumCulled = false; this.o.visible = false; scene.add(this.o);
+  }
+  update(dt, cam, dark, high, thin) {
+    if (!this.o) return; let near = false; for (const [x, z] of this.L) if ((x - cam.x) ** 2 + (z - cam.z) ** 2 < 490000) { near = true; break; }
+    this.o.visible = near; if (!near) return; const u = this.o.material.uniforms; this.t += dt; u.t.value = this.t; u.h.value = high; u.light.value = 1 - 0.9 * dark; u.amp.value = thin ? 0.4 : 1;
+  }
+}
 
 export function buildShibu(c, g) {
+  if (c.data.gas) buildGas(c, g);
   const D = c.data; if (!D.apron) return;
   const DS = { side: THREE.DoubleSide }, bag = new Bag(), S0 = c.s[c.startIdx], Y = (x, z) => Math.max(c.terrainRaw(x, z), c.heightAt(x, z, null).h);
   // 箱：中心・向き yaw・幅 w（右）・高さ h・奥行き d
@@ -12,11 +79,18 @@ export function buildShibu(c, g) {
     for (const [a, b, e, f] of [[[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]]) B.quad(V(...a), V(...b), V(...e), V(...f), k);
   };
   // 駐車の区切り線
-  const paint = new Bag(), white = [1, 1, 1];
+  const paint = new Bag(), grass = new Bag(), white = [1, 1, 1];
   for (const [, w, x0, z0, x1, z1] of D.lines || []) {
     const L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * w / 2, nz = (x1 - x0) / L * w / 2, p = (x, z) => [x, Y(x, z) + 0.035, z];
     paint.quad(p(x0 + nx, z0 + nz), p(x1 + nx, z1 + nz), p(x1 - nx, z1 - nz), p(x0 - nx, z0 - nz), white);
   }
+  // 駐車場と道の間の草の帯
+  for (const [w, ...q] of D.island || []) {
+    const n = q.length / 2, P = []; for (let k = 0; k < n; k++) P.push([q[k * 2], q[k * 2 + 1]]);
+    const E = P.map((p, k) => { const a = P[Math.max(0, k - 1)], b = P[Math.min(n - 1, k + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * w / 2, nz = (b[0] - a[0]) / L * w / 2; return [-1, 1].map((e) => [p[0] + nx * e, Y(p[0] + nx * e, p[1] + nz * e), p[1] + nz * e]); }), up = ([x, y, z], h) => [x, y + h, z], gc = tint(0x6d8a45, 1), kc = tint(0xa8a69e, 1);
+    for (let k = 0; k + 1 < n; k++) { const [a, b] = E[k], [e, f] = E[k + 1]; grass.quad(up(a, 0.16), up(b, 0.16), up(f, 0.16), up(e, 0.16), gc); bag.quad(a, up(a, 0.16), up(e, 0.16), e, kc); bag.quad(b, f, up(f, 0.16), up(b, 0.16), kc); }
+  }
+  if (grass.p.length) { const m = grass.mesh(seasonal(new THREE.MeshLambertMaterial({ vertexColors: true, ...DS }), 'ground')); m.castShadow = false; g.add(m); }
   if (paint.p.length) { const m = paint.mesh(new THREE.MeshLambertMaterial({ color: 0xe9e9e4, vertexColors: true, ...DS })); m.castShadow = false; g.add(m); }
   // 国道最高地点の碑：石の台の上に、横長の石の碑。文字は道の側
   for (const [x, z, yaw] of D.summit || []) {
