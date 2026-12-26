@@ -12,6 +12,7 @@ const DASH = 0.2;                // 鹿・狸が出た時に、飛び出す割�
 const NAMES = { [KIND.tanuki]: '狸', [KIND.stag]: '鹿', [KIND.doe]: '鹿' };
 const MODE = { ground: 0, dash: 1, flock: 2, pass: 3, soar: 4 };
 const GROUND = { [KIND.cat]: 1, [KIND.fox]: 1, [KIND.rabbit]: 1 }; // ぶつかる前に必ず逃げる物
+const stopD = (v) => v * 0.9 + v * v / 12 + 12; // 飛び出しに気づいてすぐブレーキを踏めば、手前で止まれる距離（0.9秒の空走＋減速 6m/s²＋余裕 12m）
 const MAXV = 6000, MAXI = 30000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), hash = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const pick = (L) => { let r = Math.random() * L.reduce((a, b) => a + b[1], 0); for (const [v, w] of L) if ((r -= w) < 0) return v; return L[0][0]; };
@@ -43,7 +44,7 @@ export class Wildlife {
     let y0 = c.py[i], o = 0.8;
     for (; o < 16; o += 1.2) {
       const [x, z] = this.at(i, sg * (hw + o)), y = c.heightAt(x, z, null, c.py[i]).h, r = c.nearestRoad(x, z, null, c.py[i]);
-      if (Math.abs(y - y0) > 0.75 || !r || Math.abs(r.i - i) > 14 || r.d < hw || this.inBuilding(x, z)) break;
+      if (Math.abs(y - y0) > 0.75 || !r || Math.abs(r.i - i) > 14 || r.d < (hw + o) * 0.85 || this.inBuilding(x, z)) break;
       if (c.data.water && (Array.isArray(c.data.water[0]) ? c.data.water : [c.data.water]).some((w) => y < w[0] + 0.1 && inPoly(w, 1, x, z))) break;
       y0 = y;
     }
@@ -67,9 +68,10 @@ export class Wildlife {
   place(road, night, calm) {
     const c = this.c, m = night ? rnd(85, 140) : rnd(100, 160), i0 = this.ahead(road, m, true); if (i0 < 0) return false;
     const town = c.townAt(c.px[i0], c.pz[i0]) >= TOWN, L = Wildlife.table(night, town, c.py[i0] >= HIGH, !!c.pads, calm); if (!L.length) return true;
-    const what = pick(L); return this.make(what, road, night, what === 'kite' ? {} : { m }); // 市街地・標高を調べた、その場所に出す
+    const what = pick(L); return this.make(what, road, night, what === 'kite' ? {} : { m }, m > stopD(this.v || 0) + 15); // 市街地・標高を調べた、その場所に出す
   }
-  make(what, road, night, o = {}) {
+  // far = 飛び出してもよい（出す場所が、今の速さで止まれる距離より十分に先）
+  make(what, road, night, o = {}, far = true) {
     const c = this.c, v = Math.floor(Math.random() * 1000), T = this.t, add = (e) => { this.list.push({ t0: T, v, n: 1, w: 0, wl: 0, F: 0, D1: 0, D: 0, V: 0, t1: null, th: null, te: null, night: night ? 1 : 0, ...e }); return true; };
     if (what === 'kite') {
       const i = this.ahead(road, o.m ?? rnd(230, 330), true); if (i < 0) return false;
@@ -91,7 +93,7 @@ export class Wildlife {
     }
     if (what === 'deer' || what === 'tanuki') {
       const deer = what === 'deer', k = !deer ? KIND.tanuki : Math.random() < 0.4 ? KIND.stag : KIND.doe, V = deer ? 7.5 : 4.2;
-      if ((o.dash ?? Math.random() < DASH) && R[side] > 2 && R[1 - side] > 2.5) {
+      if ((o.dash ?? (Math.random() < DASH && far)) && R[side] > 2 && R[1 - side] > 2.5) {
         const from = side, lat = (from ? 1 : -1) * (hw + Math.min(R[from], deer ? 2.6 : 1.4)), [x, z] = this.at(i, lat), d = out(from ? -1 : 1), stop = rnd(-0.25, 0.25) * hw;
         return add({ k, m: MODE.dash, x, z, y, a: d.a + rnd(-0.6, 0.6), dx: d.dx, dz: d.dz, D1: Math.abs(lat - stop), F: deer ? rnd(1.1, 1.8) : rnd(1.5, 2.4), D: Math.abs(stop - (from ? -1 : 1) * (hw + Math.min(R[1 - from], 11))), V });
       }
@@ -109,14 +111,13 @@ export class Wildlife {
   // running = 計測中の時刻（計測していない時は null）。戻り値 = 当たった動物の名前（無ければ null）
   update(dt, car, road, taTime, night, calm) {
     this.t += dt; if (taTime !== null) this.t0 = this.t - taTime;
-    const v = car.speed; this.left -= v * dt; let hit = null;
+    const v = this.v = car.speed; this.left -= v * dt; let hit = null;
     if (this.left < 0 && road && v > 3) this.left = this.list.length < 4 && this.place(road, night, calm) ? rnd(...GAP) * (this.c.pads ? 0.4 : 1) : 40; // 置けない場所なら 40m 先でもう一度
     const fx = v > 1 ? car.vel.x / v : 0, fz = v > 1 ? car.vel.z / v : 0;
     for (const e of this.list) {
       const dx = e.x - car.pos.x, dz = e.z - car.pos.z, d = Math.hypot(dx, dz), near = dx * fx + dz * fz > 0 || d < 12;
       if (e.t1 === null && Math.abs(e.y - car.pos.y) < 25 && (near && v > 1.5 || d < 7)) {
-        // 飛び出し：気づいてすぐブレーキを踏めば、手前で止まれる距離（0.9秒の空走＋減速 6m/s²＋余裕 12m）
-        const reach = e.m === MODE.dash ? v * 0.9 + v * v / 12 + 12 : e.m === MODE.flock ? Math.max(15, v * 1.5) : e.m !== MODE.ground ? 0 : GROUND[e.k] ? Math.max(16, v * 2.1) : Math.max(11, v * (0.8 + hash(e.v) * 1.1));
+        const reach = e.m === MODE.dash ? stopD(v) : e.m === MODE.flock ? Math.max(15, v * 1.5) : e.m !== MODE.ground ? 0 : GROUND[e.k] ? Math.max(16, v * 2.1) : Math.max(11, v * (0.8 + hash(e.v) * 1.1));
         if (d < reach) e.t1 = this.t;
       }
       if (NAMES[e.k] && e.th === null && d < 30 && this.touch(e, car)) { e.th = this.t; if (v > 2) hit = NAMES[e.k]; }
