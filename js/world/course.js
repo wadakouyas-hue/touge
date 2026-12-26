@@ -682,7 +682,7 @@ export class Course {
   // 横断勾配で道の端が中央より下がる分（10cm までは元のすき間に収まる）
   edgeDrop(i) { return Math.max(0, (Math.abs(this.bank[i]) + this.crown[i]) * this.hw[i] - 0.1); }
   conformTerrain() {
-    const T = this.T;
+    const T = this.T, dam = this.data.noPier || [];
     const blend = 16;
     const pad = 9; // 地形のマス目（12m）の三角形が路面にかぶらないよう、道の外 9m までは道の高さにそろえる
     for (let iz = 0; iz < T.nz; iz++) for (let ix = 0; ix < T.nx; ix++) {
@@ -709,6 +709,7 @@ export class Course {
             continue;
           }
           if (kind === 0) { dNorm = Math.min(dNorm, d); nearRoad = Math.min(nearRoad, d - edge); }
+          if (kind === 1 && dam.some(([a, b]) => i >= a && i <= b)) { if (d < edge + 1) cutTo = Math.min(cutTo, ry - 1.5); continue; } // ダムの堤の上の道：まわりの地形はデータの側で作ってある
           if (kind === 1) { if (d < edge + 30) cutTo = Math.min(cutTo, ry - 1.5 - Math.max(0, d - edge - 2) * 0.6); continue; }
           if (d < edge + pad && tRaw >= 0 && tRaw <= 1) cand.push(ry); // 真横に当たる区間だけ（坂の後ろ側の低い点は数えない）
           if (d < nearD) { nearD = d; nearY = ry; }
@@ -1211,7 +1212,7 @@ export class Course {
     // 橋脚（30m ごと、地面との差が 3m 以上の所）
     const piers = [];
     for (let i = 1; i < this.n; i += 15) {
-      if (this.kind[i] !== 1 || (this.data.arch || []).some(([a, b]) => i >= a && i <= b)) continue; // アーチ橋は橋脚なし
+      if (this.kind[i] !== 1 || [...(this.data.arch || []), ...(this.data.noPier || [])].some(([a, b]) => i >= a && i <= b)) continue; // アーチ橋と、ダムの堤の上の道（noPier）は橋脚なし
       const gy = this.terrainRaw(this.px[i], this.pz[i]);
       const top = this.py[i] - 1.2;
       if (top - gy < 3) continue;

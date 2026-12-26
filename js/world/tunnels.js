@@ -1,6 +1,7 @@
 // トンネル（v0.92、yas 2026-12-26 の写真2枚：国道406号 裾花隧道・志垣トンネル）
 //   data.tunnels = [[名前, 形], ...]（道のデータの順）。形は 'old' 古い隧道 ／ 'stone' 石張りの坑口 ／ 'new' コンクリートの坑口（無い時は new）
 //   坑口：壁・アーチの縁・銘板・笠石など。中：丸い断面の覆工、照明、監査廊（old には無い）
+//   3つ目に名前があれば、終わりの側の坑口だけその名前にする（梓川の入山隧道／新入山隧道）。data.fork = [[始まりの番号, 終わりの番号, 左 -1 か右 1], ...] は中で分かれる横の坑道（ふさいである）
 //   写真に無いトンネルの形と、寸法・色はすべて [推]
 import * as THREE from 'three';
 import { seasonal } from './season.js';
@@ -62,7 +63,7 @@ const plate = (name, gold, w, h) => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t })); m.userData.soft = true; return m;
 };
 
-export function tunnelRuns(c) { const R = []; for (let a = 0; a < c.n; a++) if (c.kind[a] === 2) { let b = a; while (b + 1 < c.n && c.kind[b + 1] === 2) b++; const [name, style] = (c.data.tunnels || [])[R.length] || ['', 'new']; R.push({ a, b, name, style }); a = b; } return R; }
+export function tunnelRuns(c) { const R = []; for (let a = 0; a < c.n; a++) if (c.kind[a] === 2) { let b = a; while (b + 1 < c.n && c.kind[b + 1] === 2) b++; const [name, style, name2] = (c.data.tunnels || [])[R.length] || ['', 'new']; R.push({ a, b, name, style, name2: name2 || name }); a = b; } return R; }
 
 export function buildTunnels(c, g, anis) {
   const runs = tunnelRuns(c); if (!runs.length) return 0;
@@ -81,6 +82,26 @@ export function buildTunnels(c, g, anis) {
   const ivy = [], solid = { p: [], c: [] }, v3 = new THREE.Vector3();
   const done = new Set(), earth = { p: [], c: [] };
 
+  // 横の坑道の口：天井の近く（高さ 4.9m）より下の壁を空ける
+  const forks = c.data.fork || [], FY = 4.9;
+  const forkAt = (i0, i1, k, M) => forks.some(([p, q, sd]) => { if (i0 < p || i1 > q) return false; const kk = sd < 0 ? k : M - 1 - k; return arch(dims('old', c.hw[i0]), M - 3)[kk + 1][1] <= FY && kk < M / 2; });
+  const chamber = ([p, q, sd]) => {
+    const deep = 13, N = 6, v = (o) => 0.24 * (1 - o / deep * 0.8), col = (o, f) => [v(o) * f, v(o) * f * 0.95, v(o) * f * 0.85], P = (i, o, y) => at(i, sd * (c.hw[i] + 0.8 + o), y), lim = (i) => { let e = [0, 0]; const S = arch(dims('old', c.hw[i]), low ? 10 : 16); for (const [x, y] of S.slice(0, S.length >> 1)) if (y <= FY) e = [-x - c.hw[i] - 0.8, y]; return e; }; // 残した壁の下の端（横の位置と高さ）
+    const W = (a, b, e, f, ca, cb) => quad(bags.wall, [a, b, e, f], [[0, 0], [0.5, 0], [0.5, 0.4], [0, 0.4]], [ca, cb, cb, ca]);
+    for (let k = 0; k < N; k++) {
+      const o0 = deep * k / N, o1 = deep * (k + 1) / N;
+      for (const i of [p, q]) W(P(i, o0 - (k ? 0 : 0.9), 0), P(i, o1, 0), P(i, o1, 6), P(i, o0 - (k ? 0 : 0.9), 6), col(o0, 1), col(o1, 1));
+      for (let i = p; i < q; i++) { quad(bags.floor, [P(i, o0, 0.03), P(i + 1, o0, 0.03), P(i + 1, o1, 0.03), P(i, o1, 0.03)], null, [col(o0, 0.7), col(o0, 0.7), col(o1, 0.7), col(o1, 0.7)]); const y1 = 5.1, [xa, ya] = k ? [o0, y1] : lim(i), [xb, yb] = k ? [o0, y1] : lim(i + 1); quad(bags.wall, [P(i, xa, ya), P(i + 1, xb, yb), P(i + 1, o1, y1), P(i, o1, y1)], [[0, 0.5], [0.2, 0.5], [0.2, 0.7], [0, 0.7]], [col(o0, 0.9), col(o0, 0.9), col(o1, 0.9), col(o1, 0.9)]); }
+    }
+    for (let i = p; i < q; i++) quad(bags.floor, [P(i, deep, 0), P(i + 1, deep, 0), P(i + 1, deep, 5.2), P(i, deep, 5.2)], null, [[0.012, 0.011, 0.01], [0.012, 0.011, 0.01], [0.012, 0.011, 0.01], [0.012, 0.011, 0.01]]);
+    // ふさぐ柵（オレンジと白）と、行き先の案内板
+    for (let i = p + 1; i < q; i++) { const [x, y, z] = P(i, 0.9, 0); for (const [h, m] of [[0.45, white], [0.72, orange]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 1.7), m); b.position.set(x, y + h, z); b.rotation.y = c.yawAt(i); b.updateMatrixWorld(true); toSolid(b); } for (const e of [-0.7, 0.7]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 0.06), steel), yw = c.yawAt(i); b.position.set(x - Math.sin(yw) * e, y + 0.45, z - Math.cos(yw) * e); b.updateMatrixWorld(true); toSolid(b); } }
+    const t = tex(512, 192, 4, (g2, w, h) => { g2.fillStyle = '#1d4f9c'; g2.fillRect(0, 0, w, h); g2.strokeStyle = '#f4f4f0'; g2.lineWidth = 8; g2.strokeRect(10, 10, w - 20, h - 20); g2.fillStyle = '#f4f4f0'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = '700 70px sans-serif'; g2.fillText(sd < 0 ? '← 奈川' : '奈川 →', w / 2, h * 0.31); g2.fillText('↑ 上高地', w / 2, h * 0.71); });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.98), new THREE.MeshBasicMaterial({ map: t, color: 0x9a9a9a })), [x, y, z] = at(p - 1, sd * (c.hw[p] - 1.1), 5.05); sign.position.set(x, y, z); sign.rotation.y = c.yawAt(p - 1); g.add(sign);
+  };
+  const toSolid = (m) => { const q = m.geometry.toNonIndexed(), a = q.attributes.position, k = m.material.color; for (let i = 0; i < a.count; i++) { v3.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); solid.p.push(v3.x, v3.y, v3.z); solid.c.push(k.r * 0.4, k.g * 0.4, k.b * 0.4); } };
+  forks.forEach(chamber);
+
   runs.forEach((run, no) => {
     const { a, b, name, style } = run, old = style === 'old', N = low ? 10 : 16, step = low ? 2 : 1, idx = []; for (let i = a; i < b; i += step) idx.push(i); idx.push(b);
     const lampEvery = old ? 5 : 6; // 10m・12m ごと
@@ -88,7 +109,7 @@ export function buildTunnels(c, g, anis) {
     const rows = idx.map((i) => { const D = dims(style, c.hw[i]), S = arch(D, N), v = bright(i); return { i, D, v, P: S.map(([o, y]) => at(i, o, y)), C: S.map(([, y]) => { const t = v * (0.72 + 0.4 * Math.min(1, Math.max(0, y) / 4)); return [t, t * 0.96, t * 0.86]; }) }; });
     for (let q = 1; q < rows.length; q++) {
       const A = rows[q - 1], B = rows[q], s0 = c.s[A.i] / 10.5, s1 = c.s[B.i] / 10.5, M = A.P.length - 1;
-      for (let k = 0; k < M; k++) quad(bags.wall, [A.P[k], B.P[k], B.P[k + 1], A.P[k + 1]], [[s0, k / M], [s1, k / M], [s1, (k + 1) / M], [s0, (k + 1) / M]], [A.C[k], B.C[k], B.C[k + 1], A.C[k + 1]]);
+      for (let k = 0; k < M; k++) if (!forkAt(A.i, B.i, k, M)) quad(bags.wall, [A.P[k], B.P[k], B.P[k + 1], A.P[k + 1]], [[s0, k / M], [s1, k / M], [s1, (k + 1) / M], [s0, (k + 1) / M]], [A.C[k], B.C[k], B.C[k + 1], A.C[k + 1]]);
       for (const sg of [-1, 1]) { // 床：古い隧道は路肩まで平ら、ほかは縁石つきの監査廊（高さ25cm）
         const y = (i, o) => c.cross(sg * c.hw[i], i) + o, L = old ? [[0.02, 0.0], [1.0, 0.03]] : [[0.02, 0.0], [TUNNEL_SIDE, 0.02], [TUNNEL_SIDE + 0.02, 0.25], [2.2, 0.28]];
         for (let k = 0; k + 1 < L.length; k++) {
@@ -106,8 +127,8 @@ export function buildTunnels(c, g, anis) {
   });
 
   // 坑口。+z が外（走ってくる車の側）、x は外から見て右
-  function portal(i, out, { name, style }, no) {
-    const old = style === 'old', D = dims(style, c.hw[i]), G = new THREE.Group(), R = D.R, T = D.top + (old ? 2.1 : 2.3), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); G.add(m); return m; }, box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+  function portal(i, out, { name: nameA, name2, style }, no) {
+    const name = out > 0 ? nameA : name2, old = style === 'old', D = dims(style, c.hw[i]), G = new THREE.Group(), R = D.R, T = D.top + (old ? 2.1 : 2.3), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); G.add(m); return m; }, box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
     // 壁（アーチの穴つき、厚さ 0.8m）。old はアーチのまわりだけの四角い壁、ほかは上が広い壁
     const o = old ? [[-R - 1.0, -1], [R + 1.1, -1], [R + 1.1, T], [-R - 1.0, T]] : [[-R - 1.3, -1], [R + 1.3, -1], [R + 1.6, 1.5], [R + 5.2, T - 2.3], [R + 2.6, T], [-R - 4.6, T], [-R - 5.2, T - 0.8], [-R - 1.6, 1.5]];
     const sh = new THREE.Shape(o.map(([x, y]) => new THREE.Vector2(x, y))), hole = arch(D, low ? 10 : 16); hole[0][1] = hole[hole.length - 1][1] = -0.9; sh.holes.push(new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, y))));

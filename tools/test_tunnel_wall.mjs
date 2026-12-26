@@ -6,9 +6,10 @@ const { tunnelRuns } = await import('../js/world/tunnels.js');
 const { Vehicle } = await import('../js/car/vehicle.js');
 const { CARS } = await import('../js/car/cars.js');
 let bad = 0;
-for (const f of ['course', 'kinasa']) {
+for (const f of ['course', 'kinasa', 'azusa']) {
   const c = new Course(loadCourse(f)), spec = CARS.find((s) => s.id === (process.argv[2] || 'ep3')) || CARS[0];
   for (const r of tunnelRuns(c)) for (const [where, i0, dir] of [['入口', r.a - 14, 1], ['出口', r.b + 14, -1], ['中', (r.a + r.b) >> 1, 1]]) for (const sg of [-1, 1]) {
+    if (i0 > c.n - 3) continue; // 道のデータがトンネルの中で終わる所（梓川の奈川渡トンネル）は出口が無い
     const car = new Vehicle(spec, c), yaw = c.yawAt(i0) + (dir < 0 ? Math.PI : 0) - sg * 0.12; car.place(c.px[i0], c.pz[i0], yaw);
     for (let t = 0; t < 400; t++) (car.input.throttle = 0, car.input.brake = 1, car.input.steer = 0, car.step(0.002));
     car.vel.set(-Math.sin(yaw) * 20, 0, -Math.cos(yaw) * 20); for (const w of car.wheels) w.omega = 20 / 0.31;

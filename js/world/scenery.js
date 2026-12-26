@@ -2,6 +2,7 @@
 // （tools/course/togakushi_town.py が作る）。見た目だけで当たり判定はなし。形と大きさは [推]（中社の大鳥居の高さ 11m は公表値）
 import * as THREE from 'three';
 import { buildUsui } from './usui.js';
+import { buildAzusa } from './azusa.js';
 
 // 動かない部品をたくさん使う物を、材質ごとに1つの形にまとめる（描く回数を減らす）
 export function bake(group) {
@@ -104,6 +105,7 @@ export function buildScenery(c) {
   buildNana(c, D, g, lam, mesh);
   buildSanada(c, D, g, lam, mesh);
   buildUsui(c, g);
+  buildAzusa(c, g);
   return g;
 }
 

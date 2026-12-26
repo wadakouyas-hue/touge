@@ -6,7 +6,7 @@ import { Course } from '../js/world/course.js';
 import { Wildlife, HIGH, TOWN } from '../js/world/wildlife.js';
 import { ZOO, byId } from '../js/world/zoo.js';
 import { shapeOf } from '../js/world/critters.js';
-const names = process.argv[2] === 'where' ? [] : (process.argv[2] || 'course,togakushi,zenkoji,gunsai_b,kinasa,nana,sanada,venus,usui,mwave_gymkhana').split(','), KM = +(process.argv[3] || 40);
+const names = process.argv[2] === 'where' ? [] : (process.argv[2] || 'course,togakushi,zenkoji,gunsai_b,kinasa,nana,sanada,venus,usui,azusa,mwave_gymkhana').split(','), KM = +(process.argv[3] || 40);
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'], all = {}; let bad = 0; const ng = (ok, t) => { if (!ok) { bad++; console.log('  NG', t); } };
 for (const name of names) {
   const c = new Course(loadCourse(name)), scene = new THREE.Scene();
@@ -46,7 +46,7 @@ for (const name of names) {
   }
 }
 // 出られる場所が1つも無い種類が無いか（まれな種類は 40km では出ないことがあるので、決まりの方を調べる）
-if (!process.argv[2] || process.argv[2] === 'where') { const can = {}; for (const name of ['course', 'togakushi', 'zenkoji', 'gunsai_b', 'kinasa', 'nana', 'sanada', 'venus', 'usui']) { const c = new Course(loadCourse(name)), w = new Wildlife(c, new THREE.Scene()); for (let i = 5; i < c.n - 5; i += 60) for (const season of SEASONS) for (const night of [false, true]) for (const rain of [false, true]) { const E = w.env(i, night, { season, rain, calm: !rain }); for (const q of ZOO) if (+q.w(E) > 0) (can[q.id] ||= new Set()).add(name); } }
+if (!process.argv[2] || process.argv[2] === 'where') { const can = {}; for (const name of ['course', 'togakushi', 'zenkoji', 'gunsai_b', 'kinasa', 'nana', 'sanada', 'venus', 'usui', 'azusa']) { const c = new Course(loadCourse(name)), w = new Wildlife(c, new THREE.Scene()); for (let i = 5; i < c.n - 5; i += 60) for (const season of SEASONS) for (const night of [false, true]) for (const rain of [false, true]) { const E = w.env(i, night, { season, rain, calm: !rain }); for (const q of ZOO) if (+q.w(E) > 0) (can[q.id] ||= new Set()).add(name); } }
   for (const q of ZOO) ng(can[q.id], `${q.name} は出られる場所が無い`); console.log('コースが少ない種類', ZOO.filter((q) => can[q.id]?.size < 3).map((q) => `${q.name}(${[...can[q.id]]})`).join(' ')); if (process.argv[2]) process.exit(); }
 console.log('出た回数', ZOO.map((q) => `${q.name}${all[q.id] || 0}`).join(' '));
 // 飛び出しだけを何度も起こす：0.7秒後に 6m/s² で踏めば止まれるか、踏まなければ当たることがあるか。最後に、リプレイの記録から同じ姿になるか

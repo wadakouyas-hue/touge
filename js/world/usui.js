@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { retro } from './headbeam.js';
 
 const DS = { side: THREE.DoubleSide };
-const tint = (h, k) => { const c = new THREE.Color(h).multiplyScalar(k); return [c.r, c.g, c.b]; };
+export const tint = (h, k) => { const c = new THREE.Color(h).multiplyScalar(k); return [c.r, c.g, c.b]; };
 // 面をためて1つの形にする入れ物（色は頂点、絵は uv）
-class Bag {
+export class Bag {
   constructor() { this.p = []; this.c = []; this.u = []; }
   tri(a, b, c, col, ua, ub, uc) { this.p.push(...a, ...b, ...c); this.c.push(...col, ...col, ...col); this.u.push(...(ua || [0, 0]), ...(ub || [0, 0]), ...(uc || [0, 0])); }
   quad(a, b, c, d, col, ua, ub, uc, ud) { this.tri(a, b, c, col, ua, ub, uc); this.tri(a, c, d, col, ua, uc, ud); }

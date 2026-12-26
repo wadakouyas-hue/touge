@@ -136,6 +136,10 @@ if R.get('state'):
         if free[i] and not use[i:j].any(): use[(i+j)//2]=True
         i=j
     use[0]=use[-1]=True
+    if os.environ.get('ENDFLAT'):  # 最後がトンネルの中で終わる道（奈川渡ダム）：終点の高さに山の高さを使わず、手前の道の高さのまま延ばす
+        e=len(use)-1; j=e-1
+        while not use[j]: j-=1
+        Ys[e]=Ys[j]
     Ys=np.interp(np.arange(len(Ys)),np.where(use)[0],Ys[use])
     # 国道なので勾配に上限をつける（崖や山の高さを拾った飛び値を取る）。上からと下からの限界の線の平均＝必ず上限以内になる
     GMAX=float(os.environ.get('GMAX','0.08')); m=len(Ys); dn=Ys.copy(); up=Ys.copy(); st=GMAX*2.0
