@@ -1,9 +1,10 @@
-// 動物図鑑の一覧と、出る決まり（v0.102、yas 2026-12-26）。割合・季節・標高の境は Claude が決めた値 [推]
-//   id（図鑑の記録のキー、変えない）、name、k 形の番号、v 形の中の色違い、m 動き、r めずらしさ 1〜3（4 = 伝説）、w(E) その場面での出やすさ（0 = 出ない）、at 図鑑に出す場所の手がかり、t 説明
+// 動物図鑑の一覧と、出る決まり（v0.102、v0.105 で増やした、yas 2026-12-26）。割合・季節・標高の境は Claude が決めた値 [推]
+//   id（図鑑の記録のキー、変えない）、name、k 形の番号、v 形の中の色違い、m 動き、r めずらしさ 1〜3（4 = 極まれ）、w(E) その場面での出やすさ（0 = 出ない）、at 図鑑に出す場所の手がかり、t 説明
 //   E = { night, town, y 標高, high 800m以上, season, calm 晴れか曇り, rain, forest, field 田畑, meadow 高原の草原, water, pads, warm 冬以外, wild 街でも練習場でもない }
 //   m: flee 逃げる／wander 道ばたにいて、近づくと去る／dash 飛び出すこともある／flock 地面の鳥の群れ／pass 上を横切る／soar 輪を描く／glide 滑空／flit ひらひら／graze 草原で草を食べる
 import { KIND as K } from './critters.js';
 import './critters2.js';
+import './critters3.js';
 export const HIGH = 800; // 鹿とウサギが出る標高 m
 const S = (id, name, k, m, r, w, at, t, o = {}) => ({ id, name, k: K[k], m, r, w, at, t, v: 0, ...o });
 const is = (E, ...L) => L.includes(E.season);
@@ -50,7 +51,7 @@ export const ZOO = [
   // 夜のけもの
   S('tanuki', 'タヌキ', 'tanuki', 'dash', 1, (E) => E.night && E.wild && 20, '夜・街の外', 'ずんぐりした体と黒い目もと。まれに道へ飛び出す。'),
   S('fox', 'キツネ', 'fox', 'flee', 1, (E) => E.night && E.wild && 17, '夜・街の外', '細い足と太い尾。車の音に気づくと、さっと逃げる。'),
-  S('whitefox', '白いキツネ', 'whitefox', 'flee', 4, (E) => E.night && E.wild && 0.5, '夜・街の外（伝説）', '出会えたら幸運。お稲荷さんの使いと伝えられる。', { V: 8.5 }),
+  S('whitefox', '白いキツネ', 'whitefox', 'flee', 4, (E) => E.night && E.wild && 0.5, '夜・街の外（極まれ）', 'ごくまれに生まれる、白い毛のキツネ。出会えたら幸運。', { V: 8.5 }),
   S('stag', '鹿（オス）', 'stag', 'dash', 1, (E) => E.night && E.wild && E.high && 9, '夜・標高800m以上', '枝分かれした角はオスだけ。まれに道へ飛び出す。'),
   S('doe', '鹿（メス）', 'doe', 'dash', 1, (E) => E.night && E.wild && E.high && 13, '夜・標高800m以上', '群れで動く。1頭いたら、次の1頭にも注意。'),
   S('rabbit', 'ノウサギ', 'rabbit', 'flee', 1, (E) => E.night && E.wild && E.high && 16, '夜・標高800m以上', '夏は茶色、冬は白い毛に変わる。'),
@@ -65,5 +66,92 @@ export const ZOO = [
   S('owl', 'フクロウ', 'owl', 'pass', 3, (E) => E.night && E.forest && 5, '夜・林', '羽音を立てずに飛ぶ、夜の狩人。', { h: [3, 5.5], V: 7, n: [1, 1] }),
   S('bat', 'コウモリ', 'bat', 'pass', 1, (E) => E.night && !E.pads && E.warm && (E.town ? 14 : 8), '春から秋の夜', '街の空にもいる。ひらひらと向きを変えて虫を追う。', { h: [2.8, 5.5], V: 8, n: [2, 5], wob: true }),
   S('frog', 'アマガエル', 'frog', 'wander', 2, (E) => !E.pads && E.warm && (E.rain ? (E.night ? 30 : 12) : E.night && E.season === 'summer' && !E.town ? 4 : 0), '雨の日・夏の夜', '雨が近づくと鳴く。道ばたの草で一休み。', { V: 1.4, off: [0.3, 1.2], n: [1, 3] }),
+  // ---- v0.105 で足した分 ----
+  // 鳥
+  S('starling', 'ムクドリ', 'starling', 'flock', 1, (E) => !E.night && !E.high && (E.town || E.field ? 6 : 2), '昼・街や田畑（標高800mより下）', 'だいだい色のくちばし。夕方は大きな群れになる。', { n: [3, 7] }),
+  S('greenfinch', 'カワラヒワ', 'greenfinch', 'flock', 1, (E) => !E.night && E.wild && !E.high && 3, '昼・里（標高800mより下）', '飛ぶと翼の黄色い帯が目立つ。', { n: [2, 5] }),
+  S('bunting', 'ホオジロ', 'bunting', 'flock', 1, (E) => !E.night && E.wild && 3, '昼・里や林のふち', '白と黒の顔。「一筆啓上」と聞こえるさえずりで知られる。', { n: [1, 2] }),
+  S('shrike', 'モズ', 'shrike', 'flock', 2, (E) => !E.night && E.wild && !E.high && is(E, 'autumn', 'winter') && (E.field ? 5 : 2), '秋と冬の昼・田畑の近く', '小さくても狩りの名手。獲物を枝先に刺しておく。', { n: [1, 1] }),
+  S('varied', 'ヤマガラ', 'varied', 'flock', 1, (E) => !E.night && E.forest && 3.5, '昼・林', '木の実を足で押さえ、くちばしで割って食べる。', { n: [1, 3] }),
+  S('longtail', 'エナガ', 'longtail', 'flock', 2, (E) => !E.night && E.forest && 2.5, '昼・林', '丸い体に長い尾。とても小さく、群れで枝を渡る。', { n: [4, 7] }),
+  S('pygmy', 'コゲラ', 'pygmy', 'flock', 2, (E) => !E.night && E.forest && 2, '昼・林', '日本でいちばん小さなキツツキ。', { n: [1, 1] }),
+  S('woodpecker', 'アカゲラ', 'woodpecker', 'both', 2, (E) => !E.night && E.forest && E.y > 500 && 2, '昼・標高500m以上の林', '赤・白・黒のキツツキ。幹をたたく音が森に響く。', { n: [1, 1], V: 9, h: [4, 8] }),
+  S('warbler', 'ウグイス', 'warbler', 'flock', 2, (E) => !E.night && E.wild && is(E, 'spring', 'summer') && 2.5, '春と夏の昼・里や林', '声は有名でも、姿はやぶに隠れてなかなか見えない。', { n: [1, 1] }),
+  S('cuckoo', 'カッコウ', 'cuckoo', 'pass', 2, (E) => !E.night && E.wild && E.y > 600 && is(E, 'spring', 'summer') && 2.5, '春と夏の昼・標高600m以上', '初夏の高原に声が響く。ほかの鳥の巣に卵を産む。', { n: [1, 1], h: [7, 13], V: 11 }),
+  S('skylark', 'ヒバリ', 'skylark', 'flock', 2, (E) => !E.night && (E.field && !E.high || E.meadow) && is(E, 'spring', 'summer') && 3.5, '春と夏の昼・田畑や草原', '空高く上がりながら、長くさえずる。', { n: [1, 2] }),
+  S('thrush', 'ツグミ', 'thrush', 'flock', 1, (E) => !E.night && !E.pads && E.season === 'winter' && 6, '冬の昼・街や里', '冬に北から来る。走っては止まり、胸を張る。', { n: [1, 3] }),
+  S('kingfisher', 'カワセミ', 'kingfisher', 'pass', 3, (E) => !E.night && !E.high && !E.pads && (E.water ? 2.5 : E.field ? 0.8 : 0), '昼・水辺（標高800mより下）', '「空飛ぶ宝石」。水に飛び込んで小魚をとる。', { n: [1, 1], h: [1.8, 3], V: 13 }),
+  S('mandarin', 'オシドリ', 'mandarin', 'pass', 3, (E) => !E.night && E.wild && (E.water ? 1.8 : 0.4), '昼・水辺や林', '色あざやかなのはオス。長野県では木のうろで子育てをする。', { n: [2, 2], h: [6, 12], V: 14 }),
+  S('duck', 'カルガモ', 'duck', 'pass', 1, (E) => !E.night && !E.high && !E.pads && (E.field || E.water ? 3.5 : 0.6), '昼・田や水辺（標高800mより下）', '1年中見られるカモ。くちばしの先だけ黄色い。', { n: [2, 5], h: [8, 15], V: 14 }),
+  S('kestrel', 'チョウゲンボウ', 'kestrel', 'soar', 2, (E) => !E.night && E.calm && !E.high && !E.pads && 3, '晴れや曇りの昼・標高800mより下の空', '小さなハヤブサの仲間。中野市の十三崖は集団繁殖地として有名。'),
+  S('goshawk', 'オオタカ', 'goshawk', 'soar', 3, (E) => !E.night && E.calm && E.wild && 1.2, '晴れや曇りの昼・林の空', '灰色の背と白い腹の、力強いタカ。'),
+  S('yellowwag', 'キセキレイ', 'yellowwag', 'flock', 2, (E) => !E.night && E.wild && E.warm && (E.water ? 4 : 1.8), '春から秋の昼・山の水辺や道ばた', '黄色い腹のセキレイ。沢沿いの道でよく見る。', { n: [1, 2] }),
+  S('copper', 'ヤマドリ', 'copper', 'flock', 3, (E) => !E.night && E.forest && E.y < 1500 && 1.4, '昼・林（標高1500mより下）', '日本だけにすむ、赤銅色で尾の長い鳥。', { n: [1, 1], V: 9 }),
+  S('nutcracker', 'ホシガラス', 'nutcracker', 'both', 3, (E) => !E.night && E.wild && E.y > 1500 && 3, '昼・標高1500m以上', '星をちらした羽のカラスの仲間。木の実をたくわえる。', { n: [1, 2], V: 9 }),
+  S('nightjar', 'ヨタカ', 'nightjar', 'pass', 3, (E) => E.night && E.wild && is(E, 'spring', 'summer') && 2, '春と夏の夜・林や草原', '夜に飛びながら、大きな口で虫をとる。', { n: [1, 1], h: [3, 6], V: 8 }),
+  S('hawkowl', 'アオバズク', 'hawkowl', 'pass', 3, (E) => E.night && is(E, 'spring', 'summer') && !E.high && !E.pads && (E.town ? 1.5 : 2.5), '春と夏の夜・標高800mより下', '青葉のころに来るフクロウ。社寺の大木で子育てをする。', { n: [1, 1], h: [3, 6], V: 8 }),
+  S('nightheron', 'ゴイサギ', 'nightheron', 'pass', 2, (E) => E.night && !E.high && !E.pads && (E.field || E.water ? 4 : 1), '夜・田や水辺（標高800mより下）', '夜に「クワッ」と鳴きながら飛ぶサギ。', { n: [1, 3], h: [6, 11], V: 9 }),
+  // けもの・小さな生き物
+  S('cat4', 'キジトラの猫', 'tabby', 'flee', 1, (E) => E.town && 8, '市街地・昼も夜も', 'いちばん野生に近い毛の色といわれる。', { V: 7.5 }),
+  S('cat5', 'はちわれの猫', 'tuxedo', 'flee', 1, (E) => E.town && 6, '市街地・昼も夜も', '顔の白い模様が「八」の字に割れて見える。', { V: 7.5 }),
+  S('fawn', '子鹿', 'doe', 'wander', 2, (E) => E.night && E.wild && E.high && is(E, 'summer', 'autumn') && 4, '夏と秋の夜・標高800m以上', '白い斑点は子鹿のしるし。母鹿のそばを離れない。', { V: 6, off: [1.5, 6], n: [2, 3], k2: K.fawn, also: 'doe' }),
+  S('sheep', '羊', 'sheep', 'graze', 2, (E) => !E.night && E.meadow && E.warm && 4, '春から秋の昼・高原の草原', 'もこもこの毛は春に刈り取る。', { n: [3, 5] }),
+  S('goat', 'ヤギ', 'goat', 'graze', 2, (E) => !E.night && E.meadow && E.warm && 3, '春から秋の昼・高原の草原', '草刈りの名人。高い所に上がるのが好き。', { n: [1, 3] }),
+  S('dormouse', 'ヤマネ', 'dormouse', 'flee', 3, (E) => E.night && E.forest && E.warm && E.y > 600 && 1.8, '春から秋の夜・標高600m以上の林', '背中に黒い線がある国の天然記念物。冬は丸くなって眠る。', { V: 3 }),
+  S('mouse', 'アカネズミ', 'mouse', 'flee', 1, (E) => E.night && E.wild && 5, '夜・里や林', '後ろ足で跳ねる野ネズミ。どんぐりを埋めて森を育てる。', { V: 4 }),
+  S('momonga', 'モモンガ', 'momonga', 'glide', 3, (E) => E.night && E.forest && E.y > 700 && 2.5, '夜・標高700m以上の林', '手のひらに乗るほど小さい。大きな目で闇を見る。'),
+  S('ratsnake', 'シマヘビ', 'ratsnake', 'wander', 2, (E) => !E.night && E.wild && E.warm && !E.high && 1.5, '春から秋の昼・標高800mより下', '毒のないヘビ。動きが速く、田の近くに多い。', { V: 1.6, off: [0.5, 1.4] }),
+  S('tigersnake', 'ヤマカガシ', 'tigersnake', 'wander', 3, (E) => !E.night && E.wild && E.warm && E.y < 1300 && (E.field ? 1.6 : 0.8), '春から秋の昼・田や沢の近く', '赤と黒の模様。毒があるので、見かけても触らない。', { V: 1.2, off: [0.5, 1.4] }),
+  S('lizard', 'カナヘビ', 'lizard', 'flee', 1, (E) => !E.night && E.warm && E.calm && !E.pads && 2.5, '春から秋の昼・道ばた', '長い尾の茶色いトカゲ。日なたで体を温める。', { V: 2.5 }),
+  S('skink', 'ニホントカゲ', 'skink', 'flee', 2, (E) => !E.night && E.warm && E.calm && !E.pads && E.y < 1300 && 1.8, '春から秋の昼・石垣や道ばた', '若いうちは尾があざやかな青色。', { V: 2.5 }),
+  S('newt', 'アカハライモリ', 'newt', 'wander', 3, (E) => E.wild && E.rain && E.warm && 5, '雨の日・田や沢の近く', '腹の赤い両生類。雨の日は陸を歩くことがある。', { V: 0.3, off: [0.3, 1.2] }),
+  S('turtle', 'イシガメ', 'turtle', 'wander', 3, (E) => !E.night && E.warm && !E.high && !E.pads && (E.field || E.water) && 1.5, '春から秋の昼・田や水辺（標高800mより下）', '日本だけにすむカメ。甲羅の後ろがギザギザ。', { V: 0.2, off: [0.4, 1.4] }),
+  S('crab', 'サワガニ', 'crab', 'wander', 2, (E) => E.wild && E.warm && (E.rain ? 8 : E.night && E.forest && E.season === 'summer' ? 1.5 : 0), '雨の日・夏の夜の沢沿い', 'きれいな水の沢でくらすカニ。', { V: 0.5, off: [0.3, 1.2], n: [1, 2] }),
+  S('snail', 'カタツムリ', 'snail', 'wander', 2, (E) => E.rain && E.warm && !E.pads && 9, '雨の日', '殻を背負った陸の貝。雨の日は元気に動く。', { V: 0.05, off: [0.3, 1.0], n: [1, 2] }),
+  S('pondfrog', 'トノサマガエル', 'pondfrog', 'wander', 2, (E) => E.wild && E.warm && !E.high && (E.rain ? 8 : E.field ? 1.5 : 0), '雨の日・田の近く（標高800mより下）', '田んぼの大きなカエル。力強く跳ぶ。', { V: 1.6, off: [0.3, 1.2] }),
+  S('toad', 'ヒキガエル', 'toad', 'wander', 2, (E) => E.night && !E.pads && E.warm && (E.rain ? 12 : 1.5), '春から秋の夜・雨の日に多い', 'のそのそ歩く大きなカエル。早春に池へ集まる。', { V: 0.6, off: [0.3, 1.2] }),
+  // チョウとガ
+  S('white', 'モンシロチョウ', 'white', 'flit', 1, (E) => !E.night && !E.pads && E.calm && E.warm && !E.high && (E.field ? 4 : 2), '春から秋の昼・標高800mより下', 'キャベツ畑でおなじみの白いチョウ。', { n: [1, 4] }),
+  S('yellow', 'モンキチョウ', 'yellow', 'flit', 1, (E) => !E.night && !E.pads && E.calm && E.warm && 2, '春から秋の昼', '草地を低く、速く飛ぶ黄色いチョウ。', { n: [1, 3] }),
+  S('oldworld', 'キアゲハ', 'oldworld', 'flit', 1, (E) => !E.night && !E.pads && E.calm && is(E, 'spring', 'summer') && 1.8, '春と夏の昼', '山の頂から畑まで見られる、黄色のこいアゲハ。', { n: [1, 2] }),
+  S('blackswallow', 'クロアゲハ', 'blackswallow', 'flit', 2, (E) => !E.night && !E.pads && E.calm && is(E, 'spring', 'summer') && !E.high && 1.8, '春と夏の昼・標高800mより下', '日かげの道を通る黒いアゲハ。', { n: [1, 1] }),
+  S('peacockblack', 'ミヤマカラスアゲハ', 'peacockblack', 'flit', 3, (E) => !E.night && E.forest && E.calm && E.y > 500 && is(E, 'spring', 'summer') && 1.4, '春と夏の昼・標高500m以上の林', '青緑にかがやく羽。日本一美しいチョウという人も多い。', { n: [1, 2] }),
+  S('emperor', 'オオムラサキ', 'emperor', 'flit', 3, (E) => !E.night && E.forest && E.calm && E.season === 'summer' && E.y < 1000 && 1.8, '夏の昼・標高1000mより下の林', '日本の国蝶。紫色の大きな羽で、力強く飛ぶ。', { n: [1, 1], V: 1.6 }),
+  S('bluead', 'ルリタテハ', 'bluead', 'flit', 2, (E) => !E.night && E.forest && E.calm && E.warm && 1.4, '春から秋の昼・林', '黒い羽に走る、るり色の帯。', { n: [1, 1] }),
+  S('peacock', 'クジャクチョウ', 'peacock', 'flit', 2, (E) => !E.night && E.wild && E.calm && E.high && is(E, 'summer', 'autumn') && 2.2, '夏と秋の昼・標高800m以上', '羽の目玉模様がクジャクのよう。高原のチョウ。', { n: [1, 3] }),
+  S('copperb', 'ベニシジミ', 'copperb', 'flit', 1, (E) => !E.night && E.wild && E.calm && E.warm && 1.6, '春から秋の昼・草地', '小さなだいだい色のチョウ。', { n: [1, 3] }),
+  S('grassblue', 'ヤマトシジミ', 'grassblue', 'flit', 1, (E) => !E.night && !E.pads && E.calm && E.warm && !E.high && 1.6, '春から秋の昼・街や里', '街の空き地にもいる、うす青色の小さなチョウ。', { n: [1, 3] }),
+  S('luehdorfia', 'ギフチョウ', 'luehdorfia', 'flit', 3, (E) => !E.night && E.forest && E.calm && E.season === 'spring' && E.y < 1000 && 2, '春の昼・標高1000mより下の林', '「春の女神」と呼ばれ、雪どけのころだけ現れる。', { n: [1, 2] }),
+  S('fritillary', 'ヒョウモンチョウ', 'fritillary', 'flit', 2, (E) => !E.night && E.wild && E.calm && E.season === 'summer' && (E.meadow ? 4 : E.high ? 1.5 : 0), '夏の昼・高原', 'ヒョウのような模様。高原の花に集まる。', { n: [1, 4] }),
+  S('luna', 'オオミズアオ', 'luna', 'flit', 3, (E) => E.night && E.forest && is(E, 'spring', 'summer') && 2.5, '春と夏の夜・林', '月の光のような、うすい青緑色の大きなガ。', { n: [1, 1] }),
+  S('tensan', 'ヤママユ', 'tensan', 'flit', 2, (E) => E.night && E.forest && is(E, 'summer', 'autumn') && 2.5, '夏と秋の夜・林', '緑色のまゆから「天蚕糸」がとれる。安曇野の特産。', { n: [1, 2] }),
+  // トンボ
+  S('oniyanma', 'オニヤンマ', 'oniyanma', 'flit', 2, (E) => !E.night && E.wild && E.calm && E.season === 'summer' && 3, '夏の昼・沢沿いの道', '日本最大のトンボ。同じ道を行ったり来たりする。', { n: [1, 1], V: 2.6 }),
+  S('ginyanma', 'ギンヤンマ', 'ginyanma', 'flit', 2, (E) => !E.night && E.calm && !E.high && !E.pads && is(E, 'summer', 'autumn') && (E.water || E.field ? 2.5 : 0.6), '夏と秋の昼・池や田の近く', '緑色の胸の大きなトンボ。とても速い。', { n: [1, 1], V: 2.8 }),
+  S('shiokara', 'シオカラトンボ', 'shiokara', 'flit', 1, (E) => !E.night && E.calm && !E.high && !E.pads && E.season === 'summer' && 3, '夏の昼・標高800mより下', '白い粉をふいた水色はオス。', { n: [1, 3], V: 1.6 }),
+  S('haguro', 'ハグロトンボ', 'haguro', 'flit', 2, (E) => !E.night && E.wild && !E.high && E.season === 'summer' && (E.water ? 3 : 1), '夏の昼・水辺（標高800mより下）', '黒い羽で、チョウのようにひらひら飛ぶ。', { n: [1, 3], V: 0.8 }),
+  // 甲虫・セミ・ハチ・バッタなど
+  S('kabuto', 'カブトムシ', 'kabuto', 'flit', 2, (E) => E.night && E.season === 'summer' && !E.town && !E.pads && E.y < 1200 && 4, '夏の夜・標高1200mより下の林', '虫の王様。夜に樹液を求めて飛ぶ。', { n: [1, 1], V: 1.3 }),
+  S('nokogiri', 'ノコギリクワガタ', 'nokogiri', 'flit', 2, (E) => E.night && E.season === 'summer' && E.wild && E.y < 1200 && 3, '夏の夜・標高1200mより下の林', '大きく曲がったあごが目印。', { n: [1, 1], V: 1.3 }),
+  S('miyama', 'ミヤマクワガタ', 'miyama', 'flit', 3, (E) => E.night && E.season === 'summer' && E.wild && E.y > 500 && 2.2, '夏の夜・標高500m以上の林', 'すずしい山にすむ、頭の張ったクワガタ。', { n: [1, 1], V: 1.3 }),
+  S('ookuwa', 'オオクワガタ', 'ookuwa', 'flit', 4, (E) => E.night && E.season === 'summer' && E.forest && E.y < 1000 && 0.4, '夏の夜・林（極まれ）', '野生ではめったに出会えない、黒く大きなクワガタ。', { n: [1, 1], V: 1.1 }),
+  S('kanabun', 'カナブン', 'kanabun', 'flit', 1, (E) => !E.night && E.wild && E.season === 'summer' && E.y < 1000 && 2, '夏の昼・標高1000mより下', '羽を閉じたまま飛べる、金属色の虫。', { n: [1, 2], V: 1.6 }),
+  S('tamamushi', 'タマムシ', 'tamamushi', 'flit', 3, (E) => !E.night && E.forest && E.season === 'summer' && E.calm && E.y < 900 && 1.4, '夏の晴れや曇りの昼・標高900mより下の林', '緑と赤にかがやく。法隆寺の「玉虫厨子」で知られる。', { n: [1, 1], V: 1.5 }),
+  S('ladybug', 'ナナホシテントウ', 'ladybug', 'flit', 1, (E) => !E.night && E.calm && E.season === 'spring' && !E.pads && 2.5, '春の昼', '7つの黒い星。アブラムシを食べてくれる。', { n: [1, 2] }),
+  S('longhorn', 'ルリボシカミキリ', 'longhorn', 'flit', 3, (E) => !E.night && E.forest && E.season === 'summer' && 1.4, '夏の昼・林', 'あざやかな水色に黒い斑点。日本を代表する美しいカミキリ。', { n: [1, 1] }),
+  S('aburazemi', 'アブラゼミ', 'aburazemi', 'flit', 1, (E) => !E.night && E.season === 'summer' && !E.high && !E.pads && 2.5, '夏の昼・標高800mより下', '茶色い羽のセミ。「ジリジリ」と鳴く。', { n: [1, 2], V: 2.2 }),
+  S('minmin', 'ミンミンゼミ', 'minmin', 'flit', 1, (E) => !E.night && E.season === 'summer' && !E.high && !E.pads && 2, '夏の昼・標高800mより下', '「ミーンミンミン」と鳴く、すきとおった羽のセミ。', { n: [1, 2], V: 2.2 }),
+  S('higurashi', 'ヒグラシ', 'higurashi', 'flit', 2, (E) => !E.night && E.season === 'summer' && E.forest && E.y < 1200 && 2, '夏の昼・標高1200mより下の林', '朝夕に「カナカナ」と鳴くセミ。', { n: [1, 2], V: 2.2 }),
+  S('ezozemi', 'エゾゼミ', 'ezozemi', 'flit', 2, (E) => !E.night && E.season === 'summer' && E.forest && E.y > 600 && 2.2, '夏の昼・標高600m以上の林', '山の松林で「ギー」と長く鳴く大きなセミ。', { n: [1, 2], V: 2.2 }),
+  S('honeybee', 'ミツバチ', 'honeybee', 'flit', 1, (E) => !E.night && E.calm && is(E, 'spring', 'summer') && !E.pads && 2, '春と夏の昼', '花のみつを集める働き者。', { n: [2, 5], V: 1.4 }),
+  S('carpenter', 'クマバチ', 'carpenter', 'flit', 1, (E) => !E.night && E.calm && E.season === 'spring' && E.wild && E.y < 1000 && 2.2, '春の昼・標高1000mより下', '黄色い胸の大きなハチ。見かけによらず、おとなしい。', { n: [1, 2], V: 1.5 }),
+  S('hornet', 'オオスズメバチ', 'hornet', 'flit', 2, (E) => !E.night && E.wild && is(E, 'summer', 'autumn') && E.y < 1200 && 1.6, '夏と秋の昼・標高1200mより下', '世界最大級のハチ。巣には絶対に近づかない。', { n: [1, 2], V: 1.8 }),
+  S('mantis', 'オオカマキリ', 'mantis', 'flit', 2, (E) => !E.night && E.wild && is(E, 'summer', 'autumn') && E.y < 1000 && 1.6, '夏と秋の昼・標高1000mより下', 'かまで虫を捕まえる。秋に泡のような卵を産む。', { n: [1, 1], V: 0.7 }),
+  S('shoryo', 'ショウリョウバッタ', 'shoryo', 'flock', 1, (E) => !E.night && E.calm && is(E, 'summer', 'autumn') && !E.high && 2, '夏と秋の昼・草地（標高800mより下）', '頭のとがった大きなバッタ。オスは飛ぶ時に「チキチキ」と音を出す。', { n: [1, 2], V: 4.5 }),
+  S('tonosama', 'トノサマバッタ', 'tonosama', 'flock', 2, (E) => !E.night && E.calm && is(E, 'summer', 'autumn') && !E.town && 1.8, '夏と秋の昼・草地', '一気に数十mも飛ぶ、バッタの王様。', { n: [1, 2], V: 6.5 }),
+  S('inago', 'イナゴ', 'inago', 'flock', 1, (E) => !E.night && E.field && E.season === 'autumn' && E.y < 1000 && 6, '秋の昼・田の近く', '稲の葉を食べる虫。信州では佃煮でおなじみ。', { n: [3, 7], V: 3.5 }),
+  S('kirigirisu', 'キリギリス', 'kirigirisu', 'flock', 2, (E) => !E.night && E.wild && E.season === 'summer' && E.y < 1300 && 1.8, '夏の昼・草地', '草むらで「ギース、チョン」と鳴く。', { n: [1, 1], V: 3 }),
+  S('suzumushi', 'スズムシ', 'suzumushi', 'flock', 2, (E) => E.night && E.season === 'autumn' && E.y < 900 && !E.pads && 3.5, '秋の夜・標高900mより下', '「リーンリーン」と鈴のように鳴く。松川村は「すずむしの里」。', { n: [1, 3], V: 2 }),
+  S('koorogi', 'コオロギ', 'koorogi', 'flock', 1, (E) => E.night && E.season === 'autumn' && !E.pads && 4, '秋の夜', '「コロコロ」と鳴く、秋の夜の代表。', { n: [1, 3], V: 2.2 }),
 ];
 export const byId = Object.fromEntries(ZOO.map((s) => [s.id, s]));

@@ -267,6 +267,7 @@
   - js/world/zoo.js = 一覧 ZOO（名前・出る決まり w(E)・動き m・説明）、js/world/critters2.js = 追加の形（quad 四つ足・fowl 鳥・flutter 蝶）。画像・モデルのファイルは無し、増えたのは文字だけ約45KB。描く命令は種類の数に関係なく1回、計算 約0.02ms/コマ、約400m に1回
   - **動物を足す時**: critters2.js の register の最後に形（番号がリプレイに残るので途中に入れない）→ zoo.js に1行（id は図鑑の記録のキー、変えない）→ 図鑑の絵は自動 → make_font.py → test_wildlife。yas の決まり（鹿とウサギは標高800m以上、猫は市街地だけ、飛び出すのは鹿と狸だけ）は守る
   - 図鑑: js/game/zukan.js（localStorage touge.zukan。近くで出会うと載る、距離は wildlife.js SEE）、画面 js/ui/zukan.js（picker.js を使う。開始画面 #tZukan・設定「道」#mZukan）。10種類ごとにりんごチケット1枚、全部で +3枚（Claude が決めた）= garage.d.bonus。確認は `node tools/test_zukan_ui.mjs /tmp/x [phone]`
+  - v0.105（yas 2026-12-26「動物、虫、もっと増やそう」→「現実にいない種類はやめよう」）: 81種類足して135種類。**ここにいない動物・昔話の生き物は入れない**。形は js/world/critters3.js（虫 bug・beetle・hopper・cicada・bee など）、番号は critters.js の register が続きから振る。虫は wildlife.js BUG 倍に大きく描く（実物に近い大きさだと走りながら見えなかった）。図鑑に鳥・けもの・虫の絞り込み。`node tools/test_wildlife.mjs where` = 出られる場所が無い種類が無いかだけを調べる（速い）
 - 季節の一場面（v0.103、yas 2026-12-26「1と6と5めっちゃいいね」の⑤）: js/world/moments.js。見た目だけ。割合・場所・大きさは [推]
   - 花火（夏の夕方〜夜、進む先 1.8〜2.6km の山に隠れにくい向き、50秒上がり22秒休む、音は sound.boom が距離/340秒 遅れて鳴る）・ホタル（夏の夜、街の外・標高1300m以下の spots()）・流れ星（晴れた夜、冬は多い）。抽選は climate.js から rollShow（結果 show はリプレイの rep.sky に残る）。何か出る割合はコースにより13〜18%
   - 雲海（最高1000m超のコース、秋の朝の晴れ・曇り）= 霧の層 mist.js を使う。seaOfClouds、mistP.w = 上の面のうねり。描く量は増えない

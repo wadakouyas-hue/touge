@@ -5,7 +5,8 @@ import { loadCourse } from './load_course.mjs';
 import { Course } from '../js/world/course.js';
 import { Wildlife, HIGH, TOWN } from '../js/world/wildlife.js';
 import { ZOO, byId } from '../js/world/zoo.js';
-const names = (process.argv[2] || 'course,togakushi,zenkoji,gunsai_b,kinasa,nana,sanada,venus,mwave_gymkhana').split(','), KM = +(process.argv[3] || 40);
+import { shapeOf } from '../js/world/critters.js';
+const names = process.argv[2] === 'where' ? [] : (process.argv[2] || 'course,togakushi,zenkoji,gunsai_b,kinasa,nana,sanada,venus,mwave_gymkhana').split(','), KM = +(process.argv[3] || 40);
 const SEASONS = ['spring', 'summer', 'autumn', 'winter'], all = {}; let bad = 0; const ng = (ok, t) => { if (!ok) { bad++; console.log('  NG', t); } };
 for (const name of names) {
   const c = new Course(loadCourse(name)), scene = new THREE.Scene();
@@ -27,9 +28,9 @@ for (const name of names) {
         if (!seen.has(e)) { // 出る決まり
           seen.add(e); const k = e.sp, r = c.nearestRoad(e.x, e.z, null, e.y), y = r ? c.py[r.i] : e.y, town = r ? Math.max(...[-6, -3, 0, 3, 6].map((d) => { const j = Math.max(0, Math.min(c.n - 1, r.i + d)); return c.townAt(c.px[j], c.pz[j]); })) : 0; cnt[k] = (cnt[k] || 0) + 1; all[k] = (all[k] || 0) + 1; if (e.m === 1) dash++;
           if (byId[k].at.startsWith('夜')) ng(night, `${name} ${k} が昼に出た`); if (/^(晴れや曇りの)?昼・|^(春|夏|秋|冬)[^・]*の昼/.test(byId[k].at)) ng(!night, `${name} ${k} が夜に出た`);
-          if (['stag', 'doe', 'rabbit'].includes(k)) ng(y > HIGH - 15, `${name} ${k} 標高 ${y.toFixed(0)}`);
+          if (['stag', 'doe', 'rabbit', 'fawn'].includes(k)) ng(y > HIGH - 15, `${name} ${k} 標高 ${y.toFixed(0)}`);
           if (/^cat|calico/.test(k)) ng(town >= TOWN * 0.4, `${name} 猫 建物 ${town}`);
-          if (['swan', 'redstart'].includes(k)) ng(season === 'winter', `${name} ${k} が ${season} に出た`); if (['bear', 'badger', 'snake', 'frog', 'bat', 'cow'].includes(k)) ng(season !== 'winter', `${name} ${k} が冬に出た`);
+          if (['swan', 'redstart'].includes(k)) ng(season === 'winter', `${name} ${k} が ${season} に出た`); if ((['bear', 'badger', 'snake', 'frog', 'bat', 'cow', 'sheep', 'goat', 'lizard', 'newt', 'crab', 'snail', 'toad'].includes(k) || shapeOf(byId[k].k, 0).bug)) ng(season !== 'winter', `${name} ${k} が冬に出た`);
           if (e.m === 0 && byId[k].m === 'wander' || e.m === 7) for (let i = 0; i < e.n; i++) { const g = w.ground(e, i, 0), q = c.nearestRoad(g.x, g.z, null, e.y); ng(!q || q.d > c.hw[q.i] - 0.1, `${name} ${k} が道の上にいる`); }
           if (e.m < 3 && r) ng(c.kind[r.i] === 0, `${name} ${k} 橋・トンネルに出た`);
         }
@@ -44,7 +45,10 @@ for (const name of names) {
     console.log(`${name} ${night ? '夜' : '昼'} ${tot ? (KM / tot).toFixed(2) + 'kmに1回' : '出ない'} ${Object.keys(cnt).length}種類 飛び出し ${dash}・接触 ${hits} 逃げる動物との最小の間 ${gap < 9 ? gap.toFixed(2) + 'm' : '-'} 計算 ${(ms / (KM * 1000) * 20 / 30).toFixed(3)}ms/コマ`);
   }
 }
-if (!process.argv[2]) ng(ZOO.every((q) => all[q.id]), '一度も出ない動物：' + ZOO.filter((q) => !all[q.id]).map((q) => q.name).join('・')); console.log('出た回数', ZOO.map((q) => `${q.name}${all[q.id] || 0}`).join(' '));
+// 出られる場所が1つも無い種類が無いか（まれな種類は 40km では出ないことがあるので、決まりの方を調べる）
+if (!process.argv[2] || process.argv[2] === 'where') { const can = {}; for (const name of ['course', 'togakushi', 'zenkoji', 'gunsai_b', 'kinasa', 'nana', 'sanada', 'venus']) { const c = new Course(loadCourse(name)), w = new Wildlife(c, new THREE.Scene()); for (let i = 5; i < c.n - 5; i += 60) for (const season of SEASONS) for (const night of [false, true]) for (const rain of [false, true]) { const E = w.env(i, night, { season, rain, calm: !rain }); for (const q of ZOO) if (+q.w(E) > 0) (can[q.id] ||= new Set()).add(name); } }
+  for (const q of ZOO) ng(can[q.id], `${q.name} は出られる場所が無い`); console.log('コースが少ない種類', ZOO.filter((q) => can[q.id]?.size < 3).map((q) => `${q.name}(${[...can[q.id]]})`).join(' ')); if (process.argv[2]) process.exit(); }
+console.log('出た回数', ZOO.map((q) => `${q.name}${all[q.id] || 0}`).join(' '));
 // 飛び出しだけを何度も起こす：0.7秒後に 6m/s² で踏めば止まれるか、踏まなければ当たることがあるか。最後に、リプレイの記録から同じ姿になるか
 {
   const c = new Course(loadCourse('togakushi')), R = { careful: [0, 0], none: [0, 0] }; let made = 0;

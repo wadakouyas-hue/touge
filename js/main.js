@@ -47,7 +47,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.104.0';
+export const VERSION = '0.105.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -546,7 +546,7 @@ const syncZukan = () => { const t = `${zukan.count} / ${ZOO.length}種類`; $('t
 $('mZukan').onclick = $('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
 if (wild) wild.onMeet = (id) => {
   const g = zukan.meet(id, curCourse.name); if (!g) return; syncZukan();
-  const el = $('zukanGet'); el.innerHTML = `<span><small>動物図鑑に登録（${zukan.count} / ${ZOO.length}）</small>${g.name}<i>${g.r > 3 ? '伝説' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
+  const el = $('zukanGet'); el.innerHTML = `<span><small>動物図鑑に登録（${zukan.count} / ${ZOO.length}）</small>${g.name}<i>${g.r > 3 ? '極まれ' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
   if (g.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
 };
 $('titleVer').textContent = 'v' + VERSION;

@@ -1,4 +1,4 @@
-// 動物（v0.101、yas 2026-12-26。v0.102 で54種類に増やした）。何が・いつ・どこに出るかの決まりは zoo.js、形は critters.js・critters2.js
+// 動物（v0.101、yas 2026-12-26。v0.102 で54種類、v0.105 で130種類あまりに増やした）。何が・いつ・どこに出るかの決まりは zoo.js、形は critters.js・critters2.js・critters3.js
 //   ・見た目だけ：車の動き・計測・路面は変えない。鹿と狸に当たった時も、音と案内だけ
 //   ・1回の出現 = 1つの記録 e。姿は「記録と時刻」だけの式で決まる（パイロンと同じ考え方）ので、リプレイで前後に動かしても同じになる
 //   ・全部の動物を1つの形にまとめて毎コマ書く。描く命令は種類の数に関係なく1回（影のある PC は2回）、いない時は 0回
@@ -8,13 +8,14 @@ import { KIND, shapeOf } from './critters.js';
 import { ZOO, byId, HIGH } from './zoo.js';
 export { HIGH };
 export const TOWN = 12;          // 市街地：まわり 180m 角の建物の数（木を減らす所と同じ境）
-const GAP = [200, 560];          // 次に出るまでに走る距離 m
+const GAP = [170, 470];          // 次に出るまでに走る距離 m
 const DASH = 0.2;                // 鹿・狸が出た時に、飛び出す割合
 const NAMES = { [KIND.tanuki]: '狸', [KIND.stag]: '鹿', [KIND.doe]: '鹿' };
 const MODE = { ground: 0, dash: 1, flock: 2, pass: 3, soar: 4, glide: 5, flit: 6, graze: 7 };
 const FLEE = new Set(ZOO.filter((s) => s.m === 'flee').map((s) => s.k)); // ぶつかる前に必ず逃げる物
 const SEE = { soar: 170, graze: 120, pass: 75, glide: 80, flit: 28, flock: 48 }; // 図鑑に載る（出会ったことになる）距離 m。ほかの地上の動物は 45m
 const stopD = (v) => v * 0.9 + v * v / 12 + 12; // 飛び出しに気づいてすぐブレーキを踏めば、手前で止まれる距離（0.9秒の空走＋減速 6m/s²＋余裕 12m）
+const BUG = 2.7;                 // 虫は形の大きさ（実物の約3倍）からさらに大きく描く。走りながらでは、実物に近い大きさだと見えないため
 const S2 = new Set(['pheasant', 'pheasantF', 'egret', 'heron']); // 道の上には降りない鳥
 const MAXV = 6000, MAXI = 30000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), hash = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
@@ -97,7 +98,7 @@ export class Wildlife {
     if (mode === 'glide') { // 道の片側の高い所から、反対側の低い所へ滑空する
       const lat = hw + rnd(7, 11), [x, z] = this.at(i, sg() * lat), d = out(-sg(), rnd(-0.3, 0.3)); return add({ m: MODE.glide, x, z, y: y + rnd(9, 12), a: d.a, dx: d.dx, dz: d.dz, V: 9, D: lat * 2, F: rnd(0.3, 0.38) });
     }
-    if (mode === 'flit') { const lat = rnd(-hw * 0.6, hw + 2), [x, z] = this.at(i, sg() * lat); return add({ m: MODE.flit, n: N, x, z, y, a: rnd(0, 6.28), V: sp.id === 'dragonfly' ? 1.6 : 1, D: rnd(1.1, 1.7) }); }
+    if (mode === 'flit') { const lat = rnd(-hw * 0.6, hw + 2), [x, z] = this.at(i, sg() * lat); return add({ m: MODE.flit, n: N, x, z, y, a: rnd(0, 6.28), V: sp.V ?? (sp.id === 'dragonfly' ? 1.6 : 1), D: rnd(1.1, 1.7) }); }
     if (mode === 'graze') { // 草原の離れた所。急な斜面・建物・ほかの道の近くは避ける
       for (let q = 0; q < 6; q++) {
         const lat = (Math.random() < 0.5 ? -1 : 1) * (hw + rnd(12, 34)), [x, z] = this.at(i, lat), h = (dx, dz) => c.heightAt(x + dx, z + dz, null, y).h, y0 = h(0, 0), r = c.nearestRoad(x, z, null, y);
@@ -146,7 +147,7 @@ export class Wildlife {
         if (d < reach) e.t1 = this.t;
       }
       if (NAMES[e.k] && e.th === null && d < 30 && this.touch(e, car)) { e.th = this.t; if (v > 2) hit = NAMES[e.k]; }
-      const S = byId[e.sp]; if (!e.met && S && d < (SEE[S.m] || SEE[Object.keys(MODE)[e.m]] || 45) && (near && v > 1 || d < 12)) { e.met = 1; this.onMeet?.(e.sp); if (S.also) this.onMeet?.(S.also); }
+      const S = byId[e.sp]; if (!e.met && S && d < (S.m === 'flock' && shapeOf(e.k, e.v).bug ? 30 : SEE[S.m] || SEE[Object.keys(MODE)[e.m]] || 45) && (near && v > 1 || d < 12)) { e.met = 1; this.onMeet?.(e.sp); if (S.also) this.onMeet?.(S.also); }
       const far = e.m === MODE.soar ? 380 : 230;
       if (d > far && !(near && d < 420) || (e.m === MODE.pass || e.m === MODE.glide) && this.t - e.t0 > 12 || (!near && d > (e.m === MODE.soar ? 260 : 110))) e.te = this.t;
     }
@@ -180,7 +181,7 @@ export class Wildlife {
     this.nv = 0; this.ni = 0; const O = this.mesh.position.set(Math.round(cam.x / 64) * 64, Math.round(cam.y / 64) * 64, Math.round(cam.z / 64) * 64); this.org = O;
     for (const e of L) {
       const tau = t - e.t0; if (tau < 0 || e.te !== null && t > e.te) continue;
-      const d = Math.hypot(e.x - cam.x, e.z - cam.z); if (d > (e.m === MODE.soar ? 420 : e.m === MODE.graze || e.k === KIND.stag || e.k === KIND.doe ? 230 : e.m === MODE.flit ? 60 : 170)) continue;
+      const d = Math.hypot(e.x - cam.x, e.z - cam.z); if (d > (e.m === MODE.soar ? 420 : e.m === MODE.graze || e.k === KIND.stag || e.k === KIND.doe ? 230 : e.m === MODE.flit || shapeOf(e.k, e.v, this.winter).bug ? 60 : 170)) continue;
       for (let i = 0; i < e.n; i++) { const S = shapeOf(i && e.k2 || e.k, e.v, this.winter); this[S.fly ? 'bird' : 'beast'](S, e, i, tau); }
     }
     this.mesh.visible = this.ni > 0; if (!this.ni) return;
@@ -190,7 +191,7 @@ export class Wildlife {
   beast(S, e, i, tau) {
     const c = this.c, o = this.ground(e, i, tau), k = S.scale, fx = -Math.sin(o.a), fz = -Math.cos(o.a), H = (q) => c.heightAt(o.x + fx * q, o.z + fz * q, null, e.y + 1).h, l = S.len * k * 0.6, yf = H(l), yb = H(-l);
     const J = Array.from({ length: 11 }, () => [0, 0, 0]); let y = 0, pit = clamp(Math.atan2(yf - yb, 2 * l), -0.6, 0.6); // J = [前後に振る, 横に向ける, 上下にあおる]
-    const h = hash(e.v + i * 13), deer = S.kg > 20 && !(e.k >= 8 && S.gait === 'bound'), hoof = deer && S.gait === 'bound', cat = e.k === KIND.cat || e.k === KIND.calico;
+    const h = hash(e.v + i * 13), deer = S.kg > 20 && !(e.k >= 8 && S.gait === 'bound'), hoof = deer && S.gait === 'bound', cat = S.cat;
     if (o.run) {
       const st = S.kg > 20 ? 2.6 : S.kg > 3 ? 1.25 : 1.5, p = o.dist / st * Math.PI * 2;
       if (S.gait === 'trot') { const q = Math.sin(p * 1.6) * 0.65; J[2][0] = J[5][0] = q; J[3][0] = J[4][0] = -q; y = Math.abs(q) * 0.02; }
@@ -207,14 +208,14 @@ export class Wildlife {
     this.put(S, o.x, (yf + yb) / 2 + y - 0.015, o.z, o.a, pit, 0, k, J, e.night, S.wave ? o.dist * 9 + 1 : null);
   }
   bird(S, e, i, tau) {
-    const J = Array.from({ length: 11 }, () => [0, 0, 0]), h = hash(e.v + i * 7.3), h2 = hash(e.v + i * 3.1 + 5), k = S.scale, wing = (a, b) => { J[7][2] = a; J[8][2] = -a; J[9][2] = b; J[10][2] = -b; };
+    const J = Array.from({ length: 11 }, () => [0, 0, 0]), h = hash(e.v + i * 7.3), h2 = hash(e.v + i * 3.1 + 5), k = S.scale * (S.bug ? BUG : 1), wing = (a, b) => { J[7][2] = a; J[8][2] = -a; J[9][2] = b; J[10][2] = -b; };
     if (e.m === MODE.soar) { // 輪を描いて飛ぶ。時々だけ、はばたく
       const w = e.V / e.dx, a = e.a + e.dz * w * tau, x = e.x + Math.cos(a) * e.dx, z = e.z + Math.sin(a) * e.dx, beat = Math.max(0, Math.sin(tau * 0.45 + h * 6) - 0.88) * 8;
       wing(-0.10 + Math.sin(tau * 13) * 0.4 * beat, -0.06 + Math.sin(tau * 13 - 0.7) * 0.4 * beat); return this.put(S, x, e.y + Math.sin(tau * 0.25 + h) * 2.5, z, Math.atan2(Math.sin(a) * e.dz, -Math.cos(a) * e.dz), 0, -e.dz * 0.32, k, J, 0);
     }
     if (e.m === MODE.flit) { // その場をひらひら。輪と細かい揺れを重ねる
-      const q = tau * e.V * 0.7 + h * 40, f = (u) => [Math.sin(u) * 1.6 + Math.sin(u * 2.3 + h2 * 6) * 0.7, Math.cos(u * 0.8 + h * 5) * 1.6 + Math.sin(u * 1.9) * 0.6], [px, pz] = f(q), [nx, nz] = f(q + 0.05), sx = e.x + (h - 0.5) * 5 + px, sz = e.z + (h2 - 0.5) * 5 + pz, fl = Math.sin(tau * S.flap + h * 6); J[7][2] = 0.35 + fl * (e.k === KIND.dragonfly ? 0.2 : 0.95); J[8][2] = -J[7][2];
-      return this.put(S, sx, this.c.heightAt(sx, sz, null, e.y + 1).h + e.D + Math.sin(q * 1.7 + h * 9) * 0.35 + (h2 - 0.4) * 0.8, sz, Math.atan2(-(nx - px), -(nz - pz)), 0, 0, k, J, 0);
+      const q = tau * e.V * 0.7 + h * 40, f = (u) => [Math.sin(u) * 1.6 + Math.sin(u * 2.3 + h2 * 6) * 0.7, Math.cos(u * 0.8 + h * 5) * 1.6 + Math.sin(u * 1.9) * 0.6], [px, pz] = f(q), [nx, nz] = f(q + 0.05), sx = e.x + (h - 0.5) * 3.6 + px, sz = e.z + (h2 - 0.5) * 3.6 + pz, fl = Math.sin(tau * S.flap + h * 6); J[7][2] = 0.35 + fl * (S.stiff ? 0.2 : 0.95); J[8][2] = -J[7][2];
+      return this.put(S, sx, this.c.heightAt(sx, sz, null, e.y + 1).h + (e.night ? 0.25 : 0) + e.D * (e.night ? 0.3 : 0.75) + Math.sin(q * 1.7 + h * 9) * (e.night ? 0.15 : 0.3) + (h2 - 0.4) * (e.night ? 0.2 : 0.7), sz, Math.atan2(-(nx - px), -(nz - pz)), 0.4, Math.sin(q * 1.3 + h2 * 6) * 0.75, k, J, 0); // 傾けて、羽の面が見えるようにする
     }
     if (e.m === MODE.glide) { const s = Math.min(e.D, e.V * Math.max(0, tau - 2.2)); if (s <= 0 || s >= e.D) return; return this.put(S, e.x + e.dx * s, e.y - e.F * s + Math.max(0, s - e.D + 4) * 0.35, e.z + e.dz * s, e.a, -0.22 + Math.max(0, s - e.D + 4) * 0.12, Math.sin(tau * 2) * 0.12, k, J, e.night); }
     const G = S.big ? S.gap || 1 : 1; let x = e.x + (h - 0.5) * 3.6 * G, z = e.z + (h2 - 0.5) * 3.6 * G, y, a, T;

@@ -77,10 +77,10 @@ function rabbit(winter) {
   s.eye(0.045, 0.28, -0.225, 0.010); s.piv[6] = [0, 0.18, 0.24]; s.loft(6, [[0, 0.17, 0.24, 0.03, 0.03, b, 0xf4f2ee], [0, 0.20, 0.28, 0.02, 0.02, 0xf4f2ee]], 5);
   return s.legs([-0.11, 0.14, 0.035, 0.022, 0.014], [0.13, 0.14, 0.06, 0.05, 0.02, 0.05], b, b).done();
 }
-// 猫：色は5種類（茶トラ・白・黒・灰・三毛）
+// 猫：色は7種類（茶トラ・白・黒・灰・三毛・キジトラ・はちわれ）
 export function cat(k) {
-  const [b, lo] = [[0xc08248, 0xe9d6bd], [0xe9e6df, 0xf4f2ee], [0x1b1a1b, 0x222022], [0x7f7c78, 0xdcd8d0], [0xc9803f, 0xf2efe8]][k], s = new Shape({ gait: 'gallop', run: 8, len: 0.17, r: 0.2, h: 0.22, kg: 4, scale: 1.05 });
-  s.loft(0, [[0, 0.24, 0.21, 0.035, 0.04, b], [0, 0.23, 0.16, 0.06, 0.065, b, lo], [0, 0.23, 0, 0.06, 0.06, k === 0 ? 0xa86a35 : k === 4 ? 0x2a2523 : b, lo], [0, 0.23, -0.13, 0.055, 0.065, b, lo], [0, 0.25, -0.19, 0.04, 0.05, b, lo]], 7);
+  const [b, lo] = [[0xc08248, 0xe9d6bd], [0xe9e6df, 0xf4f2ee], [0x1b1a1b, 0x222022], [0x7f7c78, 0xdcd8d0], [0xc9803f, 0xf2efe8], [0x7d6547, 0xcdb898], [0x1f1e20, 0xf2f0ea]][k], s = new Shape({ cat: true, gait: 'gallop', run: 8, len: 0.17, r: 0.2, h: 0.22, kg: 4, scale: 1.05 });
+  s.loft(0, [[0, 0.24, 0.21, 0.035, 0.04, b], [0, 0.23, 0.16, 0.06, 0.065, b, lo], [0, 0.23, 0, 0.06, 0.06, k === 0 ? 0xa86a35 : k === 4 ? 0x2a2523 : k === 5 ? 0x57452f : b, lo], [0, 0.23, -0.13, 0.055, 0.065, b, lo], [0, 0.25, -0.19, 0.04, 0.05, b, lo]], 7);
   s.piv[1] = [0, 0.26, -0.15];
   s.loft(1, [[0, 0.25, -0.16, 0.04, 0.045, b, lo], [0, 0.30, -0.21, 0.05, 0.045, b, lo], [0, 0.31, -0.25, 0.052, 0.045, b, lo], [0, 0.295, -0.295, 0.028, 0.026, lo], [0, 0.29, -0.31, 0.010, 0.010, 0x9a6a60]], 6);
   s.ear(0.034, 0.345, -0.23, 0.036, 0.045, b).eye(0.030, 0.315, -0.283, 0.009);
@@ -111,9 +111,9 @@ export function kite(b = 0x5a4028, dk = 0x33251a, hd = 0x7a5c3c, mk = 0xcfc3ae, 
   for (const g of [-1, 1]) s.flat(g < 0 ? 9 : 10, [[g * 0.50, 0.012, -0.08], [g * 0.60, 0.012, -0.055], [g * 0.59, 0.012, 0.03], [g * 0.50, 0.012, 0.05]], mk);
   return s.done();
 }
-// 種類の番号は記録（リプレイ）に残るので、並びを変えない。8 から先は critters2.js（登録は zoo.js から）
+// 種類の番号は記録（リプレイ）に残るので、並びを変えない。8 から先は critters2.js・critters3.js（登録は zoo.js から）
 const MAKE = [(v) => bird(v % 3), () => kite(), (v) => cat(v % 4), () => tanuki(), () => fox(), (v, w) => deer(true, w), (v, w) => deer(false, w), (v, w) => rabbit(w)];
 export const KIND = { bird: 0, kite: 1, cat: 2, tanuki: 3, fox: 4, stag: 5, doe: 6, rabbit: 7 };
-export function register(list) { list.forEach(([id, f], i) => { KIND[id] = 8 + i; MAKE[8 + i] = f; }); } // 形は、初めて出た時にだけ作る
+export function register(list) { for (const [id, f] of list) { KIND[id] = MAKE.length; MAKE.push(f); } } // 形は、初めて出た時にだけ作る
 const cache = new Map();
 export function shapeOf(k, v, winter) { const id = `${k}/${k === 0 ? v % 3 : k === 2 ? v % 4 : 0}/${winter && k > 4 ? 1 : 0}`; if (!cache.has(id)) cache.set(id, MAKE[k](v, winter)); return cache.get(id); }

@@ -3,7 +3,7 @@ import { ZOO } from '../world/zoo.js';
 import { shapeOf } from '../world/critters.js';
 import { STEP, FULL } from '../game/zukan.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const star = (r) => (r > 3 ? '伝説' : '★'.repeat(r) + '☆'.repeat(3 - r)), day = (d) => { const t = new Date(d); return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; };
+const star = (r) => (r > 3 ? '極まれ' : '★'.repeat(r) + '☆'.repeat(3 - r)), day = (d) => { const t = new Date(d); return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; };
 // 形を斜め前から描く。奥の面から順に塗る。known = false は影だけ
 export function paint(cv, sp, known, winter = false) {
   const S = shapeOf(sp.k2 ?? sp.k, sp.v, winter), g = cv.getContext('2d'), W = cv.width, H = cv.height, fly = S.fly, a = fly ? 0.7 : 1.0, b = S.gait === 'flit' ? 0.95 : fly && !S.big ? 0.75 : fly ? 0.62 : S.wave ? 0.6 : 0.2, [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
@@ -22,10 +22,11 @@ export function zukanScreen(zk) {
   const seen = zk.d.seen, items = ZOO.map((s, i) => { const e = seen[s.id], nm = e ? s.name : '？？？';
     return { id: s.id, s, e, card: `<canvas data-z="${i}" width="208" height="128"></canvas><span class="pkName"><small>No.${i + 1}　${star(s.r)}</small>${esc(nm)}<small>${e ? `${e[0]}回` : 'まだ見ていない'}</small></span>`,
       detail: () => `<canvas class="pkBig" data-z="${i}" width="760" height="440"></canvas><h3><small>No.${i + 1}　めずらしさ ${star(s.r)}</small>${esc(nm)}</h3><p class="pkText">${e ? esc(s.t) : '走っていて近くで出会うと、ここに載ります。'}</p><table><tr><th>出る所</th><td>${esc(s.at)}</td></tr>${e ? `<tr><th>出会った回数</th><td>${e[0]}回</td></tr><tr><th>初めて見た日</th><td>${day(e[1])}</td></tr><tr><th>初めて見た場所</th><td>${esc(e[2])}</td></tr>` : ''}</table>` }; });
+  const kind = (s) => { const S = shapeOf(s.k, s.v); return S.bug ? 'bug' : S.fly && !S.fur ? 'bird' : 'beast'; }, only = (k) => (it) => kind(it.s) === k;
   const n = zk.count, next = STEP - n % STEP;
   return { title: `動物図鑑　${n} / ${ZOO.length}`, items, unit: '種類', current: null, okLabel: '閉じる', onPick() {},
     note: n >= ZOO.length ? '全部そろいました' : n + next <= ZOO.length ? `あと${next}種類で りんごチケット1枚（全部そろうと${FULL}枚）` : `あと${ZOO.length - n}種類で完成（りんごチケット${FULL}枚）`,
-    tools: [{ id: 'own', label: '見たか', options: [{ v: '', name: 'すべて' }, { v: '1', name: '見た動物', keep: (it) => !!it.e }, { v: '0', name: 'まだの動物', keep: (it) => !it.e }] },
+    tools: [{ id: 'kind', label: '種類', options: [{ v: '', name: 'すべての種類' }, { v: 'bird', name: '鳥', keep: only('bird') }, { v: 'beast', name: 'けもの・小さな生き物', keep: only('beast') }, { v: 'bug', name: '虫', keep: only('bug') }] }, { id: 'own', label: '見たか', options: [{ v: '', name: 'すべて' }, { v: '1', name: '見た動物', keep: (it) => !!it.e }, { v: '0', name: 'まだの動物', keep: (it) => !it.e }] },
       { id: 'when', label: '昼夜', options: [{ v: '', name: '昼と夜' }, { v: 'd', name: '昼', keep: (it) => !/^(夜|.*の夜)/.test(it.s.at) }, { v: 'n', name: '夜', keep: (it) => /夜/.test(it.s.at) }] }],
     after: (el) => { for (const c of el.querySelectorAll('canvas[data-z]')) if (!c.done) { const s = ZOO[+c.dataset.z]; paint(c, s, !!seen[s.id]); c.done = true; } } };
 }
