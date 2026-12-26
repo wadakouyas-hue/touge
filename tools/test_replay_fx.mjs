@@ -20,7 +20,7 @@ const m = await p.evaluate(async () => {
   }
   return res;
 });
-for (const id in m) for (const [view, name, all, rest, pk] of m[id]) { const mo = Math.sqrt(Math.max(0, all * all - rest * rest)); console.log('  ', id.padEnd(12), view.padEnd(7), name.padEnd(16), `全体 ${all.toFixed(4)} モーター ${mo.toFixed(4)} ほか ${rest.toFixed(4)} 最大 ${pk.toFixed(2)}`); if (id !== 'ep3' && /EV/.test(name)) ok(mo > 0.012 && mo < 0.07 && mo > 2 * rest, 'EV でも聞こえる大きさ'); if (pk > 1) ok(false, '音が割れる'); }
+for (const id in m) for (const [view, name, all, rest, pk] of m[id]) { const mo = Math.sqrt(Math.max(0, all * all - rest * rest)); console.log('  ', id.padEnd(12), view.padEnd(7), name.padEnd(16), `全体 ${all.toFixed(4)} モーター ${mo.toFixed(4)} ほか ${rest.toFixed(4)} 最大 ${pk.toFixed(2)}`); if (id !== 'ep3' && /EV/.test(name)) ok(mo > 0.002 && mo < rest * 2 && all < 0.012, 'モーターは、かすかに聞こえてロードノイズと同じくらいまで'); if (pk > 1) ok(false, '音が割れる'); }
 }
 if (PART !== '1') { await p.goto('http://localhost:8123/' + (phone ? '?touch=1' : '')); await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
 await p.evaluate(() => { const r = __game.renderer, f = r.render.bind(r); r.render = (...a) => { if (window.drawOn) f(...a); }; }); // 絵が要る時だけ描く（速く終わらせるため）

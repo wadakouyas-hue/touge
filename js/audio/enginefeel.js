@@ -71,7 +71,8 @@ export class EngineFeel {
       const turn = v / s.tireRadius / 6.283185 * hev.ratio * (s.stockDrive ? s.finalDrive / s.stockDrive.finalDrive : 1), brk = car.input.brake || 0;
       const load = thr > 0.05 ? thr : clamp01((v - 1) / 4) * (g > 1 ? (car.sMode ? 0.5 : 0.3) + 0.6 * clamp01(brk * 1.6) : 0.2), k = 1 - Math.exp(-dt / 0.07);
       this.mLoad = (this.mLoad || 0) + (load - (this.mLoad || 0)) * k;
-      out.motor = { hz: turn * 8, amp: g === 1 ? 0 : clamp01((v - 0.3) / 2) * (0.3 + 0.7 * Math.sqrt(this.mLoad)), bright: this.mLoad };
+      this.mGen = (this.mGen || 0) + ((thr > 0.05 ? 0 : 1) - (this.mGen || 0)) * (1 - Math.exp(-dt / 0.12)); // 発電（回生）している度合い。細い高めの音になり、速度と一緒に下がっていく（v0.126）
+      out.motor = { hz: turn * 8, amp: g === 1 ? 0 : clamp01((v - 0.3) / 2) * (0.3 + 0.7 * this.mLoad), bright: this.mLoad, gen: this.mGen };
     }
     return out;
   }

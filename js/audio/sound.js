@@ -145,8 +145,8 @@ export class Sound {
       const ctx = this.ctx, w = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 0.55, 1, 0.22, 0.3, 0.08, 0.12])), out = ctx.createGain(); out.connect(this.outside);
       this.motor = [0, 1].map((k) => { const o = ctx.createOscillator(), g = ctx.createGain(); if (k) o.type = 'sine'; else o.setPeriodicWave(w); g.gain.value = 0; o.connect(g).connect(out); o.start(); this.parts.push(o); return { o, g }; });
     }
-    const a = M ? (this.engVol ?? 0.7) * M.amp * (inside ? 0.13 : 0.1) : 0;
-    this.motor.forEach((m, k) => { if (M) m.o.frequency.setTargetAtTime(Math.min(9000, M.hz * (k ? 24 : 1)), t, 0.02); m.g.gain.setTargetAtTime(k ? a * 0.45 * M?.bright || 0 : a, t, 0.04); });
+    const a = M ? (this.engVol ?? 0.7) * M.amp * (inside ? 0.029 : 0.02) : 0, gen = M?.gen || 0; // v0.126（yas「うるさすぎる」）: 約16dB 下げ、ふだんはロードノイズに埋もれるくらいに [推]
+    this.motor.forEach((m, k) => { if (M) m.o.frequency.setTargetAtTime(Math.min(9000, M.hz * (k ? 24 : 1)), t, 0.02); m.g.gain.setTargetAtTime(a * (k ? 0.45 * (M?.bright || 0) * (1 - gen) + 0.75 * gen : 1 - 0.45 * gen), t, 0.04); });
   }
 
   // 音の見張り（v0.124、yas「プレリュードでゲームの音が全て消える」）。走っている間はロードノイズなどで必ず音があるので、
