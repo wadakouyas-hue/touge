@@ -5,6 +5,7 @@ import { recordLift } from '../car/model.js';
 // 1回分の記録の並び（Float32）
 // 0 t, 1-3 pos, 4-7 quat, 8-10 vel, 11-13 accNG, 14 rpm, 15 speed, 16 throttle, 17 brake, 18 gear,
 // 19 boost, 20 blowoff, 21 limiterCut（1 = 回転の上限、2 = 自動変速の人の操作でアクセルを戻している）, 22 surfaceRumble, 23 ハンドルの角度(度)
+// 段の無い車（v0.111、gearless.js）: 18 は段の代わりに D = +100・S = +200。ハイブリッドは 19 = 電池の残り、20 = 0 EV・1 発電・2 直結
 // 24〜: 車輪ごと12個 × 4 = center xyz, steer, rot, compression, contact, load, sc, slideSpeed, temp, 路面の rough（-1 = 浮いている）
 const BASE = 24, PW = 12, STRIDE = BASE + PW * 4;
 const HZ = 30;
@@ -23,8 +24,9 @@ export class Recorder {
     const p = car.pos, q = car.quat, v = car.vel, a = car.accNG;
     b[o] = t; b[o + 1] = p.x; b[o + 2] = p.y; b[o + 3] = p.z; b[o + 4] = q.x; b[o + 5] = q.y; b[o + 6] = q.z; b[o + 7] = q.w;
     b[o + 8] = v.x; b[o + 9] = v.y; b[o + 10] = v.z; b[o + 11] = a.x; b[o + 12] = a.y; b[o + 13] = a.z;
-    b[o + 14] = car.rpm; b[o + 15] = car.speed; b[o + 16] = car.input.throttle; b[o + 17] = car.input.brake; b[o + 18] = car.gear;
+    b[o + 14] = car.rpm; b[o + 15] = car.speed; b[o + 16] = car.input.throttle; b[o + 17] = car.input.brake; b[o + 18] = car.gear + (car.range === 'S' ? 200 : car.range ? 100 : 0);
     b[o + 19] = car.boost || 0; b[o + 20] = car.blowoff || 0; b[o + 21] = car.handCut ? 2 : car.limiterCut ? 1 : 0; b[o + 22] = car.surfaceRumble || 0; b[o + 23] = steerDeg || 0;
+    if (car.spec.hybrid) { b[o + 19] = car.soc; b[o + 20] = car.hevMode; }
     car.wheels.forEach((w, i) => {
       const k = o + BASE + i * PW;
       b[k] = w.center.x; b[k + 1] = w.center.y; b[k + 2] = w.center.z; b[k + 3] = w.steer; b[k + 4] = w.rot;
@@ -67,9 +69,9 @@ export class Player {
     car.pos.addScaledVector(UP.set(0, 1, 0).applyQuaternion(car.quat), recordLift(car.spec, this.rep));
     car.vel.set(L(8), L(9), L(10)); car.accNG.set(L(11), L(12), L(13));
     car.rpm = L(14); car.speed = L(15); car.input.throttle = L(16); car.input.brake = L(17);
-    car.gear = d[a + 18]; car.boost = L(19); car.limiterCut = d[a + 21] === 1; car.handCut = d[a + 21] === 2; car.surfaceRumble = L(22);
+    { const g = d[a + 18]; car.gear = g % 100; car.range = g >= 200 ? 'S' : g >= 100 ? 'D' : null; } if (car.spec.hybrid) { car.soc = L(19); car.hevMode = d[a + 20]; } car.boost = car.spec.hybrid ? 0 : L(19); car.limiterCut = d[a + 21] === 1; car.handCut = d[a + 21] === 2; car.surfaceRumble = L(22);
     // ブローオフは「その瞬間」だけ鳴らす
-    if (this.playing && this.speed > 0 && i !== this.lastI) { for (let k = this.lastI + 1; k <= i && k < this.n; k++) if (d[k * S + 20] > 0) car.blowoff = d[k * S + 20]; }
+    if (!car.spec.hybrid && this.playing && this.speed > 0 && i !== this.lastI) { for (let k = this.lastI + 1; k <= i && k < this.n; k++) if (d[k * S + 20] > 0) car.blowoff = d[k * S + 20]; }
     this.lastI = i;
     this.steerDeg = L(23);
     car.wheels.forEach((w, n) => {

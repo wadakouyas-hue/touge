@@ -1,4 +1,5 @@
 // 横棒の回転計・ギア・速度（A案、yas 2026-12-22）。次の段階で車ごとのデザインを足す予定
+import { HEV } from '../car/gearless.js';
 const W = 410, H = 132, N = 40;
 export class BarMeter {
   constructor(canvas, spec) {
@@ -14,10 +15,11 @@ export class BarMeter {
   }
   draw(car, dt) {
     this.rpm += (car.rpm - this.rpm) * Math.min(1, dt / 0.04); this.spd += (car.speed * 3.6 - this.spd) * Math.min(1, dt / 0.1);
-    const over = this.rpm > this.red - 300, turbo = this.spec.turbo ? Math.min(1, car.boost || 0) : 0;
+    const over = !car.range && this.rpm > this.red - 300, // 段の無い車は、全開の間ずっと高い回転なので、変速の合図は出さない
+      turbo = this.spec.turbo ? Math.min(1, car.boost || 0) : 0;
     let lit = 0; while (lit < N && (lit + 0.5) / N * this.max <= this.rpm) lit++;
     // 見た目が変わらない時は描き直さない（v0.96、iPhone の発熱対策。書き直すたびに電気がいる）
-    const key = [lit, Math.round(this.rpm / 50), car.gearLabel, Math.round(this.spd), over, Math.round(turbo * 168), document.fonts?.status].join(); if (key === this.was) return; this.was = key;
+    const key = [lit, Math.round(this.rpm / 50), car.gearLabel, Math.round(this.spd), over, Math.round(turbo * 168), car.hevMode, Math.round((car.soc || 0) * 84), document.fonts?.status].join(); if (key === this.was) return; this.was = key;
     const g = this.g; g.clearRect(0, 0, W, H);
     g.fillStyle = 'rgba(13,15,18,0.86)'; g.beginPath(); g.moveTo(23, 0); g.lineTo(W, 0); g.lineTo(W, H); g.lineTo(0, H); g.fill();
     // 回転の棒（赤い所 = レッドゾーン）
@@ -36,6 +38,9 @@ export class BarMeter {
     const tw = g.measureText(t).width; g.fillStyle = '#aeb4bb'; f(16); g.fillText('rpm', 39 + tw, 116);
     if (this.spec.turbo) { // 過給（ターボ車だけ）
       g.fillText('BOOST', 37, 66); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(36, 72, 84, 6); g.fillStyle = '#fff'; g.fillRect(36, 72, 84 * turbo, 6);
+    }
+    if (this.spec.hybrid && car.soc > 0) { // ハイブリッド：電池の残りと、今の動き方（EV = モーターだけ・HYBRID = エンジンで発電・ENGINE = エンジン直結）
+      g.fillStyle = car.hevMode ? '#aeb4bb' : '#2fe07a'; g.fillText(HEV[car.hevMode] || '', 37, 66); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(36, 72, 84, 6); g.fillStyle = car.soc < 0.25 ? '#ff4a2e' : '#2fe07a'; g.fillRect(36, 72, 84 * car.soc, 6);
     }
     g.textAlign = 'center'; g.fillStyle = over ? '#ff4a2e' : '#2fe07a'; f(92); g.fillText(car.gearLabel, 194, 116);
     g.textAlign = 'right'; g.fillStyle = '#fff'; g.fillText(String(Math.round(this.spd)), W - 66, 116);

@@ -45,6 +45,7 @@ export function partFits(spec, kind, id) {
   if (id === 'stock') return true;
   if (['boost', 'disp', 'rev', 'charger'].includes(kind)) return engineFits(spec, kind, id);
   if (kind === 'shift') return !spec.automatic;
+  if (kind === 'flywheel') return !spec.hybrid; // エンジンが車輪とつながっていない
   if (kind === 'aero') return !TRUCK.includes(spec.id);
   if (kind === 'gear' && id === 'cross') return !spec.automatic;
   return true;

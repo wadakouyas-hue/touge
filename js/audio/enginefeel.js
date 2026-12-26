@@ -11,7 +11,8 @@ export class EngineFeel {
   //   clack = 変速の音（0 = なし）、burst = 全開変速の破裂の数、bang = 大きな破裂音「パァン！」の強さ（0 = なし）、whine = ギアのうなり [ギアの高さ Hz, 強さ, 最終ギアの高さ Hz, 強さ]
   update(car, dt, live = true) {
     const s = car.spec, g = car.gear, thr = car.input.throttle, auto = car.autoShift && s.automatic, dct = s.id === 'a45_amg' || !!s.shiftTime;
-    const out = { rpm: car.rpm, load: car.handCut ? -0.5 : car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, bang: 0, whine: [0, 0, 0, 0] };
+    const out = { rpm: car.rpm, load: car.handCut ? -0.5 : car.limiterCut ? 0 : thr > 0.02 ? thr : -0.5, mod: 1, clack: 0, burst: 0, bang: 0, whine: [0, 0, 0, 0] }, hev = s.hybrid;
+    if (hev) { out.load = live ? car.engLoad : !car.hevMode ? 0 : Math.max(0.3, thr); out.mod = clamp01((car.rpm - 250) / 600); } // ハイブリッド：エンジンはアクセルと別に動き、止まっている間は無音
     const hi = clamp01((car.rpm / s.redline - 0.4) / 0.45), soft = auto && !dct ? 0.4 : 1; // トルクコンバーターの AT はなめらか
     if (this.gear !== null && g !== this.gear) {
       const up = g > this.gear, moving = car.speed > 2;
@@ -54,13 +55,15 @@ export class EngineFeel {
     }
     if (this.off > 0) { this.off -= dt; out.load = Math.min(out.load, auto && !dct ? 0.35 : 0); }
     // 止まっている時の、わずかな回転のふらつき
-    if (car.rpm < s.idleRpm * 1.25 && thr < 0.05) { if ((this.lopeT -= dt) <= 0) { this.lopeT = 0.12; this.lopeTo = (Math.random() - 0.5) * 0.045; } this.lope += ((this.lopeTo || 0) - this.lope) * Math.min(1, dt / 0.1); } else this.lope *= 0.9;
+    if (!hev && car.rpm < s.idleRpm * 1.25 && thr < 0.05) { if ((this.lopeT -= dt) <= 0) { this.lopeT = 0.12; this.lopeTo = (Math.random() - 0.5) * 0.045; } this.lope += ((this.lopeTo || 0) - this.lope) * Math.min(1, dt / 0.1); } else this.lope *= 0.9;
     out.rpm *= 1 + this.lope;
     // ギアのうなり：かみ合う歯の数 × 軸の回転。力がかかるほど大きい（後退は歯がまっすぐなので大きい）
     const v = car.speed, pull = thr > 0.05 ? thr : 0.45 * clamp01(car.rpm / s.redline), old = auto ? 0.5 : 1;
     if (g !== 1 && v > 1) {
       const shaft = v / s.tireRadius / 6.283185 * s.finalDrive;
       out.whine = [shaft * Math.abs(s.gears[g] || 3) * (g === 0 ? 13 : 17 + 2 * g), (g === 0 ? 0.05 : 0.011 * old) * (0.25 + 0.75 * pull) * clamp01(v / 12), shaft * 13, 0.008 * old * (0.3 + 0.7 * pull) * clamp01(v / 25)];
+      if (s.cvt && g > 1) out.whine[0] = car.rpm / 60 * 21; // CVT の金属ベルト・チェーンのうなり（エンジンの回転で高さが決まる）
+      if (hev) { out.whine[0] = shaft / s.finalDrive * hev.ratio * 16; out.whine[1] = (thr > 0.05 ? 0.004 + 0.012 * thr : 0.007) * clamp01(v / 6); } // モーターの「ヒューン」
     }
     return out;
   }

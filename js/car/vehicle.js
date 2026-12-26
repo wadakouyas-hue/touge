@@ -5,6 +5,7 @@ import { applyDriveParts, fitTrack, brakeGrip } from './driveparts.js';
 import * as THREE from 'three';
 import { tuned, pct, cleanTune, pressTire } from './tuning.js';
 import { makeTire, tempGrip, camberGripY, camberGripX } from './tires.js';
+import { gearless, stepCvt, stepHybrid, resetHybrid } from './gearless.js';
 import { SUSPENSIONS, tuneSuspension, weightCut } from './suspension.js';
 
 const G = 9.81;
@@ -100,7 +101,7 @@ export class Vehicle {
     this.autoShift = true;
     this.sMode = true; // 自動変速の決まり：true = 高い回転を保つ（Sモード、v0.94 までの動き）、false = アクセルの量に合わせる普段の走り（main.js の settings.sMode）
     this.foot = 0; this.shiftWait = 0; this.upWait = 0; // 普段の走り用：ならしたアクセルの量、次の変速までの待ち時間、上の段へ上げるまでの待ち時間
-    this.autoClutch = true;
+    this.autoClutch = true; this.cvtR = s.cvt?.ratio[0]; this.range = null; resetHybrid(this); // 段の無い変速機（gearless.js）。range = メーターに段の代わりに出す字
     this.hand = null; // 自動変速で MT 車を走らせる時の、人の操作の途中（startHand）
     this.shiftTimer = 0;
     this.limiterCut = false;
@@ -133,7 +134,7 @@ export class Vehicle {
     this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
     for (const w of this.wheels) { w.spin = 0; w.defX = 0; w.defY = 0; w.extVel = 0; w.ext = w.susp.rest - (w.susp.sag ?? 0.08); }
     this.gear = 1; this.rpm = this.spec.idleRpm; this.engW = this.rpm * Math.PI / 30; this.hand = null; this.handCut = false; this.foot = this.shiftWait = this.upWait = 0;
-    this.odometer = 0;
+    this.odometer = 0; this.cvtR = this.spec.cvt?.ratio[0]; { const soc = this.soc; resetHybrid(this); if (keepTemps && soc) this.soc = soc; }
     if (!keepTemps) { this.resetTireTemps(); this.brakeTemp = [this.ambient, this.ambient, this.ambient, this.ambient]; }
   }
 
@@ -211,7 +212,7 @@ export class Vehicle {
     return { k: clamp((rear - 0.12) / 0.10, 0, 1), dir: front, yaw: wy };  // 後輪の横滑り 約7°（限界）から効き始め、約13° で最大
   }
 
-  get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : String(this.gear - 1); }
+  get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : this.range || String(this.gear - 1); }
 
   // クラッチペダルで変速する時（v0.55、yas）。しっかり切らないとギアは入らない（抜くのはいつでもできる）。入れても回転は合わせない
   get pedalShift() { return !this.autoClutch && !this.autoShift; }
@@ -307,7 +308,7 @@ export class Vehicle {
     }
   }
 
-  totalRatio() { return this.spec.gears[this.gear] * this.spec.finalDrive * (this.gear === 0 ? -1 : 1); }
+  totalRatio() { return (this.spec.cvt && this.gear > 1 ? this.cvtR : this.spec.gears[this.gear]) * this.spec.finalDrive * (this.gear === 0 ? -1 : 1); }
 
   engineTorque(rpm, thr) {
     const s = this.spec;
@@ -622,7 +623,10 @@ export class Vehicle {
     if (this.shiftTimer > 0) this.shiftTimer -= dt;
     if (this.blipDown > 0) this.blipDown -= dt;
     if (this.hand && !this.handShift) this.hand = null;
-    if (this.autoShift && !this.sMode) this.easyShift(dt, fwdSpeed, R);
+    const free = gearless(s); // 段の無い車：前進は1つだけで、回転は gearless.js が決める
+    this.range = free && !(s.hybrid?.virtual && this.sMode) ? (this.sMode ? 'S' : 'D') : null;
+    if (free) { if (this.gear === 1 && inp.throttle > 0.05 && fwdSpeed < 3) this.gear = 2; }
+    else if (this.autoShift && !this.sMode) this.easyShift(dt, fwdSpeed, R);
     else if (this.autoShift && this.shiftTimer <= 0 && !(this.blipDown > 0) && !this.hand) {
       if (this.gear >= 2) {
         // 変速の直後はエンジンの回転がまだ下がりきっていないので、駆動輪の回転から見ても高い時だけ上げる（続けて何段も上がるのを防ぐ）
@@ -656,14 +660,16 @@ export class Vehicle {
     // エンジントルク
     const [handClutch, handThr] = this.hand ? this.stepHand(dt) : [1, 1];
     this.handCut = handThr < 0.5; // 変速でアクセルを戻している間（音で使う）
-    const thr = this.shiftTimer > 0 ? 0 : inp.throttle * tcCut * handThr;
-    const ratio = this.totalRatio();
+    const thr = this.shiftTimer > 0 && !s.hybrid ? 0 : inp.throttle * tcCut * handThr;
     const driveWheels = this.driveWheels();
     const wheelAvg = driveWheels.reduce((acc, i) => acc + W[i].spin, 0) / driveWheels.length;
+    const cvtT = s.cvt ? stepCvt(this, dt, fwdSpeed, wheelAvg, R, new V3(0, 0, -1).applyQuaternion(this.quat).y) : 0;
+    const ratio = this.totalRatio();
 
     // クラッチのつながり具合
     let engage;
-    if (this.gear === 1 || this.shiftTimer > 0) engage = 0;
+    if (s.hybrid) engage = 0;
+    else if (this.gear === 1 || this.shiftTimer > 0) engage = 0;
     else if (this.autoClutch) {
       // 発進時は回転数に応じて半クラッチ
       const transRpm = Math.abs(wheelAvg * ratio) * 30 / Math.PI;
@@ -672,7 +678,7 @@ export class Vehicle {
       const up = s.turbo && !s.turbo.sc && this.gear === 2 ? Math.max(0, s.turbo.spoolFull - 2100) * inp.throttle : 0;
       const rpm = this.rpm - up;
       // 普段の走りの2速以上は、低い回転で巡航しても滑らせない（AT のロックアップにあたる）
-      const lock = this.autoShift && !this.sMode && this.gear > 2 ? s.idleRpm * 1.25 : 1800 + up;
+      const lock = (s.cvt ? fwdSpeed > 4 : this.autoShift && !this.sMode && this.gear > 2) ? s.idleRpm * 1.25 : 1800 + up;
       if (transRpm > lock) engage = 1;
       // AT 車はトルクコンバーターの代わりに、発進時の回転を高め（約2500rpm）に保つ [推]
       else if (s.automatic) engage = clamp((rpm - 1700) / 1600, 0, 1) * 0.9 + 0.1 * clamp(transRpm / 1800, 0, 1);
@@ -696,7 +702,7 @@ export class Vehicle {
       if (!T.sc && this.prevThr - inp.throttle > 0.4 && this.boost > 0.35) this.blowoff = this.boost;
       this.prevThr = inp.throttle;
     }
-    const Te = this.engineTorque(this.rpm, thr);
+    const Te = s.hybrid ? 0 : this.engineTorque(this.rpm, thr) - cvtT;
     // 変速中：エンジン回転を次のギアの回転へ合わせていく（変速ショックで前輪が空転しないように）
     if (this.shiftTimer > 0 && this.gear !== 1) {
       const tW = wheelAvg * this.totalRatio();
@@ -723,7 +729,13 @@ export class Vehicle {
     if (engage < 0.9) this.clutchLocked = false;
 
     let driveTorqueAxle = 0;
-    if (this.clutchLocked) {
+    if (s.hybrid) {
+      // 車輪はモーターが直接回す（H.J = モーターの回りにくさを車輪に直した値）
+      const n = driveWheels.length, T = stepHybrid(this, dt, fwdSpeed, wheelAvg, thr, driveWheels.reduce((a, i) => a + (W[i].front ? s.brakeF : s.brakeR), 0));
+      let sumT = 0; for (const i of driveWheels) sumT += tq[i];
+      this.applyDiff(driveWheels, tq, (T + sumT) / (n * Iw + s.hybrid.J) * dt, T, dt);
+      this.clutchLocked = !(this.shiftTimer > 0);
+    } else if (this.clutchLocked) {
       // エンジンと駆動輪が一体で回る
       const n = driveWheels.length;
       const Ieff = n * Iw + s.engineInertia * ratio * ratio;
@@ -757,7 +769,7 @@ export class Vehicle {
     for (let i = 0; i < 4; i++) if (!driveWheels.includes(i)) W[i].spin += tq[i] / Iw * dt;
 
     // ブレーキ（回転を止める向きに、行き過ぎないように）
-    const lockedInertiaExtra = this.clutchLocked ? s.engineInertia * ratio * ratio / driveWheels.length : 0;
+    const lockedInertiaExtra = s.hybrid ? s.hybrid.J / driveWheels.length : this.clutchLocked ? s.engineInertia * ratio * ratio / driveWheels.length : 0;
     // AT の時は止まっている間ブレーキを保持（坂道で下がらないように）
     const hold = this.autoShift && Math.abs(fwdSpeed) < 0.8 && inp.throttle < 0.05 ? 0.5 : 0;
     for (let i = 0; i < 4; i++) {
@@ -770,10 +782,11 @@ export class Vehicle {
       const I = Iw + (driveWheels.includes(i) ? lockedInertiaExtra : 0);
       const dw = Tb / I * dt;
       const cap = B.cap[w.front ? 0 : 1] * (s.stockMass ?? s.mass) / 1190, cool = (B.cool[0] + B.cool[1] * Math.abs(fwdSpeed)) * (s.stockMass ?? s.mass) / 1190;
-      bt[i] += (Math.min(Tb, Math.abs(w.spin) * I / dt) * Math.abs(w.spin) - cool * (w.front ? 1 : 0.7) * (bt[i] - this.ambient)) / cap * dt;
+      bt[i] += (Math.min(Tb, Math.abs(w.spin) * I / dt) * Math.abs(w.spin) * (s.hybrid && driveWheels.includes(i) ? 1 - this.regen : 1) - cool * (w.front ? 1 : 0.7) * (bt[i] - this.ambient)) / cap * dt;
       if (Math.abs(w.spin) <= dw) w.spin = 0; else w.spin -= Math.sign(w.spin) * dw;
       w.rot += w.spin * dt;
     }
+    if (s.hybrid) { this.rpm = this.hevRpm; this.engW = this.rpm * Math.PI / 30; this.engineLoad = this.engLoad; return; }
     if (this.clutchLocked) this.engW = (driveWheels.reduce((acc, i) => acc + W[i].spin, 0) / driveWheels.length) * ratio;
 
     const idleW = s.idleRpm * Math.PI / 30 * 0.6;

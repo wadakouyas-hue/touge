@@ -200,3 +200,14 @@ export const ZOO = [
   S('bumblebee', 'マルハナバチ', 'bumblebee', 'flit', 1, (E) => !E.night && E.wild && E.calm && E.warm && 2, '春から秋の昼・花の近く', '丸い毛むくじゃらのハチ。高原の花の花粉を運ぶ。', { n: [1, 3], V: 1.4 }),
 ];
 export const byId = Object.fromEntries(ZOO.map((s) => [s.id, s]));
+
+// ---- 選び方（v0.111、yas「星1が80%、星2が18%、星3が2%」） ----
+// 先に星の数を抽選し、その星の中から種類を選ぶ（その場にいない星は飛ばす）。極まれは星3に含める
+// まだ図鑑に無い種類は NEW 倍選ばれやすい（星3が2%だと、同じ種類ばかりでは図鑑がそろわないため）[Claude が決めた値]
+export const SHARE = [80, 18, 2], NEW = 4;
+const draw = (L, R) => { let r = R() * L.reduce((a, b) => a + b[1], 0); for (const [v, w] of L) if ((r -= w) < 0) return v; return L[0][0]; };
+// L = [[種類, 出やすさ], …]、has(id) = 図鑑にあるか、R = 0〜1 の乱数
+export function starPick(L, has = null, R = Math.random) {
+  const G = [[], [], []]; for (const q of L) G[Math.min(3, q[0].r) - 1].push(q);
+  return draw(draw(G.map((g, k) => [g, SHARE[k]]).filter((q) => q[0].length), R).map(([s, w]) => [s, has && !has(s.id) ? w * NEW : w]), R);
+}

@@ -5,7 +5,7 @@
 //   距離・速さはすべて Claude が決めた値 [推]
 import * as THREE from 'three';
 import { KIND, shapeOf } from './critters.js';
-import { ZOO, byId, HIGH } from './zoo.js';
+import { ZOO, byId, HIGH, starPick } from './zoo.js';
 export { HIGH };
 export const TOWN = 12;          // 市街地：まわり 180m 角の建物の数（木を減らす所と同じ境）
 const GAP = [170, 470];          // 次に出るまでに走る距離 m
@@ -19,7 +19,6 @@ const BUG = 2.7;                 // 虫は形の大きさ（実物の約3倍）�
 const S2 = new Set(['pheasant', 'pheasantF', 'egret', 'heron']); // 道の上には降りない鳥
 const MAXV = 6000, MAXI = 30000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), hash = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
-const pick = (L) => { let r = Math.random() * L.reduce((a, b) => a + b[1], 0); for (const [v, w] of L) if ((r -= w) < 0) return v; return L[0][0]; };
 const turn = (a, b, k) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 const inPoly = (P, o, x, z) => { let c = false; for (let i = o, j = P.length - 2; i + 1 < P.length; j = i, i += 2) if ((P[i + 1] > z) !== (P[j + 1] > z) && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
 // 走り出してから tau 秒で進む距離（0.25秒で速さがのる）
@@ -74,7 +73,7 @@ export class Wildlife {
   place(road, night, sky) {
     const c = this.c, m = night ? rnd(85, 140) : rnd(100, 160), i0 = this.ahead(road, m, true); if (i0 < 0) return false;
     const E = this.env(i0, night, sky), L = ZOO.map((s) => [s, +s.w(E) || 0]).filter((q) => q[1] > 0); if (!L.length) return true;
-    const s = pick(L); return this.make(s.id, road, night, s.m === 'soar' ? {} : { m }, m > stopD(this.v || 0) + 15); // 市街地・標高・林を調べた、その場所に出す
+    const s = starPick(L, this.has); return this.make(s.id, road, night, s.m === 'soar' ? {} : { m }, m > stopD(this.v || 0) + 15); // 市街地・標高・林を調べた、その場所に出す
   }
   // far = 飛び出してもよい（出す場所が、今の速さで止まれる距離より十分に先）
   make(id, road, night, o = {}, far = true) {

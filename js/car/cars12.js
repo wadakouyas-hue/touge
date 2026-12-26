@@ -110,14 +110,16 @@ export const CX5KF = make({
 
 export const VEZELRV5 = make({
   id: 'vezel_rv5', name: 'Honda Vezel e:HEV Z (RV5, 2021)', engineLayout: 'i4', cc: 1496,
-  // モーター 131PS/253N·m で走る車。エンジンと4段の変速として近似 [推]
+  // e:HEV（gearless.js）。モーターとエンジンの出力・トルク・その回転は公表値。power はモーターの値（表示と、パーツで増える割合に使う）
+  // 減速比 ratio・直結の比 direct・電池・発電の始まりは [推]（最高速 169km/h と 0-100km/h 10.6秒の公表値に合わせた）。gears は強い加速の時に回転を段のように見せる比 [推]
+  hybrid: { nm: 253, kW: 96, maxRpm: 13000, ratio: 9.9, engNm: 127, engNmRpm: 4500, engKW: 78, engRpm: 6000, direct: 2.9, batKW: 9, kWh: 1.0, evKW: 10, spool: 2200, coast: 0.45, coastS: 0.9, J: 2.4 },
   exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.2, pipeDia: 45, center: 1.0, rear: 'chamber', tips: 1, side: 'right', pop: 0 },
   length: 4.33, width: 1.79, height: 1.59, wheelbase: 2.61, trackF: 1.535, trackR: 1.54,
   mass: 1380, frontWeight: 0.6, cgHeight: 0.58, wheelMass: 19, tireSize: [225, 50, 18],  // 重量配分・重心・ばね下 [推]
   hz: [1.4, 1.55], turnR: 5.5, steerRatio: 15.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 1000, redline: 6000, limiter: 6300, engineInertia: 0.12,
   power: { ps: 131, psRpm: 5000, nm: 253, nmRpm: 1500 },
-  gears: [2.6, 0, 2.6, 1.75, 1.25, 0.95], finalDrive: 3.2, drive: 'FF',
+  gears: [2.6, 0, 4.2, 2.8, 2.05, 1.6, 1.3], finalDrive: 3.2, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.8, automatic: true, tcs: true,
   meter: { red: 6000, sweep: 240, speed: 'digital', face: '#0c0e12', num: '#ffffff', needle: '#3aa0ff', light: '#9fd0ff' },
   frontOverhang: 0.9, color: 0x5a6e3a, spoiler: null,
@@ -127,14 +129,14 @@ export const VEZELRV5 = make({
 
 export const PROBOXNCP160V = make({
   id: 'probox_ncp160v', name: 'Toyota Probox F (NCP160V, 2014, CVT)', engineLayout: 'i4', cc: 1496,
-  // CVT は7段の自動変速として近似 [推]。商用タイヤ（グリップは少し低め）
+  // CVT（gearless.js）。変速比 2.480〜0.396・後退 2.604・最終減速比は公表値（toyota.jp の諸元表 2015年）。商用タイヤ（グリップは少し低め）
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.3, pipeDia: 42, center: 1.0, rear: 'chamber', tips: 1, side: 'right', pop: 0.5 },
   length: 4.245, width: 1.69, height: 1.525, wheelbase: 2.55, trackF: 1.47, trackR: 1.465,
   mass: 1090, frontWeight: 0.6, cgHeight: 0.56, wheelMass: 13, tireSize: [155, 80, 14],  // 重量配分・重心・ばね下 [推]
   hz: [1.3, 1.6], turnR: 4.9, steerRatio: 16.5,  // 揺れの速さ・ギア比 [推]
   idleRpm: 700, redline: 6000, limiter: 6300, engineInertia: 0.12,
   power: { ps: 109, psRpm: 6000, nm: 136, nmRpm: 4800 },
-  gears: [3.0, 0, 3.2, 2.1, 1.55, 1.2, 0.95, 0.75, 0.6], finalDrive: 4.6, drive: 'FF',
+  cvt: { ratio: [2.480, 0.396] }, drivetrainEff: 0.86, gears: [2.604, 0, 2.480], finalDrive: 5.698, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.78, automatic: true,
   meter: { red: 6000, sweep: 220, speed: 'needle', speedMax: 180, face: '#181818', num: '#ffffff', needle: '#ff7a2a', light: '#ffffff' },
   frontOverhang: 0.868, color: 0xe8e8e4, spoiler: null,
@@ -144,14 +146,14 @@ export const PROBOXNCP160V = make({
 
 export const TOCOTLA550S = make({
   id: 'tocot_la550s', name: 'Daihatsu Mira Tocot X (LA550S, 2018, CVT)', engineLayout: 'i3', cc: 658,
-  // CVT は7段の自動変速として近似、トレッドは [推]
+  // CVT（gearless.js）。変速比・後退・最終減速比は公表値、トレッドは [推]
   exhaust: { spread: 1, merge: '3-1', pipeLen: 2.0, pipeDia: 40, center: 0.6, rear: 'chamber', tips: 1, side: 'right', pop: 0.5 },
   length: 3.395, width: 1.475, height: 1.53, wheelbase: 2.455, trackF: 1.3, trackR: 1.295,
   mass: 720, frontWeight: 0.62, cgHeight: 0.55, wheelMass: 11, tireSize: [155, 65, 14],  // 重量配分・重心・ばね下 [推]
   hz: [1.4, 1.6], turnR: 4.4, steerRatio: 16.0,  // 揺れの速さ・ギア比 [推]
   idleRpm: 800, redline: 7000, limiter: 7300, engineInertia: 0.06,
   power: { ps: 52, psRpm: 6800, nm: 60, nmRpm: 5200 },
-  gears: [3.0, 0, 3.6, 2.4, 1.75, 1.3, 1.0, 0.8, 0.62], finalDrive: 4.9, drive: 'FF',
+  cvt: { ratio: [3.327, 0.628] }, drivetrainEff: 0.86, gears: [2.230, 0, 3.327], finalDrive: 4.272, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 0.66, automatic: true,
   meter: { red: 7000, sweep: 220, speed: 'needle', speedMax: 140, face: '#f2efe8', num: '#202020', needle: '#e05030', light: '#ffffff' },
   frontOverhang: 0.555, color: 0xb6c8b0, spoiler: null,
@@ -161,14 +163,14 @@ export const TOCOTLA550S = make({
 
 export const ALPHARDAGH40W = make({
   id: 'alphard_agh40w', name: 'Toyota Alphard Z (AGH40W, 2023, 2.5 CVT)', engineLayout: 'i4', cc: 2487,
-  // CVT は7段の自動変速として近似、トレッドは [推]
+  // CVT（gearless.js）。変速比・後退・最終減速比は公表値、トレッドは [推]
   exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.8, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both', pop: 0.5 },
   length: 4.995, width: 1.85, height: 1.935, wheelbase: 3.0, trackF: 1.6, trackR: 1.615,
   mass: 2060, frontWeight: 0.56, cgHeight: 0.72, wheelMass: 23, tireSize: [225, 60, 18],  // 重量配分・重心・ばね下 [推]
   hz: [1.2, 1.35], travel: 0.2, rest: 0.33, turnR: 5.9, steerRatio: 15.5,  // 揺れの速さ・ギア比 [推]
   idleRpm: 650, redline: 6000, limiter: 6300, engineInertia: 0.17,
   power: { ps: 182, psRpm: 6000, nm: 235, nmRpm: 4100 },
-  gears: [3.0, 0, 3.4, 2.2, 1.6, 1.2, 0.95, 0.75, 0.6], finalDrive: 4.4, drive: 'FF',
+  cvt: { ratio: [2.517, 0.390] }, drivetrainEff: 0.86, gears: [1.751, 0, 2.517], finalDrive: 5.791, drive: 'FF',
   lsd: { type: 'open', bias: 1 }, cdA: 1.15, automatic: true, tcs: true,
   meter: { red: 6000, sweep: 240, speed: 'digital', face: '#0c0c10', num: '#ffffff', needle: '#cfd6e0', light: '#bcd2ff' },
   frontOverhang: 1.009, color: 0xecebe6, spoiler: null,

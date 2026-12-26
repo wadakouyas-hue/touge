@@ -2,6 +2,7 @@
 //  tachMax: 回転計の最大（×1000rpm）、red: レッドゾーン rpm、sweep: 針の振れ角（度）
 //  speed: 'needle'（針の速度計を左に）| 'digital'（回転計の中に数字）、speedMax: 速度計の最大 km/h
 //  face / num / needle / light: 文字盤・数字・針・照明の色、italic: 数字を斜体に、boost: ブースト計を出す
+import { HEV } from '../car/gearless.js';
 const DEF = { tachMax: 9, red: 7000, sweep: 240, speed: 'digital', speedMax: 180, face: '#111214', num: '#f2f2f2', needle: '#e8352b', light: '#ffffff', italic: false, boost: false };
 
 export class Meter {
@@ -51,8 +52,12 @@ export class Meter {
       this.dial(cx - R - 72, cy + 20, 76, m.speedMax, 20, 1, this.spdS, null, 'km/h', 40);
     }
     // ギア（回転計の中央の上）
-    g.fillStyle = car.rpm > m.red - 300 ? '#ff4a3a' : m.light;
+    g.fillStyle = !car.range && car.rpm > m.red - 300 ? '#ff4a3a' : m.light;
     g.font = `${m.italic ? 'italic ' : ''}700 30px system-ui, sans-serif`; g.fillText(car.gearLabel, cx, cy - R * 0.36);
+    if (this.spec.hybrid && car.soc > 0) { // ハイブリッド：電池の残りと動き方
+      g.fillStyle = m.light; g.font = '600 11px system-ui, sans-serif'; g.fillText(HEV[car.hevMode] || '', cx, cy + R * 0.22);
+      g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(cx - 28, cy + R * 0.3, 56, 5); g.fillStyle = '#2fe07a'; g.fillRect(cx - 28, cy + R * 0.3, 56 * car.soc, 5);
+    }
     // ブースト計（ターボ車）
     if (m.boost && this.spec.turbo) {
       const bx = m.speed === 'digital' ? cx - R - 50 : cx - R - 72, by = 36;

@@ -15,7 +15,7 @@ const drive = (V, id, v0, gear, at, fn, sec) => {
 const topGear = (s, v) => { let g = 2; while (g < s.gears.length - 1 && v / s.tireRadius * s.gears[g] * s.finalDrive * 30 / Math.PI > s.redline * 0.85) g++; return g; };
 console.log('① 自動変速で 110km/h から強いブレーキ：変速の回数・いちばん高い回転・止まるまでの距離');
 const Old = process.argv[2] ? (await import(process.argv[2])).Vehicle : null; let bad = [], far = [], turn = [], same = [];
-for (const s of CARS) {
+for (const s of CARS) { if (s.cvt || s.hybrid) continue; // 段の無い車は tools/test_gearless.mjs
   const g = topGear(s, 30.5), a = drive(Vehicle, s.id, 30.5, g, true, () => ({ brake: 0.65 }), 8), b = Old && drive(Old, s.id, 30.5, g, true, () => ({ brake: 0.65 }), 8);
   const dn = a.log.filter((l, i) => i && l.gear < a.log[i - 1].gear).length, blips = a.log.filter((l, i) => i && l.load > 0 && a.log[i - 1].load < 0).length;
   if (a.top > 1.02 || blips < Math.min(1, g - 3)) bad.push(`${s.id}(${a.top.toFixed(2)},${blips})`); // 止まる距離は、限界の近くで数%ばらつくので、速さとペダルを変えた6回の平均で比べる

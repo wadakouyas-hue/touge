@@ -31,7 +31,7 @@ import { MiniMap } from './game/minimap.js';
 import { AutoReturn } from './game/autoreturn.js';
 import { Cones, DriftMeter } from './game/cones.js';
 import { Wildlife } from './world/wildlife.js';
-import { Flora } from './world/flora.js';
+import { Flora, PLANTS } from './world/flora.js';
 import { Moments } from './world/moments.js';
 import { Roadwork } from './world/roadwork.js';
 import { TUNE, tuneFits, tuneText, cleanTune } from './car/tuning.js';
@@ -48,7 +48,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.110.0';
+export const VERSION = '0.111.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -138,7 +138,7 @@ if (!settings.v93) { for (const k of ['time', 'timeMode', 'flow']) delete settin
 const roadwork = LESSON ? null : new Roadwork(course, scene); // 路肩の工事現場・除雪車（見た目だけ）
 let skySt = null; // この回の空
 const AMBIENT = 22; // AI の走りと同じ気温
-function newSky(st) { skySt = st || rollSky(sky, course, settings); applySky(sky, skySt); roadwork?.set(skySt.show?.work); if (window.__game && !started) syncTitle(); }
+function newSky(st) { skySt = st || rollSky(sky, course, settings); if (!st) skySt.flora = { seed: 1 + Math.floor(Math.random() * 1e6), miss: PLANTS.filter((p) => !zukan.d.seen[p.id]).map((p) => p.id) }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); if (window.__game && !started) syncTitle(); }
 course.setWeather('clear'); course.rough = 1; delete settings.rough;
 
 const spec = carById(settings.car);
@@ -400,7 +400,7 @@ $('mGuide').onchange = (e) => { settings.guide = e.target.value === 'on'; showGu
 $('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
 $('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
 $('mShift').onchange = (e) => {
-  if (spec.automatic && e.target.value === 'h') { e.target.value = 'at'; return; }
+  if (spec.automatic && e.target.value === 'h' || (spec.cvt || spec.hybrid) && e.target.value !== 'at') { e.target.value = 'at'; return; } // CVT・ハイブリッドは段が無い
   car.autoShift = e.target.value === 'at'; settings.autoShift = car.autoShift;
   settings.hShifter = e.target.value === 'h'; saveSettings(); syncS();
   if (settings.hShifter && !input.wheelMap?.shifter) alert('シフターの位置がまだ覚えられていません。「ハンコンの割り当て」をやり直して、シフターの段で各ギアに入れてください。');
@@ -590,7 +590,7 @@ const onMeet = (id) => {
   const el = $('zukanGet'); el.innerHTML = `<span><small>生きもの図鑑に登録（${zukan.count} / ${ALL.length}）</small>${g.name}<i>${g.r > 3 ? '極まれ' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
   if (g.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
 };
-if (wild) wild.onMeet = onMeet;
+if (wild) { wild.onMeet = onMeet; wild.has = (id) => !!zukan.d.seen[id]; }
 $('titleVer').textContent = 'v' + VERSION;
 $('mTitle').onclick = () => location.reload();
 for (const id of ['mTouchRow', 'mTurnRow', 'mTiltRow', 'mLayRow']) $(id).style.display = touch ? '' : 'none';
@@ -1052,7 +1052,7 @@ function frame(now) {
     drawnAt = now;
     cones?.pack(camera.position);
     if (wild) { wild.winter = skySt.season === 'winter'; wild.draw(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position); }
-    if (flora) { flora.setSeason(skySt?.season || 'summer'); flora.update(camera.position, dt, started && !paused && !player ? car.pos : null, onMeet, sky.darkness); }
+    if (flora) { flora.setSeason(skySt?.season || 'summer', skySt?.flora); flora.update(camera.position, dt, started && !paused && !player ? car.pos : null, onMeet, sky.darkness); }
     const dim = 0.35 + 0.65 * Math.min(1, Math.max(0, (6 - sky.sunElev) / 8)); flares.update(model.root, camera.position, model.lamp.front, model.lamp.rear, lampColor, lit.on * dim, Math.max(lit.on * 0.16, lit.stop * 0.75) * dim);
     course.updateDetail(camera.position, sky.fog.far, Math.max(1, 0.577 / Math.tan(camera.fov * Math.PI / 360)), car.pos);
     renderer.render(scene, camera);

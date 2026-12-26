@@ -4,6 +4,7 @@
 //   ・咲く季節・標高・場所はおおよそ、量と大きさは Claude が決めた値 [推]。花は走りながら見えるように実物の約1.5〜2倍
 import * as THREE from 'three';
 import { inWorkSpot } from './roadwork.js';
+import { starPick } from './zoo.js';
 export const PLANTS = [];
 const is = (E, ...L) => L.includes(E.season);
 // g 作り方と寸法、q [本数, 道に沿った長さ m, 奥行き m]、w(E) 出やすさ。ほかは zoo.js と同じ
@@ -332,17 +333,18 @@ export class Flora {
     }
   }
   near(j, x, z, o) { const r = this.c.nearestRoad(x, z, null, this.c.py[j]); return !r || r.d < o * 0.85 || this.wild.inBuilding(x, z); }
-  setSeason(season) {
-    if (season === this.season) return; this.season = season; this.last = null; if (!this.spots) this.scan();
+  // plan = { seed, miss: まだ図鑑に無い種類の id }（走るたびに変わる。リプレイの rep.sky にも残る）。無い時（v0.110 までのリプレイ・試験）は、場所が季節だけで決まる前の決まり
+  setSeason(season, plan = null) {
+    const key = season + (plan ? plan.seed : ''); if (key === this.season) return; this.season = key; const miss = plan && new Set(plan.miss); this.last = null; if (!this.spots) this.scan();
     const end = [-1e9, -1e9]; this.plots = []; const cnt = {};
     for (const s of this.spots) {
-      const at = this.c.s[s.i]; if (at < end[s.sd]) continue; const R = rng(Math.floor(s.rot * 1e9) + season.length * 977 + season.charCodeAt(1)), E = this.wild.env(s.i, false, { season, calm: true });
+      const at = this.c.s[s.i]; if (at < end[s.sd]) continue; const R = rng(Math.floor(s.rot * 1e9) + season.length * 977 + season.charCodeAt(1) + (plan ? plan.seed : 0)), E = this.wild.env(s.i, false, { season, calm: true });
       // その側の植生だけを見る（反対側が畑でも、こちらが林なら林の花）
       if (E.wild) { const v = this.c.vegAt(...this.wild.at(s.i, s.sd ? 22 : -22)); E.meadow = E.meadow && v === 4; E.field = v === 3; E.forest = !E.meadow && v < 3; }
       // 田畑は少ないので、田畑にしか無い物（稲・リンゴなど）を選びやすくする。同じ物は続きにくい
       const L = PLANTS.map((p) => [p, p.q[2] > 1.2 + s.w || p.g.k === 'tree' && s.w < 3 || p.g.k === 'mat' && (s.len < 8 || s.w < Math.min(3, p.q[2])) ? 0 : p.w(E) * (E.field && !p.w({ ...E, field: false }) ? 3 : 1) / (1 + 1.4 * (cnt[p.id] || 0))]).filter((q) => q[1] > 0), sum = L.reduce((a, b) => a + b[1], 0);
       if (!sum || R() > Math.min(0.95, 0.35 + sum * 0.05) * (season === 'winter' ? 0.6 : 1)) { end[s.sd] = at + 14; continue; }
-      let r = R() * sum, p = L[0][0]; for (const [q, w] of L) if ((r -= w) < 0) { p = q; break; }
+      let p = L[0][0]; if (plan) p = starPick(L, (id) => !miss.has(id), R); else { let r = R() * sum; for (const [q, w] of L) if ((r -= w) < 0) { p = q; break; } }
       cnt[p.id] = (cnt[p.id] || 0) + 1; const len = Math.min(s.len, p.q[1]), m = Math.min(this.c.n - 3, s.i + Math.round(len / 4)); this.plots.push({ p, s, len, dep: Math.min(s.w, p.q[2]), seed: Math.floor(R() * 1e9), x: this.c.px[m], z: this.c.pz[m], y: this.c.py[m], g: null }); end[s.sd] = at + len + EVERY * (0.4 + R() * 1.2);
     }
   }

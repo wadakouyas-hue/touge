@@ -204,7 +204,7 @@ const GTV916 = make({
 });
 // クロストレック tb（v0.89、yas 2026-12-26「まだ発売前だけど笑 色は黒で」）: 試作車の発表値（全長・全幅・全高・軸距・重さ・出力・トルク・最低地上高・回転半径・タイヤ）。
 // 変速比・後退・最終減速比・ハンドルの比は同じエンジンのレヴォーグ／レイバック（CB18）の公表値、トレッドは今のクロストレックの公表値で、tb と同じかは未発表 [推]
-// CVT は手動モードの8段で近似。重量配分・重心・ばね・前後の力の配分（60:40）・過給の始まり・cdA は [推]
+// CVT（gearless.js）。変速比の幅 4.066〜0.559 と手動の8段は CB18 の車の値、S MODE で深く踏むと、この8段で段のように上がる [推]。重量配分・重心・ばね・前後の力の配分（60:40）・過給の始まり・cdA は [推]
 export const CROSSTREK_TB = make({
   id: 'crosstrek_tb', name: 'Subaru Crosstrek tb (2027, prototype, CVT)', engineLayout: 'b4', cc: 1795,
   exhaust: { spread: 0.1, merge: '4-2-1', pipeLen: 2.3, pipeDia: 54, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
@@ -214,7 +214,7 @@ export const CROSSTREK_TB = make({
   idleRpm: 700, redline: 5900, limiter: 6100, engineInertia: 0.16,
   power: { ps: 177, psRpm: 5600, nm: 300, nmRpm: 1600 },
   turbo: { naFrac: 0.6, spoolStart: 1100, spoolFull: 1700, lag: 0.35 },
-  gears: [3.900, 0, 4.066, 2.600, 1.827, 1.377, 1.061, 0.836, 0.667, 0.559], finalDrive: 4.379, drive: 'AWD',
+  cvt: { ratio: [4.066, 0.559], steps: [4.066, 2.600, 1.827, 1.377, 1.061, 0.836, 0.667, 0.559] }, drivetrainEff: 0.82, gears: [3.900, 0, 4.066], finalDrive: 4.379, drive: 'AWD',
   awd: { split: 0.6, centerBias: 2.0, frontBias: 1.0 }, lsd: { type: 'open', bias: 1 }, cdA: 0.80, automatic: true, tcs: true,
   meter: { tachMax: 7, red: 6000, sweep: 240, speed: 'needle', speedMax: 260, face: '#0c0d10', num: '#f4f6f8', needle: '#e8402e', light: '#ffffff', boost: true },
   frontOverhang: 0.965, color: 0x2b2e34, spoiler: null,
