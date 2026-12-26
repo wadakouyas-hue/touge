@@ -116,7 +116,7 @@ const pipe = (g, x, y, r, len) => {
   g.fillStyle = '#c9c8c2'; g.beginPath(); g.arc(x, y, r * 1.35, 0, 7); g.fill(); g.fillStyle = '#15150f'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
 };
 // 間知ブロックの谷積み（1枚 = 3m 四方。ひし形の対角 0.5m）、水抜き穴は約3m²に1か所
-const blockTex = (anis) => tex(512, 512, anis, (g, w, h, rnd) => {
+export const blockTex = (anis) => tex(512, 512, anis, (g, w, h, rnd) => {
   g.fillStyle = '#5f5d55'; g.fillRect(0, 0, w, h); const s = w / 6;
   const V = []; for (let k = 0; k < 144; k++) V.push(rnd());
   for (let r = 0; r <= 12; r++) for (let q = 0; q <= 6; q++) {

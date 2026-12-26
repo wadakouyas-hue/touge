@@ -30,6 +30,7 @@ const DARK = -1.5;             // v0.92 までのリプレイ（auto）だけ：
 // コースの標高から、高い所の霧が出る割合
 export function fogChance(course) {
   if (course.data.id === 'venus_line') return 0.5; // 霧ヶ峰は多め（yas）
+  if (course.data.id === 'usui_r18') return 0.35; // 碓氷峠は霧の出やすい所 [推]
   const hi = course.data.pts.reduce((a, p) => Math.max(a, p[2]), 0);
   return course.circuit || course.pads ? 0.1 : hi > 900 ? 0.22 : 0;
 }

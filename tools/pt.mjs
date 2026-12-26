@@ -4,7 +4,7 @@ import fs from 'fs';
 import { Course } from '../js/world/course.js';
 const [id, pt, off] = process.argv.slice(2);
 const m = [...fs.readFileSync('js/main.js', 'utf8').matchAll(/\{ id: '(\w+)', file: '([^']+)'.*/g)].find((x) => x[1] === id);
-if (!m) { console.log('コースの id: asakawa togakushi kinasa nanamagari sanada venus zenkoji gunsai_b'); process.exit(1); }
+if (!m) { console.log('コースの id: asakawa togakushi kinasa nanamagari sanada venus usui zenkoji gunsai_b'); process.exit(1); }
 const d = JSON.parse(fs.readFileSync(m[2])); d.terrain.h = Float32Array.from(d.terrain.h);
 const c = new Course(d); c.setStations(m[0].includes('flip: true'));
 const o = d.origin || {}, KIND = ['道', '橋', 'トンネル'], f = c.ptFlip ? -1 : 1;

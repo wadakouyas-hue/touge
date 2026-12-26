@@ -89,6 +89,16 @@ if len(idx):
 from scipy.ndimage import median_filter
 Ys=median_filter(Y,size=15,mode='wrap' if LOOP else 'nearest')
 Ys=gsmooth(Ys,4.0)
+# MONO=1：峠の頂上までずっと上り、その先はずっと下りの道（碓氷峠）。谷の埋め立てや橋で標高データが道の高さになっていない所を、上り続ける線にならす
+if os.environ.get('MONO'):
+    def rising(v):  # 下がる所をまとめて平均にする（単調な回帰）
+        B=[]
+        for q in v:
+            B.append([q,1])
+            while len(B)>1 and B[-2][0]>B[-1][0]: a=B.pop(); b=B[-1]; b[0]=(b[0]*b[1]+a[0]*a[1])/(b[1]+a[1]); b[1]+=a[1]
+        return np.concatenate([np.full(m,q) for q,m in B])
+    Ym=median_filter(Y,size=35,mode='nearest'); k=int(gsmooth(Ym,20.0).argmax())
+    Ys=gsmooth(np.concatenate([rising(Ym[:k]),rising(Ym[k:][::-1])[::-1]]),11.0)
 # ループ橋の全体（入口〜出口）は一定の勾配にする
 def nearestS(lon,lat):
     x,z=toXZ(lon,lat); return int(np.argmin((X-x)**2+(Z-z)**2))

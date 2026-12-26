@@ -6,7 +6,7 @@ import { loadCourse } from './load_course.mjs';
 import { Course } from '../js/world/course.js';
 import { Wildlife } from '../js/world/wildlife.js';
 import { Flora, PLANTS, specimen } from '../js/world/flora.js';
-const names = (process.argv[2] || 'course,togakushi,zenkoji,gunsai_b,kinasa,nana,sanada,venus,mwave_gymkhana').split(','), all = {}; let bad = 0, plan = 0; const SEEDS = 8, stars = [0, 0, 0]; const ng = (ok, t) => { if (!ok) { bad++; console.log('  NG', t); } };
+const names = (process.argv[2] || 'course,togakushi,zenkoji,gunsai_b,kinasa,nana,sanada,venus,usui,mwave_gymkhana').split(','), all = {}; let bad = 0, plan = 0; const SEEDS = 8, stars = [0, 0, 0]; const ng = (ok, t) => { if (!ok) { bad++; console.log('  NG', t); } };
 for (const p of PLANTS) { const S = specimen(p); ng(S.n > 0 && S.p.every(Number.isFinite), `${p.name} の形`); }
 for (const name of names) {
   const c = new Course(loadCourse(name)), scene = new THREE.Scene(), w = new Wildlife(c, scene), f = new Flora(c, scene, w); f.max = 45000; f.lite = false; let out = [], t0 = performance.now(); f.scan(); const scan = performance.now() - t0; f.season = '';

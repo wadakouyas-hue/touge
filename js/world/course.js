@@ -12,7 +12,7 @@ import { seasonal } from './season.js';
 import { buildTunnels, TUNNEL_SIDE } from './tunnels.js';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
 import { buildScenery, bake } from './scenery.js';
-import { planWorks, workAt } from './works.js';
+import { blockTex, planWorks, workAt } from './works.js';
 import { planWork, inWorkSpot } from './roadwork.js';
 import { setupPads, padMethods, buildPads } from './pads.js';
 import { setupTown, buildTown, townGround, townGuides, stoneTexture, groundColor, facade } from './town.js';
@@ -1150,9 +1150,17 @@ export class Course {
       this.crackCount = kc;
     }
     // 路肩の外側に下向きの土手（地形を少し下げた所のすき間をふさぐ）
-    const normal = (i) => this.kind[i] === 0 && this.kind[i - 1] === 0;
-    const foot = (u) => (i) => { const o = u * (this.hw[i] + this.shoulder), ya = this.yawAt(i); return Math.min(-1.2, Math.max(-7, this.terrainRaw(this.px[i] + Math.cos(ya) * o, this.pz[i] - Math.sin(ya) * o) - this.py[i] - 0.5)); };
-    g.add(this.wall((hw) => -hw - this.shoulder, foot(-1), -0.02, normal, sh), this.wall((hw) => hw + this.shoulder, foot(1), -0.02, normal, sh));
+    const normal = (i) => this.kind[i] === 0 || this.kind[i - 1] === 0;
+    const foot = (u) => { const f = []; for (let i = 0; i < this.n; i++) { const o = u * (this.hw[i] + this.shoulder), ya = this.yawAt(i); f.push(Math.min(-1.2, Math.max(-7, this.terrainRaw(this.px[i] + Math.cos(ya) * o, this.pz[i] - Math.sin(ya) * o) - this.py[i] - 0.5))); } return f; };
+    // 低い所は土の色、高い所（谷側の落差 約1.3m 以上）は積みブロックの擁壁に見せる
+    const soil = new THREE.MeshLambertMaterial({ color: 0x5b5344, side: THREE.DoubleSide }), blocks = new THREE.MeshLambertMaterial({ color: 0xd8d6cf, map: blockTex(anis), side: THREE.DoubleSide });
+    for (const u of [-1, 1]) {
+      const f = foot(u), off = (hw) => u * (hw + this.shoulder), tall = (i) => Math.min(f[i], f[i - 1] ?? 0) < -1.8;
+      g.add(this.wall(off, (i) => f[i], -0.02, (i) => normal(i) && !tall(i), soil));
+      const w = this.wall(off, (i) => f[i], -0.02, (i) => normal(i) && tall(i), blocks), uv = [];
+      for (let i = 0; i < this.n; i++) uv.push(this.s[i] / 3, f[i] / 3, this.s[i] / 3, 0);
+      w.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (w.geometry.index.count) g.add(w);
+    }
     return g;
   }
 

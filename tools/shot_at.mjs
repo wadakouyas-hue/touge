@@ -27,7 +27,7 @@ for (const [k, q] of JSON.parse(list).entries()) {
       g._r(sc, cam);
     };
   }, q);
-  await p.addStyleTag({ content: process.env.CLEAN ? '#hud, #message, .msg, #msg { visibility: hidden !important; } #hud * { visibility: hidden !important; }' : '' });
+  if (process.env.CLEAN) await p.addStyleTag({ content: '#hud, #message, .msg, #msg { visibility: hidden !important; } #hud * { visibility: hidden !important; }' });
   await p.waitForTimeout(1800);
   await p.screenshot({ path: `${out}_${k}.png` });
 }

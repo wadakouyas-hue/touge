@@ -8,7 +8,7 @@ import { CARS } from '../js/car/cars.js';
 import { popAmount, applyEngineParts } from '../js/car/engineparts.js';
 let ng = 0; const ok = (c, m) => { if (!c) ng++; console.log(c ? 'OK ' : 'NG ', m); };
 console.log('① まわりの様子：強い響き(>0.2)・弱い響き・左の返り・右の返り の割合 %');
-for (const id of ['course', 'togakushi', 'zenkoji', 'gunsai_b', 'kinasa', 'nana', 'sanada', 'venus']) {
+for (const id of ['course', 'togakushi', 'zenkoji', 'gunsai_b', 'kinasa', 'nana', 'sanada', 'venus', 'usui']) {
   const c = new Course(loadCourse(id)); let n = 0, a = 0, b = 0, l = 0, r = 0, bad = 0, tun = 0, sw = 0, us = 0;
   for (let i = 2; i < c.lapN - 2 || (!c.loop && i < c.n - 2); i += 5) {
     if (i >= c.n - 2) break;
