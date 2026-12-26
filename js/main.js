@@ -33,6 +33,7 @@ import { Cones, DriftMeter } from './game/cones.js';
 import { Wildlife } from './world/wildlife.js';
 import { Flora, PLANTS } from './world/flora.js';
 import { Moments } from './world/moments.js';
+import { Sights } from './world/sights.js';
 import { Steam } from './world/shibu.js';
 import { NightLights } from './world/highway.js';
 import { Roadwork } from './world/roadwork.js';
@@ -50,7 +51,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.119.0';
+export const VERSION = '0.120.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -147,7 +148,7 @@ if (!settings.v93) { for (const k of ['time', 'timeMode', 'flow']) delete settin
 const roadwork = LESSON ? null : new Roadwork(course, scene); // 路肩の工事現場・除雪車（見た目だけ）
 let skySt = null; // この回の空
 const AMBIENT = 22; // AI の走りと同じ気温
-function newSky(st) { skySt = st || rollSky(sky, course, settings); if (!st) skySt.flora = { seed: 1 + Math.floor(Math.random() * 1e6), miss: PLANTS.filter((p) => !zukan.d.seen[p.id]).map((p) => p.id) }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); if (window.__game && !started) syncTitle(); }
+function newSky(st) { skySt = st || rollSky(sky, course, settings); if (!st) skySt.flora = { seed: 1 + Math.floor(Math.random() * 1e6), miss: PLANTS.filter((p) => !zukan.d.seen[p.id]).map((p) => p.id) }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); if (window.__game && !started) syncTitle(); }
 course.setWeather('clear'); course.rough = 1; delete settings.rough;
 
 const spec = carById(settings.car);
@@ -236,6 +237,7 @@ const cones = course.pads || course.town ? new Cones(course, scene) : null, drif
 const hwyNight = new NightLights(course, scene, renderer.getPixelRatio()); // 高速道路と町の夜の明かり
 const steam = new Steam(course, scene, renderer.getPixelRatio()); // 殺生河原の噴気
 const moments = LESSON ? null : new Moments(course, scene, renderer.getPixelRatio()); // 花火・ホタル・流れ星
+const sights = LESSON ? null : new Sights(course, scene, renderer.getPixelRatio()); // 虹・熱気球・桜吹雪など（v0.120）
 const wildSky = () => ({ season: skySt?.season, calm: sky.weather === 'clear' || sky.weather === 'cloudy', rain: sky.weather === 'rain' });
 const zukan = new Zukan(); let zukanT = 0; // 生きもの図鑑の記録
 const wild = LESSON ? null : new Wildlife(course, scene); // 動物（見た目だけ。車の動きは変えない）
@@ -594,12 +596,12 @@ $('mCar').onclick = $('tCar').onclick = pickCar;
 $('mCourse').onclick = $('tCourse').onclick = () => pickCourse();
 $('tRank').innerHTML = barHtml('ランキング', ''); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
 // 生きもの図鑑（v0.102）
-const syncZukan = () => { const t = `${zukan.count} / ${ALL.length}種類`; $('tZukan').innerHTML = barHtml('生きもの図鑑', `${zukan.count}/${ALL.length}`); $('mZukan').textContent = `${t}（見る）`; };
+const syncZukan = () => { const t = `${zukan.count} / ${ALL.length}種類`; $('tZukan').innerHTML = barHtml('信州図鑑', `${zukan.count}/${ALL.length}`); $('mZukan').textContent = `${t}（見る）`; };
 $('mZukan').onclick = $('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
 const onMeet = (id) => {
   const g = zukan.meet(id, curCourse.name), m = runMet.get(id); if (m) m[0]++; else runMet.set(id, [1, !!g]);
   if (!g) return; syncZukan();
-  const el = $('zukanGet'); el.innerHTML = `<span><small>生きもの図鑑に登録（${zukan.count} / ${ALL.length}）</small>${g.name}<i>${g.r > 3 ? '極まれ' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
+  const el = $('zukanGet'); el.innerHTML = `<span><small>信州図鑑に登録（${zukan.count} / ${ALL.length}）</small>${g.name}<i>${g.r > 3 ? '極まれ' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
   if (g.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
 };
 if (wild) { wild.onMeet = onMeet; wild.has = (id) => !!zukan.d.seen[id]; }
@@ -774,7 +776,7 @@ function showResult() {
 function showRunMet() {
   const L = ALL.filter((s) => runMet.has(s.id)).sort((a, b) => runMet.get(b.id)[1] - runMet.get(a.id)[1] || b.r - a.r), fresh = L.filter((s) => runMet.get(s.id)[1]).length;
   $('rsWild').style.display = LESSON ? 'none' : '';
-  $('rsWildHead').innerHTML = `<b>出会った生きもの</b> ${L.length}種類${fresh ? `<em>初めて ${fresh}</em>` : ''}`;
+  $('rsWildHead').innerHTML = `<b>出会った生きもの・景色</b> ${L.length}種類${fresh ? `<em>初めて ${fresh}</em>` : ''}`;
   $('rsWildList').innerHTML = L.length ? '' : '<p>今回は出会いませんでした。</p>'; $('rsWildBtn').style.display = L.length ? '' : 'none';
   for (const s of L) {
     const [n, first] = runMet.get(s.id), el = document.createElement('div'), cv = document.createElement('canvas'); cv.width = 156; cv.height = 96; el.className = 'rsCard' + (first ? ' new' : '');
@@ -830,7 +832,7 @@ async function startReplay(kind) {
   openMenu(false); closeResult();
   if (!trackCams) trackCams = new TrackCams(course);
   player = new Player(rep); lastPlayed = rep; roadHint._ri = undefined;
-  if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); } // 走った時の空にする
+  if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); } // 走った時の空にする
   document.body.classList.add('replaying');
   $('replayBar').classList.add('on');
   $('rpTitle').textContent = 'リプレイ ' + (kind === 'best' ? 'ベスト ' : '') + fmt(rep.time);
@@ -1052,6 +1054,7 @@ function frame(now) {
   hwyNight.update(sky.darkness);
   steam.update(paused && !player ? 0 : dt, camera.position, sky.darkness, renderer.domElement.height / 2, !!sky.mist);
   moments?.update(paused && !player ? 0 : dt, skySt?.show, sky.darkness, sky.weather === 'clear', sky.time, camera, roofed, started && !paused && !player ? (t, k) => sound.boom(t, k) : null);
+  sights?.update({ dt: paused && !player ? 0 : dt, sec: skySec(), sky, cam: camera, car: car.pos, roofed, work: skySt?.show?.work && course.workSpots?.length ? skySt.show.work.n % course.workSpots.length : undefined, H: renderer.domElement.height / 2, boom: started && !paused && !player ? (t, k) => sound.boom(t, k) : null, ex: moments, meet: started && !paused && !player ? onMeet : null });
   if (settings.echo !== false && now - aroundAt > 100) { // 1秒に10回だけ調べる
     aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);
     around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
@@ -1078,4 +1081,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { sights, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

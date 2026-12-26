@@ -1,9 +1,10 @@
-// 生きもの図鑑の記録（動物・虫・植物。v0.102、植物は v0.106、yas 2026-12-26）。localStorage 'touge.zukan'（控えとファイル保存にも入る）。{ v, seen: { id: [回数, 初めて見た日, コース名] }, gave: 渡したチケットの数 }
+// 信州図鑑の記録（v0.119 までの名前は生きもの図鑑。動物・虫・植物・景色〔v0.120〕。v0.102、植物は v0.106、yas 2026-12-26）。localStorage 'touge.zukan'（控えとファイル保存にも入る）。{ v, seen: { id: [回数, 初めて見た日, コース名] }, gave: 渡したチケットの数 }
 //   新しい種類が STEP 種類ふえるごとにりんごチケット1枚、全部そろうと FULL 枚 [Claude が決めた値]
 import { ZOO, byId as animal } from '../world/zoo.js';
 import { PLANTS } from '../world/flora.js';
-export const ALL = [...ZOO, ...PLANTS];
-const byId = { ...animal, ...Object.fromEntries(PLANTS.map((p) => [p.id, p])) };
+import { SIGHTS, sightById } from '../world/sights.js';
+export const ALL = [...ZOO, ...PLANTS, ...SIGHTS];
+const byId = { ...animal, ...Object.fromEntries(PLANTS.map((p) => [p.id, p])), ...sightById };
 const KEY = 'touge.zukan';
 export const STEP = 10, FULL = 3;
 export class Zukan {

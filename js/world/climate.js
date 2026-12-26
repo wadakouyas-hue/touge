@@ -4,7 +4,8 @@ import { WEATHERS } from './sky.js';
 import { SEASONS } from './season.js';
 import { rollShow, seaOfClouds } from './moments.js';
 import { rollWork } from './roadwork.js';
-const withWork = (show, work) => (work ? { ...show, work } : show);
+import { rollSights } from './sights.js';
+const withMore = (show, work, sights) => (work || sights ? { ...show, ...(work && { work }), ...(sights && { sights }) } : show);
 
 const pick = (list) => { // [値, 割合] の並びから1つ選ぶ
   let r = Math.random() * list.reduce((a, b) => a + b[1], 0);
@@ -59,7 +60,7 @@ export function rollSky(sky, course, set) {
     else if (Math.random() < fogChance(course)) mist = mountainFog(lo, hi);
     else if (early && (w === 'clear' || w === 'cloudy') && Math.random() < 0.7) mist = valleyMist(lo, hi);
   }
-  return { weather: w, time, flow: set.flow ?? FLOW, auto: false, mist, season, show: auto ? withWork(rollShow(season, w, time, sr, ss, hi), rollWork(course, season)) : null };
+  return { weather: w, time, flow: set.flow ?? FLOW, auto: false, mist, season, show: auto ? withMore(rollShow(season, w, time, sr, ss, hi), rollWork(course, season), rollSights({ season, w, time, el: Math.asin(sky.sunDirection(time).y) * 180 / Math.PI, sr, ss, lo, hi, spots: course.workSpots?.length || 0 })) : null };
 }
 
 // 始まりの状態と、走り始めてからの秒数から、今の時刻を出す（リプレイも同じ式なので同じ空になる）
