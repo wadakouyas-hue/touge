@@ -52,7 +52,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.123.0';
+export const VERSION = '0.124.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -224,6 +224,9 @@ const touch = TOUCH ? new TouchControls(settings.touchSteer || 'swipe') : null;
 if (touch) { input.touch = touch; touch.tiltFlip = !!settings.tiltFlip; touch.show(false); document.body.classList.add('touchmode'); }
 input.steerK = spec.maxSteer / spec.stockDrive.maxSteer; // 切れ角アップを付けた倍率（速い時の切れ角を純正と同じに保つ）
 const sound = new Sound(TOUCH);
+// 音が消えて自動で作り直した時の控え（設定「音」のいちばん下に出す。無ければ何も出さない）
+const soundNote = () => { let q = null; try { q = JSON.parse(localStorage.getItem('touge.sndfix')); } catch { /* 無し */ } $('mSndFix').textContent = q ? `音が止まったため、自動で戻しました（${q.when}・${q.why}・${q.id}・v${q.v}）` : ''; };
+sound.onFault = (f) => { localStorage.setItem('touge.sndfix', JSON.stringify({ ...f, v: VERSION, when: new Date().toLocaleString('ja-JP') })); soundNote(); };
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
 // ゴースト：settings.rival = best 自分のベスト／crx 黒いCR-X／off 無し（v0.47 までは settings.ghost のあり・なし）
@@ -399,7 +402,7 @@ function syncMenu() {
   $('mGhost').value = settings.rival;
   $('mRange').value = String(input.wheelRange);
   $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
-  $('mVersion').textContent = 'v' + VERSION;
+  soundNote(); $('mVersion').textContent = 'v' + VERSION;
 }
 const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
 // 天気の設定を変えたら、その場で反映する
@@ -826,7 +829,7 @@ function recordStep(dt, steerDeg) {
   }
   recPrev = ta.state;
 }
-let lastRep = null, lastPlayed = null, trackFx = null; // trackFx = リプレイのタイヤ痕と小石
+let lastRep = null, lastPlayed = null, trackFx = null; // trackFx = リプレイのタイヤ痕
 async function startReplay(kind) {
   const rep = kind === 'last' && lastRep ? lastRep : await loadReplay(rpKey(kind)).catch(() => null);
   if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
@@ -894,7 +897,7 @@ function startLesson() {
 // 音は、ボタンを押すまで Chrome が鳴らさせない。止めて読む間は音も止める
 function lessonSound() {
   if (!sound.ctx) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; sound.start(engineLayout()).then(() => { applyEngineSound(); lessonSound(); }).catch((e) => console.warn('音が出せません', e)); return; }
-  if (player.playing) sound.ctx.resume(); else sound.ctx.suspend();
+  sound.hold = !player.playing; if (player.playing) sound.ctx.resume(); else sound.ctx.suspend();
 }
 function syncLesson() {
   const s = lesson.s, ph = lesson.ph;
@@ -1069,7 +1072,7 @@ function frame(now) {
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;
     cones?.pack(camera.position);
-    if (player && !lesson) trackFx?.update(player, spec, camera, renderer.domElement.height); else trackFx?.hide();
+    if (player && !lesson) trackFx?.update(player, spec); else trackFx?.hide();
     if (wild) { wild.winter = skySt.season === 'winter'; wild.draw(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position); }
     if (flora) { flora.setSeason(skySt?.season || 'summer', skySt?.flora); flora.update(camera.position, dt, started && !paused && !player ? car.pos : null, onMeet, sky.darkness); }
     const dim = 0.35 + 0.65 * Math.min(1, Math.max(0, (6 - sky.sunElev) / 8)); flares.update(model.root, camera.position, model.lamp.front, model.lamp.rear, lampColor, lit.on * dim, Math.max(lit.on * 0.16, lit.stop * 0.75) * dim);

@@ -72,6 +72,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.ex = null; this.tune = { muffle: 0, pitch: 1 };
     this.pops = []; this.popEnv = 0; this.hot = 0; this.popBP = new Biquad(); // バブリング
     this.port.onmessage = (e) => {
+      if (e.data.die) { this.dead = true; return; } // 音を作り直した時、前の計算を終わらせる
       if (e.data.layout) this.setLayout(e.data.layout);
       if (e.data.exhaust !== undefined) this.ex = e.data.exhaust;
       if (e.data.tune) this.tune = e.data.tune;
@@ -103,6 +104,9 @@ class EngineProcessor extends AudioWorkletProcessor {
     const sr = sampleRate, L = this.L;
     const rpmT = params.rpm[0], loadT = params.load[0], vtec = params.vtec[0], cut = params.cut[0];
     // フィルターの設定（ブロックごと）
+    if (this.dead) return false;
+    // エンジンが止まっている間（ハイブリッドの EV 走行）は、余韻が消えたら計算しない（v0.124）。0 に限りなく近い数の計算は何倍も重く、音全体が途切れる元になる
+    if (rpmT < 1) { if (this.off > sr) return true; if ((this.off = (this.off || 0) + ch0.length) > sr) { this.heal(); this.smRpm = 0; return true; } } else this.off = 0;
     if (!Number.isFinite(this.smRpm + this.smLoad + this.mufLP.y1 + this.hp.y1 + this.comb[(this.ci + 4095) % 4096])) this.heal(); // 数でない値が1つでも入ると、ずっと無音になるため
     const rpm = this.smRpm += (rpmT - this.smRpm) * 0.25;
     const load = this.smLoad += (loadT - this.smLoad) * 0.2;
@@ -151,6 +155,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const popRate = pop && load < -0.05 && this.hot > 0.05 ? 11 * pop * this.hot * Math.max(0, Math.min(1, (rpm - 2400) / 3000)) / sr : 0;
     if (pop) this.popBP.bandpass(620 + 260 * Math.max(0, 0.86 - M), 0.7, sr);
     const popDecay = Math.exp(-1 / (sr * 0.0055)), e1 = Math.exp(-1 / (sr * 0.0016)), e2 = Math.exp(-1 / (sr * 0.0003)), e3 = Math.exp(-1 / (sr * 0.0012));
+    let sum = 0;
     for (let i = 0; i < n; i++) {
       const prev = this.angle;
       this.angle += degPerSample;
@@ -224,8 +229,9 @@ class EngineProcessor extends AudioWorkletProcessor {
       y = this.mufLP.run(y) * this.outGain * (1 - 0.35 * D) + kn; // ターボと触媒で、排気の音そのものはガソリン車より静か
       // 左右バンクが別々のマフラー（dual）なら、バンクの違いを左右に少し振る
       const d = this.split ? Math.tanh(this.diffLP.run(xd) * 1.5) * 0.18 : 0;
-      ch0[i] = y + d; if (ch1 !== ch0) ch1[i] = y - d;
+      ch0[i] = y + d; if (ch1 !== ch0) ch1[i] = y - d; sum += ch0[i];
     }
+    if (!Number.isFinite(sum)) { ch0.fill(0); ch1.fill(0); this.heal(); } // 数でない値を外へ出すと、後ろのフィルターが壊れてゲームの音が全部消える
     return true;
   }
 }

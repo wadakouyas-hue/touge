@@ -43,7 +43,8 @@ export function stepCvt(car, dt, fwd, wheelW, R, down) {
 
 // ---- ハイブリッド ----
 export const HEV = ['EV', 'HYBRID', 'ENGINE'];
-const REGEN = 45; // ブレーキで電池に戻せる電力の上限 kW
+const REGEN = 60; // ブレーキで電池に戻せる電力の上限 kW
+const KEEP = 0.6; // 電池の残りの目標。これより減るほど、発電を増やして戻す（v0.124、yas「減るの速すぎ、充電間に合わない」。数値は [推]）
 export function resetHybrid(car) { if (!car.spec.hybrid) return; Object.assign(car, { soc: 0.6, hevMode: 0, engOn: false, engT: 0, hevRpm: 0, hevNeed: 0, motorT: 0, regen: 0, hevStage: 0, engLoad: 0 }); car.rpm = car.engW = 0; }
 // エンジンが発電できる電力 kW（回転 r の時）
 const genKW = (H, r, k) => { const T = r < H.engNmRpm ? H.engNm * (0.8 + 0.2 * r / H.engNmRpm) : H.engNm + (H.engKW * 1000 / (H.engRpm / RPM) - H.engNm) * (r - H.engNmRpm) / (H.engRpm - H.engNmRpm); return r < 900 ? 0 : T * r / RPM / 1000 * 0.9 * k; };
@@ -79,7 +80,7 @@ export function stepHybrid(car, dt, fwd, wheelW, thr, brakeTq) {
   // エンジン：止める・発電する・車輪に直結する
   const pull = Math.max(0, car.motorT * w / 1000), kwE = genKW(H, H.engRpm, K);
   car.hevNeed += (Math.max(0, t * Tm * mr * w / 1000) - car.hevNeed) * Math.min(1, dt / 0.35);
-  const need = car.hevNeed / 0.95 + clamp((0.55 - car.soc) * 70, -6, 14), ev = S ? 3 : H.evKW; car.engT += dt;
+  const need = car.hevNeed / 0.95 + clamp((KEEP - car.soc) * 130, -6, 30), ev = S ? 3 : H.evKW; car.engT += dt;
   if (!car.engOn) { if (need > ev || p > 0.6 || car.soc < 0.32 || step8 && v > 1) { car.engOn = true; car.engT = 0; } }
   else if (!step8 && need < ev * 0.5 && car.soc > 0.42 && p < 0.35 && car.engT > 3 || step8 && v < 0.5 && car.engT > 6 && inp.throttle < 0.04) { car.engOn = false; car.engT = 0; }
   const dRpm = w * H.direct * fk * RPM, dirNow = car.hevMode === 2;
@@ -95,7 +96,9 @@ export function stepHybrid(car, dt, fwd, wheelW, thr, brakeTq) {
     load = step8 ? (inp.throttle > 0.04 ? Math.max(0.3, p) : -0.4) : clamp(need / Math.max(1, genKW(H, car.hevRpm, K)), 0.12, 1);
   } else rate = 2600;
   car.hevRpm += clamp(rpm - car.hevRpm, -rate * dt, rate * dt); car.hevMode = !car.engOn ? 0 : direct ? 2 : 1; car.engLoad = car.engOn ? load : 0;
-  const made = car.engOn ? genKW(H, car.hevRpm, K) * Math.max(0, load) * (car.soc > 0.85 ? 0.2 : 1) : 0, used = car.motorT * w / 1000;
+  // S MODE でアクセルを離している間も、回っているエンジンで発電する（音の大きさ engLoad は変えない）
+  const gl = step8 && car.engOn ? Math.max(load, clamp((KEEP - car.soc) * 5, 0, 0.8)) : load;
+  const made = car.engOn ? genKW(H, car.hevRpm, K) * Math.max(0, gl) * (car.soc > 0.85 ? 0.2 : 1) : 0, used = car.motorT * w / 1000;
   car.soc = clamp(car.soc + (Math.min(made, pull + 30) - (used > 0 ? used / 0.93 : used * 0.85) + rT * w / 1000 * 0.85 - 0.3) * dt / (H.kWh * 3600), 0.1, 0.92);
   return car.motorT * Math.sign(car.gear === 1 ? 0 : 1);
 }

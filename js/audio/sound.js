@@ -39,6 +39,13 @@ export class Sound {
     if (this.ctx) { this.ctx.resume(); return; }
     const ctx = this.ctx = new AudioContext();
     await Promise.all(['./engine-worklet.js', './tire-worklet.js'].map((f) => ctx.audioWorklet.addModule(new URL(f, import.meta.url))));
+    this.build(layout);
+  }
+
+  // 音の部品を全部作ってつなぐ。音が消えたまま戻らない時は、もう一度ここを通して作り直す（watch）
+  build(layout) {
+    const ctx = this.ctx; this.parts = []; this.motor = null; this.trial = null;
+    const play = (n) => { n.start(); this.parts.push(n); };
     // 音色のフィルター。高さをいつも少しずつ動かしているので、Safari は1秒に4万8千回計算し直す。iPhone では1秒に375回にする（耳では分からない）
     const slow = (f) => { if (this.light) try { for (const p of [f.frequency, f.Q, f.gain, f.detune]) p.automationRate = 'k-rate'; } catch { /* 古いブラウザはそのまま */ } return f; };
     const biquad = () => slow(ctx.createBiquadFilter());
@@ -50,6 +57,7 @@ export class Sound {
     // 聞く場所：車の音は全部ここを通る。リプレイの「道ばた」のカメラでは、距離で小さく・こもり・遅れて届く（listen）。ほかの視点では素通し
     //   遅れが縮む・伸びることで、近づく時は高く、離れる時は低く聞こえる。カメラが替わる時は、もう1本へ短く切り替える
     this.airF = biquad(); this.airF.type = 'lowpass'; this.airF.frequency.value = 20000; this.airF.connect(this.master);
+    this.ears = ctx.createAnalyser(); this.ears.fftSize = 2048; this.airF.connect(this.ears); this.heard = new Float32Array(2048); this.mute = 0; // 音が本当に出ているかを見張る
     this.taps = [1, 0].map((v) => { const d = ctx.createDelay(0.6), g = ctx.createGain(); d.delayTime.value = 0; g.gain.value = v; this.cabin.connect(d).connect(g).connect(this.airF); return { d, g, T: 0, v: 0 }; });
     this.tap = 0; this.earKey = null; this.ear = null;
     // 車の外で鳴る音（エンジン・タイヤ・ブローオフ）はここに集め、まわりの物からの反響にも送る
@@ -67,7 +75,7 @@ export class Sound {
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = nb.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const V = this.voices = {}, noise = (name, to) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.start(); V[name] = new Voice(s, to, this.light); return to; };
+    const V = this.voices = {}, noise = (name, to) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; play(s); V[name] = new Voice(s, to, this.light); return to; };
 
     // タイヤの鳴き（スキール）とブレーキのこすれ：tire-worklet.js。滑りの様子は js/car/tirefeel.js
     this.tire = new AudioWorkletNode(ctx, 'tire-processor', { numberOfInputs: 0, outputChannelCount: [1] });
@@ -97,7 +105,7 @@ export class Sound {
     this.clackF = biquad(); this.clackF.type = 'bandpass'; this.clackF.frequency.value = 480; this.clackF.Q.value = 2.2;
     this.clackG = ctx.createGain(); this.clackG.gain.value = 0;
     noise('clack', this.clackF).connect(this.clackG).connect(this.cabin);
-    this.whine = [0, 1].map(() => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 200; g.gain.value = 0; o.connect(g).connect(this.cabin); o.start(); return { o, g }; });
+    this.whine = [0, 1].map(() => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 200; g.gain.value = 0; o.connect(g).connect(this.cabin); play(o); return { o, g }; });
     this.efeel.pop = this.pop || 0;
     this.bangBuf = [0, 1, 2].map(() => { const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.3), ctx.sampleRate); b.getChannelData(0).set(makeBang(ctx.sampleRate)); return b; });
     // 継ぎ目・マンホールの「ゴトン」：足が急に縮んだ時に短く鳴らす
@@ -116,7 +124,7 @@ export class Sound {
     // ターボ：タービンの「ヒューン」（回転とともに高くなる）＋吸気の「シュー」、アクセルを戻した時のブローオフ「プシュッ」
     this.turboOsc = ctx.createOscillator(); this.turboOsc.type = 'sine'; this.turboOsc.frequency.value = 2000;
     this.turboG = ctx.createGain(); this.turboG.gain.value = 0;
-    V.turbo = new Voice(this.turboOsc, this.turboG, this.light); this.turboG.connect(this.cabin); this.turboOsc.start();
+    V.turbo = new Voice(this.turboOsc, this.turboG, this.light); this.turboG.connect(this.cabin); play(this.turboOsc);
     this.turboHissF = biquad(); this.turboHissF.type = 'bandpass'; this.turboHissF.frequency.value = 4000; this.turboHissF.Q.value = 1.5;
     this.turboHissG = ctx.createGain(); this.turboHissG.gain.value = 0;
     noise('turboHiss', this.turboHissF).connect(this.turboHissG).connect(this.cabin);
@@ -135,18 +143,49 @@ export class Sound {
   motorSound(M, inside, t) {
     if (!this.motor) {
       const ctx = this.ctx, w = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 0.55, 1, 0.22, 0.3, 0.08, 0.12])), out = ctx.createGain(); out.connect(this.outside);
-      this.motor = [0, 1].map((k) => { const o = ctx.createOscillator(), g = ctx.createGain(); if (k) o.type = 'sine'; else o.setPeriodicWave(w); g.gain.value = 0; o.connect(g).connect(out); o.start(); return { o, g }; });
+      this.motor = [0, 1].map((k) => { const o = ctx.createOscillator(), g = ctx.createGain(); if (k) o.type = 'sine'; else o.setPeriodicWave(w); g.gain.value = 0; o.connect(g).connect(out); o.start(); this.parts.push(o); return { o, g }; });
     }
     const a = M ? (this.engVol ?? 0.7) * M.amp * (inside ? 0.13 : 0.1) : 0;
     this.motor.forEach((m, k) => { if (M) m.o.frequency.setTargetAtTime(Math.min(9000, M.hz * (k ? 24 : 1)), t, 0.02); m.g.gain.setTargetAtTime(k ? a * 0.45 * M?.bright || 0 : a, t, 0.04); });
   }
 
+  // 音の見張り（v0.124、yas「プレリュードでゲームの音が全て消える」）。走っている間はロードノイズなどで必ず音があるので、
+  //   約2秒つづけて完全な無音・数でない値・音の時計が止まる、のどれかなら、音の部品を作り直す。原因は設定「音」に出す
+  watch(car, dt) {
+    if (this.hold || this.ctx.startRendering) return; // レクチャーで止めて読む間と、試験の書き出しは見張らない
+    if ((this.watchT = (this.watchT || 0) + dt) < 0.5) return;
+    this.watchT = 0; const ctx = this.ctx, t = ctx.currentTime, stopped = t === this.clock; this.clock = t;
+    let why = '';
+    if (ctx.state !== 'running' || stopped) why = `停止（${ctx.state}）`;
+    else {
+      const a = this.heard; this.ears.getFloatTimeDomainData(a); let top = 0, bad = false; for (const x of a) if (Number.isFinite(x)) top = Math.max(top, Math.abs(x)); else bad = true;
+      if (bad) why = '計算の誤り'; else if (top < 1e-7 && car.speed > 4 && !this.ear) why = '無音';
+    }
+    if (!why) { this.mute = 0; return; }
+    if (++this.mute < (why === '計算の誤り' ? 1 : 4)) return;
+    this.mute = 0; this.fixes = (this.fixes || 0) + 1; this.fault = { why, id: car.spec.id, n: this.fixes }; console.warn('音を戻します', this.fault); this.onFault?.(this.fault);
+    if (why.startsWith('停止')) { this.revive(); return; }
+    this.rebuild();
+  }
+  rebuild() {
+    this.ready = false; this.master.disconnect(); this.ears.disconnect();
+    for (const n of this.parts) { try { n.stop(); n.disconnect(); } catch { /* もう止まっている */ } }
+    for (const w of [this.engine, this.tire]) { w.port.postMessage({ die: true }); w.disconnect(); }
+    this.build(this.layout); this.setLayout(this.layout, this.exhaust || null); if (this.tune) this.setTune(this.tune);
+  }
+  // iPhone は、電話・別のアプリ・消音などで音の再生そのものを止めることがある。すぐ再開を頼み、だめなら次に画面やボタンに触れた時にもう一度頼む
+  revive() {
+    const go = () => this.ctx.resume().catch(() => {}); go(); if (this.waiting) return;
+    this.waiting = true; const on = () => { if (!this.resting) go(); if (this.ctx.state === 'running') { this.waiting = false; for (const k of KEYS) removeEventListener(k, on, true); } };
+    const KEYS = ['touchend', 'pointerdown', 'keydown']; for (const k of KEYS) addEventListener(k, on, true);
+  }
+
   rest(z) { if (!this.ready || z === !!this.resting) return; this.resting = z; if (z) this.ctx.suspend(); else this.ctx.resume(); }
   // exhaust: 車の排気系の設定（null ならエンジン形式ごとの初期値）
-  setLayout(layout, exhaust = null) { this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
+  setLayout(layout, exhaust = null) { this.layout = layout; this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
   bang(v) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.bangBuf[Math.random() * 3 | 0]; s.playbackRate.value = 0.9 + 0.25 * Math.random(); g.gain.value = v; s.connect(g).connect(this.engPan); s.start(); this.bangN = (this.bangN || 0) + 1; }
   setEcho(on) { this.echoOn = on; if (this.echo) this.echo.enable(on); }
-  setTune(tune) { this.pop = tune.pop || 0; if (this.efeel) this.efeel.pop = this.pop; if (this.engine) this.engine.port.postMessage({ tune }); }
+  setTune(tune) { this.tune = tune; this.pop = tune.pop || 0; if (this.efeel) this.efeel.pop = this.pop; if (this.engine) this.engine.port.postMessage({ tune }); }
   // パイロンに当たった音：短い「ポコン」
   knock(v) {
     if (!this.ready) return;
@@ -211,6 +250,7 @@ export class Sound {
   // around: 車のまわりの様子（surround.js）
   update(car, view, weather, around, dt = 1 / 60, live = true) {
     if (!this.ready) return;
+    if (dt > 0) { this.watch(car, dt); if (!this.ready) return; }
     const t = this.ctx.currentTime, P = this.engine.parameters, V = this.voices;
     const amp = (k, x, c) => { if (V[k].use(x)) this[k + 'G'].gain.setTargetAtTime(x, t, c); }; // 続けて鳴る音の大きさ
     const thr = car.input.throttle;

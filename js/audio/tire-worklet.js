@@ -16,12 +16,15 @@ class TireProcessor extends AudioWorkletProcessor {
     return [...V.flatMap((k) => [p(k + 'Amp'), p(k + 'Hz', 640), p(k + 'Brake'), p(k + 'Spin'), p(k + 'Abs'), p(k + 'Grip')]), p('grind'), p('speed'), p('cue')];
   }
   constructor() {
-    super();
-    this.a = 0; this.ru = 0; this.fl = 0.875; this.flutter = 0.875; this.f = 700; this.warble = 0; this.tick = 0; this.s = [0, 0.3, 0.6, 0.1]; this.b1 = new Biquad(); this.b2 = new Biquad(); this.cp = 0; this.cr = 1; this.cg = 1; this.grip = 0;
+    super(); this.reset(); this.port.onmessage = (e) => { if (e.data.die) this.dead = true; };
+  }
+  reset() {
+    this.mHz = this.mBrake = this.mSpin = this.mAbs = this.mGrip = 0; this.a = 0; this.ru = 0; this.fl = 0.875; this.flutter = 0.875; this.f = 700; this.warble = 0; this.tick = 0; this.s = [0, 0.3, 0.6, 0.1]; this.b1 = new Biquad(); this.b2 = new Biquad(); this.cp = 0; this.cr = 1; this.cg = 1; this.grip = 0;
     this.seed = 7; this.pulse = 0; this.g1 = 0; this.g2 = 0; this.g3 = 0; this.ga = 0; this.hx = 0; this.hy = 0;
   }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 1073741823.5 - 1; }
   process(_, outputs, P) {
+    if (this.dead) return false;
     const o0 = outputs[0][0], n = o0.length, sr = sampleRate, g = P.grind[0];
     o0.fill(0);
     const pulseUp = 13 / sr, amps = V.map((k) => P[k + 'Amp'][0]);
@@ -60,9 +63,10 @@ class TireProcessor extends AudioWorkletProcessor {
       o0[i] += (this.g2 - this.g3) * 2.4 * this.ga * (1 - abs * 0.5 * (pulse > 0.45 ? 1 : 0));
     }
     // ごく低い成分（耳に聞こえず、音割れの元になる）を取り除く
-    const r = 1 - 120 * 6.283 / sr;
-    for (let i = 0; i < n; i++) { const x = o0[i]; this.hy = r * (this.hy + x - this.hx); this.hx = x; o0[i] = this.hy; }
+    const r = 1 - 120 * 6.283 / sr; let sum = 0;
+    for (let i = 0; i < n; i++) { const x = o0[i]; this.hy = r * (this.hy + x - this.hx); this.hx = x; o0[i] = this.hy; sum += this.hy; }
     this.pulse = pulse;
+    if (!Number.isFinite(sum)) { o0.fill(0); this.reset(); } // 数でない値は外へ出さない（engine-worklet.js と同じ）
     return true;
   }
 }

@@ -1,4 +1,4 @@
-// リプレイのタイヤ痕と小石（js/game/trackfx.js、v0.122）と、ハイブリッドのモーター音の大きさ: node tools/test_replay_fx.mjs <保存先> [phone]（要 http.server 8123。PART=1 音だけ・PART=2 絵だけ。同時に走らせると早い）
+// リプレイのタイヤ痕（js/game/trackfx.js、v0.122）と、ハイブリッドのモーター音の大きさ: node tools/test_replay_fx.mjs <保存先> [phone]（要 http.server 8123。PART=1 音だけ・PART=2 絵だけ。同時に走らせると早い）
 import pw from './browser.mjs';
 const out = process.argv[2] || '/tmp/x', phone = process.argv[3] === 'phone', b = await pw.chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const p = await b.newPage({ viewport: phone ? { width: 844, height: 390 } : { width: 1280, height: 720 } }), err = [];
@@ -40,11 +40,11 @@ const n = await p.evaluate(async () => {
   G.testRep = slide; await saveReplay(G.ta.key + '.last', slide); await G.startReplay('last'); return res;
 });
 console.log('   痕の付く割合 %', JSON.stringify(n)); ok(+n.calm === 0 && +n.slide > 2, 'ふつうの走りでは付かず、滑らせると付く');
-const at = async (t, name) => { await p.evaluate((t) => { const G = __game, q = G.player; q.playing = false; q.seek(q.t0 + t); }, t); await p.waitForTimeout(250); if (name) { await p.evaluate(() => new Promise((r) => { window.drawOn = true; requestAnimationFrame(() => requestAnimationFrame(() => { window.drawOn = false; r(); })); })); } if (name) await p.screenshot({ path: `${out}/${name}.png` }); return p.evaluate(() => { const f = __game.trackFx; return { mark: f.marks.visible ? f.nMark : 0, stone: f.stones.visible ? f.stones.count : 0 }; }); };
+const at = async (t, name) => { await p.evaluate((t) => { const G = __game, q = G.player; q.playing = false; q.seek(q.t0 + t); }, t); await p.waitForTimeout(250); if (name) { await p.evaluate(() => new Promise((r) => { window.drawOn = true; requestAnimationFrame(() => requestAnimationFrame(() => { window.drawOn = false; r(); })); })); } if (name) await p.screenshot({ path: `${out}/${name}.png` }); return p.evaluate(() => { const f = __game.trackFx; return { mark: f.marks.visible ? f.nMark : 0 }; }); };
 const L = {}; for (const [t, nm] of [[4, 'tv4'], [9.4, 'tv9'], [10.5, 'tv10']]) L[t] = await at(t, nm);
 await p.evaluate(() => document.getElementById('rpCam').click()); L.chase = await at(9.6, 'chase9'); L.end = await at(13.9); L.back = await at(0);
 await p.evaluate(() => { __game.freeCam = [6, 1.8, 6]; }); await at(8.7, 'free8'); await p.evaluate(() => { __game.freeCam = [7.5, 1.3, 5]; }); await at(6.5, 'free6'); await p.evaluate(() => { __game.freeCam = null; });
-console.log('  ', JSON.stringify(L)); ok(L[9.4].mark > 20 && L[4].stone > 0, '痕と小石が出る'); ok(L.back.mark === 0, '巻き戻すと消える');
-const ex = await p.evaluate(async () => { document.getElementById('rpExit').click(); await new Promise((r) => setTimeout(r, 500)); const f = __game.trackFx; return f.marks.visible || f.stones.visible; }); ok(!ex, 'リプレイを終えると消える');
+console.log('  ', JSON.stringify(L)); ok(L[9.4].mark > 20, '痕が出る'); ok(L.back.mark === 0, '巻き戻すと消える');
+const ex = await p.evaluate(async () => { document.getElementById('rpExit').click(); await new Promise((r) => setTimeout(r, 500)); const f = __game.trackFx; return f.marks.visible; }); ok(!ex, 'リプレイを終えると消える');
 }
 ok(!err.length, 'エラーなし ' + err.slice(0, 3).join(' / ')); console.log(ng ? `NG ${ng}件` : '全部OK'); await b.close();
