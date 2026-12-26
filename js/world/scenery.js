@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildUsui } from './usui.js';
 import { buildAzusa } from './azusa.js';
+import { buildShibu } from './shibu.js';
 
 // 動かない部品をたくさん使う物を、材質ごとに1つの形にまとめる（描く回数を減らす）
 export function bake(group) {
@@ -106,6 +107,7 @@ export function buildScenery(c) {
   buildSanada(c, D, g, lam, mesh);
   buildUsui(c, g);
   buildAzusa(c, g);
+  buildShibu(c, g);
   return g;
 }
 
@@ -174,7 +176,7 @@ function buildKinasa(c, D, g, lam, mesh) {
     const m = new THREE.Mesh(geoOf(pos), lam(color)); m.receiveShadow = true; g.add(m);
   };
   const pairs = (a) => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
-  for (const [col, ...q] of D.field || []) drape(pairs(q), col, 0.3);
+  for (const [col, ...q] of D.field || []) if (col >= 0) drape(pairs(q), col, 0.3);
   for (const [col, w, x0, z0, x1, z1] of D.track || []) { const L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L * w / 2, nz = (x1 - x0) / L * w / 2; drape([[x0 + nx, z0 + nz], [x1 + nx, z1 + nz], [x1 - nx, z1 - nz], [x0 - nx, z0 - nz]], col, 0.42); }
   // 学校・自治会館：壁を明るくして、階ごとに窓の帯を付ける
   const glass = [], walls = new Map(), roofs = new Map();
@@ -344,7 +346,7 @@ function buildSanada(c, D, g, lam, mesh) {
     if (kind === 2) { const b2 = board('食堂', '#f3efe2', '#a8332c', 3.6, 1.1); b2.position.set(w / 2 + 0.1, top + 3.3, d * 0.2); b2.rotation.y = Math.PI / 2; const o = new THREE.Group(); o.add(b2); o.position.set(x, y, z); o.rotation.y = yaw; g.add(o); }
     t.position.set(x, y, z); t.rotation.y = yaw; all.add(t);
   }
-  for (const [col, x, z, w, h, d, yaw] of D.boxes || []) { const m = mesh(new THREE.BoxGeometry(w, h + 0.6, d), M(col), x, c.terrainRaw(x, z) + h / 2 - 0.05, z); m.rotation.y = yaw; all.add(m); }
+  for (const [col, x, z, w, h, d, yaw] of D.boxes || []) { const m = mesh(new THREE.BoxGeometry(w, h + 0.6, d), M(col), x, (c.apron ? Math.max(c.terrainRaw(x, z), c.heightAt(x, z, null).h) : c.terrainRaw(x, z)) + h / 2 - 0.05, z); m.rotation.y = yaw; all.add(m); }
   for (const [x, z, yaw] of D.bench || []) {
     const t = new THREE.Group(), wd = M(0x8a6a48);
     t.add(mesh(new THREE.BoxGeometry(1.8, 0.08, 0.45), wd, 0, 0.45, 0), mesh(new THREE.BoxGeometry(1.8, 0.4, 0.06), wd, 0, 0.8, 0.22));

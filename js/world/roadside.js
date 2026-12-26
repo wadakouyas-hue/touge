@@ -55,6 +55,7 @@ export function planRoadside(c) {
     for (let i = 0; i < n; i++) if (c.shed[i]) { c.rail[side][i] = c.shed[i] === 3 ? 1 : 0; c.wallH[side][i] = 0; } // 洞門は自分の壁と柱がある
     for (const [a, b] of c.data.noWall || []) for (let i = 0; i < n; i++) if (c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b) c.wallH[side][i] = 0; // 草の斜面のままの区間（擁壁なし）
     for (const [a, b, sd] of c.data.noRail || []) if (sd === side) for (let i = 0; i < n; i++) if (c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b) { c.wallH[side][i] = 0; c.rail[side][i] = 0; } // 交差点・待避所の出入口
+    if (c.apron) for (let i = 0; i < n; i++) if (c.apron[side][i] > 0.3) { c.wallH[side][i] = 0; c.rail[side][i] = 0; } // 待避所・駐車場の出入口
     if (gate.length) for (let i = 0; i < n; i++) if (atGate(i)) { c.wallH[side][i] = 0; c.rail[side][i] = 0; }
   }
 }
@@ -214,7 +215,7 @@ export function buildRoadside(c, anis) {
     if (c.kind[i] !== 0 || c.shed[i]) continue;
     const k = c.curv[i]; if (Math.abs(k) < 1 / 160) continue;
     const side = k > 0 ? LEFT : RIGHT, sg = side === LEFT ? -1 : 1;
-    if (c.rail[side][i] || c.wallH[side][i] > 0) continue;
+    if (c.rail[side][i] || c.wallH[side][i] > 0 || c.apron && c.apron[side][i] > 0) continue;
     const [x, z] = at(i, sg * (c.hw[i] + c.shoulder - 0.15)), y = edgeY(i, sg);
     if (c.data.look && c.inRange(c.data.look.brown, i)) continue; // めがね橋のまわりは茶色の柵と車止めだけ
     delin.push([x, y + 0.55, z, 0]); delinTop.push([x, y + 1.0, z, frame(i).yaw]);
@@ -237,6 +238,7 @@ export function buildRoadside(c, anis) {
     const face = dir === 1 ? 0 : Math.PI;
     const put = (list, j) => {
       // 擁壁のある所は、壁に埋まらないよう少し道の側に立てる
+      if (c.apron && c.apron[dir === 1 ? LEFT : RIGHT][j] > 0) return; // 待避所・駐車場の入口には立てない
       const wall = c.wallH[dir === 1 ? LEFT : RIGHT][j] > 0;
       const [x, z] = at(j, -dir * (c.hw[j] + c.shoulder + (wall ? -0.5 : 0.3))), y = edgeY(j, -dir);
       list.push([x, y + 2.0, z, frame(j).yaw + face]); signPole.push([x, y + 1.0, z, 0]);

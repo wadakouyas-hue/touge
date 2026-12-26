@@ -14,7 +14,7 @@ export function planWork(c) {
   const busy = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (near.has(key(x + a * 4, z + b * 4))) return true; return false; };
   const ok = (i, sd) => {
     for (let j = i; j <= i + LEN / 2; j++) {
-      if (c.kind[j] || c.shed?.[j] || c.rail[sd][j] || c.wallH[sd][j] > 0 || c.works?.[sd][j] || Math.abs(c.curv[j]) > 1 / 45) return false; if (j % 3) continue;
+      if (c.kind[j] || c.shed?.[j] || c.apron?.[sd][j] > 0 || c.rail[sd][j] || c.wallH[sd][j] > 0 || c.works?.[sd][j] || Math.abs(c.curv[j]) > 1 / 45) return false; if (j % 3) continue;
       const [rx, rz] = side(c, j, sd); for (const o of [1.4, 3, 5]) { const x = c.px[j] + rx * (c.hw[j] + o), z = c.pz[j] + rz * (c.hw[j] + o); if (Math.abs(c.terrainRaw(x, z) - c.py[j]) > 0.7 || busy(x, z)) return false; }
     }
     return true;

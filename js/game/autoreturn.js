@@ -13,7 +13,7 @@ export class AutoReturn {
     const p = car.pos;
     if (this.pos && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > 50) this.reset(null); // ほかの場所へ置き直された時
     this.pos = { x: p.x, z: p.z };
-    const over = this.c.pads ? this.c.padOut(p.x, p.z) : road ? road.d - road.hw : Infinity; // 施設では、舗装面からどれだけ出たか
+    const over = this.c.pads ? this.c.padOut(p.x, p.z) : road ? road.d - road.hw - (this.c.apronAt ? this.c.apronAt(road.i, road.t, road.lat) : 0) : Infinity; // 施設では、舗装面からどれだけ出たか
     const same = !!road && (this.c.pads || this.last === null || this.gap(road.i, this.last) < this.skip);
     if (same && over < EDGE) { this.last = road.i; this.off = 0; } else if (this.last !== null) this.off += dt;
     // 車の上の向き（1 = まっすぐ、0 = 横倒し、-1 = 裏返し）

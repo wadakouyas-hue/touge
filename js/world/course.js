@@ -142,6 +142,7 @@ export class Course {
     // コンクリート舗装の区間（data.concrete = [測点の始まり, 終わり] の並び。戸隠の宝光社・中社）
     this.concS = (data.concrete || []).map(([a, b]) => [this.s[this.startIdx] + a, this.s[this.startIdx] + b]);
     // 道路の区間の空間インデックス（20m マス）
+    this.setApron();
     this.cellSize = 20;
     this.grid = new Map();
     for (let i = 0; i < n - 1; i++) {
@@ -569,6 +570,19 @@ export class Course {
     };
   }
 
+  // 待避所・駐車場（data.apron = [左 0／右 1, 舗装 0／砂利 1, 測点, 幅, 測点, 幅, …]。幅は道の端から外へ m、間は直線でつなぐ）。車が走れる面になる
+  setApron() {
+    const L = this.data.apron; if (!L) return;
+    const n = this.n, s0 = this.s[this.startIdx];
+    this.apron = [new Float32Array(n), new Float32Array(n)]; this.apronK = [new Uint8Array(n), new Uint8Array(n)];
+    for (const [sd, k, ...q] of L) for (let i = 0; i < n; i++) {
+      const s = this.s[i] - s0;
+      for (let j = 0; j + 3 < q.length; j += 2) if (s >= q[j] && s < q[j + 2]) { const w = q[j + 1] + (q[j + 3] - q[j + 1]) * (s - q[j]) / (q[j + 2] - q[j]); if (w > this.apron[sd][i]) { this.apron[sd][i] = w; this.apronK[sd][i] = k; } }
+    }
+  }
+  // 道の端から外へ、待避所・駐車場が何 m 続いているか
+  apronAt(i, t, lat) { if (!this.apron) return 0; const a = this.apron[lat > 0 ? 1 : 0]; return a[i] + (a[Math.min(this.n - 1, i + 1)] - a[i]) * t; }
+
   // 高さだけ（法線計算用）
   heightAt(x, z, hint, yRef) {
     const r = this.nearestRoad(x, z, hint, yRef);
@@ -589,6 +603,11 @@ export class Course {
         q.h = this.terrainRaw(x, z); q.surfKey = 'grass'; return q;
       }
       const tr = this.terrainRaw(x, z);
+      const ap = this.apronAt(r.i, ct, r.lat);
+      if (ap > 0 && ad < hw + ap + this.shoulder) {
+        const y0 = r.y + this.cross(Math.sign(r.lat) * hw, r.i, ct), u = Math.max(0, (ad - hw - ap) / this.shoulder);
+        q.h = y0 + (tr - y0) * u * u * 0.3; q.surfKey = u > 0 || this.apronK[r.lat > 0 ? 1 : 0][r.i] ? 'gravel' : 'asphalt'; return q;
+      }
       if (this.town) { townGround(this, x, z, r, ct, tr, q); return q; }
       if (ad <= hw + this.shoulder) {
         const u = (ad - hw) / this.shoulder;
@@ -701,7 +720,7 @@ export class Course {
           const tRaw = ((x - ax) * dx + (z - az) * dz) / L2, t = clamp(tRaw, 0, 1);
           const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
           const ry = this.py[i] + (this.py[i + 1] - this.py[i]) * t - 0.25 - this.edgeDrop(i);
-          const edge = this.hw[i] + this.shoulder;
+          const edge = this.hw[i] + this.shoulder + (this.apron ? this.apronAt(i, t, dx * (z - az) - dz * (x - ax)) : 0);
           const kind = this.kind[i];
           if (kind === 2) {
             dTun = Math.min(dTun, d);
@@ -861,6 +880,7 @@ export class Course {
       for (const p of big ? fan(ix, iz, FB, V, lv) : [[x0, a, z0, x0, cc, z1, x1, b, z0], [x1, d, z1, x1, b, z0, x0, cc, z1]]) {
         const hh = (p[1] + p[4] + p[7]) / 3;
         if (hh < 700) c.copy(cLow); else if (hh < 1500) c.copy(cLow).lerp(cMid, (hh - 700) / 800);
+        else if (this.data.alpine && hh < 2450) c.copy(cMid).lerp(cLow, clamp((hh - 1900) / 400, 0, 0.6)); // 渋峠のまわりは、2300m の頂上まで森とササ原
         else if (this.data.meadow && hh < 1950) c.copy(cMid).lerp(cLow, (hh - 1500) / 450 * 0.8); // 霧ヶ峰のまわりは高い所も草原
         else if (hh < 1900) c.copy(cMid).lerp(cRock, (hh - 1500) / 400); else c.copy(cRock).lerp(cSnow, Math.min(1, (hh - 1900) / 250));
         c.multiplyScalar(0.95 + hash(ix * 31 + iz * 977 + p.length) * 0.08);
@@ -943,6 +963,22 @@ export class Course {
     return m;
   }
 
+  buildApron(g) {
+    const pos = [[], []], uv = [[], []], N = 5, s0 = this.s[this.startIdx];
+    const at = (i, sg, off, y) => { const ya = this.yawAt(i), o = sg * (this.hw[i] + off); return [this.px[i] + Math.cos(ya) * o, this.py[i] + this.cross(sg * this.hw[i], i) + y, this.pz[i] - Math.sin(ya) * o]; };
+    for (const sd of [0, 1]) for (let i = 0; i < this.n - 1; i++) {
+      const w0 = this.apron[sd][i], w1 = this.apron[sd][i + 1]; if (w0 <= 0 && w1 <= 0) continue;
+      const k = this.apronK[sd][w0 > 0 ? i : i + 1], sg = sd ? 1 : -1;
+      const quad = (a, b, c, d) => { for (const p of sg > 0 ? [a, b, c, a, c, d] : [a, c, b, a, d, c]) { pos[k].push(...p); uv[k].push(p[0] / 4, p[2] / 4); } };
+      for (let j = 0; j < N; j++) quad(at(i, sg, w0 * j / N, 0.012), at(i, sg, w0 * (j + 1) / N, 0.012), at(i + 1, sg, w1 * (j + 1) / N, 0.012), at(i + 1, sg, w1 * j / N, 0.012));
+      quad(at(i, sg, w0, 0.012), at(i, sg, w0 + 1.6, -0.9), at(i + 1, sg, w1 + 1.6, -0.9), at(i + 1, sg, w1, 0.012)); // 外のふち：地面まで下ろす
+    }
+    pos.forEach((p, k) => {
+      if (!p.length) return;
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv[k], 2)); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: k ? 0xa8a294 : 0x7f8286, map: (k ? this.shoulderMat : this.roadMat).map, side: THREE.DoubleSide })); m.receiveShadow = true; g.add(m);
+    });
+  }
   buildRoadMesh() {
     const g = new THREE.Group();
     const anis = this.anisotropy || 8;
@@ -975,6 +1011,7 @@ export class Course {
     const l = new THREE.Mesh(tint(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, notBridge)), sh);
     const r = new THREE.Mesh(tint(this.ribbon((hw) => hw, (hw) => hw + this.shoulder, -0.02, notBridge)), sh);
     l.receiveShadow = r.receiveShadow = true;
+    if (this.apron) this.buildApron(g);
     if (!this.town) g.add(l, r); // 街なかは town.js が側溝・歩道を作る
     // マンホールのふた（見た目）
     if (this.manholes.size) {
@@ -1615,15 +1652,18 @@ export class Course {
       return !!(r && this.data.openView && r.d < 45 && inR(this.data.openView, r.s));
     };
     // 見晴らしのために木を減らす範囲（data.thin = [x, z, 半径, 残す割合]）。残す木も低い広葉樹にする
+    const alp = this.data.alpine, pineAt = (i) => { const s = this.s[i] - sSt; for (const [a, b, k] of this.data.pines || []) if (s >= a && s < b) return k; return 0; }; // 高い山：木は低い
     const thinAt = (x, z) => { let k = 1; for (const [a, b, r, q] of this.data.thin || []) if ((x - a) ** 2 + (z - b) ** 2 < r * r) k = Math.min(k, q); return k; };
     const add = (x, z, v, near, r) => {
       const th = thinAt(x, z);
       if (th < 1) { if (rnd() > th) return; const w = workAt(this, r), e = [3.5 + rnd() * 4, rnd()]; if (!w || w.ok) spots[1].push([x, w ? w.y : this.terrainRaw(x, z), z, ...e]); return; }
+      const ya = alp && this.terrainRaw(x, z);
+      if (alp && v === 4) { const w = workAt(this, r); if (!w || w.ok) spots[0].push([x, w ? w.y : ya, z, 4 + rnd() * 5, rnd()]); return; } // 渋峠：ササ原に立つ低いオオシラビソ
       let k = kindAt(v, x, z);
       if (near && this.data.birch && k === 1 && rnd() < 0.4) { const r = this.nearestRoad(x, z, null); if (r && inR(this.data.birch, r.s)) k = 2; }
       const wood = look && r && r.d < r.hw + 30 && v < 3; if (wood) k = r.d < r.hw + 14 || rnd() < 0.9 ? 1 : 0; // 道のまわりは、ほとんどが広葉樹
       const H = wood && k === 1 ? 12 + rnd() * 6 : k === 0 ? 14 + rnd() * 12 : k === 2 ? 11 + rnd() * 6 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
-      const H1 = (v === 4 ? (mead ? 0.35 : 0.5) : near ? 0.8 + rnd() * 0.25 : 1) * H, w = workAt(this, r), e = rnd();
+      const H1 = (alp ? clamp(1 - (ya - 1750) / 500, 0.5, 1) : 1) * (v === 4 ? (mead ? 0.35 : 0.5) : near ? 0.8 + rnd() * 0.25 : 1) * H, w = workAt(this, r), e = rnd();
       if (!w) spots[k].push([x, this.terrainRaw(x, z), z, H1, e]); else if (w.ok) spots[k].push([x, w.y, z, H1, e]); // 擁壁の上の法面：吹付・法枠の中には植えない
     };
     // 1) 遠くの森（地形の上にばらまく）
@@ -1635,7 +1675,7 @@ export class Course {
       const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D; if (seen(x, z)) continue;
       const v = this.vegAt(x, z);
       const forest = noise2(x * 0.008, z * 0.008);
-      if (rnd() > keep[v] * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1) * (town(x, z) ? 0.04 : 1)) continue;
+      if (rnd() > (alp && v === 4 ? 0.02 + 0.5 * pineAt((this.nearestRoad(x, z, null) || { i: 0 }).i) : keep[v]) * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1) * (town(x, z) ? 0.04 : 1)) continue;
       const r = this.nearestRoad(x, z, null);
       if (this.pads ? this.padOut(x, z) < 45 : r && r.d < r.hw + 9) continue;
       if (nearBld(x, z) || blocked(x, z, r)) continue;
@@ -1652,7 +1692,7 @@ export class Course {
         const sg = side ? 1 : -1;
         const base = this.hw[i] + this.shoulder + (this.rail && this.rail[side][i] ? 3.2 : this.circuit ? 0.7 : 2.0);
         const v = this.vegAt(this.px[i] + (-dz / L) * sg * 15, this.pz[i] + (dx / L) * sg * 15);
-        let dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? (mead ? 0.006 : 0.1) : 0.02;
+        let dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? (alp ? pineAt(i) : mead ? 0.006 : 0.1) : 0.02;
         if (this.circuit && v !== 3) dens = Math.max(dens, 0.45 + sect * 0.5); // 群サイ：立ち木が道のすぐそばまで迫る
         if (look && v < 3) dens = Math.max(dens, 0.72 + sect * 0.28); // 碓氷峠：谷側も、道の上まで枝がおおう
         if (town(this.px[i], this.pz[i])) dens = 0.03;

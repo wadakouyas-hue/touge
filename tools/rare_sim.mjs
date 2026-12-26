@@ -5,7 +5,7 @@ import { Course } from '../js/world/course.js';
 import { Wildlife } from '../js/world/wildlife.js';
 import { Flora, PLANTS } from '../js/world/flora.js';
 import { ZOO, starPick } from '../js/world/zoo.js';
-const share = process.argv[2]?.split(',').map(Number), SE = ['spring', 'summer', 'autumn', 'winter'], names = 'course,togakushi,zenkoji,gunsai_b,kinasa,nana,sanada,venus,usui,azusa'.split(',');
+const share = process.argv[2]?.split(',').map(Number), SE = ['spring', 'summer', 'autumn', 'winter'], names = 'course,togakushi,zenkoji,gunsai_b,kinasa,nana,sanada,venus,usui,azusa,shibu'.split(',');
 const C = names.map((n) => { const c = new Course(loadCourse(n)), w = new Wildlife(c, new THREE.Scene()), f = new Flora(c, new THREE.Scene(), w); return { n, c, w, f, plots: SE.map((s) => { f.setSeason(s); return f.plots.map((p) => p.p); }), L: new Map(), km: (c.loop ? c.lapLen * 2 : c.length) / 1000 }; });
 const pick = (L) => { let r = Math.random() * L.reduce((a, b) => a + b[1], 0); for (const [v, w] of L) if ((r -= w) < 0) return v; return L[0][0]; };
 const star = (s) => Math.min(3, s.r);

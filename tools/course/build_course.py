@@ -32,7 +32,7 @@ def gsmooth(arr,sig):
     pad=np.pad(arr,((r,r),)+((0,0),)*(arr.ndim-1),mode=MODE)
     if arr.ndim==1: return np.convolve(pad,w,'valid')
     return np.stack([np.convolve(pad[:,k],w,'valid') for k in range(arr.shape[1])],1)
-sm=gsmooth(dense,4.0)
+sm=gsmooth(dense,float(os.environ.get('SM','4.0')))  # 写真に合わせ済みの経路は SM を小さくして、カーブの内側へ寄らないようにする
 # 3) 2m 間隔で取り直し
 if LOOP: sm=np.vstack([sm,sm[:1]])  # 1周を閉じる
 seg=np.linalg.norm(np.diff(sm,axis=0),axis=1); cum=np.concatenate([[0],np.cumsum(seg)])

@@ -1,7 +1,7 @@
 # コース選択画面用のまとめ（data/courses_info.json）を作る。コースを足したら実行し直す
 #   python3 tools/course_info.py
 import json, math
-FILES = {'asakawa': 'course', 'togakushi': 'togakushi', 'kinasa': 'kinasa', 'nanamagari': 'nana', 'sanada': 'sanada', 'venus': 'venus', 'usui': 'usui', 'azusa': 'azusa', 'zenkoji': 'zenkoji', 'gunsai_b': 'gunsai_b',
+FILES = {'asakawa': 'course', 'togakushi': 'togakushi', 'kinasa': 'kinasa', 'nanamagari': 'nana', 'sanada': 'sanada', 'venus': 'venus', 'usui': 'usui', 'azusa': 'azusa', 'shibu': 'shibu', 'zenkoji': 'zenkoji', 'gunsai_b': 'gunsai_b',
          'mw_circle_s': 'mwave_circle_s', 'mw_circle_l': 'mwave_circle_l', 'mw_slalom': 'mwave_slalom', 'mw_gymkhana': 'mwave_gymkhana', 'mw_drift': 'mwave_drift'}
 FLIP = {'gunsai_b'}  # main.js の COURSES の flip と合わせる（データの逆向きが順走）
 out = {}

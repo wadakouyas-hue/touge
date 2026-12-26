@@ -325,7 +325,7 @@ export class Flora {
     for (let i = 8; i < n - 24; i += 6) for (const sd of [0, 1]) {
       let len = 0, w = 99; // その先に、何 m 続けて、どれだけの奥行きが空いているか
       for (let j = i; j < Math.min(n - 4, i + 17); j += 2) {
-        if (c.kind[j] || c.shed?.[j] || c.rail?.[sd][j] || c.wallH?.[sd][j] > 0 || c.works?.[sd][j] || c.fence?.[sd][j]) break;
+        if (c.kind[j] || c.shed?.[j] || c.apron?.[sd][j] > 0 || c.rail?.[sd][j] || c.wallH?.[sd][j] > 0 || c.works?.[sd][j] || c.fence?.[sd][j]) break;
         let q = 0; const y = c.py[j]; for (; q < 11; q += 1) { const [x, z] = this.wild.at(j, (sd ? 1 : -1) * (c.hw[j] + base + 0.5 + q)); if (Math.abs(c.heightAt(x, z, null, y).h - y) > 0.8 + q * 0.32 || this.busy(x, z) || q % 3 === 0 && this.near(j, x, z, c.hw[j] + base + q)) break; }
         if (q < 1) break; w = Math.min(w, q); len = (j - i + 2) * 2;
       }
