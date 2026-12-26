@@ -296,3 +296,5 @@ body.laying :is(#title, #msg, .getMsg, #ffbAsk, #fps, #info, #result) { display:
 .layHead { display: flex; align-items: baseline; gap: 10px; padding: 2px 0 4px; touch-action: none; cursor: move; } .layHead b { font-size: 14px; color: var(--ac); white-space: nowrap; } .layHead small { font-size: 9px; color: var(--sub); }
 #layPanel label { display: flex; align-items: center; gap: 8px; height: 27px; } #layPanel label span { width: 52px; } #layPanel input { flex: 1; min-width: 0; height: 26px; margin: 0; accent-color: var(--ac); } #layPanel i { width: 48px; text-align: right; font-style: normal; } #layPanel select { flex: 1; font-size: 12px; padding: 2px 4px; }
 .layBtns { display: flex; gap: 5px; margin-top: 5px; } .layBtns button { flex: auto; padding: 7px 4px; font-size: 11px; } .layBtns .hot { background: var(--ac); color: var(--ink); border-color: var(--ac); font-weight: 900; }
+
+#tZukan * { white-space: nowrap; }

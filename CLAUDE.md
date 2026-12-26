@@ -268,6 +268,10 @@
   - **動物を足す時**: critters2.js の register の最後に形（番号がリプレイに残るので途中に入れない）→ zoo.js に1行（id は図鑑の記録のキー、変えない）→ 図鑑の絵は自動 → make_font.py → test_wildlife。yas の決まり（鹿とウサギは標高800m以上、猫は市街地だけ、飛び出すのは鹿と狸だけ）は守る
   - 図鑑: js/game/zukan.js（localStorage touge.zukan。近くで出会うと載る、距離は wildlife.js SEE）、画面 js/ui/zukan.js（picker.js を使う。開始画面 #tZukan・設定「道」#mZukan）。10種類ごとにりんごチケット1枚、全部で +3枚（Claude が決めた）= garage.d.bonus。確認は `node tools/test_zukan_ui.mjs /tmp/x [phone]`
   - v0.105（yas 2026-12-26「動物、虫、もっと増やそう」→「現実にいない種類はやめよう」）: 81種類足して135種類。**ここにいない動物・昔話の生き物は入れない**。形は js/world/critters3.js（虫 bug・beetle・hopper・cicada・bee など）、番号は critters.js の register が続きから振る。虫は wildlife.js BUG 倍に大きく描く（実物に近い大きさだと走りながら見えなかった）。図鑑に鳥・けもの・虫の絞り込み。`node tools/test_wildlife.mjs where` = 出られる場所が無い種類が無いかだけを調べる（速い）
+  - 花と植物58種類（v0.106、yas 2026-12-26「花とか植物も入れるとか？重いかな？」）: js/world/flora.js（一覧 PLANTS・形・配置）。見た目だけ。場所はコースと季節で決まり毎回同じ（リプレイに記録しない）。道ぞいの空いた路肩（ガードレール・擁壁・建物・横道・水・工事の候補地を除く）に、標高・田畑・林・草原・市街地で選ぶ。季節・標高・量・大きさは [推]、花は実物の約1.5〜2倍に描く。エムウェーブとレクチャーでは出さない
+    - 軽さ: 画像なし。近く（PC 190m・iPhone 130m）だけを1つの形につなぎ、カメラが14m動くごとに組み直す＝描く命令は1回（影のある PC は2回）、計算は平均0.005ms/コマ、面は iPhone で平均約2,400・最大約7,300
+    - 図鑑は「生きもの図鑑」に改名、計193種類（js/game/zukan.js の ALL = ZOO ＋ PLANTS）。id は 'f_'＋名前、変えない。**足す時は** PLANTS に1行 → make_font.py → test_flora。約24m以内を通ると登録、案内は3.8秒以上あける
+    - 確認は `node tools/test_flora.mjs [コースのデータ名,…]`、絵は `node tools/shot_flora.mjs <コース> <季節> x.png [id,…] [phone] [時刻]`
 - 季節の一場面（v0.103、yas 2026-12-26「1と6と5めっちゃいいね」の⑤）: js/world/moments.js。見た目だけ。割合・場所・大きさは [推]
   - 花火（夏の夕方〜夜、進む先 1.8〜2.6km の山に隠れにくい向き、50秒上がり22秒休む、音は sound.boom が距離/340秒 遅れて鳴る）・ホタル（夏の夜、街の外・標高1300m以下の spots()）・流れ星（晴れた夜、冬は多い）。抽選は climate.js から rollShow（結果 show はリプレイの rep.sky に残る）。何か出る割合はコースにより13〜18%
   - 雲海（最高1000m超のコース、秋の朝の晴れ・曇り）= 霧の層 mist.js を使う。seaOfClouds、mistP.w = 上の面のうねり。描く量は増えない

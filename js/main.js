@@ -31,10 +31,10 @@ import { MiniMap } from './game/minimap.js';
 import { AutoReturn } from './game/autoreturn.js';
 import { Cones, DriftMeter } from './game/cones.js';
 import { Wildlife } from './world/wildlife.js';
+import { Flora } from './world/flora.js';
 import { Moments } from './world/moments.js';
 import { Roadwork } from './world/roadwork.js';
-import { Zukan } from './game/zukan.js';
-import { ZOO } from './world/zoo.js';
+import { Zukan, ALL } from './game/zukan.js';
 import { zukanScreen } from './ui/zukan.js';
 import { Meter } from './game/meter.js';
 import { BarMeter } from './game/barmeter.js';
@@ -47,7 +47,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.105.0';
+export const VERSION = '0.106.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -225,8 +225,9 @@ const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
 const moments = LESSON ? null : new Moments(course, scene, renderer.getPixelRatio()); // 花火・ホタル・流れ星
 const wildSky = () => ({ season: skySt?.season, calm: sky.weather === 'clear' || sky.weather === 'cloudy', rain: sky.weather === 'rain' });
-const zukan = new Zukan(); let zukanT = 0; // 動物図鑑の記録
+const zukan = new Zukan(); let zukanT = 0; // 生きもの図鑑の記録
 const wild = LESSON ? null : new Wildlife(course, scene); // 動物（見た目だけ。車の動きは変えない）
+const flora = LESSON ? null : new Flora(course, scene, wild); // 季節の花と植物（見た目だけ）
 const showGuide = () => { if (course.guide) course.guide.visible = settings.guide !== false; };
 showGuide();
 const autoRet = new AutoReturn(course);
@@ -238,7 +239,7 @@ function placeAtStart() {
   document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
-  ta.reset(); cones?.reset(); drift?.reset(); wild?.reset();
+  ta.reset(); cones?.reset(); drift?.reset(); wild?.reset(); flora?.reset();
   roadHint._ri = i;
   autoRet.reset(i);
   newSky();
@@ -541,14 +542,15 @@ $('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML =
 $('mCar').onclick = $('tCar').onclick = pickCar;
 $('mCourse').onclick = $('tCourse').onclick = () => pickCourse();
 $('tRank').innerHTML = barHtml('ランキング', ''); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
-// 動物図鑑（v0.102）
-const syncZukan = () => { const t = `${zukan.count} / ${ZOO.length}種類`; $('tZukan').innerHTML = barHtml('動物図鑑', t); $('mZukan').textContent = `${t}（見る）`; };
+// 生きもの図鑑（v0.102）
+const syncZukan = () => { const t = `${zukan.count} / ${ALL.length}種類`; $('tZukan').innerHTML = barHtml('生きもの図鑑', `${zukan.count}/${ALL.length}`); $('mZukan').textContent = `${t}（見る）`; };
 $('mZukan').onclick = $('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
-if (wild) wild.onMeet = (id) => {
+const onMeet = (id) => {
   const g = zukan.meet(id, curCourse.name); if (!g) return; syncZukan();
-  const el = $('zukanGet'); el.innerHTML = `<span><small>動物図鑑に登録（${zukan.count} / ${ZOO.length}）</small>${g.name}<i>${g.r > 3 ? '極まれ' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
+  const el = $('zukanGet'); el.innerHTML = `<span><small>生きもの図鑑に登録（${zukan.count} / ${ALL.length}）</small>${g.name}<i>${g.r > 3 ? '極まれ' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
   if (g.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
 };
+if (wild) wild.onMeet = onMeet;
 $('titleVer').textContent = 'v' + VERSION;
 $('mTitle').onclick = () => location.reload();
 for (const id of ['mTouchRow', 'mTurnRow', 'mTiltRow', 'mLayRow']) $(id).style.display = touch ? '' : 'none';
@@ -996,6 +998,7 @@ function frame(now) {
     drawnAt = now;
     cones?.pack(camera.position);
     if (wild) { wild.winter = skySt.season === 'winter'; wild.draw(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position); }
+    if (flora) { flora.setSeason(skySt?.season || 'summer'); flora.update(camera.position, dt, started && !paused && !player ? car.pos : null, onMeet, sky.darkness); }
     const dim = 0.35 + 0.65 * Math.min(1, Math.max(0, (6 - sky.sunElev) / 8)); flares.update(model.root, camera.position, model.lamp.front, model.lamp.rear, lampColor, lit.on * dim, Math.max(lit.on * 0.16, lit.stop * 0.75) * dim);
     course.updateDetail(camera.position, sky.fog.far, Math.max(1, 0.577 / Math.tan(camera.fov * Math.PI / 360)), car.pos);
     renderer.render(scene, camera);
@@ -1007,4 +1010,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
