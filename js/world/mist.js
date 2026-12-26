@@ -38,8 +38,9 @@ ShaderChunk.fog_fragment = `#ifdef USE_FOG
   vec3 fogGlow = glowC * fogS * fogS * fogS * fogS;
   gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor + fogGlow, fogFactor );
   if ( mistP.x > 0.0 ) {
-    float mA = max( ( cameraPosition.y - mistP.y ) * mistP.z, 0.0 );
-    float mB = max( ( cameraPosition.y + vFogW.y - mistP.y ) * mistP.z, 0.0 );
+    float mA = max( ( cameraPosition.y - mistP.y ) * mistP.z, 0.0 ); // w = 雲海の上の面のうねり
+    vec2 mQ = cameraPosition.xz + vFogW.xz;
+    float mB = max( ( cameraPosition.y + vFogW.y - mistP.y - mistP.w * 14.0 * sin( mQ.x * 0.0061 + sin( mQ.y * 0.0043 ) ) * sin( mQ.y * 0.0053 ) ) * mistP.z, 0.0 );
     float mD = mB - mA;
     float mI = abs( mD ) < 0.01 ? exp( - 0.5 * ( mA + mB ) ) : ( exp( - mA ) - exp( - mB ) ) / mD;
     gl_FragColor.rgb = mix( gl_FragColor.rgb, mistC + fogGlow, 1.0 - exp( - mistP.x * mI * fogDist ) );

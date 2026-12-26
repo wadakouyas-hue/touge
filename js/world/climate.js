@@ -2,6 +2,7 @@
 // 見た目だけを変える。路面の滑りやすさ・気温（タイヤの温度）は、いつも晴れの時と同じ
 import { WEATHERS } from './sky.js';
 import { SEASONS } from './season.js';
+import { rollShow, seaOfClouds } from './moments.js';
 
 const pick = (list) => { // [値, 割合] の並びから1つ選ぶ
   let r = Math.random() * list.reduce((a, b) => a + b[1], 0);
@@ -51,10 +52,11 @@ export function rollSky(sky, course, set) {
   if (w === 'fog') mist = { d: 0.006, y0: hi + 200, k: 0.01, kind: 'mountain' }; // 「霧」を自分で選んだ時は全体に
   else if (wAuto) {
     const early = time > sr - 0.5 && time < sr + 1.8;
-    if (Math.random() < fogChance(course)) mist = mountainFog(lo, hi);
+    if (season === 'autumn' && hi > 1000 && time < sr + 2.2 && time > sr - 0.6 && (w === 'clear' || w === 'cloudy') && Math.random() < 0.7) mist = seaOfClouds(lo, hi); // 雲海（v0.103）
+    else if (Math.random() < fogChance(course)) mist = mountainFog(lo, hi);
     else if (early && (w === 'clear' || w === 'cloudy') && Math.random() < 0.7) mist = valleyMist(lo, hi);
   }
-  return { weather: w, time, flow: set.flow ?? FLOW, auto: false, mist, season };
+  return { weather: w, time, flow: set.flow ?? FLOW, auto: false, mist, season, show: auto ? rollShow(season, w, time, sr, ss, hi) : null };
 }
 
 // 始まりの状態と、走り始めてからの秒数から、今の時刻を出す（リプレイも同じ式なので同じ空になる）
@@ -68,6 +70,6 @@ export function applySky(sky, st) { sky.setSeason(st.season); sky.weather = st.w
 export function skyLabel(sky, st) {
   const { sr, ss } = sky.sunTimes(), t = sky.time;
   const when = t < sr - 1.3 || t > ss + 1.3 ? '夜' : t < sr + 0.6 ? '朝焼け' : t < sr + 2.3 ? '朝' : t < ss - 2.2 ? '昼' : t < ss - 1 ? '夕方' : '夕暮れ';
-  const fog = st.weather === 'fog' || !st.mist ? '' : st.mist.kind === 'morning' ? '・朝もや' : '・山に霧';
+  const fog = st.weather === 'fog' || !st.mist ? '' : st.mist.sea ? '・雲海' : st.mist.kind === 'morning' ? '・朝もや' : '・山に霧';
   return { when, sky: (SEASONS[st.season] ? SEASONS[st.season].label + '・' : '') + WEATHERS[st.weather].label + fog };
 }

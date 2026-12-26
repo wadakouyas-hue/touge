@@ -144,6 +144,14 @@ export class Sound {
     g.gain.setValueAtTime(Math.min(0.5, 0.15 + v * 0.02), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.2);
   }
+  // 遠い花火の「ドーン」：wait 秒後（音の届く遅れ）、k = 玉の大きさ 0〜1（v0.103）
+  boom(wait, k) {
+    if (!this.ready || this.resting) return;
+    const ctx = this.ctx, t = ctx.currentTime + wait, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = this.bangBuf[Math.random() * 3 | 0]; s.playbackRate.value = 0.16 + 0.05 * Math.random(); f.type = 'lowpass'; f.frequency.value = 170 + 60 * k;
+    g.gain.setValueAtTime(0.32 * (0.5 + k * 0.6), t); g.gain.exponentialRampToValueAtTime(0.002, t + 1.5);
+    s.connect(f).connect(g).connect(this.master); s.start(t); s.stop(t + 1.6);
+  }
   // りんごチケットをもらった時の、小さな2つの音
   chime() {
     if (!this.ready) return;

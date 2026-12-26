@@ -267,6 +267,11 @@
   - js/world/zoo.js = 一覧 ZOO（名前・出る決まり w(E)・動き m・説明）、js/world/critters2.js = 追加の形（quad 四つ足・fowl 鳥・flutter 蝶）。画像・モデルのファイルは無し、増えたのは文字だけ約45KB。描く命令は種類の数に関係なく1回、計算 約0.02ms/コマ、約400m に1回
   - **動物を足す時**: critters2.js の register の最後に形（番号がリプレイに残るので途中に入れない）→ zoo.js に1行（id は図鑑の記録のキー、変えない）→ 図鑑の絵は自動 → make_font.py → test_wildlife。yas の決まり（鹿とウサギは標高800m以上、猫は市街地だけ、飛び出すのは鹿と狸だけ）は守る
   - 図鑑: js/game/zukan.js（localStorage touge.zukan。近くで出会うと載る、距離は wildlife.js SEE）、画面 js/ui/zukan.js（picker.js を使う。開始画面 #tZukan・設定「道」#mZukan）。10種類ごとにりんごチケット1枚、全部で +3枚（Claude が決めた）= garage.d.bonus。確認は `node tools/test_zukan_ui.mjs /tmp/x [phone]`
+- 季節の一場面（v0.103、yas 2026-12-26「1と6と5めっちゃいいね」の⑤）: js/world/moments.js。見た目だけ。割合・場所・大きさは [推]
+  - 花火（夏の夕方〜夜、進む先 1.8〜2.6km の山に隠れにくい向き、50秒上がり22秒休む、音は sound.boom が距離/340秒 遅れて鳴る）・ホタル（夏の夜、街の外・標高1300m以下の spots()）・流れ星（晴れた夜、冬は多い）。抽選は climate.js から rollShow（結果 show はリプレイの rep.sky に残る）。何か出る割合はコースにより13〜18%
+  - 雲海（最高1000m超のコース、秋の朝の晴れ・曇り）= 霧の層 mist.js を使う。seaOfClouds、mistP.w = 上の面のうねり。描く量は増えない
+  - 花火とホタルは点の集まり1つずつ（動きは描く計算の中）、流れ星は三角1枚。出ていない間は 0
+  - 絵は `node tools/shot_moments.mjs <保存先> <コース> '[{"m":1300,"kind":"fire","sec":47}]' [phone]`
 - 灯（v0.94、yas 2026-12-26「真ん中から1灯照らすだけ → 現実に近く、色温度含め。ブレーキランプも」）。数値は [推]
   - 照らし方: js/world/headbeam.js。スポットライトは1つ（main.js headL）のまま、three.js の getSpotLightInfo を差し替えて、左右2灯の配光（すれ違い用 = 左上がりの境、走行用）と後ろの赤い照り返しを1回で計算する（iPhone の描く量はほぼ同じ）。**ゲームの中のスポットライトは前照灯だけ。ほかに足すと形が狂う**。retro(材質) = 白線・反射板（昼は元の色、夜は当たった所だけ光を返す）
   - 車ごと: js/car/lights.js。種類 HID・LED の表（ほかはハロゲン。3200・4300・5700K、EP3・ER34・センチュリーのハロゲンだけカタログで確認、ほかは [推]）、灯の位置は glb の lamp_front / lamp_rear の面から自動（合わない車は FRONT）、高い所の制動灯 HIGH、NSX だけ立ち上がる灯。**車を足したら** 種類の表に入れ、`node tools/shot_lamps_all.mjs /tmp/x.png` で全車の灯を見る

@@ -31,6 +31,7 @@ import { MiniMap } from './game/minimap.js';
 import { AutoReturn } from './game/autoreturn.js';
 import { Cones, DriftMeter } from './game/cones.js';
 import { Wildlife } from './world/wildlife.js';
+import { Moments } from './world/moments.js';
 import { Zukan } from './game/zukan.js';
 import { ZOO } from './world/zoo.js';
 import { zukanScreen } from './ui/zukan.js';
@@ -45,7 +46,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.102.0';
+export const VERSION = '0.103.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -220,6 +221,7 @@ const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
+const moments = LESSON ? null : new Moments(course, scene, renderer.getPixelRatio()); // 花火・ホタル・流れ星
 const wildSky = () => ({ season: skySt?.season, calm: sky.weather === 'clear' || sky.weather === 'cloudy', rain: sky.weather === 'rain' });
 const zukan = new Zukan(); let zukanT = 0; // 動物図鑑の記録
 const wild = LESSON ? null : new Wildlife(course, scene); // 動物（見た目だけ。車の動きは変えない）
@@ -976,6 +978,7 @@ function frame(now) {
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
   if (!paused || player) sky.time = clockAt(sky, skySt, skySec());
   sky.update(paused ? 0 : dt, car.pos, course, camera.position, car.vel, roofed);
+  moments?.update(paused && !player ? 0 : dt, skySt?.show, sky.darkness, sky.weather === 'clear', sky.time, camera, roofed, started && !paused && !player ? (t, k) => sound.boom(t, k) : null);
   if (settings.echo !== false && now - aroundAt > 100) { // 1秒に10回だけ調べる
     aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);
     around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
@@ -1001,4 +1004,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, camera, setView: (v) => (view = v), renderer, scene, sound };

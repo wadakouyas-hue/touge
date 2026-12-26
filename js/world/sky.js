@@ -206,9 +206,9 @@ export class Sky {
 
     // 標高で濃さの変わる霧（mist.js）。朝もやは日が高くなると薄れる
     const M = this.mist, P = MIST.mistP.value;
-    const mc = hor.clone().lerp(new THREE.Color().setScalar(lum(hor) * 1.2 + 0.03), 0.5);
-    P.x = M ? M.d * (M.kind === 'morning' ? 1 - Math.min(1, Math.max(0, (el - 9) / 12)) : 1) : 0;
-    if (M) { P.y = M.y0; P.z = M.k; }
+    const mc = hor.clone().lerp(new THREE.Color().setScalar(lum(hor) * (M?.sea ? 1.35 : 1.2) + 0.03), M?.sea ? 0.75 : 0.5);
+    P.x = M ? M.d * (M.kind === 'morning' && !M.sea ? 1 - Math.min(1, Math.max(0, (el - 9) / 12)) : 1) : 0;
+    P.w = M?.w || 0; if (M) { P.y = M.y0; P.z = M.k; }
     Object.assign(MIST.mistC.value, { x: mc.r, y: mc.g, z: mc.b });
     Object.assign(MIST.glowD.value, { x: d.x, y: d.y, z: d.z });
     Object.assign(MIST.glowC.value, { x: glow.r, y: glow.g, z: glow.b });
