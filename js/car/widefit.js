@@ -6,7 +6,7 @@ export const WIDE_LIP = {
   zn8: [923,931],
   giulia: [966,978],
   er34: [905,907],
-  nsx_na1: [924,948],
+  nsx_na1: [924,949],
   supra_db02: [963,974],
   roadster_ncec: [890,905],
   a45_amg: [944,944],

@@ -21,7 +21,7 @@ export function kelvin(K) {
 }
 
 // 3Dモデルの前照灯の印（lamp_front）が前照灯の場所に無い車 [右への距離, 高さ, 前後]（glb の座標 m）
-const FRONT = { nsx_na1: [0.55, 0.69, -1.86], beat_pp1: [0.6, 0.58, -1.5] };
+const FRONT = { nsx_na1: [0.555, 0.71, -1.80], beat_pp1: [0.6, 0.58, -1.5] };
 // 高い所の制動灯の高さの範囲（red の面のうち車の中央の物）
 const HIGH = { accord_cl1: [1, 1.2], brera_939: [1.1, 1.3], crosstrek_tb: [1.35, 1.5], ep3: [1.3, 1.4], er34: [0.9, 0.95], gtv_916: [1, 1.1], kizashi_re91s: [1.1, 1.2], primera_p10: [1, 1.1], roadster_ncec: [0.8, 0.83], s2000_ap1: [0.87, 0.91], svx_cxw: [0.95, 1] };
 
