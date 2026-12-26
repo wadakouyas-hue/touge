@@ -86,6 +86,8 @@ export class TouchControls {
     this.root.className = m === 'tilt' ? 'tilt' : 'pad ' + m;
     this.root.querySelector('#tCenter').style.display = m === 'tilt' ? '' : 'none';
   }
+  // 指を全部離したことにする（別のアプリへ移った時。離した知らせが来ず、踏んだままになるのを防ぐ）
+  release() { this.touches.clear(); this.throttle = this.brake = 0; if (this.mode !== 'tilt') this.steer = this.ang = 0; this.draw(); }
   show(on) { this.enabled = on; this.root.style.display = on ? 'block' : 'none'; }
 
   move(t) {

@@ -25,8 +25,26 @@ export class TouchLayout {
     this.data = structuredClone(get() || {});
     this.items = ITEMS.map((o) => ({ ...o, els: [...document.querySelectorAll(o.sel)] }));
     addEventListener('resize', () => this.apply());
-    this.apply();
+    this.apply(); this.keep();
   }
+  // 別のアプリから戻った時や、縦と横を変えた時の守り（v0.108、yas 2026-12-26「アクセルとブレーキが無くなる時がある」）
+  //   iPhone は、画面の大きさが決まりきる前に resize を1回だけ知らせることがある。その途中の大きさで「画面の外に出ない」計算をすると、ペダルが画面の外へ動いたまま残る
+  //   → 戻ってから2.5秒のあいだに何度か測り直し、その後も1秒に1回、ペダルとハンドルが画面の中にあるかを見る（外にあれば置き直す）
+  keep() {
+    let W = innerWidth, H = innerHeight;
+    const check = () => {
+      if (document.hidden) return;
+      if (scrollX || scrollY) scrollTo(0, 0); // 固定した画面がずれて残るのを戻す
+      if (innerWidth !== W || innerHeight !== H) { W = innerWidth; H = innerHeight; dispatchEvent(new Event('resize')); } // 知らせが来なかった大きさの変化（絵の大きさも直る）
+      else if (!this.editing && this.items.some((o) => o.ctl && this.out(o))) this.apply();
+    };
+    const again = () => { for (const t of [0, 100, 300, 700, 1400, 2500]) setTimeout(() => { check(); if (!this.editing) this.apply(); }, t); };
+    addEventListener('orientationchange', again); addEventListener('pageshow', again); window.visualViewport?.addEventListener('resize', again);
+    document.addEventListener('visibilitychange', () => { this.touch.release(); if (!document.hidden) again(); });
+    setInterval(check, 1000);
+  }
+  // 画面から 2px より多くはみ出しているか
+  out(o) { const r = this.el(o)?.getBoundingClientRect(); return !!r && r.width > 0 && (r.left < -2 || r.top < -2 || r.right > innerWidth + 2 || r.bottom > innerHeight + 2); }
   key(o) { const m = this.touch.mode; return !o.ctl ? o.id : o.id === 'steer' ? `${m}.steer` : m === 'tilt' ? `tilt.${o.id}` : o.id; } // 傾きだけはブレーキが左なので、ペダルを別に覚える
   val(o) {
     const d = this.data[this.key(o)] || {}, big = o.id === 'steer' && this.touch.mode !== 'swipe'; // 回るハンドルは、絵が分かるように少し濃く
@@ -40,11 +58,11 @@ export class TouchLayout {
     const put = (x, y) => { for (const e of o.els) { e.style.translate = saved ? `${x.toFixed(2)}vw ${y.toFixed(2)}vh` : ''; e.style.scale = saved ? v.k : ''; e.style.opacity = saved || o.ctl ? (1 - v.t).toFixed(2) : ''; } };
     put(v.x, v.y);
     // 画面の外へ出ないように戻す（保存した時と違う大きさの画面でも、押せなくならないように）
-    const e = saved && this.el(o); if (!e) return;
+    const e = (saved || o.ctl) && this.el(o); if (!e) return;
     const r = e.getBoundingClientRect(); if (!r.width) return;
     const fix = (a, b, L) => (b - a > L ? (L - a - b) / 2 : a < 0 ? -a : b > L ? L - b : 0);
     const dx = fix(r.left, r.right, innerWidth), dy = fix(r.top, r.bottom, innerHeight);
-    if (dx || dy) { v.x += dx / innerWidth * 100; v.y += dy / innerHeight * 100; put(v.x, v.y); if (this.editing) this.data[this.key(o)] = v; }
+    if (dx || dy) { v.x += dx / innerWidth * 100; v.y += dy / innerHeight * 100; if (saved) put(v.x, v.y); else for (const q of o.els) q.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`; if (saved && this.editing) this.data[this.key(o)] = v; }
   }
   apply() { for (const o of this.items) this.applyOne(o); if (this.editing) this.sync(); }
 
