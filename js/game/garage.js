@@ -28,7 +28,8 @@ export class Garage {
     this.saved = this.d.m; if (!d || old >= 0) this.save();
   }
   save() { if (this.frozen) return; /* セーブデータを戻した直後（save.js）は、古い中身で上書きしない */ this.saved = this.d.m; try { this.store.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.warn(e); } }
-  get tickets() { return Math.floor(this.d.m / TICKET_M) - this.d.used; }
+  get tickets() { return Math.floor(this.d.m / TICKET_M) + (this.d.bonus || 0) - this.d.used; } // bonus = 動物図鑑でもらった分（v0.102）
+  give(n) { this.d.bonus = (this.d.bonus || 0) + n; this.save(); }
   get nextKm() { return (TICKET_M - this.d.m % TICKET_M) / 1000; } // 次のチケットまで
   // 走った距離を足す。戻り値 = 新しくもらったチケットの数
   drive(m) {

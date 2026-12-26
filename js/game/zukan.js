@@ -1,0 +1,17 @@
+// 動物図鑑の記録（v0.102、yas 2026-12-26）。localStorage 'touge.zukan'（控えとファイル保存にも入る）。{ v, seen: { id: [回数, 初めて見た日, コース名] }, gave: 渡したチケットの数 }
+//   新しい動物が STEP 種類ふえるごとにりんごチケット1枚、全部そろうと FULL 枚 [Claude が決めた値]
+import { ZOO, byId } from '../world/zoo.js';
+const KEY = 'touge.zukan';
+export const STEP = 10, FULL = 3;
+export class Zukan {
+  constructor(store = localStorage) { this.store = store; let d = null; try { d = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { /* 壊れていたら作り直す */ } this.d = d && d.v === 1 ? d : { v: 1, seen: {}, gave: 0 }; }
+  get count() { return ZOO.reduce((n, s) => n + (this.d.seen[s.id] ? 1 : 0), 0); }
+  // 出会った。戻り値 = 初めてなら { name, r, tickets }、2回目からは null
+  meet(id, course) {
+    if (!byId[id]) return null; const o = this.d.seen[id]; let out = null;
+    if (o) o[0]++;
+    else { this.d.seen[id] = [1, new Date().toISOString(), course]; const n = this.count, due = Math.floor(n / STEP) + (n >= ZOO.length ? FULL : 0), t = Math.max(0, due - this.d.gave); this.d.gave = Math.max(due, this.d.gave); out = { name: byId[id].name, r: byId[id].r, tickets: t }; }
+    if (!this.frozen) try { this.store.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.warn(e); }
+    return out;
+  }
+}

@@ -6,7 +6,7 @@ const C = new THREE.Color(), rgb = (h) => { C.setHex(h); return [C.r, C.g, C.b];
 const V = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a) => { const L = Math.hypot(...a) || 1; return a.map((x) => x / L); };
 
-class Shape {
+export class Shape {
   constructor(o) { Object.assign(this, { piv: {}, ...o }); this.p = []; this.c = []; this.j = []; this.idx = []; this.eyes = []; }
   vert(q, c, j) { this.p.push(...q); this.c.push(...c); this.j.push(j); return this.j.length - 1; }
   // R = [[x, y, z, 横の半径, 縦の半径, 色, 下側の色]…]
@@ -58,13 +58,13 @@ function tanuki() {
   return s.legs([-0.17, 0.20, 0.07, 0.035, 0.024], [0.19, 0.20, 0.075, 0.042, 0.024, 0.02], dk, dk).done();
 }
 // 狐：細い足、大きい耳、先の白い太い尾
-function fox() {
-  const b = 0xa9622e, lo = 0xe4d9c8, dk = 0x2a211c, s = new Shape({ gait: 'gallop', run: 9, len: 0.28, r: 0.3, h: 0.35, kg: 5, scale: 1.05 });
+export function fox(white) {
+  const [b, lo, dk] = white ? [0xe8e6e0, 0xf6f5f1, 0xb9b2a8] : [0xa9622e, 0xe4d9c8, 0x2a211c], s = new Shape({ gait: 'gallop', run: 9, len: 0.28, r: 0.3, h: 0.35, kg: 5, scale: 1.05 });
   s.loft(0, [[0, 0.39, 0.32, 0.04, 0.05, b], [0, 0.38, 0.26, 0.075, 0.085, b, lo], [0, 0.38, 0.02, 0.075, 0.08, b, lo], [0, 0.38, -0.20, 0.08, 0.095, b, lo], [0, 0.42, -0.30, 0.055, 0.07, b, lo]], 7);
   s.piv[1] = [0, 0.42, -0.25];
   s.loft(1, [[0, 0.41, -0.25, 0.055, 0.07, b, lo], [0, 0.48, -0.33, 0.05, 0.055, b, lo], [0, 0.52, -0.38, 0.065, 0.055, b, lo], [0, 0.49, -0.46, 0.035, 0.03, b, lo], [0, 0.47, -0.55, 0.014, 0.014, dk]], 6);
   s.ear(0.045, 0.555, -0.36, 0.05, 0.085, dk).eye(0.045, 0.52, -0.425, 0.010);
-  s.piv[6] = [0, 0.40, 0.30]; s.loft(6, [[0, 0.40, 0.30, 0.025, 0.025, b], [0, 0.33, 0.44, 0.06, 0.055, b], [0, 0.25, 0.60, 0.06, 0.055, 0xa75c27], [0, 0.22, 0.67, 0.045, 0.04, lo], [0, 0.19, 0.74, 0.008, 0.008, lo]], 6);
+  s.piv[6] = [0, 0.40, 0.30]; s.loft(6, [[0, 0.40, 0.30, 0.025, 0.025, b], [0, 0.33, 0.44, 0.06, 0.055, b], [0, 0.25, 0.60, 0.06, 0.055, white ? b : 0xa75c27], [0, 0.22, 0.67, 0.045, 0.04, lo], [0, 0.19, 0.74, 0.008, 0.008, lo]], 6);
   return s.legs([-0.22, 0.34, 0.05, 0.03, 0.014], [0.24, 0.35, 0.055, 0.042, 0.015, 0.05], b, dk).done();
 }
 // ウサギ（ノウサギ）：冬は白く、耳の先だけ黒い
@@ -77,10 +77,10 @@ function rabbit(winter) {
   s.eye(0.045, 0.28, -0.225, 0.010); s.piv[6] = [0, 0.18, 0.24]; s.loft(6, [[0, 0.17, 0.24, 0.03, 0.03, b, 0xf4f2ee], [0, 0.20, 0.28, 0.02, 0.02, 0xf4f2ee]], 5);
   return s.legs([-0.11, 0.14, 0.035, 0.022, 0.014], [0.13, 0.14, 0.06, 0.05, 0.02, 0.05], b, b).done();
 }
-// 猫：色は4種類（茶トラ・白・黒・灰）
-function cat(k) {
-  const [b, lo] = [[0xc08248, 0xe9d6bd], [0xe9e6df, 0xf4f2ee], [0x1b1a1b, 0x222022], [0x7f7c78, 0xdcd8d0]][k], s = new Shape({ gait: 'gallop', run: 8, len: 0.17, r: 0.2, h: 0.22, kg: 4, scale: 1.05 });
-  s.loft(0, [[0, 0.24, 0.21, 0.035, 0.04, b], [0, 0.23, 0.16, 0.06, 0.065, b, lo], [0, 0.23, 0, 0.06, 0.06, k === 0 ? 0xa86a35 : b, lo], [0, 0.23, -0.13, 0.055, 0.065, b, lo], [0, 0.25, -0.19, 0.04, 0.05, b, lo]], 7);
+// 猫：色は5種類（茶トラ・白・黒・灰・三毛）
+export function cat(k) {
+  const [b, lo] = [[0xc08248, 0xe9d6bd], [0xe9e6df, 0xf4f2ee], [0x1b1a1b, 0x222022], [0x7f7c78, 0xdcd8d0], [0xc9803f, 0xf2efe8]][k], s = new Shape({ gait: 'gallop', run: 8, len: 0.17, r: 0.2, h: 0.22, kg: 4, scale: 1.05 });
+  s.loft(0, [[0, 0.24, 0.21, 0.035, 0.04, b], [0, 0.23, 0.16, 0.06, 0.065, b, lo], [0, 0.23, 0, 0.06, 0.06, k === 0 ? 0xa86a35 : k === 4 ? 0x2a2523 : b, lo], [0, 0.23, -0.13, 0.055, 0.065, b, lo], [0, 0.25, -0.19, 0.04, 0.05, b, lo]], 7);
   s.piv[1] = [0, 0.26, -0.15];
   s.loft(1, [[0, 0.25, -0.16, 0.04, 0.045, b, lo], [0, 0.30, -0.21, 0.05, 0.045, b, lo], [0, 0.31, -0.25, 0.052, 0.045, b, lo], [0, 0.295, -0.295, 0.028, 0.026, lo], [0, 0.29, -0.31, 0.010, 0.010, 0x9a6a60]], 6);
   s.ear(0.034, 0.345, -0.23, 0.036, 0.045, b).eye(0.030, 0.315, -0.283, 0.009);
@@ -89,12 +89,12 @@ function cat(k) {
 }
 // 鳥。翼は内側と外側の2枚の板。色は3種類（すずめ・ひよどり・せきれい）
 function bird(k) {
-  const [b, lo, wg] = [[0x7a5232, 0xcdc3b2, 0x5e412a], [0x6a6c70, 0x9a9a98, 0x54504c], [0x2c2e32, 0xeeeeea, 0x4a4c50]][k], L = [0.075, 0.12, 0.09][k], s = new Shape({ gait: 'bird', r: 0.15, h: 0.1, kg: 0, scale: 1.25 });
+  const [b, lo, wg] = [[0x7a5232, 0xcdc3b2, 0x5e412a], [0x6a6c70, 0x9a9a98, 0x54504c], [0x2c2e32, 0xeeeeea, 0x4a4c50]][k], L = [0.075, 0.12, 0.09][k], s = new Shape({ gait: 'bird', fly: true, r: 0.15, h: 0.1, kg: 0, scale: 1.25 });
   s.loft(0, [[0, L * 0.75, L * 0.9, L * 0.16, L * 0.1, wg], [0, L * 0.85, L * 0.35, L * 0.34, L * 0.34, b, lo], [0, L, -L * 0.25, L * 0.4, L * 0.42, b, lo], [0, L * 1.3, -L * 0.6, L * 0.3, L * 0.3, b, lo], [0, L * 1.32, -L * 0.85, L * 0.2, L * 0.18, b, lo], [0, L * 1.25, -L * 1.12, L * 0.03, L * 0.03, 0x3a3024]], 6);
   s.flat(0, [[-L * 0.12, L * 0.8, L * 0.7], [L * 0.12, L * 0.8, L * 0.7], [L * 0.22, L * 0.8, L * (k ? 1.9 : 1.5)], [-L * 0.22, L * 0.8, L * (k ? 1.9 : 1.5)]], wg);
   return wings(s, L * 0.3, L * 1.15, -L * 0.3, [L * 0.95, L * 1.9], [L * 0.85, L * 0.75, L * 0.15], b, wg).done();
 }
-function wings(s, x, y, z, S, W, a, b) {
+export function wings(s, x, y, z, S, W, a, b) {
   for (const g of [-1, 1]) {
     const i = g < 0 ? 7 : 8; s.piv[i] = [g * x, y, z]; s.piv[i + 2] = [g * (x + S[0]), y, z];
     s.flat(i, [[g * x, y, z], [g * (x + S[0]), y, z - W[0] * 0.12], [g * (x + S[0]), y, z + W[1]], [g * x, y, z + W[0]]], a);
@@ -103,16 +103,17 @@ function wings(s, x, y, z, S, W, a, b) {
   return s;
 }
 // トンビ：翼を広げて約1.6m。翼の先の近くの白い模様と、中央がへこんだ尾
-function kite() {
-  const b = 0x5a4028, dk = 0x33251a, s = new Shape({ gait: 'soar', r: 0.6, h: 0.1, kg: 0, scale: 1.5 });
-  s.loft(0, [[0, 0, 0.24, 0.03, 0.02, dk], [0, 0, 0.08, 0.06, 0.055, b, dk], [0, 0, -0.10, 0.07, 0.065, b, dk], [0, 0.01, -0.22, 0.045, 0.045, 0x7a5c3c], [0, 0, -0.29, 0.02, 0.02, 0x7a5c3c], [0, -0.02, -0.325, 0.006, 0.006, 0x22201e]], 6);
+export function kite(b = 0x5a4028, dk = 0x33251a, hd = 0x7a5c3c, mk = 0xcfc3ae, scale = 1.5) {
+  const s = new Shape({ gait: 'soar', fly: true, r: 0.6, h: 0.1, kg: 0, scale });
+  s.loft(0, [[0, 0, 0.24, 0.03, 0.02, dk], [0, 0, 0.08, 0.06, 0.055, b, dk], [0, 0, -0.10, 0.07, 0.065, b, dk], [0, 0.01, -0.22, 0.045, 0.045, hd], [0, 0, -0.29, 0.02, 0.02, hd], [0, -0.02, -0.325, 0.006, 0.006, 0x22201e]], 6);
   s.flat(0, [[0, 0, 0.12], [0.05, 0, 0.16], [0.13, 0, 0.42], [0, 0, 0.375]], dk).flat(0, [[0, 0, 0.12], [-0.05, 0, 0.16], [-0.13, 0, 0.42], [0, 0, 0.375]], dk);
   wings(s, 0.05, 0.02, -0.12, [0.34, 0.74], [0.24, 0.22, 0.13], b, dk);
-  for (const g of [-1, 1]) s.flat(g < 0 ? 9 : 10, [[g * 0.50, 0.012, -0.08], [g * 0.60, 0.012, -0.055], [g * 0.59, 0.012, 0.03], [g * 0.50, 0.012, 0.05]], 0xcfc3ae);
+  for (const g of [-1, 1]) s.flat(g < 0 ? 9 : 10, [[g * 0.50, 0.012, -0.08], [g * 0.60, 0.012, -0.055], [g * 0.59, 0.012, 0.03], [g * 0.50, 0.012, 0.05]], mk);
   return s.done();
 }
-// 種類の番号は記録（リプレイ）に残るので、並びを変えない
+// 種類の番号は記録（リプレイ）に残るので、並びを変えない。8 から先は critters2.js（登録は zoo.js から）
 const MAKE = [(v) => bird(v % 3), () => kite(), (v) => cat(v % 4), () => tanuki(), () => fox(), (v, w) => deer(true, w), (v, w) => deer(false, w), (v, w) => rabbit(w)];
 export const KIND = { bird: 0, kite: 1, cat: 2, tanuki: 3, fox: 4, stag: 5, doe: 6, rabbit: 7 };
+export function register(list) { list.forEach(([id, f], i) => { KIND[id] = 8 + i; MAKE[8 + i] = f; }); } // 形は、初めて出た時にだけ作る
 const cache = new Map();
 export function shapeOf(k, v, winter) { const id = `${k}/${k === 0 ? v % 3 : k === 2 ? v % 4 : 0}/${winter && k > 4 ? 1 : 0}`; if (!cache.has(id)) cache.set(id, MAKE[k](v, winter)); return cache.get(id); }

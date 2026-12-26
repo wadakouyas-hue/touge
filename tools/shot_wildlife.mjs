@@ -1,5 +1,5 @@
 // 動物をゲームの中で撮る：node tools/shot_wildlife.mjs <コース> <保存先> '[{"m":3000,"what":"deer","d":18,"time":21}]' [phone]
-//   m = 測点、what = deer/tanuki/fox/rabbit/cat/flock/pass/kite、d = 車から先へ何m、time・season、run = 逃げ始めてからの秒、view = bonnet/chase
+//   m = 測点、what = zoo.js の id（stag・bear・crow など）、d = 車から先へ何m、time・season、run = 逃げ始めてからの秒、view = bonnet/chase
 import pw from './browser.mjs';
 const [course, out, list, phone] = process.argv.slice(2), b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage(phone ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });

@@ -263,6 +263,10 @@
   - 猫・狐・ウサギは必ず先に逃げる。鹿と狸は DASH 20% で飛び出し、道の真ん中で1〜2秒立ちすくむ（0.7秒後に 6m/s² で踏めば止まれる距離で、車が十分に遠い時だけ飛び出す stopD）。当たっても音と案内だけで、車の動き・タイムは変えない＝AI の作り直し不要（Claude が決めた）
   - 姿は「記録 e と時刻」だけの式（cones.js と同じ考え方）。リプレイは rep.wild（無い古い記録は動物なし）。種類の番号 KIND と場面の番号 MODE は記録に残るので並びを変えない
   - 確認は `node tools/test_wildlife.mjs [コースのデータ名,…] [km]`、絵は `node tools/shot_wildlife.mjs <コース> <保存先> '[…]' [phone]`
+- 動物54種類と動物図鑑（v0.102、yas 2026-12-26「動物追加はすごい種類増やしたら楽しそう」「処理や容量はとにかく軽くね」。上の v0.101 の項より優先。割合・季節・標高の境・大きさは [推]）
+  - js/world/zoo.js = 一覧 ZOO（名前・出る決まり w(E)・動き m・説明）、js/world/critters2.js = 追加の形（quad 四つ足・fowl 鳥・flutter 蝶）。画像・モデルのファイルは無し、増えたのは文字だけ約45KB。描く命令は種類の数に関係なく1回、計算 約0.02ms/コマ、約400m に1回
+  - **動物を足す時**: critters2.js の register の最後に形（番号がリプレイに残るので途中に入れない）→ zoo.js に1行（id は図鑑の記録のキー、変えない）→ 図鑑の絵は自動 → make_font.py → test_wildlife。yas の決まり（鹿とウサギは標高800m以上、猫は市街地だけ、飛び出すのは鹿と狸だけ）は守る
+  - 図鑑: js/game/zukan.js（localStorage touge.zukan。近くで出会うと載る、距離は wildlife.js SEE）、画面 js/ui/zukan.js（picker.js を使う。開始画面 #tZukan・設定「道」#mZukan）。10種類ごとにりんごチケット1枚、全部で +3枚（Claude が決めた）= garage.d.bonus。確認は `node tools/test_zukan_ui.mjs /tmp/x [phone]`
 - 灯（v0.94、yas 2026-12-26「真ん中から1灯照らすだけ → 現実に近く、色温度含め。ブレーキランプも」）。数値は [推]
   - 照らし方: js/world/headbeam.js。スポットライトは1つ（main.js headL）のまま、three.js の getSpotLightInfo を差し替えて、左右2灯の配光（すれ違い用 = 左上がりの境、走行用）と後ろの赤い照り返しを1回で計算する（iPhone の描く量はほぼ同じ）。**ゲームの中のスポットライトは前照灯だけ。ほかに足すと形が狂う**。retro(材質) = 白線・反射板（昼は元の色、夜は当たった所だけ光を返す）
   - 車ごと: js/car/lights.js。種類 HID・LED の表（ほかはハロゲン。3200・4300・5700K、EP3・ER34・センチュリーのハロゲンだけカタログで確認、ほかは [推]）、灯の位置は glb の lamp_front / lamp_rear の面から自動（合わない車は FRONT）、高い所の制動灯 HIGH、NSX だけ立ち上がる灯。**車を足したら** 種類の表に入れ、`node tools/shot_lamps_all.mjs /tmp/x.png` で全車の灯を見る

@@ -31,6 +31,9 @@ import { MiniMap } from './game/minimap.js';
 import { AutoReturn } from './game/autoreturn.js';
 import { Cones, DriftMeter } from './game/cones.js';
 import { Wildlife } from './world/wildlife.js';
+import { Zukan } from './game/zukan.js';
+import { ZOO } from './world/zoo.js';
+import { zukanScreen } from './ui/zukan.js';
 import { Meter } from './game/meter.js';
 import { BarMeter } from './game/barmeter.js';
 import { ProfileStrip } from './game/profile.js';
@@ -42,7 +45,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.101.1';
+export const VERSION = '0.102.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -217,6 +220,8 @@ const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
+const wildSky = () => ({ season: skySt?.season, calm: sky.weather === 'clear' || sky.weather === 'cloudy', rain: sky.weather === 'rain' });
+const zukan = new Zukan(); let zukanT = 0; // 動物図鑑の記録
 const wild = LESSON ? null : new Wildlife(course, scene); // 動物（見た目だけ。車の動きは変えない）
 const showGuide = () => { if (course.guide) course.guide.visible = settings.guide !== false; };
 showGuide();
@@ -480,7 +485,7 @@ async function saveFile() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   saveMsg = 'ダウンロードのフォルダーに保存しました';
 }
-const doRestore = async (d) => { try { garage.save(); garage.frozen = true; await restore(d); location.reload(); } catch (e) { console.warn(e); garage.frozen = false; saveMsg = '戻せませんでした。今のデータはそのままです'; syncSave(); } };
+const doRestore = async (d) => { try { garage.save(); garage.frozen = zukan.frozen = true; await restore(d); location.reload(); } catch (e) { console.warn(e); garage.frozen = zukan.frozen = false; saveMsg = '戻せませんでした。今のデータはそのままです'; syncSave(); } };
 $('mFileSave').onclick = () => saveFile().catch((e) => { console.warn(e); saveMsg = '保存できませんでした'; }).then(syncSave);
 $('mFilePick').onclick = () => $('mFile').click();
 $('mFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; fileData = readFile(await f.text()); saveMsg = fileData ? `${when(fileData.at)} のデータ：${sum(fileData.ls)}。今のデータと入れ替わります` : 'このファイルは、セーブデータとして読み取れません'; syncSave(); };
@@ -531,7 +536,15 @@ const barHtml = (a, b) => `<span>${a}</span><small>${b}</small>`;
 $('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML = barHtml('コース', `${curCourse.name} ${runLabel()}`);
 $('mCar').onclick = $('tCar').onclick = pickCar;
 $('mCourse').onclick = $('tCourse').onclick = () => pickCourse();
-$('tRank').innerHTML = barHtml('ランキング', 'コースごとの記録'); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
+$('tRank').innerHTML = barHtml('ランキング', ''); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
+// 動物図鑑（v0.102）
+const syncZukan = () => { const t = `${zukan.count} / ${ZOO.length}種類`; $('tZukan').innerHTML = barHtml('動物図鑑', t); $('mZukan').textContent = `${t}（見る）`; };
+$('mZukan').onclick = $('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
+if (wild) wild.onMeet = (id) => {
+  const g = zukan.meet(id, curCourse.name); if (!g) return; syncZukan();
+  const el = $('zukanGet'); el.innerHTML = `<span><small>動物図鑑に登録（${zukan.count} / ${ZOO.length}）</small>${g.name}<i>${g.r > 3 ? '伝説' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
+  if (g.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
+};
 $('titleVer').textContent = 'v' + VERSION;
 $('mTitle').onclick = () => location.reload();
 for (const id of ['mTouchRow', 'mTurnRow', 'mTiltRow', 'mLayRow']) $(id).style.display = touch ? '' : 'none';
@@ -915,7 +928,7 @@ function frame(now) {
     }
   }
   if (wild && started && !paused && !player) {
-    const met = wild.update(dt, car, roadInfo, ta.state === 'running' ? ta.time : null, sky.sunElev < -1, sky.weather === 'clear' || sky.weather === 'cloudy');
+    const met = wild.update(dt, car, roadInfo, ta.state === 'running' ? ta.time : null, sky.sunElev < -1, wildSky());
     if (met) { sound.knock(car.speed); ta.say(`${met}と接触しました。動物の飛び出しに注意`, 3); }
   }
   if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }

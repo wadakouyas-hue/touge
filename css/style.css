@@ -25,10 +25,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #msg { position: absolute; top: 22%; left: 50%; transform: translateX(-50%) skewX(-10deg); padding: 10px 30px; background: var(--bg); border-left: 7px solid var(--ac); font: 700 23px NJ, sans-serif; white-space: nowrap; transition: opacity .3s; opacity: 0; }
 /* りんごチケットをもらった知らせ：タイムの下に、左から静かに出て消える */
 .tkMark { width: 48px; height: 30px; flex: none; }
-#ticketGet { position: absolute; left: 0; top: 172px; display: flex; align-items: center; gap: 12px; padding: 7px 26px 7px max(28px, env(safe-area-inset-left)); isolation: isolate; font: 700 14px NJ, sans-serif; opacity: 0; transform: translateX(-34px); transition: opacity .5s, transform .5s ease-out; }
-#ticketGet::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -30px; background: var(--bg); transform: skewX(-10deg); }
-#ticketGet b { color: var(--ac); } #ticketGet small { display: block; font: 500 11px NJ, sans-serif; color: var(--sub); }
-#ticketGet.on { opacity: 1; transform: none; } #ticketGet.on .tkMark { animation: tk .7s .25s ease-out; }
+.getMsg { position: absolute; left: 0; top: 172px; display: flex; align-items: center; gap: 12px; padding: 7px 26px 7px max(28px, env(safe-area-inset-left)); isolation: isolate; font: 700 14px NJ, sans-serif; opacity: 0; transform: translateX(-34px); transition: opacity .5s, transform .5s ease-out; }
+.getMsg::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -30px; background: var(--bg); transform: skewX(-10deg); }
+.getMsg b { color: var(--ac); } .getMsg small { display: block; font: 500 11px NJ, sans-serif; color: var(--sub); }
+.getMsg.on { opacity: 1; transform: none; } .getMsg.on .tkMark { animation: tk .7s .25s ease-out; }
+#zukanGet { top: 228px; } #zukanGet i { font-style: normal; color: #f0b030; margin-left: 8px; }
 @keyframes tk { 0% { transform: rotate(0) } 35% { transform: rotate(-7deg) scale(1.08) } 70% { transform: rotate(3deg) } 100% { transform: none } }
 #tTicket .tkMark { width: 32px; height: 20px; vertical-align: -5px; margin-right: 8px; }
 #info { position: absolute; left: 24px; bottom: 6px; font: 500 11px NJ, sans-serif; opacity: .75; text-shadow: 0 1px 3px #000; }
@@ -164,7 +165,7 @@ body.touchmode #profile { transform: translateX(-50%) scale(0.6); transform-orig
 body.touchmode #gpanel { top: auto; bottom: 16px; left: auto; right: calc(48.5vw - 46px); transform: scale(0.55); transform-origin: right bottom; opacity: .85; }
 body.touchmode #info { left: 50%; transform: translateX(-50%); top: 84px; bottom: auto; font-size: 9px; white-space: nowrap; }
 body.touchmode #msg { font-size: 15px; padding: 6px 18px; top: 32%; }
-body.touchmode #ticketGet { top: 82px; padding: 4px 16px 4px max(14px, env(safe-area-inset-left)); gap: 8px; font-size: 11px; } body.touchmode #ticketGet .tkMark { width: 34px; height: 21px; } body.touchmode #ticketGet small { font-size: 9px; }
+body.touchmode .getMsg { top: 82px; padding: 4px 16px 4px max(14px, env(safe-area-inset-left)); gap: 8px; font-size: 11px; } body.touchmode .getMsg .tkMark { width: 34px; height: 21px; } body.touchmode .getMsg small { font-size: 9px; } body.touchmode #zukanGet { top: 118px; }
 body.touchmode #credit { top: auto; bottom: 1px; font-size: 8px; opacity: .45; }
 body.touchmode #touch .tped { height: 35vh; }
 #touch .tfill { opacity: 1; }
@@ -198,6 +199,8 @@ body.touchmode.replaying #minimap { top: 40px; left: max(8px, env(safe-area-inse
 .pkTools[hidden] { display: none; }
 .pkTools select { padding: 5px 8px; font-size: 13px; max-width: 170px; }
 .pkTools select.on { border-color: var(--ac); }
+.pkMemo { font-size: 12px; opacity: .75; }
+.pkCard canvas { width: 104px; height: 64px; flex: none; }
 .pkCount { margin-left: auto; font-weight: 700; color: var(--ac); }
 .pkList { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; grid-auto-rows: max-content; align-content: start; padding: 2px; }
 .pkCard { height: auto; position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; min-height: 78px; }
@@ -225,7 +228,7 @@ body.touchmode.replaying #minimap { top: 40px; left: max(8px, env(safe-area-inse
 .pkText { font-size: 13px; line-height: 1.6; margin: 4px 0; }
 .pkOk { margin-top: 10px; padding: 12px; font-size: 16px; font-weight: 900; color: var(--ink); background: var(--ac); border-color: var(--ac); }
 .pkOk:hover { background: #57ec97; }
-@media (max-height: 480px) { .pkTools { gap: 4px 8px; padding-bottom: 6px; font-size: 10px; } .pkTools select { padding: 3px 4px; font-size: 11px; max-width: 82px; } .pkList { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } .pkCard { min-height: 60px; } .pkBig { max-height: 22vh; } .pkMap { max-height: 26vh; } #picker h3 { margin: 2px 0 4px; font-size: 16px; } .pkCard img, .pkMini { width: 78px; } .pkDetail { padding: 8px 12px; } .pkOk { padding: 8px; } }
+@media (max-height: 480px) { .pkTools { gap: 4px 8px; padding-bottom: 6px; font-size: 10px; } .pkTools select { padding: 3px 4px; font-size: 11px; max-width: 82px; } .pkList { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } .pkCard { min-height: 60px; } .pkCard canvas { width: 78px; height: 48px; } .pkMemo { font-size: 10px; } .pkBig { max-height: 22vh; } .pkMap { max-height: 26vh; } #picker h3 { margin: 2px 0 4px; font-size: 16px; } .pkCard img, .pkMini { width: 78px; } .pkDetail { padding: 8px 12px; } .pkOk { padding: 8px; } }
 .pkDir { display: flex; gap: 8px; margin: 8px 0; }
 .pkDir button { flex: 1; padding: 8px; }
 .pkDir button.on { background: #2fe07a24; border-color: var(--ac); box-shadow: 0 0 0 1px var(--ac); }
@@ -283,7 +286,7 @@ body.lesson :is(#hud, #touch, #ffbAsk) { display: none !important; }
 .row > button.hot { background: var(--ac); color: #08130c; font-weight: 700; } [data-sec=save] .note { margin: 6px 14px; font-size: 13px; line-height: 1.6; opacity: .85; } #mSaveMsg:empty { display: none; } #mSaveMsg.note { color: var(--ac); opacity: 1; font-weight: 700; } #mSnapGo { flex: none; } #mAuto { flex: none; margin-left: auto; }
 /* ---------- iPhone の画面の配置を変える（js/ui/layout.js） ---------- */
 body:is(.replaying, .lesson) :is(#tl, #minimap, #minimapNear, #profile, #bar, #meter, #gpanel, #menuBtn) { translate: none !important; scale: none !important; }
-body.laying :is(#title, #msg, #ticketGet, #ffbAsk, #fps, #info, #result) { display: none !important; }
+body.laying :is(#title, #msg, .getMsg, #ffbAsk, #fps, #info, #result) { display: none !important; }
 #layEd { position: fixed; inset: 0; z-index: 34; touch-action: none; font-family: NJ, sans-serif; font-weight: 500; isolation: isolate; }
 .layBox { position: absolute; border: 1.5px dashed #ffffffb0; touch-action: none; }
 .layBox span { position: absolute; left: 0; top: 0; padding: 1px 5px; background: #000000a0; font-size: 9px; white-space: nowrap; pointer-events: none; }

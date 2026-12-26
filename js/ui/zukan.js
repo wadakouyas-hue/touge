@@ -1,0 +1,31 @@
+// 動物図鑑の画面（v0.102）。選択画面（picker.js）をそのまま使う。絵はファイルを持たず、ゲームの中の形をその場で小さく描く
+import { ZOO } from '../world/zoo.js';
+import { shapeOf } from '../world/critters.js';
+import { STEP, FULL } from '../game/zukan.js';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const star = (r) => (r > 3 ? '伝説' : '★'.repeat(r) + '☆'.repeat(3 - r)), day = (d) => { const t = new Date(d); return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; };
+// 形を斜め前から描く。奥の面から順に塗る。known = false は影だけ
+export function paint(cv, sp, known, winter = false) {
+  const S = shapeOf(sp.k2 ?? sp.k, sp.v, winter), g = cv.getContext('2d'), W = cv.width, H = cv.height, fly = S.fly, a = fly ? 0.7 : 1.0, b = S.gait === 'flit' ? 0.95 : fly && !S.big ? 0.75 : fly ? 0.62 : S.wave ? 0.6 : 0.2, [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
+  const n = S.n, X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let i = 0; i < n; i++) { const y = S.p[i * 3 + 1], z = S.p[i * 3 + 2], x = S.p[i * 3] + (S.wave ? Math.sin(z * 11) * 0.09 : 0), u = x * ca + z * sa, w = -x * sa + z * ca; X[i] = u; Z[i] = w * cb + y * sb; Y[i] = y * cb - w * sb; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); }
+  const k = Math.min(W * 0.86 / (x1 - x0), H * 0.84 / (y1 - y0)), T = [], ox = W / 2 - (x0 + x1) / 2 * k, oy = H / 2 + (y0 + y1) / 2 * k; g.clearRect(0, 0, W, H); if (known) { g.fillStyle = '#7d8f84'; g.fillRect(0, 0, W, H); } // 黒い動物も見えるように、明るい地色
+  for (let i = 0; i < S.idx.length; i += 3) { const [p, q, r] = [S.idx[i], S.idx[i + 1], S.idx[i + 2]]; T.push([Z[p] + Z[q] + Z[r], p, q, r]); }
+  T.sort((p, q) => p[0] - q[0]); g.lineWidth = 0.7;
+  for (const [, p, q, r] of T) {
+    const ux = X[q] - X[p], uy = Y[q] - Y[p], uz = Z[q] - Z[p], vx = X[r] - X[p], vy = Y[r] - Y[p], vz = Z[r] - Z[p]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.hypot(nx, ny, nz) || 1, f = nz < 0 ? -1 : 1;
+    const l = 0.5 + 0.55 * Math.max(0, (nx * -0.35 + ny * 0.75 + nz * 0.55) * f / L), c = (j) => Math.round(255 * Math.min(1, Math.pow(Math.max(0, (S.c[p * 3 + j] + S.c[q * 3 + j] + S.c[r * 3 + j]) / 3) * l * 1.25, 1 / 2.2)));
+    g.fillStyle = g.strokeStyle = known ? `rgb(${c(0)},${c(1)},${c(2)})` : '#39443e'; g.beginPath(); g.moveTo(ox + X[p] * k, oy - Y[p] * k); g.lineTo(ox + X[q] * k, oy - Y[q] * k); g.lineTo(ox + X[r] * k, oy - Y[r] * k); g.closePath(); g.fill(); g.stroke();
+  }
+}
+export function zukanScreen(zk) {
+  const seen = zk.d.seen, items = ZOO.map((s, i) => { const e = seen[s.id], nm = e ? s.name : '？？？';
+    return { id: s.id, s, e, card: `<canvas data-z="${i}" width="208" height="128"></canvas><span class="pkName"><small>No.${i + 1}　${star(s.r)}</small>${esc(nm)}<small>${e ? `${e[0]}回` : 'まだ見ていない'}</small></span>`,
+      detail: () => `<canvas class="pkBig" data-z="${i}" width="760" height="440"></canvas><h3><small>No.${i + 1}　めずらしさ ${star(s.r)}</small>${esc(nm)}</h3><p class="pkText">${e ? esc(s.t) : '走っていて近くで出会うと、ここに載ります。'}</p><table><tr><th>出る所</th><td>${esc(s.at)}</td></tr>${e ? `<tr><th>出会った回数</th><td>${e[0]}回</td></tr><tr><th>初めて見た日</th><td>${day(e[1])}</td></tr><tr><th>初めて見た場所</th><td>${esc(e[2])}</td></tr>` : ''}</table>` }; });
+  const n = zk.count, next = STEP - n % STEP;
+  return { title: `動物図鑑　${n} / ${ZOO.length}`, items, unit: '種類', current: null, okLabel: '閉じる', onPick() {},
+    note: n >= ZOO.length ? '全部そろいました' : n + next <= ZOO.length ? `あと${next}種類で りんごチケット1枚（全部そろうと${FULL}枚）` : `あと${ZOO.length - n}種類で完成（りんごチケット${FULL}枚）`,
+    tools: [{ id: 'own', label: '見たか', options: [{ v: '', name: 'すべて' }, { v: '1', name: '見た動物', keep: (it) => !!it.e }, { v: '0', name: 'まだの動物', keep: (it) => !it.e }] },
+      { id: 'when', label: '昼夜', options: [{ v: '', name: '昼と夜' }, { v: 'd', name: '昼', keep: (it) => !/^(夜|.*の夜)/.test(it.s.at) }, { v: 'n', name: '夜', keep: (it) => /夜/.test(it.s.at) }] }],
+    after: (el) => { for (const c of el.querySelectorAll('canvas[data-z]')) if (!c.done) { const s = ZOO[+c.dataset.z]; paint(c, s, !!seen[s.id]); c.done = true; } } };
+}
