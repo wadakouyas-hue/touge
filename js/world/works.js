@@ -60,7 +60,7 @@ export function planWorks(c) {
       const N = G.map((_, j) => { const L = new Float32Array(15); for (let q = 0; q < 15; q++) { let s = 0, m = 0; for (let v = Math.max(0, j - 3); v <= Math.min(n - 1, j + 3); v++) { s += G[v][q]; m++; } L[q] = s / m; } return L; });
       const a0 = a, at = (j, o) => { const t = clamp((o - c.hw[a0 + j] - c.shoulder) / 2, 0, 13.999), q = Math.floor(t); return N[j][q] * (1 - t + q) + N[j][q + 1] * (t - q); };
       const plan = (j, type, low = 1.8) => { // 法枠・吹付のある所は、擁壁を低くして法面を長く見せる
-        const i = a + j, e = c.hw[i] + c.shoulder, h = type === GRASS ? wh[i] : Math.min(wh[i], low), lean = type === SHOT ? SLOPE[SHOT] : LEAN, o2 = e + 0.05 + lean * h + (type === SHOT ? 0 : 0.5), top = c.py[i] + c.cross(sg * c.hw[i], i) + h, EE = Math.max(o2 + 1.5, rows[j] + 1);
+        const i = a + j, e = c.hw[i] + c.shoulder, h = type === GRASS && !D.look ? wh[i] : Math.min(wh[i], low), lean = type === SHOT ? SLOPE[SHOT] : LEAN, o2 = e + 0.05 + lean * h + (type === SHOT ? 0 : 0.5), top = c.py[i] + c.cross(sg * c.hw[i], i) + h, EE = Math.max(o2 + 1.5, rows[j] + 1);
         let oc = o2; while (oc < EE - 1 && top + cutY(oc - o2, SLOPE[type]) < at(j, oc) && cutY(oc - o2, SLOPE[type]) < MAXCUT) oc += 0.4;
         return { type, h, o2, oc, E: EE, top, cut: cutY(oc - o2, SLOPE[type]) };
       };
@@ -69,10 +69,10 @@ export function planWorks(c) {
       while (j0 < n) {
         const id = Math.floor(c.s[a + j0] / 62); let j1 = j0; while (j1 + 1 < n && (Math.floor(c.s[a + j1 + 1] / 62) === id || n - j1 < 14 || j1 - j0 < 12)) j1++;
         let cut = 0; for (let j = j0; j <= j1; j++) cut += plan(j, FRAME).cut / (j1 - j0 + 1);
-        const q = h32(id * 53 + side * 17 + 5), type = cut > 2.6 ? (q < 0.5 ? FRAME : q < 0.8 ? SHOT : GRASS) : cut > 1.5 ? (q < 0.2 ? FRAME : q < 0.45 ? SHOT : GRASS) : GRASS;
+        const q = h32(id * 53 + side * 17 + 5), type = D.look ? GRASS : cut > 2.6 ? (q < 0.5 ? FRAME : q < 0.8 ? SHOT : GRASS) : cut > 1.5 ? (q < 0.2 ? FRAME : q < 0.45 ? SHOT : GRASS) : GRASS;
         const inner = h32(id * 53 + side * 17 + 9) < 0.7 ? 0 : 1, foot = type === SHOT && h32(id * 53 + side * 17 + 13) < 0.55; // foot = 擁壁なしで足元から吹付
         const low = 1.5 + Math.floor(h32(id * 53 + side * 17 + 21) * 3) * 0.5;
-        for (let j = j0; j <= j1; j++) { const p = plan(j, type, low); p.inner = inner; p.foot = foot; p.anchor = type === FRAME && h32(id * 7 + 3) < 0.5; W[a + j] = p; p.nat = (o) => at(j, o); }
+        for (let j = j0; j <= j1; j++) { const p = plan(j, type, low); p.inner = inner; p.foot = foot; if (D.look) p.old = [h32(id * 31 + side * 11 + 3) < 0.35, q < 0.42 ? 1 : q < 0.72 ? 2 : 0]; /* 碓氷峠：[古いコンクリートの擁壁か, 上の柵 1=緑の金網 2=柱とワイヤー 0=なし] [推] */ p.anchor = type === FRAME && h32(id * 7 + 3) < 0.5; W[a + j] = p; p.nat = (o) => at(j, o); }
         j0 = j1 + 1;
       }
       // 切土の終わりを前後でならし、両端は低くして地面へすりつける
@@ -136,6 +136,25 @@ const concTex = (anis) => tex(256, 256, anis, (g, w, h, rnd) => {
   g.fillStyle = 'rgba(60,58,50,.7)'; for (const x of [32, 96, 160, 224]) for (const y of [40, 88, 168, 216]) { g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); }
   pipe(g, 70, 150, 6, 80); speck(g, w, h, rnd, 22);
 });
+// 碓氷峠の古い石積み（玉石、1枚 = 3m 四方）：こけ・ツタ・すき間の草
+const stoneTex = (anis) => tex(512, 512, anis, (g, w, h, rnd) => {
+  g.fillStyle = '#34352a'; g.fillRect(0, 0, w, h); const wrap = (x, y, r, f) => { for (const a of [0, w, -w]) for (const b of [0, h, -h]) if (x + a > -r && x + a < w + r && y + b > -r && y + b < h + r) f(x + a, y + b); };
+  for (let r = 0; r < 11; r++) for (let q = 0; q < 10; q++) {
+    const x = (q + (r % 2) / 2 + (rnd() - 0.5) * 0.35) * w / 10, y = (r + 0.5 + (rnd() - 0.5) * 0.3) * h / 11, a = 23 + rnd() * 6, b = 19 + rnd() * 6, t = (rnd() - 0.5) * 0.8, v = 92 + rnd() * 46 | 0, green = rnd() < 0.5;
+    wrap(x, y, 34, (X, Y) => { g.fillStyle = green ? `rgb(${v * 0.82 | 0},${v * 0.92 | 0},${v * 0.55 | 0})` : `rgb(${v},${v - 5},${v - 17})`; g.beginPath(); g.ellipse(X, Y, a, b, t, 0, 7); g.fill(); g.fillStyle = 'rgba(222,224,190,.13)'; g.beginPath(); g.ellipse(X - 3, Y - 5, a * 0.65, b * 0.5, t, 0, 7); g.fill(); });
+  }
+  for (let k = 0; k < 900; k++) { const x = rnd() * w, y = Math.pow(rnd(), 1.5) * h, r = 3 + rnd() * 7, c = ['62,84,34', '82,104,42', '104,122,54', '50,64,32'][rnd() * 4 | 0]; g.fillStyle = `rgba(${c},.6)`; wrap(x, y, r, (X, Y) => { g.beginPath(); g.ellipse(X, Y, r, r * 0.7, 0.6, 0, 7); g.fill(); }); }
+  speck(g, w, h, rnd, 30);
+});
+// 碓氷峠の古いコンクリート擁壁：黒ずみと、こけの茶色がかった緑
+const oldConcTex = (anis) => tex(256, 256, anis, (g, w, h, rnd) => {
+  g.fillStyle = '#77735f'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 380; k++) { const x = rnd() * w, y = rnd() * h, r = 5 + rnd() * 17, c = ['56,62,30', '88,92,46', '44,42,32', '126,120,98'][rnd() * 4 | 0]; g.fillStyle = `rgba(${c},.26)`; for (const a of [0, w, -w]) for (const b of [0, h, -h]) { g.beginPath(); g.ellipse(x + a, y + b, r, r * 1.4, 0, 0, 7); g.fill(); } }
+  g.fillStyle = 'rgba(36,34,26,.55)'; for (const y of [0, 128]) g.fillRect(0, y, w, 2); speck(g, w, h, rnd, 30);
+});
+// 緑の金網（ひし形の目、縦 1.1m ぶん）
+const meshTex = (anis) => tex(128, 128, anis, (g, w, h) => { g.strokeStyle = 'rgba(96,150,126,.95)'; g.lineWidth = 3; for (let k = -4; k <= 8; k++) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(k * 32, 0); g.lineTo(k * 32 + s * 128, 128); g.stroke(); } });
+
 // モルタル吹付：灰色のむら、ひび、水のしみ（1枚 = 6m 四方）
 const shotTex = (anis) => tex(512, 512, anis, (g, w, h, rnd) => {
   g.fillStyle = '#a19d92'; g.fillRect(0, 0, w, h);
@@ -164,7 +183,7 @@ const DS = { side: THREE.DoubleSide };
 export function buildWorks(c, g, anis) {
   const block = new Bag(), conc = new Bag(), shot = new Bag(), plain = new Bag(), soil = new Bag(), K = new THREE.Color();
   const rgb = (h, k = 1) => K.setHex(h).multiplyScalar(k).toArray();
-  const CAP = rgb(0xb9b6ac), JOINT = rgb(0x3b3a35), DITCH = rgb(0xa5a298), HOLE = rgb(0x23241f), BEAM = rgb(0xaeaba0), BEAMD = rgb(0x98958a), PLATE = rgb(0x7f8486);
+  const old = c.data.look, net = new Bag(), CAP = rgb(old ? 0x6c6f50 : 0xb9b6ac), JOINT = rgb(0x3b3a35), DITCH = rgb(old ? 0x6e7440 : 0xa5a298), HOLE = rgb(old ? 0x6f5636 : 0x23241f), BEAM = rgb(0xaeaba0), BEAMD = rgb(0x98958a), PLATE = rgb(0x7f8486);
   const heads = [];
   for (const side of [0, 1]) {
     const sg = side ? 1 : -1, W = c.works[side];
@@ -188,7 +207,7 @@ export function buildWorks(c, g, anis) {
       const e0 = c.hw[i - 1] + c.shoulder, e1 = c.hw[i] + c.shoulder, b0 = c.py[i - 1] + c.cross(sg * c.hw[i - 1], i - 1), b1 = c.py[i] + c.cross(sg * c.hw[i], i), s0 = c.s[i - 1], s1 = c.s[i];
       const same = p.type === q.type && p.foot === q.foot, off = (w) => (w.type === SHOT ? SLOPE[SHOT] : LEAN) * w.h, foot = p.foot && q.foot;
       // 1) 擁壁。低い所は重力式のコンクリート、ほかはブロック積
-      const low = !foot && Math.max(p.h, q.h) < 1.55, B = foot ? shot : low ? conc : block, U = foot ? 6 : low ? 2 : 3;
+      const low = !foot && (old ? p.old[0] : Math.max(p.h, q.h) < 1.55), B = foot ? shot : low ? conc : block, U = foot ? 6 : low ? 2 : 3;
       const A0 = at(i - 1, e0 + 0.05, b0 - 0.3), A1 = at(i, e1 + 0.05, b1 - 0.3), T0 = at(i - 1, e0 + 0.05 + off(p), p.top), T1 = at(i, e1 + 0.05 + off(q), q.top);
       Q(B, A0, A1, T1, T0, null, [s0 / U, 0], [s1 / U, 0], [s1 / U, (q.h + 0.3) / U], [s0 / U, (p.h + 0.3) / U]);
       if (!foot) {
@@ -196,8 +215,13 @@ export function buildWorks(c, g, anis) {
         const cap = (j, w, o, y) => at(j, (j === i ? e1 : e0) + 0.05 + off(w) + o, w.top + y);
         Q(plain, cap(i - 1, p, -0.03, -0.12), cap(i, q, -0.03, -0.12), cap(i, q, -0.03, 0.02), cap(i - 1, p, -0.03, 0.02), CAP);
         Q(plain, cap(i - 1, p, -0.03, 0.02), cap(i, q, -0.03, 0.02), cap(i, q, 0.5, 0.03), cap(i - 1, p, 0.5, 0.03), CAP);
+        if (old && p.old[1] && q.old[1] === p.old[1]) { // 擁壁の上の柵
+          const f = (j, w, y) => cap(j, w, 0.28, y), post = (j, w, r, h, col) => { const a = f(j, w, 0), [rx, rz] = frameOf(c, j); for (const [ux, uz] of [[rx, rz], [-rz, rx]]) plain.quad([a[0] - ux * r, a[1], a[2] - uz * r], [a[0] + ux * r, a[1], a[2] + uz * r], [a[0] + ux * r, a[1] + h, a[2] + uz * r], [a[0] - ux * r, a[1] + h, a[2] - uz * r], col); };
+          if (p.old[1] === 1) { post(i, q, 0.035, 1.15, rgb(0x3f8468)); Q(net, f(i - 1, p, 0.03), f(i, q, 0.03), f(i, q, 1.08), f(i - 1, p, 1.08), null, [s0 / 0.45, 0], [s1 / 0.45, 0], [s1 / 0.45, 2.4], [s0 / 0.45, 2.4]); }
+          else { if (i % 2) post(i, q, 0.06, 1.55, rgb(0x7f8a86)); for (const y of c.lowDetail ? [0.4, 0.8, 1.2] : [0.25, 0.5, 0.75, 1.0, 1.25, 1.5]) Q(plain, f(i - 1, p, y), f(i, q, y), f(i, q, y + 0.022), f(i - 1, p, y + 0.022), rgb(0x9aa09c)); }
+        }
         // 伸縮目地（10m ごと）
-        if (Math.floor(s0 / 10) !== Math.floor(s1 / 10)) { const f = (d) => { const lerp = (a, b) => a.map((v, k) => v + (b[k] - v) * d); return [lerp(A0, A1), lerp(T0, T1)]; }, [a, b] = f(0.5), [a2, b2] = f(0.513), out = at(i, -0.02, 0), ce = at(i, 0, 0), n = [out[0] - ce[0], 0.005, out[2] - ce[2]], sh = (v) => [v[0] + n[0], v[1], v[2] + n[2]]; Q(plain, sh(a), sh(a2), sh(b2), sh(b), JOINT); }
+        if (!old && Math.floor(s0 / 10) !== Math.floor(s1 / 10)) { const f = (d) => { const lerp = (a, b) => a.map((v, k) => v + (b[k] - v) * d); return [lerp(A0, A1), lerp(T0, T1)]; }, [a, b] = f(0.5), [a2, b2] = f(0.513), out = at(i, -0.02, 0), ce = at(i, 0, 0), n = [out[0] - ce[0], 0.005, out[2] - ce[2]], sh = (v) => [v[0] + n[0], v[1], v[2] + n[2]]; Q(plain, sh(a), sh(a2), sh(b2), sh(b), JOINT); }
       }
       // 側溝（ふたの無いU字溝：両側の縁石と、中の暗い底）
       const d = (j, o, y) => at(j, (j === i ? e1 : e0) + o, (j === i ? b1 : b0) + y);
@@ -212,7 +236,7 @@ export function buildWorks(c, g, anis) {
         if (cut && ty === SHOT) { // 吹付：地山のでこぼこ（面から ±12cm）
           const rough = (j, kk, v) => { const w = kk === 0 || kk === C.cut - 1 ? 0 : (h32(j * 17 + kk * 101 + side * 7) - 0.4) * 0.3, o = at(j, 1, 0), z = at(j, 0, 0); return [v[0] - (o[0] - z[0]) * w, v[1], v[2] - (o[2] - z[2]) * w]; }, v0 = (cols_, kk) => (cols_.o[kk] - cols_.o[0]) * 1.95 / 6;
           Q(shot, rough(i - 1, k, P0(k)), rough(i, k, P1(k)), rough(i, k + 1, P1(k + 1)), rough(i - 1, k + 1, P0(k + 1)), null, [s0 / 6, v0(C, k)], [s1 / 6, v0(F, k)], [s1 / 6, v0(F, k + 1)], [s0 / 6, v0(C, k + 1)]);
-        } else Q(soil, P0(k), P1(k), P1(k + 1), P0(k + 1), cut && ty === FRAME ? (p.inner ? rgb(0x96928a, shade) : rgb(k % 2 ? 0x66733f : 0x707a48, shade)) : cut ? rgb(0x6f8648, shade) : rgb(wood ? 0x465c36 : 0x64803f, shade));
+        } else Q(soil, P0(k), P1(k), P1(k + 1), P0(k + 1), cut && ty === FRAME ? (p.inner ? rgb(0x96928a, shade) : rgb(k % 2 ? 0x66733f : 0x707a48, shade)) : cut ? rgb(old ? (h32(i * 7 + k * 3 + side) < 0.35 ? 0x5f6f38 : 0x72593a) : 0x6f8648, shade) : rgb(old ? (h32(i * 7 + k * 3 + side) < 0.3 ? 0x5c6a38 : 0x6b5638) : wood ? 0x465c36 : 0x64803f, shade));
       }
       // 3) 法枠：2m ごとの縦と横の梁（幅30cm・高さ25cm）、上の端の梁
       if (ty === FRAME && same) {
@@ -235,8 +259,13 @@ export function buildWorks(c, g, anis) {
       }
     }
   }
+  if (old) for (const side of [0, 1]) for (let i = 1; i < c.n; i++) { // 谷側：黒ずんだアスファルトの縁石（高さ12cm）
+    if (!c.rail[side][i] || !c.rail[side][i - 1]) continue; const sg = side ? 1 : -1, P = (j, o, y) => { const [rx, rz] = frameOf(c, j), e = c.hw[j] + o; return [c.px[j] + rx * sg * e, c.py[j] + c.cross(sg * c.hw[j], j) + y, c.pz[j] + rz * sg * e]; };
+    for (const [a, ya, b, yb, col] of [[0.24, -0.02, 0.29, 0.11, 0x4d4b44], [0.29, 0.11, 0.42, 0.11, 0x66635a]]) { const v = [P(i - 1, a, ya), P(i, a, ya), P(i, b, yb), P(i - 1, b, yb)]; if (sg < 0) v.reverse(); plain.quad(...v, rgb(col)); }
+  }
   const lam = (o) => new THREE.MeshLambertMaterial({ ...DS, ...o });
-  const out = [[block, lam({ map: blockTex(anis) })], [conc, lam({ map: concTex(anis) })], [shot, lam({ map: shotTex(anis), flatShading: true })], [plain, lam({ vertexColors: true })], [soil, seasonal(lam({ vertexColors: true, flatShading: true }), 'ground')]];
+  if (net.p.length) { const m = net.mesh(lam({ map: meshTex(anis), transparent: true, depthWrite: false }), false); g.add(m); }
+  const out = [[block, lam({ map: old ? stoneTex(anis) : blockTex(anis) })], [conc, lam({ map: old ? oldConcTex(anis) : concTex(anis) })], [shot, lam({ map: shotTex(anis), flatShading: true })], [plain, lam({ vertexColors: true })], [soil, seasonal(lam({ vertexColors: true, flatShading: true }), 'ground')]];
   for (const [b, m] of out) if (b.p.length) g.add(b.mesh(m, b !== soil));
   if (heads.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.14, 0.22), lam({ color: 0x8b9092 }), heads.length), m = new THREE.Matrix4(); heads.forEach((v, k) => im.setMatrixAt(k, m.makeTranslation(...v))); im.receiveShadow = true; g.add(im); }
 }
@@ -251,14 +280,14 @@ export function railBend(c, s, side, y) {
 export function buildRails(c, g) {
   // 断面（W 形の鋼板、幅 35cm）：[道の側への出, 高さ]
   const PC = [[0, -0.175], [0.075, -0.13], [0.075, -0.075], [0.0, 0], [0.075, 0.075], [0.075, 0.13], [0, 0.175]], PH = [[0, -0.175], [0.075, -0.1], [0, 0], [0.075, 0.1], [0, 0.175]], SEC = c.lowDetail ? PH : PC;
-  const step = c.lowDetail ? 1 : 0.5, beam = new Bag(), posts = [], refl = [], K = new THREE.Color(), WH = new THREE.Color(0xe9e9e4), OLD = new THREE.Color(0xc9c8bf), RU = new THREE.Color(0x8b5a3a);
+  const step = c.lowDetail ? 1 : 0.5, beam = new Bag(), posts = [], refl = [], K = new THREE.Color(), WH = new THREE.Color(0xe9e9e4), OLD = new THREE.Color(0xc9c8bf), look = c.data.look, BR = new THREE.Color(0x5a463a), RU = new THREE.Color(0x8b5a3a);
   const n = c.n, H = 0.6;
   for (const side of [0, 1]) {
     const sg = side ? 1 : -1, on = (i) => i >= 0 && i < n && c.rail[side][i];
     const ring = (i, t) => { // 点 i から t（0〜1）進んだ所の断面
       const j = Math.min(n - 1, i + 1), A = frameOf(c, i), B = frameOf(c, j), mix = (a, b) => a + (b - a) * t, rx = mix(A[0], B[0]) * sg, rz = mix(A[1], B[1]) * sg, hw = mix(c.hw[i], c.hw[j]);
       const y = mix(c.py[i] + c.cross(sg * c.hw[i], i), c.py[j] + c.cross(sg * c.hw[j], j)), b = railBend(c, mix(c.s[i], c.s[j]), side, y), cs = Math.cos(b.roll), sn = Math.sin(b.roll), o0 = hw + 0.63 + b.out;
-      K.copy(b.fresh ? WH : OLD).lerp(RU, b.rust);
+      K.copy(b.fresh ? WH : OLD).lerp(RU, b.rust); if (look && c.inRange(look.brown, i)) K.copy(BR);
       return { v: SEC.map(([d, h]) => { const dd = d * cs - h * sn, hh = h * cs + d * sn; return [mix(c.px[i], c.px[j]) + rx * (o0 - dd), y + H + b.sag + hh, mix(c.pz[i], c.pz[j]) + rz * (o0 - dd)]; }), col: K.toArray(), b, y, hw, rx, rz };
     };
     let cnt = 0;
@@ -287,8 +316,8 @@ export function buildRails(c, g) {
   const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.057, 0.057, 1, c.lowDetail ? 6 : 10), new THREE.MeshLambertMaterial({ color: 0xffffff }), posts.length);
   posts.forEach(([f, t, col], k) => { d.set(t[0] - f[0], t[1] - f[1], t[2] - f[2]); const L = d.length(); q.setFromUnitVectors(Y, d.divideScalar(L)); im.setMatrixAt(k, m4.compose(p.set((f[0] + t[0]) / 2, (f[1] + t[1]) / 2, (f[2] + t[2]) / 2), q, one.set(1, L, 1))); im.setColorAt(k, K.fromArray(col)); });
   im.castShadow = im.receiveShadow = true; g.add(im);
-  const rf = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.09, 0.03), retro(new THREE.MeshBasicMaterial({ color: 0xffa630 }), 6), refl.length); one.set(1, 1, 1);
-  refl.forEach(([t, yaw], k) => rf.setMatrixAt(k, m4.compose(p.set(t[0], t[1] + 0.06, t[2]), q.setFromAxisAngle(Y, yaw + Math.PI / 2), one))); g.add(rf);
+  const rf = new THREE.InstancedMesh(look ? new THREE.CylinderGeometry(0.065, 0.065, 0.03, 8).rotateX(Math.PI / 2) : new THREE.BoxGeometry(0.1, 0.09, 0.03), retro(new THREE.MeshBasicMaterial({ color: look ? 0xe9e9ea : 0xffa630 }), 6), refl.length); one.set(1, 1, 1);
+  refl.forEach(([t, yaw], k) => rf.setMatrixAt(k, m4.compose(p.set(t[0], t[1] + (look ? 0.12 : 0.06), t[2]), q.setFromAxisAngle(Y, yaw + Math.PI / 2), one))); g.add(rf);
   return posts.length;
 }
 

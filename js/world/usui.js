@@ -18,9 +18,10 @@ class Bag {
 // レンガ：1枚 = 2.4m × 1.2m。1段おきに長い面と小口を並べたイギリス積み（碓氷線の積み方）
 function brickTex(anis) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const k = cv.getContext('2d'); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  k.fillStyle = '#a3958a'; k.fillRect(0, 0, 512, 256); const H = 256 / 16;
-  for (let y = 0; y < 16; y++) { const L = y % 2 ? 512 / 10 : 512 / 20; for (let x = -1; x < 512 / L; x++) { const v = 0.78 + r() * 0.34; k.fillStyle = `rgb(${160 * v | 0},${88 * v | 0},${70 * v | 0})`; k.fillRect(x * L + (y % 2 ? 0 : L / 2) + 1, y * H + 1, L - 2, H - 2.4); } }
-  for (let q = 0; q < 26; q++) { k.fillStyle = `rgba(${r() < 0.5 ? '40,32,26' : '196,184,166'},${0.05 + r() * 0.1})`; k.fillRect(r() * 512, 0, 6 + r() * 34, 256); }
+  k.fillStyle = '#b3a79c'; k.fillRect(0, 0, 512, 256); const H = 256 / 16;
+  for (let y = 0; y < 16; y++) { const L = y % 2 ? 512 / 10 : 512 / 20; for (let x = -1; x < 512 / L; x++) { const v = 0.8 + r() * 0.3; k.fillStyle = `rgb(${172 * v | 0},${122 * v | 0},${106 * v | 0})`; k.fillRect(x * L + (y % 2 ? 0 : L / 2) + 1, y * H + 1, L - 2, H - 2.4); } }
+  for (let q = 0; q < 34; q++) { k.fillStyle = `rgba(${r() < 0.4 ? '52,46,40' : '214,208,198'},${0.05 + r() * 0.13})`; k.fillRect(r() * 512, 0, 6 + r() * 34, 256); } // 雨だれの黒ずみと、石灰の白いしみ（写真）
+  for (let q = 0; q < 46; q++) { const x = r() * 512, y = r() * 256, e = 14 + r() * 40; for (const a of [0, 512, -512]) for (const b of [0, 256, -256]) { k.fillStyle = `rgba(${q % 3 ? '206,200,190' : '70,62,54'},.13)`; k.beginPath(); k.ellipse(x + a, y + b, e, e * 0.6, 0, 0, 7); k.fill(); } }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anis; return t;
 }
 const UV = (x, y) => [x / 2.4, y / 1.2], STONE = 0xb9b0a0;
@@ -113,6 +114,7 @@ export function buildUsui(c, g, anis = 8) {
   }
   if (brick.p.length) g.add(brick.mesh(new THREE.MeshLambertMaterial({ map: brickTex(anis), vertexColors: true, ...DS })));
   if (plain.p.length) g.add(plain.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...DS })));
+  if (D.look) buildBridgeSide(c, g, D.look, box);
   // ---- カーブ番号の標識：C-1 から。順走の番号だけで、裏表に同じ番号（絵の色と形は [推]） ----
   const NO = D.curveNo || []; if (!NO.length) return;
   const cv = document.createElement('canvas'), COL = 16, ROW = Math.ceil(NO.length / COL); cv.width = COL * 128; cv.height = 1024; const k = cv.getContext('2d'), rh = cv.height / ROW; k.textAlign = 'center'; k.textBaseline = 'middle';
@@ -126,4 +128,35 @@ export function buildUsui(c, g, anis = 8) {
   });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   g.add(plainSign.mesh(new THREE.MeshLambertMaterial({ vertexColors: true })), sign.mesh(retro(new THREE.MeshBasicMaterial({ map: t }), 0.7)));
+}
+
+// ---- めがね橋のまわりの道ばた（yas の写真 2024年9月）：茶色の柵、歩道のたまりと車止め、バス停、ひし形の路面標示。寸法は [推] ----
+function buildBridgeSide(c, g, L, box) {
+  const bag = new Bag(), S0 = c.s[c.startIdx], DK = 0x4a3a30, at = (i, sd, o) => { // 道の端から外へ o m の座標（a = 外へ、b = 上へ、d = 進む向き）
+    const y = c.yawAt(i), rx = Math.cos(y) * sd, rz = -Math.sin(y) * sd, w = c.hw[i] + o, h = c.py[i] + c.cross(sd * c.hw[i], i); return (a, b, d) => [c.px[i] + rx * (w + a) - Math.sin(y) * d, h + b, c.pz[i] + rz * (w + a) - Math.cos(y) * d];
+  };
+  const rail = (i, sd, o, o2, base, ys) => { const A = at(i - 1, sd, o), B = at(i, sd, o2); for (const [y, t] of ys) { bag.quad(A(0, base + y, 0), B(0, base + y, 0), B(0, base + y + t, 0), A(0, base + y + t, 0), tint(DK, 1)); bag.quad(A(0, base + y + t, 0), B(0, base + y + t, 0), B(0.07, base + y + t, 0), A(0.07, base + y + t, 0), tint(DK, 1.25)); } };
+  for (let i = 1; i < c.n; i++) if (c.kind[i] === 1 && c.kind[i - 1] === 1 && c.inRange(L.brown, i)) for (const sd of [-1, 1]) { // 橋の柵：柱と横木、間に細い縦格子
+    box(bag, at(i, sd, 0.27), -0.05, 0.05, 0.1, 1.12, -0.05, 0.05, DK); rail(i, sd, 0.25, 0.25, 0.1, [[0.12, 0.06], [0.48, 0.05], [0.95, 0.09]]);
+    const A = at(i - 1, sd, 0.27), B = at(i, sd, 0.27); for (let k = 1; k < (c.lowDetail ? 4 : 10); k++) { const t = k / (c.lowDetail ? 4 : 10), m = (y) => A(0, y, 0).map((v, q) => v + (B(0, y, 0)[q] - v) * t), a = m(0.25), b = m(1.05), e = (at(i, sd, 0)(0, 0, 0.012)), f = at(i, sd, 0)(0, 0, 0), dx = e[0] - f[0], dz = e[2] - f[2]; bag.quad([a[0] - dx, a[1], a[2] - dz], [a[0] + dx, a[1], a[2] + dz], [b[0] + dx, b[1], b[2] + dz], [b[0] - dx, b[1], b[2] - dz], tint(DK, 0.8)); }
+  }
+  for (const [s0, s1, sd, W] of L.apron || []) { // 歩道のたまり：道と同じ高さのコンクリート、縁に車止めのポール、奥に横木の柵
+    const a = c.idxAtS(S0 + s0), b = c.idxAtS(S0 + s1), wd = (i) => W * Math.min(1, (i - a) / 5 + 0.12, (b - i) / 5 + 0.12);
+    for (let i = a + 1; i <= b; i++) {
+      const P = at(i - 1, sd, 0.1), Q = at(i, sd, 0.1); bag.quad(P(0, 0.03, 0), Q(0, 0.03, 0), Q(wd(i), 0.05, 0), P(wd(i - 1), 0.05, 0), tint(0xb7b1a3, i % 5 ? 1 : 0.93)); bag.quad(P(wd(i - 1), 0.05, 0), Q(wd(i), 0.05, 0), Q(wd(i), -1.5, 0), P(wd(i - 1), -1.5, 0), tint(0x8f8a7e, 1));
+      if (i % 2 === 0) box(bag, at(i, sd, wd(i)), -0.05, 0.05, 0, 0.85, -0.05, 0.05, DK); rail(i, sd, wd(i - 1), wd(i), 0, [[0.3, 0.07], [0.55, 0.07], [0.78, 0.08]]);
+      if ((i - a) % 2 === 1 && i > a + 1 && i < b - 1) { const F = at(i, sd, 0.4); box(bag, F, -0.045, 0.045, 0, 0.82, -0.045, 0.045, 0x6a5344); for (const y of [0.56, 0.7]) box(bag, F, -0.052, 0.052, y, y + 0.06, -0.052, 0.052, 0xf0efe8); }
+    }
+  }
+  for (const [s, sd, o] of L.busStop || []) { // バス停：丸い頭の標柱と時刻表（会社名は入れない）
+    const F = at(c.idxAtS(S0 + s), sd, o); box(bag, F, -0.2, 0.2, 0.03, 0.18, -0.2, 0.2, 0x9a968c); box(bag, F, -0.03, 0.03, 0.1, 2.0, -0.03, 0.03, 0xd9dadb); box(bag, F, -0.19, 0.19, 0.85, 1.5, -0.02, 0.02, 0xf3f3ee); box(bag, F, -0.15, 0.15, 1.0, 1.4, -0.026, 0.026, 0xb9c2c8);
+    for (const [r, d, col] of [[0.27, 0.02, 0x3f6f9a], [0.21, 0.03, 0xf3f3ee]]) for (const e of [-1, 1]) for (let k = 0; k < 14; k++) { const p = (q) => F(Math.cos(q * Math.PI / 7) * r, 2.05 + Math.sin(q * Math.PI / 7) * r, d * e); bag.tri(F(0, 2.05, d * e), p(k), p(k + 1), tint(col, 1)); }
+  }
+  if (bag.p.length) g.add(bag.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...DS })));
+  const mark = new Bag(); // ひし形（この先に横断歩道）：長さ5m・幅1.5m
+  for (const [s, sd] of L.diamond || []) {
+    const mid = sd * c.hw[c.idxAtS(S0 + s)] * 0.48, P = (u, v) => { const p = c.roadPoint(S0 + s + u, mid + v).pos; return [p.x, p.y + 0.022, p.z]; }, o = [[-2.5, 0], [0, 0.75], [2.5, 0], [0, -0.75]], n = [[-1.65, 0], [0, 0.45], [1.65, 0], [0, -0.45]];
+    for (let k = 0; k < 4; k++) mark.quad(P(...o[k]), P(...o[(k + 1) % 4]), P(...n[(k + 1) % 4]), P(...n[k]), [1, 1, 1]);
+  }
+  if (mark.p.length) { const m = mark.mesh(retro(new THREE.MeshBasicMaterial({ color: 0xe6e6e0, ...DS }))); m.castShadow = false; g.add(m); }
 }

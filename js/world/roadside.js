@@ -216,6 +216,7 @@ export function buildRoadside(c, anis) {
     const side = k > 0 ? LEFT : RIGHT, sg = side === LEFT ? -1 : 1;
     if (c.rail[side][i] || c.wallH[side][i] > 0) continue;
     const [x, z] = at(i, sg * (c.hw[i] + c.shoulder - 0.15)), y = edgeY(i, sg);
+    if (c.data.look && c.inRange(c.data.look.brown, i)) continue; // めがね橋のまわりは茶色の柵と車止めだけ
     delin.push([x, y + 0.55, z, 0]); delinTop.push([x, y + 1.0, z, frame(i).yaw]);
   }
   const white = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 });
@@ -225,6 +226,7 @@ export function buildRoadside(c, anis) {
   if (c.data.dam || c.data.frames) buildDam(c, g, anis); // 浅川ダムと、まわりの法枠
   buildWorks(c, g, anis); // 擁壁・側溝・法枠・吹付（works.js）
 
+  if (c.data.look) buildLeafBand(c, g, at, edgeY, anis, (s, sd) => c.leafLook(s, sd));
   if (c.circuit) { buildFence(c, g, at, edgeY, inst, anis); buildLeafBand(c, g, at, edgeY, anis); buildLitter(c, g, at, edgeY); }
 
   // 標識：急なカーブの約 60m 手前（左側）に警戒標識、2km ごとに速度制限
@@ -359,7 +361,7 @@ function buildFence(c, g, at, edgeY, inst, anis) {
   c.fenceLen = len;
 }
 // 群サイ：路肩にたまった落ち葉の帯。幅は course.leafWidth（滑りやすさの判定と同じ）、内側ほどまばら
-function buildLeafBand(c, g, at, edgeY, anis) {
+function buildLeafBand(c, g, at, edgeY, anis, width = (s, sd) => c.leafWidth(s, sd)) {
   const tex = canvasTex(256, 128, (x, w, h) => {
     x.clearRect(0, 0, w, h);
     let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -376,11 +378,11 @@ function buildLeafBand(c, g, at, edgeY, anis) {
   for (const side of [LEFT, RIGHT]) {
     const sg = side === LEFT ? -1 : 1, pos = [], uv = [], idx = [];
     for (let i = 0; i < c.n; i++) {
-      const hw = c.hw[i], W = c.leafWidth(c.s[i], side), out = c.shoulder * 0.95, u = c.s[i] / 3;
+      const hw = c.hw[i], W = width(c.s[i], side), out = c.shoulder * 0.95, u = c.s[i] / 3;
       const a = at(i, sg * (hw + out)), b = at(i, sg * hw), d = at(i, sg * (hw - W)), ye = edgeY(i, sg);
       pos.push(a[0], ye + 0.012, a[1], b[0], ye + 0.02, b[1], d[0], c.py[i] + c.cross(sg * (hw - W), i) + 0.02, d[1]);
       const ve = out / (out + W) * 0.999; uv.push(u, 0, u, ve, u, 0.999);
-      if (i > 0 && c.kind[i] === 0 && c.kind[i - 1] === 0) for (const k of [0, 1]) { const p = i * 3 + k, q = p - 3; idx.push(q, q + 1, p, q + 1, p + 1, p); }
+      if (i > 0 && (!c.data.look || c.s[i] - c.s[c.startIdx] > 420) && c.kind[i] === 0 && c.kind[i - 1] === 0) for (const k of [0, 1]) { const p = i * 3 + k, q = p - 3; sg < 0 ? idx.push(q, q + 1, p, q + 1, p + 1, p) : idx.push(q, p, q + 1, q + 1, p, p + 1); /* 上から見て表になる向き（右側だけ夜に黒かった） */ }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
