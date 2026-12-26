@@ -3,10 +3,14 @@ const W = 410, H = 132, N = 40;
 export class BarMeter {
   constructor(canvas, spec) {
     this.g = canvas.getContext('2d'); this.spec = spec;
-    const m = spec.meter || {};
-    this.max = (m.tachMax || Math.ceil((spec.limiter + 600) / 1000)) * 1000; this.red = m.red || spec.redline;
+    this.setRange();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = W * dpr; canvas.height = H * dpr; this.g.scale(dpr, dpr); this.rpm = 0; this.spd = 0;
+  }
+  // 目盛りの最大と赤い所。高回転化などで回転の上限が変わったら呼ぶ（赤い所も同じだけ動く）
+  setRange() {
+    const s = this.spec, m = s.meter || {}, S = s.stockEngine || s, up = s.redline - S.redline;
+    this.max = Math.max(m.tachMax || Math.ceil((S.limiter + 600) / 1000), Math.ceil((s.limiter + 200) / 1000)) * 1000; this.red = (m.red || S.redline) + up; this.was = null;
   }
   draw(car, dt) {
     this.rpm += (car.rpm - this.rpm) * Math.min(1, dt / 0.04); this.spd += (car.speed * 3.6 - this.spd) * Math.min(1, dt / 0.1);

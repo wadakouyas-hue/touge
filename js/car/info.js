@@ -54,7 +54,7 @@ export function carCard(spec) {
   return {
     ...c, id: spec.id, ps: p.ps, nm: p.nm, mass: kg(spec), pwr: kg(spec) / p.ps, drive: spec.drive,
     rows: [
-      ['エンジン', `${ENGINE[spec.engineLayout]}${spec.turbo ? (spec.turbo.sc ? '＋スーパーチャージャー' : ' ターボ') : ''} ${spec.cc.toLocaleString()}cc`],
+      ['エンジン', `${ENGINE[spec.engineLayout]}${(spec.stockEngine || spec).turbo ? (spec.turbo.sc ? '＋スーパーチャージャー' : ' ターボ') : ''} ${spec.cc.toLocaleString()}cc`],
       ['最高出力', `${p.ps}PS / ${p.psRpm.toLocaleString()}rpm`],
       ['最大トルク', `${p.nm}N·m / ${p.nmRpm.toLocaleString()}rpm`],
       ['車両重量', `${kg(spec).toLocaleString()}kg`],

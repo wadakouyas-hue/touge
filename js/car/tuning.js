@@ -23,6 +23,9 @@ export const TUNE = [
   { k: 'wingF', group: '空気の力', name: '前の板の効き', min: -50, max: 50, step: 10, lo: '弱いと空気抵抗が減る', hi: '強いと高速で前がよく曲がるが、空気抵抗が増える' },
   { k: 'wingR', name: '後ろの羽の効き', min: -50, max: 50, step: 10, lo: '弱いと空気抵抗が減る', hi: '強いと高速で後ろが安定するが、空気抵抗が増える' },
 ];
+// まとまりごとに、りんごチケット1枚で開放する（v0.110、yas 2026-12-26「調整もりんごチケット必要でいい」）。車ごと。q.g = まとまりの番号（保存に使うので変えない）
+export const TUNE_GROUPS = { ride: '車高', spring: 'ばねと減衰', angle: 'タイヤの角度と空気圧', drive: 'ブレーキと駆動', air: '空気の力' };
+{ let g = null; for (const q of TUNE) q.g = g = q.group ? Object.keys(TUNE_GROUPS).find((k) => TUNE_GROUPS[k] === q.group) : g; }
 const BY = Object.fromEntries(TUNE.map((t) => [t.k, t]));
 // 保存されていた値を確かめる。知らない物と標準は捨て、範囲と刻みに合わせる
 export function cleanTune(t) {

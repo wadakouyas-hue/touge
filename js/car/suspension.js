@@ -2,9 +2,11 @@
 export const SUSPENSIONS = {
   stock: { label: '純正' },
   sport: { label: 'スポーツ（硬め・車高 -20mm・キャンバー付き）', camF: -1.5, camR: -0.8, k: 1.4, arb: 1.25, bump: 1.3, reb: 1.35, lower: 0.02 },
+  soft: { label: 'しなやか（柔らかめ・荒れた道で路面に付きやすい）', k: 0.8, arb: 0.9, bump: 0.95, reb: 1 }, // v0.110
+  hard: { label: '練習コース向き（かなり硬い・車高 -35mm・深いキャンバー）', camF: -2.5, camR: -1.5, k: 1.9, arb: 1.5, bump: 1.65, reb: 1.75, lower: 0.035 }, // v0.110
 };
-// 軽量化（yas 2026-12-24）：内装・座席・ガラスなどを軽くした想定で、車両重量の8%（最大100kg）を減らす [推]。減らす重さ kg
-export const weightCut = (mass) => Math.min(100, Math.round(mass * 0.08));
+// 軽量化（yas 2026-12-24）：内装・座席・ガラスなどを軽くした想定で、車両重量の8%（最大100kg）を減らす [推]。max = 徹底した軽量化（v0.110）は15%（最大200kg）。減らす重さ kg
+export const weightCut = (mass, type = 'light') => (type === 'max' ? Math.min(200, Math.round(mass * 0.15)) : type === 'light' ? Math.min(100, Math.round(mass * 0.08)) : 0);
 const G = 9.807, SAG = 0.08; // 停車時の縮み m（vehicle.js の setHardpoints と同じ約束）
 const spring = (su, c) => su.preload + su.kMin * c + (su.kMax - su.kMin) * c * c / (2 * su.travel);
 

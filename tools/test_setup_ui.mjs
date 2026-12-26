@@ -30,6 +30,15 @@ for (const [car, old, want, txt] of [['zn8', 'up', 'up', '1サイズ下 205mm|�
   ok(x1.lsd > x0.lsd && x1.fd > x0.fd * 1.09 && x1.g3 < x0.g3 && x1.ei < x0.ei && x1.bf > x0.bf && x1.st > x0.st * 1.2 && x1.sk > 1.2 && x1.tr > x0.tr + 0.049 && x1.w === x0.w + 20 && Math.abs(x1.hp - x0.hp - (x1.tr - x0.tr) / 2) < 1e-6 && x1.body > x0.body && (!zn || x1.cl > x0.cl + 0.7), '全部が車と見た目に効く');
   await p.locator('#mDown').scrollIntoViewIfNeeded(); await shot(`${out}_${car}_parts2.png`);
   await p.reload(); await p.waitForFunction('window.__game', null, { timeout: 60000 }); await p.waitForTimeout(800); await quiet(); const x2 = await X(); ok(JSON.stringify(x2) === JSON.stringify(x1), '読み直しても残る（新しいパーツ）'); if (JSON.stringify(x2) !== JSON.stringify(x1)) console.log(x1, x2);
+  // v0.110 のパーツ
+  await p.click('#startBtn'); await p.waitForTimeout(800); await p.evaluate(() => { document.querySelector('#menuBtn').click(); __game.garage.drive(5000 * 9); }); await p.click('[data-tab=parts]');
+  const Z = () => p.evaluate(() => { const s = __game.car.spec; return { turbo: !!s.turbo, lim: s.limiter, red: __game.meter.red, wm: s.wheelMass, wi: s.wheelInertia, sk: s.shiftK, kg: s.mass, fr: !!s.frame, bf: s.brakeF }; }), z0 = await Z();
+  ok(!(await p.$$eval('#mCharger option', (e) => e.map((x) => x.value))).includes('big') && await vis('mQuick'), '付けられない過給機は出ない');
+  for (const [id, v] of [['mCharger', 'turbo'], ['mDisp', 'up'], ['mRev', 'high'], ['mBody', 'full'], ['mWheel', 'light'], ['mQuick', 'quick'], ['mWeight', 'max'], ['mSusp', 'hard'], ['mBrake', 'big']]) { await p.selectOption('#' + id, v); ok(await buy(id).isVisible(), id + ' は開放するまで付かない'); await buy(id).click(); if (await buy(id).isVisible()) ok(false, id + ' のボタンが残る'); }
+  const z1 = await Z(); console.log(JSON.stringify(z1), await p.innerText('#mPower'));
+  ok(z1.turbo && z1.lim === z0.lim + 1200 && z1.red === z0.red + 1200 && z1.wm < z0.wm && z1.wi < z0.wi && z1.sk < 1 && z1.kg < z0.kg && z1.fr && z1.bf > z0.bf, 'v0.110 のパーツが車に効く'); await shot(`${out}_${car}_parts3.png`);
+  await p.selectOption('#mCharger', 'stock'); await p.selectOption('#mRev', 'stock'); const z2 = await Z(); ok(!z2.turbo && z2.lim === z0.lim && z2.red === z0.red, '純正に戻せる'); await p.selectOption('#mCharger', 'turbo'); await p.selectOption('#mRev', 'high');
+  await p.reload(); await p.waitForFunction('window.__game', null, { timeout: 60000 }); await p.waitForTimeout(800); await quiet(); ok(JSON.stringify(await Z()) === JSON.stringify(z1), '読み直しても残る（v0.110）');
   await p.click('#startBtn'); await p.waitForTimeout(1500); const f = await S(); await shot(`${out}_${car}_run.png`); ok(Number.isFinite(f.y), '走り出せる'); await ctx.close();
 }
 console.log(bad ? `NG ${bad}` : '全部 OK'); await b.close(); process.exit(bad ? 1 : 0);

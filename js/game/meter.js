@@ -7,11 +7,15 @@ const DEF = { tachMax: 9, red: 7000, sweep: 240, speed: 'digital', speedMax: 180
 export class Meter {
   constructor(canvas, spec) {
     this.cv = canvas; this.g = canvas.getContext('2d');
-    this.m = Object.assign({}, DEF, { red: spec.redline, tachMax: Math.ceil((spec.limiter + 600) / 1000) }, spec.meter || {});
-    this.spec = spec;
+    this.spec = spec; this.setRange();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.W = 400; this.H = 230; canvas.width = this.W * dpr; canvas.height = this.H * dpr; this.g.scale(dpr, dpr);
     this.rpmS = 0; this.spdS = 0;
+  }
+  // 高回転化などで回転の上限が変わったら呼ぶ（barmeter.js と同じ決まり）
+  setRange() {
+    const s = this.spec, S = s.stockEngine || s; this.m = Object.assign({}, DEF, { red: S.redline, tachMax: Math.ceil((S.limiter + 600) / 1000) }, s.meter || {});
+    this.m.red += s.redline - S.redline; this.m.tachMax = Math.max(this.m.tachMax, Math.ceil((s.limiter + 200) / 1000));
   }
   dial(cx, cy, R, max, step, labelDiv, value, redFrom, label, labelEvery = step) {
     const g = this.g, m = this.m, a0 = Math.PI / 2 + (360 - m.sweep) / 2 * Math.PI / 180, span = m.sweep * Math.PI / 180;

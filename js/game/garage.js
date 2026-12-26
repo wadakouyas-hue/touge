@@ -1,11 +1,13 @@
 // チケットと開放（yas 2026-12-23）：5km 走るごとにチケットが1枚（v0.54、yas。前は10km）。車・コース・パーツは1つにつき1枚で開放する。チケットは全車種共通
 //   パーツの開放と、いま付けているパーツは車ごと。保存は localStorage 'touge.garage'（ブラウザごと）
+import { TUNE } from '../car/tuning.js';
 export const TICKET_M = 5000;
 export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える車とコース [Claude が決めた]
 // パーツの種類。free = 開放しなくても選べるもの（1つ目が純正）
 export const PARTS = {
   tire: { free: ['sportRadial', 'comfort'] }, susp: { free: ['stock'] }, muffler: { free: ['stock'] }, ecu: { free: ['stock'] }, intake: { free: ['stock'] }, weight: { free: ['stock'] },
   boost: { free: ['stock'] }, lsd: { free: ['stock'] }, gear: { free: ['stock'] }, flywheel: { free: ['stock'] }, brake: { free: ['stock'] }, aero: { free: ['stock'] }, wide: { free: ['stock'] }, steer: { free: ['stock'] },
+  charger: { free: ['stock'] }, disp: { free: ['stock'] }, rev: { free: ['stock'] }, body: { free: ['stock'] }, wheel: { free: ['stock'] }, shift: { free: ['stock'] }, // v0.110
 };
 const KEY = 'touge.garage';
 // デベロッパーモード（yas が試す用、2026-12-23）：入っている間は、りんごチケットなしで全部の車・コース・パーツを使える。
@@ -39,16 +41,18 @@ export class Garage {
   }
   setDev(on) { this.dev = on; if (on) this.store.setItem(DEV_KEY, '1'); else this.store.removeItem(DEV_KEY); }
   has(kind, id) { return this.dev || this.d[kind].includes(id); } // kind = 'cars' | 'courses'
-  hasPart(car, kind, id) { return this.dev || PARTS[kind].free.includes(id) || (this.d.parts[car] || []).includes(`${kind}:${id}`); }
+  hasPart(car, kind, id) { return this.dev || !!PARTS[kind]?.free.includes(id) || (this.d.parts[car] || []).includes(`${kind}:${id}`); }
   spend(add) { if (this.tickets < 1) return false; this.d.used++; add(); this.save(); return true; }
   open(kind, id) { return !this.has(kind, id) && this.spend(() => this.d[kind].push(id)); }
   openPart(car, kind, id) { return !this.hasPart(car, kind, id) && this.spend(() => (this.d.parts[car] ||= []).push(`${kind}:${id}`)); }
   // いま付けているパーツ。開放していない物は純正に戻す
   fit(car) {
     const f = this.d.fit[car] || {}, o = { width: f.width || 'auto' };
-    o.tune = f.tune || {}; // 細かい調整（car/tuning.js、v0.109）。開放なしで使える [Claude が決めた]
+    // 細かい調整（car/tuning.js、v0.109）：まとまりごとに開放（'tune:ride' など、v0.110、yas）。開放していない所の値は、消さずに効かせないだけ
+    o.tune = Object.fromEntries(Object.entries(f.tune || {}).filter(([k]) => this.hasPart(car, 'tune', TUNE.find((q) => q.k === k)?.g)));
     for (const k of Object.keys(PARTS)) o[k] = f[k] && this.hasPart(car, k, f[k]) ? f[k] : PARTS[k].free[0];
     return o;
   }
+  rawTune(car) { return this.d.fit[car]?.tune || {}; } // 開放していない所も含めた、保存してある値
   setFit(car, k, v) { (this.d.fit[car] ||= {})[k] = v; this.save(); }
 }

@@ -253,11 +253,12 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 .pkLock { position: absolute; left: 8px; top: 5px; font-size: 10px; font-weight: 700; color: #f0b030; }
 .pkOk.off { opacity: 0.55; }
 /* 設定の「調整」（v0.109） */
-[data-sec=tune] h3 { margin: 12px 14px 4px; font-size: 14px; color: var(--ac); } #mTuneN { flex: 1; } #mTuneReset { flex: none !important; }  #mTuneReset:disabled { opacity: .4; }
+[data-sec=tune] h3, [data-sec=parts] h3 { margin: 12px 14px 4px; font-size: 14px; color: var(--ac); } #mTuneN { flex: 1; } #mTuneReset { flex: none !important; }  #mTuneReset:disabled { opacity: .4; }
 #mTuneList .row { min-height: 40px; padding-top: 2px; padding-bottom: 2px; } #mTuneList output { width: 104px; flex: none; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; padding: 8px 0; } #mTuneList .hot output { color: var(--ac); font-weight: 700; } #mTuneList input { touch-action: pan-y; }
 #mTuneNote { position: sticky; bottom: 0; margin: 8px 0 0; padding: 10px 14px; min-height: 44px; background: #14181cf5; border-left: 4px solid var(--ac); font-size: 13px; line-height: 1.6; } #mTuneNote b { color: #fff; }
-.row .buy { flex: none; background: var(--ac); color: #08130c; font-weight: 700; }
-.row .buy:disabled { background: #2a2f34; color: #b8bec4; }
+.row .buy, h3 .buy { flex: none; background: var(--ac); color: #08130c; font-weight: 700; }
+[data-sec=tune] h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; } #mTuneList .lock { opacity: .4; }
+.row .buy:disabled, h3 .buy:disabled { background: #2a2f34; color: #b8bec4; }
 #title .bar { min-height: min(56px, 6.9vh); }
 /* 黒い CR-X（AI）への案内 */
 #tRival { position: absolute; right: 0; top: 4vh; width: clamp(300px, 27vw, 400px); padding: 12px 24px 14px 44px; display: grid; grid-template-columns: 44% 1fr; column-gap: 12px; align-items: center; isolation: isolate; }

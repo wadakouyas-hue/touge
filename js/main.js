@@ -6,8 +6,8 @@ import { Picker, carItems, carTools, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES } from './car/tires.js';
 import { SUSPENSIONS, weightCut } from './car/suspension.js';
-import { partFits, downforceAt150, brakeGrip, WIDE } from './car/driveparts.js';
-import { applyEngineParts, enginePower, popAmount } from './car/engineparts.js';
+import { partFits, downforceAt150, brakeGrip, WIDE, BODY } from './car/driveparts.js';
+import { KIT, applyEngineParts, enginePower, popAmount } from './car/engineparts.js';
 import { Garage, FREE, checkDevPassword } from './game/garage.js';
 import { FFB } from './ffb.js';
 import { buildCarModel, recordLift } from './car/model.js';
@@ -48,7 +48,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.109.0';
+export const VERSION = '0.110.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -419,8 +419,11 @@ const FIT = {
   weight: () => car.setWeight(fit.weight), boost: () => { applyEngineParts(spec, fit); applyEngineSound(); },
   muffler: () => { applyEngineParts(spec, fit); applyEngineSound(); }, ecu: () => { applyEngineParts(spec, fit); applyEngineSound(); }, intake: () => { applyEngineParts(spec, fit); applyEngineSound(); },
 };
+FIT.charger = FIT.disp = FIT.rev = FIT.boost;
 FIT.width = () => { FIT.tire(); showKit(); };
 for (const k of ['lsd', 'gear', 'flywheel', 'brake', 'aero', 'steer']) FIT[k] = () => { car.setParts(fit); input.steerK = spec.maxSteer / spec.stockDrive.maxSteer; if (k === 'aero') showKit(); };
+FIT.shift = () => car.setParts(fit);
+FIT.body = FIT.wheel = () => { car.setParts(fit); car.setTire(fit.tire, widthOf()); car.setWeight(fit.weight); };
 FIT.wide = () => { car.setParts(fit); FIT.width(); showWidths(); };
 // 細かい調整（car/tuning.js）：つまみを動かすたびに、パーツ → タイヤ → 足回りの順に入れ直す
 FIT.tune = () => { car.setTune(fit.tune); car.setParts(fit); car.setTire(fit.tire, widthOf()); FIT.susp(); };
@@ -431,22 +434,31 @@ const deg = (r) => Math.round(r * 180 / Math.PI);
 const PART_UI = {
   tire: ['mTire', Object.entries(TIRE_TYPES).map(([k, t]) => [k, t.label])], susp: ['mSusp', Object.entries(SUSPENSIONS).map(([k, t]) => [k, t.label])],
   muffler: ['mMuffler', [['stock', '純正'], ['sport', 'スポーツ（低めの音・高回転が少し伸びる）'], ['straight', '直管（大きい音・高回転が伸び、低回転は細い）']]],
-  ecu: ['mEcu', [['stock', '純正'], ['sport', spec.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
+  ecu: ['mEcu', [['stock', '純正'], ['sport', spec.stockEngine.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
   boost: ['mBoost', [['stock', '純正'], ['up', `ブーストアップ（力が大きく増える${spec.turbo?.sc ? '' : '、立ち上がりは少し遅い'}）`]]],
+  charger: ['mCharger', [['stock', spec.stockEngine.turbo ? '純正' : '純正（なし）'], ['big', '大きいタービン（高回転の力が大きく増える、立ち上がりは遅い）'], ['turbo', 'ターボを後付け（力が大きく増える、少し遅れて効く）'], ['sc', 'スーパーチャージャーを後付け（低い回転からすぐ効く）']]],
+  disp: ['mDisp', [['stock', '純正'], ['up', '排気量アップ（どの回転でも太くなる）']]],
+  rev: ['mRev', [['stock', `純正（レブリミット ${spec.stockEngine.limiter.toLocaleString()}回転）`], ...['mid', 'high'].map((v) => [v, `${{ mid: 'ハイカム', high: 'ハイカム＋軽量ピストン' }[v]}（レブリミット ${(spec.stockEngine.limiter + KIT.rev[v].rev).toLocaleString()}回転・低回転は${v === 'mid' ? '少し' : ''}細い）`])]],
+  body: ['mBody', [['stock', '純正'], ['bar', `補強バー（反応が少し速い・+${BODY.bar.kg}kg）`], ['full', `全体を補強（反応が速く、傾いてもタイヤが付く・+${BODY.full.kg}kg）`]]],
+  wheel: ['mWheel', [['stock', '純正'], ['light', '軽量ホイール（足がよく動き、加減速が軽い）']]],
+  shift: ['mQuick', [['stock', '純正'], ['quick', 'クイックシフト（変速の時間が約3割短い）']]],
   gear: ['mGear', [['stock', '純正'], ['final', 'ファイナルギア（加速寄り・最高速は下がる）'], ['cross', 'クロスミッション（段の間を詰める＋ファイナル）']]],
   lsd: ['mLsd', [['stock', { open: '純正（なし）', helical: '純正（ヘリカル）', torsen: '純正（トルセン）', viscous: '純正（ビスカス）', mechanical: '純正（機械式）' }[spec.stockDrive.lsd?.type] || '純正'], ['sport', '強化LSD（カーブの出口で片輪の空転を抑える）']]],
   flywheel: ['mFly', [['stock', '純正'], ['light', '軽量（回転の上がり下がりが速い）']]],
-  brake: ['mBrake', [['stock', '純正'], ['sport', '強化（効きが強く、長い下りでも熱で弱りにくい）']]],
+  brake: ['mBrake', [['stock', '純正'], ['sport', '強化（効きが強く、長い下りでも熱で弱りにくい）'], ['big', '大径（効きがさらに強く、熱にとても強い）']]],
   steer: ['mSteer', [['stock', `純正 ${deg(spec.stockDrive.maxSteer)}°`], ['wide', `切れ角アップ ${deg(Math.min(Math.max(spec.stockDrive.maxSteer, 0.9), spec.stockDrive.maxSteer * 1.3))}°（小回り・横滑りの立て直し）`]]],
   aero: ['mAero', [['stock', '純正'], ['sport', 'スポーツ（前の板と小さめの羽）'], ['gt', '大型（大きな羽・高速で安定、最高速は下がる）']]],
   wide: ['mWide', [['stock', '純正'], ['wide', `オーバーフェンダー（ホイールがフェンダーとそろう・タイヤ +${WIDE.tire}mm）`]]],
-  weight: ['mWeight', [['stock', `純正 ${spec.stockMass.toLocaleString()}kg`], ['light', `軽量化 ${(spec.stockMass - weightCut(spec.stockMass)).toLocaleString()}kg（-${weightCut(spec.stockMass)}kg）`]]],
+  weight: ['mWeight', [['stock', `純正 ${spec.stockMass.toLocaleString()}kg`], ['light', `軽量化 ${(spec.stockMass - weightCut(spec.stockMass)).toLocaleString()}kg（-${weightCut(spec.stockMass)}kg）`], ['max', `徹底した軽量化 ${(spec.stockMass - weightCut(spec.stockMass, 'max')).toLocaleString()}kg（-${weightCut(spec.stockMass, 'max')}kg）`]]],
 };
 // この車に付けられない物は、選択肢か行ごと消す（ターボの無い車のブーストアップ、AT のクロスミッションなど）
 for (const [k, e] of Object.entries(PART_UI)) { e[1] = e[1].filter(([v]) => partFits(spec, k, v)); if (e[1].length < 2) $(e[0]).closest('.row').style.display = 'none'; }
 const ticketText = () => garage.dev ? '不要（デベロッパーモード）' : `${garage.tickets}枚（次の1枚まで あと ${garage.nextKm.toFixed(1)}km）`;
 function syncPart(k) {
   const el = $(PART_UI[k][0]), v = el.value, buy = el.parentNode.querySelector('.buy'), own = garage.hasPart(spec.id, k, v);
+  buyButton(buy, own);
+}
+function buyButton(buy, own) {
   buy.style.display = own ? 'none' : ''; buy.disabled = garage.tickets < 1;
   buy.textContent = garage.tickets < 1 ? `りんごチケット不足（あと ${garage.nextKm.toFixed(1)}km）` : `1枚で開放（残り ${garage.tickets}枚）`;
 }
@@ -461,22 +473,25 @@ for (const [k, [id]] of Object.entries(PART_UI)) {
   $(id).parentNode.querySelector('.buy').onclick = () => { const v = $(id).value; if (garage.openPart(spec.id, k, v)) { setPart(k, v); syncParts(); } };
 }
 // 設定の「調整」：車ごとのつまみ。使えない物（LSDの無い車、羽を付けていない時など）は行を出さない
-$('mTuneList').innerHTML = TUNE.map((t) => `${t.group ? `<h3>${t.group}</h3>` : ''}<div class="row" data-t="${t.k}"><label>${t.name}</label><input type="range" min="${t.min}" max="${t.max}" step="${t.step}" data-step="${t.step}" aria-label="${t.name}"><output title="押すと標準に戻る"></output></div>`).join('');
+$('mTuneList').innerHTML = TUNE.map((t) => `${t.group ? `<h3 data-g="${t.g}">${t.group}<button class="buy"></button></h3>` : ''}<div class="row" data-t="${t.k}"><label>${t.name}</label><input type="range" min="${t.min}" max="${t.max}" step="${t.step}" data-step="${t.step}" aria-label="${t.name}"><output title="押すと標準に戻る"></output></div>`).join('');
 const tuneRows = Object.fromEntries([...$('mTuneList').querySelectorAll('.row')].map((r) => [r.dataset.t, { row: r, inp: r.querySelector('input'), out: r.querySelector('output') }]));
+const tuneBuy = [...$('mTuneList').querySelectorAll('h3')];
 function syncTune() {
+  for (const h of tuneBuy) buyButton(h.querySelector('.buy'), garage.hasPart(spec.id, 'tune', h.dataset.g));
   { const d = downforceAt150(spec); $('mDown').textContent = `150km/h で ${Math.abs(d).toFixed(0)}kg ${d < 0 ? '浮き上がる' : '押しつける'}`; }
   let n = 0;
-  for (const t of TUNE) { const { row, inp, out } = tuneRows[t.k], v = car.tune[t.k] || 0, fits = tuneFits(car, t.k); row.style.display = fits ? '' : 'none'; if (fits && v) n++; inp.value = v; out.textContent = tuneText(car, t.k); row.classList.toggle('hot', !!v); }
+  for (const t of TUNE) { const { row, inp, out } = tuneRows[t.k], v = car.tune[t.k] || 0, fits = tuneFits(car, t.k); row.style.display = fits ? '' : 'none'; if (fits && v) n++; const lock = !garage.hasPart(spec.id, 'tune', t.g); inp.disabled = lock; row.classList.toggle('lock', lock); inp.value = v; out.textContent = tuneText(car, t.k); row.classList.toggle('hot', !!v); }
   let any = false; for (const e of [...$('mTuneList').children].reverse()) { if (e.tagName === 'H3') { e.style.display = any ? '' : 'none'; any = false; } else any ||= e.style.display !== 'none'; } // 中身の無い見出しは出さない
   $('mTuneN').textContent = n ? `${n}か所を変更中` : 'すべて標準'; $('mTuneReset').disabled = !n;
 }
-const TUNE_HELP = 'つまみを動かすと、この車だけに保存されます。右の数字を押すと、その項目が標準に戻ります。';
+const TUNE_HELP = '調整は、まとまりごとにりんごチケット1枚で開放します（車ごと）。つまみを動かすと、この車だけに保存されます。右の数字を押すと、その項目が標準に戻ります。';
 const tuneHelp = (t) => { $('mTuneNote').innerHTML = t ? `<b>${t.name}</b>　← ${t.lo}<br>→ ${t.hi}` : TUNE_HELP; };
-const setTune = (d) => { const o = cleanTune({ ...fit.tune, ...d }); garage.setFit(spec.id, 'tune', o); fit = garage.fit(spec.id); FIT.tune(); syncTune(); };
+const setTune = (d) => { const o = cleanTune({ ...garage.rawTune(spec.id), ...d }); garage.setFit(spec.id, 'tune', o); fit = garage.fit(spec.id); FIT.tune(); syncTune(); };
 for (const t of TUNE) {
   const { inp, out } = tuneRows[t.k];
-  inp.oninput = () => { setTune({ [t.k]: Number(inp.value) }); tuneHelp(t); }; inp.onfocus = inp.onpointerdown = () => tuneHelp(t); out.onclick = () => { setTune({ [t.k]: 0 }); tuneHelp(t); };
+  inp.oninput = () => { setTune({ [t.k]: Number(inp.value) }); tuneHelp(t); }; inp.onfocus = inp.onpointerdown = () => tuneHelp(t); out.onclick = () => { if (inp.disabled) return; setTune({ [t.k]: 0 }); tuneHelp(t); };
 }
+for (const h of tuneBuy) h.querySelector('.buy').onclick = () => { if (garage.openPart(spec.id, 'tune', h.dataset.g)) { fit = garage.fit(spec.id); FIT.tune(); syncParts(); } };
 tuneHelp();
 $('mTuneReset').onclick = () => { garage.setFit(spec.id, 'tune', {}); fit = garage.fit(spec.id); FIT.tune(); syncTune(); tuneHelp(); };
 // デベロッパーモード（garage.js）。終わる時は、開放していない車・コースを使っていたら初めの物に戻す
@@ -489,7 +504,7 @@ const devGo = async () => {
     saveSettings(); location.reload(); return;
   }
   if (!await checkDevPassword($('mDevPw').value)) { showDev('パスワードが違います'); return; }
-  garage.setDev(true); fit = garage.fit(spec.id); input.steerK = 1; for (const k of Object.keys(PART_UI)) FIT[k](); syncParts(); showDev();
+  garage.setDev(true); fit = garage.fit(spec.id); input.steerK = 1; FIT.tune(); for (const k of Object.keys(PART_UI)) FIT[k](); syncParts(); showDev();
 };
 $('mDevBtn').onclick = devGo;
 $('mDevPw').onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') devGo(); }; // 打った数字がゲームの操作にならないように
@@ -628,7 +643,7 @@ $('mGrip').onchange = (e) => { settings.gripCue = sound.gripCue = e.target.value
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
 const STILL = { F: { sq: 0, level: 0, grip: 0 }, R: { sq: 0, level: 0, grip: 0 }, abs: 0, absF: 0, absR: 0, grind: 0, warn: 0, under: 0, spin: 0, loose: 0, hum: 0, humHz: 0 };
 let around = null, aroundAt = 0; const aroundF = new THREE.Vector3();
-const applyEngineSound = () => { sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo && !spec.turbo.sc }); sound.setEcho(settings.echo !== false); };
+const applyEngineSound = () => { for (const m of Object.values(meters)) m.setRange(); sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo && !spec.turbo.sc }); sound.setEcho(settings.echo !== false); };
 $('mGhost').onchange = (e) => setRival(e.target.value);
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
@@ -1049,4 +1064,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

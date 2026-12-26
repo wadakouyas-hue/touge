@@ -2,6 +2,7 @@
 //   ブーストアップ（ターボとスーパーチャージャーの車だけ）はエンジンの出力なので engineparts.js にある
 import { WIDE_LIP } from './widefit.js';
 import { tuned, pct } from './tuning.js';
+import { engineFits } from './engineparts.js';
 // 空気の押しつける力 = 0.6 × clA × 速度²（N）。clA は m²、[前輪側, 後輪側]、正 = 路面へ押しつける、負 = 浮き上がる。
 // 普通の車は屋根の上を流れる空気で少し浮く。背の高い車ほど大きく、羽の付いた車は小さい。表に無い車は DEFAULT
 const DEFAULT = [-0.08, -0.08];
@@ -25,24 +26,34 @@ const MAX_STEER = 0.9; // 切れ角の上限 rad（約52°）
 //   fade = 効きが落ち始める温度と、いちばん落ちる温度 ℃、low = その時に残る効き、k = 効きの強さ
 export const BRAKES = {
   stock: { k: 1, cap: [3100, 2000], cool: [5, 0.6], fade: [450, 800], low: 0.6 },
+  big: { k: 1.25, cap: [5200, 3100], cool: [8, 1.0], fade: [750, 1050], low: 0.85 }, // 大径（v0.110）
   sport: { k: 1.15, cap: [3900, 2300], cool: [6, 0.75], fade: [650, 950], low: 0.75 },
 };
 export const brakeGrip = (B, t) => 1 - (1 - B.low) * Math.max(0, Math.min(1, (t - B.fade[0]) / (B.fade[1] - B.fade[0])));
+
+// v0.110（yas 2026-12-26）の3つ。数値はすべて [推]
+//   車体補強：車体のねじれで逃げていた分が減る想定。relax = タイヤに力が出るまでの遅れの倍率、roll = 車体の傾きでタイヤの角度がくずれる量の倍率、arb = スタビの効き、kg = 重くなる分
+export const BODY = { bar: { relax: 0.95, roll: 0.93, arb: 1.06, kg: 6 }, full: { relax: 0.89, roll: 0.85, arb: 1.14, kg: 20 } };
+//   軽量ホイール：1本の重さ（タイヤ・ブレーキなどを含むばね下）と、回りにくさの倍率
+export const WHEEL = { mass: 0.86, inertia: 0.8 };
+//   クイックシフト（手で変速する車だけ）：変速にかかる時間の倍率
+export const SHIFT_K = 0.7;
 
 const TRUCK = ['sambar_tt2', 'canter_dump']; // 荷台があるので羽は付けない
 // その車に付けられるパーツか
 export function partFits(spec, kind, id) {
   if (id === 'stock') return true;
-  if (kind === 'boost') return !!(spec.stockEngine?.turbo ?? spec.turbo);
+  if (['boost', 'disp', 'rev', 'charger'].includes(kind)) return engineFits(spec, kind, id);
+  if (kind === 'shift') return !spec.automatic;
   if (kind === 'aero') return !TRUCK.includes(spec.id);
   if (kind === 'gear' && id === 'cross') return !spec.automatic;
   return true;
 }
 
-// p = { lsd, gear, flywheel, brake, aero, steer, wide }（無い物は純正）。純正の値は spec.stockDrive に残すので、何度呼んでもよい
+// p = { lsd, gear, flywheel, brake, aero, steer, wide, body, wheel, shift }（無い物は純正）。純正の値は spec.stockDrive に残すので、何度呼んでもよい
 export function applyDriveParts(car, p = {}) {
   const s = car.spec, on = (k) => (p[k] && partFits(s, k, p[k]) ? p[k] : 'stock');
-  const S = s.stockDrive ||= { lsd: s.lsd, gears: s.gears, finalDrive: s.finalDrive, engineInertia: s.engineInertia, brakeF: s.brakeF, brakeR: s.brakeR, cdA: s.cdA, maxSteer: s.maxSteer, trackF: s.trackF, trackR: s.trackR };
+  const S = s.stockDrive ||= { lsd: s.lsd, gears: s.gears, finalDrive: s.finalDrive, engineInertia: s.engineInertia, brakeF: s.brakeF, brakeR: s.brakeR, cdA: s.cdA, maxSteer: s.maxSteer, trackF: s.trackF, trackR: s.trackR, wheelMass: s.wheelMass, wheelInertia: s.wheelInertia };
   const heavy = s.mass / 1190, t = car.tune; // t = 細かい調整（tuning.js）
   s.lsd = on('lsd') === 'sport' ? { type: 'mechanical', bias: Math.max(3.2, S.lsd?.bias || 1), preload: Math.round(70 * heavy) } : S.lsd;
   if (tuned(t, 'lsd') && s.lsd && s.lsd.type !== 'open') { const q = pct(t, 'lsd'); s.lsd = { ...s.lsd, bias: 1 + (s.lsd.bias - 1) * q, preload: (s.lsd.preload || 0) * q, visc: (s.lsd.visc || 0) * q }; }
@@ -54,6 +65,9 @@ export function applyDriveParts(car, p = {}) {
   const B = BRAKES[on('brake')]; car.brakeKit = B; s.brakeF = S.brakeF * B.k; s.brakeR = S.brakeR * B.k;
   if (tuned(t, 'bias')) { const all = s.brakeF + s.brakeR; s.brakeF = all * Math.min(0.95, s.brakeF / all + t.bias / 100); s.brakeR = all - s.brakeF; } // 合計の強さは同じで、前後の割合だけ変える
   s.maxSteer = on('steer') === 'wide' ? Math.min(Math.max(S.maxSteer, MAX_STEER), S.maxSteer * STEER_K) : S.maxSteer;
+  s.frame = BODY[on('body')] || null; // 使う所: vehicle.js の setTire・setSuspension・setWeight・step
+  const lw = on('wheel') === 'light'; s.wheelMass = lw ? S.wheelMass * WHEEL.mass : S.wheelMass; s.wheelInertia = lw ? S.wheelInertia * WHEEL.inertia : S.wheelInertia; // 車の重さは setWeight で合わせる
+  s.shiftK = on('shift') === 'quick' ? SHIFT_K : 1;
   // オーバーフェンダー：太いタイヤを履き（幅は tires.js の widthFor が wideTire を足す）、フェンダーの縁とそろう所まで外へ出す（fitTrack）
   const w = on('wide') === 'wide'; s.wideTire = w ? WIDE.tire : 0;
   fitTrack(car);

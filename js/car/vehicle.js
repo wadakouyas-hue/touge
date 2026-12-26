@@ -158,12 +158,12 @@ export class Vehicle {
     for (const w of this.wheels) w.hp.z = w.front ? -this.a : this.b;
     this.setHardpoints();
   }
-  // 軽量化：type = stock / light。車体（ばね上）だけが軽くなり、回りにくさ（慣性）も同じ割合で減る。重心の高さと前後の配分は変えない [推]
+  // 軽量化：type = stock / light / max。車体補強で重くなる分と、軽量ホイールで軽くなる分もここで足し引きする。車体（ばね上）だけが軽くなり、回りにくさ（慣性）も同じ割合で減る。重心の高さと前後の配分は変えない [推]
   setWeight(type) {
     const s = this.spec; s.stockMass ??= s.mass; s.weightType = type;
-    s.mass = s.stockMass - (type === 'light' ? weightCut(s.stockMass) : 0);
+    s.mass = s.stockMass - weightCut(s.stockMass, type) + (s.frame?.kg || 0) - 4 * (s.stockDrive.wheelMass - s.wheelMass);
     this.sprungMass = s.mass - 4 * s.wheelMass;
-    const k = this.sprungMass / (s.stockMass - 4 * s.wheelMass), I = s.inertia;
+    const k = this.sprungMass / (s.stockMass - 4 * s.stockDrive.wheelMass), I = s.inertia;
     this.inertiaBody.set(I.pitch, I.yaw, I.roll).multiplyScalar(k); this.invInertia.set(1 / this.inertiaBody.x, 1 / this.inertiaBody.y, 1 / this.inertiaBody.z);
     this.setSuspension(s.suspType || 'stock');
   }
@@ -177,11 +177,12 @@ export class Vehicle {
     const s = this.spec, T = SUSPENSIONS[type] || SUSPENSIONS.stock;
     s.stockCgHeight ??= s.cgHeight;
     s.cgHeight = s.stockCgHeight - (T.lower || 0); s.suspType = type;
-    const t = this.tune, K = (f) => (tuned(t, 'spring' + f, 'damp' + f, 'arb' + f) ? { k: pct(t, 'spring' + f), damp: pct(t, 'damp' + f), arb: pct(t, 'arb' + f) } : null), kF = K('F'), kR = K('R');
+    const t = this.tune, K = (f) => (s.frame || tuned(t, 'spring' + f, 'damp' + f, 'arb' + f) ? { k: pct(t, 'spring' + f), damp: pct(t, 'damp' + f), arb: pct(t, 'arb' + f) * (s.frame?.arb || 1) } : null), kF = K('F'), kR = K('R');
     s.rideDrop = tuned(t, 'rideF', 'rideR') ? [-(t.rideF || 0) / 1000, -(t.rideR || 0) / 1000] : null;
     if (s.rideDrop) s.cgHeight -= s.rideDrop[0] * s.frontWeight + s.rideDrop[1] * (1 - s.frontWeight);
     for (const w of this.wheels) w.toe = (w.left ? 1 : -1) * ((w.front ? t.toeF : t.toeR) || 0) * Math.PI / 180;
-    for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2, s.weightType === 'light', w.front ? kF : kR);
+    const light = this.sprungMass < (s.stockMass ?? s.mass) - 4 * s.stockDrive.wheelMass - 0.5; // 純正より軽い
+    for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2, light, w.front ? kF : kR);
     s.stockCamber ??= [s.camberF, s.camberR];
     s.camberF = s.stockCamber[0] + (T.camF || 0) + (t.camF || 0); s.camberR = s.stockCamber[1] + (T.camR || 0) + (t.camR || 0);
     this.setHardpoints();
@@ -192,6 +193,7 @@ export class Vehicle {
     s.tire = makeTire(this.baseTire, type, width, 205);
     s.tireR = s.tireStagger ? makeTire(this.baseTire, type, width + s.tireStagger, 205) : s.tire;
     if (tuned(this.tune, 'presF', 'presR')) { s.tireR = pressTire(s.tireR, this.tune.presR); s.tire = pressTire(s.tire, this.tune.presF); }
+    if (s.frame) { const f = (T) => ({ ...T, relaxY: T.relaxY * s.frame.relax }); s.tireR = f(s.tireR); s.tire = f(s.tire); }
     s.tireType = type; s.tireWidth = width; if (this.wheels) fitTrack(this);
   }
   // startTemp: 温めてから走り出すコース（群サイ）の温度 ℃。null なら気温＋10℃
@@ -215,7 +217,7 @@ export class Vehicle {
   get pedalShift() { return !this.autoClutch && !this.autoShift; }
   // ギアを g に入れる。入らなければニュートラルのまま false
   selectGear(g) {
-    if (!this.pedalShift) { this.gear = g; this.shiftTimer = g === 1 ? 0 : 0.12; return true; }
+    if (!this.pedalShift) { this.gear = g; this.shiftTimer = g === 1 ? 0 : 0.12 * (this.spec.shiftK || 1); return true; }
     this.shiftTimer = 0;
     if (g !== 1 && this.input.clutch < CLUTCH.shift) { this.gear = 1; return false; }
     this.gear = g; return true;
@@ -228,7 +230,7 @@ export class Vehicle {
   startHand(to) {
     const s = this.spec, inp = this.input, up = to > this.gear, c01 = (x) => clamp(x, 0, 1);
     const hurry = Math.max(c01(0.5 * inp.throttle + 0.5 * c01((this.rpm / s.redline - 0.4) / 0.5)), c01(inp.brake * 1.4));
-    const mix = (slow, fast) => (slow + (fast - slow) * hurry) * ((s.stockMass ?? s.mass) > 3000 ? 1.35 : 1);
+    const mix = (slow, fast) => (slow + (fast - slow) * hurry) * ((s.stockMass ?? s.mass) > 3000 ? 1.35 : 1) * (s.shiftK || 1);
     if (s.turbo && !s.turbo.sc && up && inp.throttle > 0.5 && this.boost > 0.35) this.blowoff = this.boost; // アクセルを戻すので、残った過給が抜ける
     this.hand = { t: 0, from: this.gear, to, up, out: mix(0.1, 0.07), lever: mix(up ? 0.3 : 0.26, up ? 0.17 : 0.16), join: mix(up ? 0.3 : 0.24, up ? 0.17 : 0.13) };
   }
@@ -245,13 +247,13 @@ export class Vehicle {
   shiftUp() {
     if (this.handShift && this.gear >= 2) { if (!this.hand && this.gear < this.spec.gears.length - 1) this.startHand(this.gear + 1); return true; }
     if (this.pedalShift) { if (this.input.clutch < CLUTCH.shift) return false; if (this.gear < this.spec.gears.length - 1) this.gear++; return true; }
-    if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.shiftTime || (this.spec.automatic ? 0.06 : 0.12); }
+    if (this.gear < this.spec.gears.length - 1) { this.gear++; this.shiftTimer = this.spec.shiftTime || (this.spec.automatic ? 0.06 : 0.12 * (this.spec.shiftK || 1)); }
     return true;
   }
   shiftDown() {
     if (this.handShift && this.gear > 2) { if (!this.hand) this.startHand(this.gear - 1); return true; }
     if (this.pedalShift) { if (this.input.clutch < CLUTCH.shift) return false; if (this.gear > 0) this.gear--; return true; }
-    if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12; }
+    if (this.gear > 0) { this.gear--; this.shiftTimer = 0.12 * (this.spec.shiftK || 1); }
     return true;
   }
 
@@ -427,7 +429,7 @@ export class Vehicle {
         // キャンバー：取付の角度 + 車体の傾き（左右の縮みの差）- 縮んだ時に戻る量
         const comp_i = su.rest - w.ext, comp_o = comp[i ^ 1];
         const track = w.front ? s.trackF : s.trackR;
-        w.camber = (w.front ? s.camberF : s.camberR) + 57.3 * (comp_i - comp_o) / track + (w.front ? s.camberGainF : s.camberGainR) * (comp_i - 0.078);
+        w.camber = (w.front ? s.camberF : s.camberR) + 57.3 * (comp_i - comp_o) / track * (s.frame ? s.frame.roll : 1) + (w.front ? s.camberGainF : s.camberGainR) * (comp_i - 0.078);
         const mu = T.mu * surf.mu * (1 - T.loadSens * (fz / fz0 - 1)) * tempGrip(T, w.temp);
         const sx = kappa / T.peakSlipRatio, sy = tanA / Math.tan(T.peakSlipAngle);
         const sc = Math.hypot(sx, sy);
