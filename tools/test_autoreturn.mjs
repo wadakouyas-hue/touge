@@ -1,12 +1,13 @@
 // 自動復帰の確認：全コース・両向きで ①道の上と路肩では戻らない ②端から外れたら約1秒で、最後にいた所へ戻る ③離れた区間へ飛び移っても元の所へ戻る
-import fs from 'fs';
+import { loadCourse } from './load_course.mjs';
 const { Course } = await import('../js/world/course.js');
 const { AutoReturn } = await import('../js/game/autoreturn.js');
 let bad = 0;
-for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'venus', 'usui', 'azusa', 'shibu', 'zenkoji', 'gunsai_b']) {
-  const d = JSON.parse(fs.readFileSync(`data/${f}.json`)); d.terrain.h = Float32Array.from(d.terrain.h);
+for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'venus', 'usui', 'azusa', 'shibu', 'obasute', 'obasute_up', 'zenkoji', 'gunsai_b']) {
+  if (process.argv[2] && !process.argv[2].split(',').includes(f)) continue;
+  const d = loadCourse(f);
   const c = new Course(d);
-  for (const rev of [false, true]) {
+  for (const rev of d.highway ? [false] : [false, true]) { // 高速道路は車線ごとに別のデータ
     c.setReverse(rev);
     const D = rev ? -1 : 1, N = c.loop ? c.lapN : c.n, at = (i) => (c.loop ? ((i % N) + N) % N : i);
     const q = { x: 0, y: 0, z: 0, w: 1 }, a = new AutoReturn(c), h = { _ri: c.spawnIdx }; let falseHit = 0, off = 0, offBad = 0, maxT = 0;

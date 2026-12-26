@@ -3,9 +3,9 @@
 import fs from 'fs';
 import { makeCourse } from './driver.mjs';
 const src = process.argv[2] || '/tmp/ai_all', out = process.argv[3] || 'data/ai_crx'; fs.mkdirSync(out, { recursive: true });
-const NAMES = ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'venus', 'usui', 'azusa', 'shibu', 'zenkoji', 'gunsai_b', 'mwave_circle_s', 'mwave_circle_l', 'mwave_slalom', 'mwave_gymkhana', 'mwave_drift'];
+const NAMES = ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'venus', 'usui', 'azusa', 'shibu', 'obasute', 'obasute_up', 'zenkoji', 'gunsai_b', 'mwave_circle_s', 'mwave_circle_l', 'mwave_slalom', 'mwave_gymkhana', 'mwave_drift'];
 const index = {}; let bad = 0;
-for (const f of NAMES) for (const k of ['f', 'r']) {
+for (const f of NAMES) for (const k of f.startsWith('obasute') ? ['f'] : ['f', 'r']) { // 高速道路は車線ごとに別のデータ（逆向きは無い）
   const id = `${f}-${k}`, p = `${src}/${id}.json`, d = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p)) : {};
   if (!d.total) { bad++; console.log('NG', id, '完走した記録が無い'); continue; }
   const c = makeCourse(f, k === 'r'), g = d.ghost, n = g.length / 7, hint = {}, ng = []; let jump = 0, off = -9, top = 0;

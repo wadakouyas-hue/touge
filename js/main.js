@@ -34,6 +34,7 @@ import { Wildlife } from './world/wildlife.js';
 import { Flora, PLANTS } from './world/flora.js';
 import { Moments } from './world/moments.js';
 import { Steam } from './world/shibu.js';
+import { NightLights } from './world/highway.js';
 import { Roadwork } from './world/roadwork.js';
 import { TUNE, tuneFits, tuneText, cleanTune } from './car/tuning.js';
 import { Zukan, ALL } from './game/zukan.js';
@@ -49,7 +50,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.118.0';
+export const VERSION = '0.119.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -95,6 +96,7 @@ const COURSES = [
   { id: 'usui', file: 'data/usui.json', area: '群馬県安中市〜長野県軽井沢町', name: '碓氷峠（国道18号 旧道）', text: '坂本の町から軽井沢の県境まで、番号の付いた184のカーブを上る。碓氷湖、レンガのアーチ橋「めがね橋」、熊ノ平の駅の跡を通る、林の中の旧道。' },
   { id: 'azusa', file: 'data/azusa.json', area: '松本市 安曇', name: '梓川のダム街道（国道158号）', text: '島々の先から梓川の谷を上る、上高地への道。稲核・水殿・奈川渡の3つのアーチダムと湖をたどり、せまい古いトンネルを抜けて、奈川渡ダムの堤の上でゴール。' },
   { id: 'shibu', file: 'data/shibu.json', area: '山ノ内町〜群馬県草津町', name: '志賀草津道路 渋峠（国道292号）', text: '硯川から雪よけの屋根を抜けて渋峠へ上り、標高2172mの国道最高地点を越える。山田峠、草津白根山のレストハウス、つづら折りの下りを経て、硫黄のガスで白く荒れた殺生河原まで約20km。' },
+  { id: 'nagano_ex', file: 'data/obasute.json', revFile: 'data/obasute_up.json', dirs: ['下り線', '上り線'], area: '千曲市', name: '長野自動車道（姨捨SA〜更埴IC）', text: '片側2車線の高速道路。下り線は姨捨サービスエリアから、善光寺平を見下ろす長い下り坂と5つのトンネルを抜けて更埴インターの料金所へ。上り線は、料金所から姨捨サービスエリアへ上る。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。石敷きの道と古い町並みを通る。曲がる所は矢印の看板とパイロンが目印。2周のタイムを計る。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
   { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },
@@ -104,14 +106,17 @@ const COURSES = [
   { id: 'mw_drift', file: 'data/mwave_drift.json', area: 'エムウェーブ練習場（架空）', name: '車両コントロール練習', text: '長い直線から大きな左、切り返して右、もう一度左。白線の間を通り、内側の3本並んだパイロンに寄せる。' },
 ];
 for (const c of COURSES) c.kind = kindOf(c.id);
+// 高速道路は、逆走ではなく反対側の車線（別のデータ）を走る
+const fileOf = (c) => (c.revFile && settings.reverse ? c.revFile : c.file);
 async function loadCourseData() {
   // 実在の道のデータがあればそれを使う。無ければ試験コース
   const c = COURSES.find((c) => c.id === settings.course) || COURSES[0];
   try {
-    const r = await fetch(c.file, { cache: 'no-cache' });
+    const r = await fetch(fileOf(c), { cache: 'no-cache' });
     if (r.ok) {
       let d = await r.json();
       if (d.base) d = { ...(await (await fetch(`data/${d.base}.json`, { cache: 'no-cache' })).json()), ...d }; // 同じ場所を使うコースの共通部分
+      if (d.twin) d.twinData = await (await fetch(`data/${d.twin}.json`, { cache: 'no-cache' })).json(); // 高速道路の反対側の車線
       d.terrain.h = Float32Array.from(d.terrain.h);
       d.isReal = true;
       return d;
@@ -124,15 +129,15 @@ const courseData = await loadCourseData();
 const course = new Course(courseData);
 // 走る向き。flip = 道のデータの逆向きを「順走」とするコース（群サイB、yas 2026-12-22）
 const curCourse = COURSES.find((c) => c.id === settings.course) || COURSES[0];
-course.setReverse(!!settings.reverse !== !!curCourse.flip);
+course.setReverse(!curCourse.revFile && !!settings.reverse !== !!curCourse.flip);
 course.setStations(curCourse.flip); // 測点は順走のスタートが 0
 delete settings.sect; // v0.47 までの区間選択（v0.48 で削除）
-const runLabel = () => (settings.reverse ? '逆走' : '順走');
+const runLabel = () => (curCourse.dirs || ['順走', '逆走'])[settings.reverse ? 1 : 0];
 course.lowDetail = TOUCH; // 木を減らす
 course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
 $('credit').textContent = courseData.attribution || '';
-$('courseName').textContent = course.name + (settings.reverse ? `（${runLabel()}）` : '');
+$('courseName').textContent = course.name + (settings.reverse || curCourse.dirs ? `（${runLabel()}）` : '');
 
 const sky = new Sky(scene, renderer);
 if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
@@ -228,6 +233,7 @@ const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
+const hwyNight = new NightLights(course, scene, renderer.getPixelRatio()); // 高速道路と町の夜の明かり
 const steam = new Steam(course, scene, renderer.getPixelRatio()); // 殺生河原の噴気
 const moments = LESSON ? null : new Moments(course, scene, renderer.getPixelRatio()); // 花火・ホタル・流れ星
 const wildSky = () => ({ season: skySt?.season, calm: sky.weather === 'clear' || sky.weather === 'cloudy', rain: sky.weather === 'rain' });
@@ -569,13 +575,14 @@ async function pickCourse(rank = false) {
     onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); location.reload(); } });
 }
 $('mCar').textContent = carCard(spec).jp + '（変える）'; $('mCourse').textContent = curCourse.name + '（変える）';
+if (curCourse.dirs) [...$('mDir').options].forEach((o) => { o.textContent = curCourse.dirs[o.value === 'rev' ? 1 : 0]; });
 $('mDir').value = settings.reverse ? 'rev' : 'fwd';
 $('mDir').onchange = (e) => { settings.reverse = e.target.value === 'rev'; saveSettings(); location.reload(); };
 // ゴーストの相手を選ぶ（開始画面のボタンと、設定「画面」の「ゴースト」）
 const aiLabel = () => { const r = aiRec(ta.laps); return AIS[settings.rival].name + (r ? ' ' + fmt(r.time) : ' 記録なし'); };
 async function setRival(v) {
   settings.rival = v; saveSettings();
-  if (AIS[v]) { aiData[v] ||= await loadAi(v, curCourse.file, course.reverse); if (settings.rival !== v) return; if (aiData[v]) ghostOf(v); }
+  if (AIS[v]) { aiData[v] ||= await loadAi(v, fileOf(curCourse), course.reverse); if (settings.rival !== v) return; if (aiData[v]) ghostOf(v); }
   ta.rival = aiRec(ta.laps);
   $('mGhost').value = settings.rival;
   $('tGhost').innerHTML = barHtml('ゴースト', AIS[settings.rival] ? aiLabel() : settings.rival === 'off' ? 'なし' : `自分のベスト${ta.best ? ' ' + fmt(ta.best.time) : '（まだなし）'}`);
@@ -711,7 +718,7 @@ function syncTitle() {
 let rvTimes = null;
 async function syncRival() {
   rvTimes ||= await fetch(AIS.crx.dir + '/index.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}));
-  const v = rvTimes[aiFile(curCourse.file, course.reverse)], t = Array.isArray(v) ? v[ta.laps - 1] : v, B = ta.best;
+  const v = rvTimes[aiFile(fileOf(curCourse), course.reverse)], t = Array.isArray(v) ? v[ta.laps - 1] : v, B = ta.best;
   $('tRival').style.display = t ? '' : 'none'; if (!t) return;
   const d = B ? B.time - t : 0;
   $('tRvTime').innerHTML = `<span><small>このコース${ta.loop ? `（${ta.laps}周）` : ''}</small> <i>${fmt(t)}</i></span><span>${!B ? '<small>まだ走っていません</small>' : d < 0 ? `<i class="fast">達成</i> <small>${sign(d)}秒</small>` : `<small>あと</small> <i>${d.toFixed(2)}</i> <small>秒</small>`}</span>`;
@@ -1042,6 +1049,7 @@ function frame(now) {
   if (!paused || player) sky.time = clockAt(sky, skySt, skySec());
   sky.update(paused ? 0 : dt, car.pos, course, camera.position, car.vel, roofed);
   roadwork?.update(paused && !player ? 0 : dt, camera.position, sky.darkness);
+  hwyNight.update(sky.darkness);
   steam.update(paused && !player ? 0 : dt, camera.position, sky.darkness, renderer.domElement.height / 2, !!sky.mist);
   moments?.update(paused && !player ? 0 : dt, skySt?.show, sky.darkness, sky.weather === 'clear', sky.time, camera, roofed, started && !paused && !player ? (t, k) => sound.boom(t, k) : null);
   if (settings.echo !== false && now - aroundAt > 100) { // 1秒に10回だけ調べる

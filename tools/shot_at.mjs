@@ -1,12 +1,12 @@
 // 測点を指定して画面を撮る（車は置かず、道の上のカメラから進む向きを見る）
 // 使い方: node tools/shot_at.mjs togakushi /tmp/x '[{"m":100},{"m":8150,"h":3,"yaw":20,"off":2,"back":0}]'  → /tmp/x_100.png …
-// CLEAN=1 で文字やメーターを消す。h=路面からの高さ、yaw=右向きの角度(度)、off=右への距離、pitch=上向きの角度(度)、look=[x,z] でその座標の方を見る、time・weather・season・rev も可
+// REV=1 で逆走（高速道路は上り線）。CLEAN=1 で文字やメーターを消す。h=路面からの高さ、yaw=右向きの角度(度)、off=右への距離、pitch=上向きの角度(度)、look=[x,z] でその座標の方を見る、time・weather・season・rev も可
 import pw from './browser.mjs';
 const [course, out, list] = process.argv.slice(2);
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('エラー', e.message));
-await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c })), course);
+await p.addInitScript((c) => localStorage.setItem('touge.settings', JSON.stringify({ course: c[0], reverse: c[1] })), [course, !!process.env.REV]);
 await p.goto('http://localhost:8123/index.html');
 await p.waitForFunction(() => window.__game && window.__game.course && window.__game.course.group, null, { timeout: 30000 });
 await p.click('#startBtn');

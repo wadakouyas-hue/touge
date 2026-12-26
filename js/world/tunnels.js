@@ -168,15 +168,27 @@ export function buildTunnels(c, g, anis) {
 
   // 坑口のまわりで描かれていない地形のマス（course.holes）を 2m ごとに分け、トンネルにかかる所だけ空けて描き直す
   function fillHoles(i0, out, D0, T) {
-    const H = c.holes || [], X = c.T, near = 34, K = new THREE.Color(), yaw = c.yawAt(i0) + (out > 0 ? 0 : Math.PI), cs = Math.cos(yaw), sn = Math.sin(yaw), wide = D0.R + (D0.cy > 1.5 ? 1.6 : 4.6);
+    const H = c.holes || [], X = c.T, near = c.hwy ? 48 : 34, K = new THREE.Color(), yaw = c.yawAt(i0) + (out > 0 ? 0 : Math.PI), cs = Math.cos(yaw), sn = Math.sin(yaw), wide = D0.R + (D0.cy > 1.5 ? 1.6 : 4.6);
+    // 高速道路は、すぐ横に反対側のトンネルの口もある。両方の口の前をあける
+    const mouths = []; if (c.hwy) for (const r of [c, c.mate || c.pair]) for (let i = 1; r && i < r.n; i++) if ((r.kind[i] === 2) !== (r.kind[i - 1] === 2)) { const o = r.kind[i] === 2 ? 1 : -1, k = o > 0 ? i : i - 1, w = r.yawAt(k) + (o > 0 ? 0 : Math.PI); if (Math.hypot(r.px[k] - c.px[i0], r.pz[k] - c.pz[i0]) < 90) mouths.push([r.px[k], r.pz[k], Math.cos(w), Math.sin(w)]); }
+    const front = (p) => mouths.some(([x, z, cs, sn]) => { const dx = p[0] - x, dz = p[2] - z, d = dx * sn + dz * cs; return d > 0.4 && d < 34 && Math.abs(dx * cs - dz * sn) < wide; });
     for (let h = 0; h < H.length; h += 2) {
-      const ix = H[h], iz = H[h + 1], id = iz * X.nx + ix, x0 = X.x0 + ix * X.cell, z0 = X.z0 + iz * X.cell; if (done.has(id) || Math.hypot(x0 + X.cell / 2 - c.px[i0], z0 + X.cell / 2 - c.pz[i0]) > near) continue; done.add(id);
+      const ix = H[h], iz = H[h + 1], id = iz * X.nx + ix, x0 = X.x0 + ix * X.cell, z0 = X.z0 + iz * X.cell; if (done.has(id) || c.T.filled?.has(id) || Math.hypot(x0 + X.cell / 2 - c.px[i0], z0 + X.cell / 2 - c.pz[i0]) > near) continue; done.add(id); if (c.mate || c.data.isMate) (c.T.filled ||= new Set()).add(id);
       const N = 6, st = X.cell / N, V = [];
       for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
-        const x = x0 + a * st, z = z0 + b * st, r = c.nearestRoad(x, z, null); let y = c.terrainRaw(x, z), t = 0; // t: 1 = トンネルの上、2 = 口の前の道の上
+        const x = x0 + a * st, z = z0 + b * st, r = c.data.isMate ? c.pair.roadAt(x, z) : c.roadAt(x, z); let y = c.terrainRaw(x, z), t = 0; // t: 1 = トンネルの上、2 = 口の前の道の上
         if (r && r.kind === 2 && r.d < D0.R + 2.9) { t = 1; y = Math.max(y, r.y + D0.top + 0.6); }
         else if (r && r.kind !== 2 && r.d < r.hw + c.shoulder + 0.8) { t = 2; y = Math.min(y, r.y - 0.3); }
         const dx = x - c.px[i0], dz = z - c.pz[i0]; V.push([x, y, z, t, dx * sn + dz * cs, Math.abs(dx * cs - dz * sn), r ? Math.min(c.terrainRaw(x, z), r.y - 0.3) : y]); // 坑口から外への距離、横の距離
+      }
+      if (c.hwy) for (const p of V) if (front(p)) { p[1] = Math.min(p[1], p[6]); p[3] = 2; } // 点ごとに下げる（面ごとだと、とがった三角が残る）
+      if (c.hwy) { // となりの地形との段差は、縦の面でふさぐ
+        const hole = (x, z) => { for (let q = 0; q < H.length; q += 2) if (H[q] === x && H[q + 1] === z) return true; return false; }, M = N + 1;
+        for (const [ox, oz, f] of [[-1, 0, (k) => k * M], [1, 0, (k) => k * M + N], [0, -1, (k) => k], [0, 1, (k) => N * M + k]]) if (!hole(ix + ox, iz + oz)) for (let k = 0; k < N; k++) {
+          const u = V[f(k)], w = V[f(k + 1)], yu = c.terrainRaw(u[0], u[2]), yw = c.terrainRaw(w[0], w[2]); if (Math.abs(yu - u[1]) < 0.1 && Math.abs(yw - w[1]) < 0.1) continue;
+          if ([u, w].some((p) => { const r = c.data.isMate ? c.pair.roadAt(p[0], p[2]) : c.roadAt(p[0], p[2]); return r && r.d < (r.kind === 2 ? D0.R + 3 : r.hw + 1.5) && Math.max(yu, yw, p[1]) > r.y - 0.2; })) continue; // 道の上・トンネルの中には作らない
+          for (const [x, y, z] of [[u[0], u[1], u[2]], [w[0], w[1], w[2]], [w[0], yw, w[2]], [u[0], u[1], u[2]], [w[0], yw, w[2]], [u[0], yu, u[2]]]) { earth.p.push(x, y, z); K.setHex(0x59583a); earth.c.push(K.r, K.g, K.b); }
+        }
       }
       for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) for (const q of [[0, N + 1, 1], [1, N + 1, N + 2]]) {
         const P = q.map((k) => V[b * (N + 1) + a + k].slice()); const up = P.some((p) => p[3] === 1);

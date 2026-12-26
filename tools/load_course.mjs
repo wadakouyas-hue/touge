@@ -2,6 +2,7 @@
 import fs from 'fs';
 export function loadCourse(name) {
   let d = JSON.parse(fs.readFileSync(`data/${name}.json`));
+  if (d.twin) d.twinData = JSON.parse(fs.readFileSync(`data/${d.twin}.json`)); // 高速道路の反対側の車線
   if (d.base) d = { ...JSON.parse(fs.readFileSync(`data/${d.base}.json`)), ...d };
   d.terrain.h = Float32Array.from(d.terrain.h);
   return d;

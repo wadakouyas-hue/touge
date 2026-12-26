@@ -15,6 +15,10 @@ export function planRoadside(c) {
   c.rail = [new Uint8Array(n), new Uint8Array(n)];
   c.wallH = [new Float32Array(n), new Float32Array(n)];
   c.fence = [new Uint8Array(n), new Uint8Array(n)]; // 群サイの金網フェンス
+  if (c.hwy) { // 高速道路：橋とトンネルのほかは、両側ずっとガードレール（SA・料金所の広場は除く）
+    for (const side of [0, 1]) for (let i = 0; i < n; i++) if (c.kind[i] === 0 && !(c.apron && c.apron[side][i] > 0.3)) c.rail[side][i] = 1;
+    return;
+  }
   const rawRail = [new Uint8Array(n), new Uint8Array(n)], rawWall = [new Float32Array(n), new Float32Array(n)];
   for (let i = 1; i < n - 1; i++) {
     if (c.kind[i] !== 0 || c.shed[i]) continue;
@@ -190,6 +194,7 @@ function signTexture(kind) {
 
 // ---------- 見た目を作る ----------
 export function buildRoadside(c, anis) {
+  if (c.hwy) { c.roadsideCounts = { rail: 0, delineator: 0, signs: 0, tunnelLamps: c.tunnelLamps, poles: 0 }; return new THREE.Group(); } // 高速道路の物は highway.js
   const g = new THREE.Group();
   const n = c.n;
   const frame = (i) => {

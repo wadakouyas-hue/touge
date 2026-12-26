@@ -301,6 +301,7 @@ export function buildWorks(c, g, anis) {
 // ---------- 雪で曲がったガードレール ----------
 // 場所 s での傷み：out = 谷側への押され（m）、sag = 高さのずれ、roll = 傾き（rad）、rust = さび。標高が高い（雪が多い）ほど大きい
 export function railBend(c, s, side, y) {
+  if (c.hwy) return { out: 0, sag: 0, roll: 0, rust: 0, fresh: true }; // 高速道路は、手入れされてまっすぐ
   const k = clamp((y - 250) / 400, 0.65, 1), q = s + side * 4000, blk = Math.floor(q / 64), fresh = h32(blk * 13 + 7) < 0.12 ? 0.1 : 1; // 8区間に1つは取り替えた新しい物
   const N = (x) => clamp(noise(x) * 1.7, -1, 1), sev = k * fresh * (0.8 + 0.35 * N(q / 38 + 3)), out0 = 0.5 + 0.5 * N(q / 5.7), cell = Math.floor(q / 13), dc = cell * 13 + 2 + h32(cell * 19 + 1) * 9, hit = h32(cell * 19 + 5) < 0.5 ? Math.exp(-(((q - dc) / (0.8 + h32(cell * 19 + 7) * 1.3)) ** 2)) : 0; // 除雪車の刃が当たった所
   return { out: sev * (0.42 * out0 + 0.1 * N(q / 2.3 + 70) + 0.34 * hit + 0.1), sag: sev * (0.17 * N(q / 4.7 + 9) + 0.06 * N(q / 2.1 + 15) - 0.17 * hit), roll: sev * (0.45 * out0 + 0.3 * N(q / 3.3 + 21) + 0.55 * hit), rust: clamp(sev * (0.3 * (0.5 + 0.5 * N(q / 9 + 40)) + 0.8 * hit), 0, 0.8), fresh: fresh < 1 };

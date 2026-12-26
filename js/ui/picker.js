@@ -162,16 +162,17 @@ export function courseItems(courses, info, carName, rank = false, ai = []) { // 
   return courses.filter((c) => info[c.id]).map((m) => {
     // 道のデータの向き → 順走の向きにそろえる（flip のコースは逆にする）。逆走の時はさらに逆
     const flip = (c) => ({ ...c, line: [...c.line].reverse(), prof: [...c.prof].reverse() });
-    const c = m.flip ? flip(info[m.id]) : info[m.id], km = (c.length / 1000).toFixed(1) + 'km';
+    const c0 = m.flip ? flip(info[m.id]) : info[m.id], km0 = (c0.length / 1000).toFixed(1) + 'km', D = m.dirs || ['順走', '逆走'];
     return {
       id: m.id,
-      card: `${mapSvg(c)}<span class="pkName"><small>${esc(m.kind)}</small>${esc(m.name)}<small>${c.pad ? `${c.length}m・パイロン ${c.cones}本` : `${c.loop ? '1周 ' : ''}${km}・標高差 ${c.max - c.min}m`}</small></span>`,
+      card: `${mapSvg(c0)}<span class="pkName"><small>${esc(m.kind)}</small>${esc(m.name)}<small>${c0.pad ? `${c0.length}m・パイロン ${c0.cones}本` : `${c0.loop ? '1周 ' : ''}${km0}・標高差 ${c0.max - c0.min}m`}</small></span>`,
       detail(rev) {
-        const d = rev ? flip(c) : c, dir = `<div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">順走</button><button data-rev="1" class="${rev ? 'on' : ''}">逆走</button></div>`;
-        const rec = `<div data-part="rec"><p class="pkNote">走行記録ランキング（${rev ? '逆走' : '順走'}・全車種）</p>${rankHtml(rankings(c.dataId, !!rev !== !!m.flip), carName, rank ? 50 : 5)}${ai.map((a) => aiHtml(a.name, a.times[`${m.file.replace(/^data\/|\.json$/g, '')}-${!!rev !== !!m.flip ? 'r' : 'f'}`])).join('')}</div>`;
+        const c = m.revFile && rev ? info[m.id].rev : c0, km = (c.length / 1000).toFixed(1) + 'km', back = m.revFile ? false : !!rev !== !!m.flip; // revFile = 反対側の車線は別の道のデータ
+        const d = rev && !m.revFile ? flip(c) : c, dir = `<div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">${D[0]}</button><button data-rev="1" class="${rev ? 'on' : ''}">${D[1]}</button></div>`;
+        const rec = `<div data-part="rec"><p class="pkNote">走行記録ランキング（${D[rev ? 1 : 0]}・全車種）</p>${rankHtml(rankings(c.dataId, back), carName, rank ? 50 : 5)}${ai.map((a) => aiHtml(a.name, a.times[`${(m.revFile && rev ? m.revFile : m.file).replace(/^data\/|\.json$/g, '')}-${back ? 'r' : 'f'}`])).join('')}</div>`;
         if (rank) return `<h3><small>${esc(m.kind)}・${esc(m.area)}</small>${esc(m.name)}</h3>${dir}${rec}<p class="pkNote">この端末のブラウザに残っている自分の記録です。</p>`;
-        return `${mapSvg(d, true, !rev)}<h3><small>${esc(m.kind)}・${esc(m.area)}</small>${esc(m.name)}</h3>${dir}`
-          + `<p class="pkText">${esc(m.text)}${rev ? '（逆走は、この反対の向きに走る）' : ''}</p>`
+        return `${mapSvg(d, true, m.revFile ? true : !rev)}<h3><small>${esc(m.kind)}・${esc(m.area)}</small>${esc(m.name)}</h3>${dir}`
+          + `<p class="pkText">${esc(m.text)}${rev && !m.revFile ? '（逆走は、この反対の向きに走る）' : ''}</p>`
           + (c.pad ? '' : `<p class="pkNote">標高（左がスタート）</p>${profSvg(d)}`)
           + table(c.pad ? [['長さ', c.length + 'm'], ['パイロン', `${c.cones}本（当たると1本 +5秒）`], ['通り間違い', '1か所 +10秒'], ['場所', '架空の施設（舗装は実際の敷地の位置）']] : [['長さ', (c.loop ? '1周 ' : '') + km], ['標高', `${c.min}〜${c.max}m（差 ${c.max - c.min}m）`], ['道幅（平均）', `${c.width}m`], ['形', c.loop ? '周回' : 'スタート → ゴール']])
           + rec;

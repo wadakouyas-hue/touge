@@ -1,11 +1,12 @@
 // 補修跡・目地が路面に沿っているか：各三角形の重心から真下の路面までのすき間を測る（mm、マイナスは埋まっている）
 // 使い方: node tools/test_patches.mjs gunsai_b
+import { loadCourse } from './load_course.mjs';
 import fs from 'fs';
 import * as THREE from 'three';
 const { Course } = await import('../js/world/course.js');
 globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: (t, k) => (k === 'createImageData' || k === 'getImageData' ? (...a) => ({ data: new Uint8ClampedArray(a.at(-1) * a.at(-2) * 4) }) : typeof k === 'string' ? (t[k] ?? (() => ({ addColorStop() {} }))) : undefined), set: (t, k, v) => ((t[k] = v), true) }), width: 0, height: 0 }) };
 for (const f of process.argv.slice(2)) {
-  const d = JSON.parse(fs.readFileSync(`data/${f}.json`)); d.terrain.h = Float32Array.from(d.terrain.h);
+  const d = loadCourse(f);
   const c = new Course(d); const g = c.withLap(() => c.buildRoadMesh());
   const roads = g.children.filter((m) => m.material === c.roadMat || (c.concMat && m.material === c.concMat));
   // 路面の三角形を 10m のマスに分けておく

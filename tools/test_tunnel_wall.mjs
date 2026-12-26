@@ -6,7 +6,7 @@ const { tunnelRuns } = await import('../js/world/tunnels.js');
 const { Vehicle } = await import('../js/car/vehicle.js');
 const { CARS } = await import('../js/car/cars.js');
 let bad = 0;
-for (const f of ['course', 'kinasa', 'azusa']) {
+for (const f of ['course', 'kinasa', 'azusa', 'obasute', 'obasute_up']) {
   const c = new Course(loadCourse(f)), spec = CARS.find((s) => s.id === (process.argv[2] || 'ep3')) || CARS[0];
   for (const r of tunnelRuns(c)) for (const [where, i0, dir] of [['入口', r.a - 14, 1], ['出口', r.b + 14, -1], ['中', (r.a + r.b) >> 1, 1]]) for (const sg of [-1, 1]) {
     if (i0 > c.n - 3) continue; // 道のデータがトンネルの中で終わる所（梓川の奈川渡トンネル）は出口が無い
