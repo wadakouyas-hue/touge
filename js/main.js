@@ -30,6 +30,7 @@ import { GPanel } from './game/gpanel.js';
 import { MiniMap } from './game/minimap.js';
 import { AutoReturn } from './game/autoreturn.js';
 import { Cones, DriftMeter } from './game/cones.js';
+import { Wildlife } from './world/wildlife.js';
 import { Meter } from './game/meter.js';
 import { BarMeter } from './game/barmeter.js';
 import { ProfileStrip } from './game/profile.js';
@@ -41,7 +42,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.100.0';
+export const VERSION = '0.101.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -216,6 +217,7 @@ const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
+const wild = LESSON ? null : new Wildlife(course, scene); // 動物（見た目だけ。車の動きは変えない）
 const showGuide = () => { if (course.guide) course.guide.visible = settings.guide !== false; };
 showGuide();
 const autoRet = new AutoReturn(course);
@@ -227,7 +229,7 @@ function placeAtStart() {
   document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
-  ta.reset(); cones?.reset(); drift?.reset();
+  ta.reset(); cones?.reset(); drift?.reset(); wild?.reset();
   roadHint._ri = i;
   autoRet.reset(i);
   newSky();
@@ -726,7 +728,7 @@ function recordStep(dt, steerDeg) {
       recPost += dt; recorder.capture(ta.time + recPost, car, steerDeg);
       if (recPost > 3) {
         recorder.stop();
-        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, h: spec.cgHeight, sky: { ...skySt }, date: new Date().toISOString() });
+        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, wild: wild?.log(), h: spec.cgHeight, sky: { ...skySt }, date: new Date().toISOString() });
         backup();
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
         if (ta.result && ta.result.isBest) saveReplay(rpKey('best'), rep).catch(() => {});
@@ -912,6 +914,10 @@ function frame(now) {
       drift?.update(dt, car, ta.state);
     }
   }
+  if (wild && started && !paused && !player) {
+    const met = wild.update(dt, car, roadInfo, ta.state === 'running' ? ta.time : null, sky.sunElev < -1, sky.weather === 'clear' || sky.weather === 'cloudy');
+    if (met) { sound.knock(car.speed); ta.say(`${met}と接触しました。動物の飛び出しに注意`, 3); }
+  }
   if (started && !paused && !player) { ta.update(dt, car, roadInfo); recordStep(dt, inp.steerWheelDeg !== undefined ? inp.steerWheelDeg : inp.steer * spec.steeringLockDeg); }
   // タイヤの滑りの様子（音・手ごたえで使う）。止めている間は鳴らさない
   car.feel = paused && !player || player && !player.playing ? STILL : tireFeel(car, dt, car.feel);
@@ -970,6 +976,7 @@ function frame(now) {
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;
     cones?.pack(camera.position);
+    if (wild) { wild.winter = skySt.season === 'winter'; wild.draw(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position); }
     const dim = 0.35 + 0.65 * Math.min(1, Math.max(0, (6 - sky.sunElev) / 8)); flares.update(model.root, camera.position, model.lamp.front, model.lamp.rear, lampColor, lit.on * dim, Math.max(lit.on * 0.16, lit.stop * 0.75) * dim);
     course.updateDetail(camera.position, sky.fog.far, Math.max(1, 0.577 / Math.tan(camera.fov * Math.PI / 360)), car.pos);
     renderer.render(scene, camera);
@@ -981,4 +988,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, camera, setView: (v) => (view = v), renderer, scene, sound };

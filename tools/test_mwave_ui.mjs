@@ -24,6 +24,9 @@ await p.click('#rsReplay'); await p.waitForFunction(() => __game.player, null, {
 const down = (t) => p.evaluate((t) => { const g = __game; g.player.playing = false; g.player.seek(t); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => { const m = g.cones.mats; let n = 0; g.cones.L.forEach((_, i) => { if (Math.abs(m[i * 16 + 5]) < 0.7) n++; }); r(n); }))); }, t);
 const d1 = await down(R.time), d0 = await down(0.1), d2 = await down(R.time * 0.5); await p.waitForTimeout(500); await p.screenshot({ path: out + '_replay.png' });
 console.log('倒れている本数 終わり・初め・途中', d1, d0, d2); ok(d1 >= R.cones && d0 === 0 && d2 > 0 && d2 < d1, 'リプレイでパイロンが時刻に合う');
+// 動物：昼ならリプレイにも記録され、その時刻に描かれる（夜の練習場には出ない）
+const W = await p.evaluate(async () => { const g = __game, L = g.lastRep.wild, day = g.sky.sunElev > -1; let seen = 0; for (const e of L) { g.player.seek(Math.min(g.lastRep.time, Math.max(0, e.t0) + 1)); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); if (g.wild.mesh.visible) seen++; } return { day, n: L.length, seen }; });
+console.log('動物', JSON.stringify(W)); ok(W.day ? W.n > 0 && W.seen > 0 : W.n === W.seen, '動物がリプレイにも出る');
 await p.click('#rpExit'); await p.waitForTimeout(300); ok(await p.evaluate(() => __game.cones.hit.every((h) => !h) && __game.ta.pen === 0), 'やり直しで元どおり');
 await p.evaluate(() => document.querySelector('#menuBtn').click()); await p.click('[data-tab=road]'); ok(await p.isVisible('#mGuide') && !(await p.isVisible('#mSec')), 'メニューに道筋の表示'); await p.selectOption('#mGuide', 'off'); ok(await p.evaluate(() => !__game.course.guide.visible), '道筋を消せる'); await p.screenshot({ path: out + '_menu.png' });
 await p.click('#mCourse'); await p.waitForTimeout(500); await p.locator('.pkCard').nth(11).click(); await p.waitForTimeout(200); await p.screenshot({ path: out + '_pick.png' }); ok(await p.locator('.pkCard').count() === 13, 'コース13'); 
