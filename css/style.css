@@ -34,10 +34,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #info { position: absolute; left: 24px; bottom: 6px; font: 500 11px NJ, sans-serif; opacity: .75; text-shadow: 0 1px 3px #000; }
 #fps { position: absolute; right: 66px; top: 24px; font-size: 11px; opacity: .45; }
 #credit { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; font-size: 10px; opacity: .55; white-space: nowrap; }
-#sBtn { pointer-events: auto; position: absolute; right: 16px; bottom: 166px; width: 58px; height: 40px; padding: 0; border: 0; border-left: 4px solid rgba(255,255,255,.35); border-radius: 0; background: var(--bg); color: rgba(255,255,255,.7); font: 700 24px BC, sans-serif; transform: skewX(-10deg); cursor: pointer; }
+#sBtn { pointer-events: auto; position: absolute; right: 16px; bottom: 166px; width: 94px; height: 40px; padding: 0; border: 0; border-left: 4px solid rgba(255,255,255,.35); border-radius: 0; background: var(--bg); color: rgba(255,255,255,.75); font: italic 700 17px/40px BC, sans-serif; letter-spacing: .04em; white-space: nowrap; transform: skewX(-10deg); cursor: pointer; }
+#sBtn b { font-size: 27px; margin-right: 6px; vertical-align: -2px; letter-spacing: 0; }
 #sBtn.on { background: var(--ac); border-left-color: #fff; color: #06140c; }
 #sBtn[hidden], body:is(.replaying, .lesson, .titling) #sBtn { display: none; }
-body.touchmode #sBtn { right: max(16px, env(safe-area-inset-right)); top: 118px; bottom: auto; touch-action: manipulation; }
+body.touchmode #sBtn { right: max(16px, env(safe-area-inset-right)); top: 118px; bottom: auto; touch-action: none; }
 #menuBtn { pointer-events: auto; position: absolute; right: 16px; top: 16px; width: 42px; height: 34px; padding: 0; border: 0; border-radius: 0; background: var(--bg); color: #fff; font-size: 19px; transform: skewX(-10deg); }
 #gpanel { position: absolute; left: 0; bottom: 24px; width: 250px; height: 118px; }
 body.titling #hud > :not(#credit) { display: none !important; }
@@ -69,6 +70,7 @@ h1 b { font-weight: 900; color: var(--ac); }
 .sub { margin: 8px 0 2.5vh; font: italic 700 21px BC, sans-serif; letter-spacing: .2em; } .sub span { font-size: 16px; letter-spacing: .05em; opacity: .6; margin-left: 8px; }
 .bars { width: min(500px, 60vw); }
 #startBtn { font-weight: 900; font-size: 23px; }
+.tTwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #tFoot { position: absolute; left: calc(5vw + min(500px, 60vw) + 34px); right: 0; bottom: 5vh; display: flex; justify-content: flex-end; align-items: flex-end; gap: 20px; pointer-events: none; }
 #tInfo { position: relative; flex: none; padding: 16px 40px 16px 44px; isolation: isolate; }
 #tInfo::before { content: ''; position: absolute; z-index: -1; inset: 0 -40px 0 10px; background: var(--bg); transform: skewX(-10deg); border-left: 7px solid var(--ac); }
@@ -145,6 +147,9 @@ body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) 
 #touch .tpad svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .wo { fill: none; stroke: #0c0e11; stroke-width: 26; } .wr { fill: none; stroke: #d9dde1; stroke-width: 19; } .ws { fill: #d9dde1; stroke: #0c0e11; stroke-width: 3; } .wh { fill: #0c0e11; } .wm { fill: var(--ac); } .warc { fill: none; stroke: var(--ac); stroke-width: 6; }
 #touch .tbtns { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+/* 運転しながらでも押しやすいよう、見た目より広く反応させる。押している間は明るくする */
+#touch .tbtns button { position: relative; } #touch .tbtns button::after, body.touchmode :is(#sBtn, #menuBtn)::after { content: ''; position: absolute; inset: -9px -4px; } body.touchmode #sBtn::after { inset: -12px -16px -14px -24px; }
+#touch .tbtns button.down, :is(#sBtn, #menuBtn).down { filter: brightness(1.7); }
 #touch .tbtns button { font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.35); color: #fff; }
 body.touchmode { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
 #rotate { display: none; }

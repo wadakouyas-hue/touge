@@ -6,6 +6,24 @@ const WHEEL_SVG = `<svg viewBox="-100 -100 200 200"><path class="warc"/><g class
 export const TOUCH_NAMES = { tilt: '傾き', swipe: 'なぞる', wheel: '回す' };
 export const isTouchDevice = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 
+// 画面のボタン。スマホの「クリック」は、ほかの指が画面に触れている間は出ない（1本指で叩いた時だけ）。
+// 運転中はペダルやハンドルに指があるので、クリックを待たず、指が触れた瞬間に動かす（v0.97）。マウス・ハンコンからは今まで通りクリック
+//   up = true は指を離した時に動かす（全画面は、離した時でないと端末が許可しない）
+export function press(el, fn, up = false) {
+  el.onclick = (e) => { fn(e); el.blur(); };
+  el.addEventListener('touchstart', (e) => { // targetTouches = このボタンに触れている指。2本目の指では動かさない
+    e.preventDefault(); el.classList.add('down');
+    if (!up && e.targetTouches.length === e.changedTouches.length) fn(e);
+  }, { passive: false });
+  el.addEventListener('touchend', (e) => {
+    e.preventDefault(); if (e.targetTouches.length) return;
+    el.classList.remove('down');
+    const t = e.changedTouches[0], r = el.getBoundingClientRect(), m = 24; // 指がボタンの近くで離れた時だけ
+    if (up && t.clientX > r.left - m && t.clientX < r.right + m && t.clientY > r.top - m && t.clientY < r.bottom + m) fn(e);
+  }, { passive: false });
+  el.addEventListener('touchcancel', () => el.classList.remove('down'));
+}
+
 export class TouchControls {
   constructor(mode = 'tilt') {
     this.enabled = false;
@@ -32,10 +50,11 @@ export class TouchControls {
     addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (this.touches.has(t.identifier)) { e.preventDefault(); this.move(t); } }, opt);
     const end = (e) => { for (const t of e.changedTouches) { const h = this.touches.get(t.identifier); if (!h) continue; this.touches.delete(t.identifier); if (h.kind === 'accel') this.throttle = 0; if (h.kind === 'brake') this.brake = 0; if (h.kind === 'steer' && this.mode !== 'wheel') this.steer = 0; } this.draw(); };
     addEventListener('touchend', end); addEventListener('touchcancel', end);
-    this.root.querySelector('#tView').onclick = () => this.events.push('camera');
-    this.root.querySelector('#tReset').onclick = () => this.events.push('reset');
-    this.root.querySelector('#tCenter').onclick = () => this.calibrate();
-    this.root.querySelector('#tFull').onclick = () => toggleFullscreen();
+    const btn = (id) => this.root.querySelector(id);
+    press(btn('#tView'), () => this.events.push('camera'));
+    press(btn('#tReset'), () => this.events.push('reset'));
+    press(btn('#tCenter'), () => this.calibrate());
+    press(btn('#tFull'), () => toggleFullscreen(), true);
     // 傾き：重力の向きのうち、画面の左右の向きの成分（m/s²）
     addEventListener('devicemotion', (e) => {
       const g = e.accelerationIncludingGravity; if (!g || g.x === null) return;
@@ -135,16 +154,21 @@ export function toggleFullscreen() {
   const d = document, el = d.documentElement;
   if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (req && (d.fullscreenEnabled || d.webkitFullscreenEnabled)) { req.call(el).catch?.(() => howTo()); return; }
-  howTo();
+  if (req && (d.fullscreenEnabled || d.webkitFullscreenEnabled)) { req.call(el)?.catch?.(() => howTo(true)); return; }
+  howTo(false);
 }
-function howTo() {
+// もう全画面で開いているか（ホーム画面のアイコンから開いた時も）
+export const isStandalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// can = 全画面にできる端末だが、今の操作では許可されなかった（ハンコンやコントローラーのボタンで選んだ時など）
+function howTo(can) {
   let box = document.getElementById('fsHelp');
   if (!box) {
     box = document.createElement('div'); box.id = 'fsHelp';
-    box.innerHTML = '<p>iPhone の Safari では、このボタンで全画面にできません。</p><p>代わりに、Safari の <b>共有ボタン</b>（四角から矢印）→ <b>ホーム画面に追加</b> を選び、ホーム画面のアイコンから開くと、上と下のバーが消えた全画面で遊べます。</p><button>閉じる</button>';
+    box.innerHTML = '<div></div><button>閉じる</button>';
     document.body.appendChild(box);
     box.querySelector('button').onclick = () => (box.style.display = 'none');
   }
-  box.style.display = 'block';
+  box.firstChild.innerHTML = isStandalone() ? '<p>ホーム画面のアイコンから開いているので、もう全画面になっています。</p>' : can ? '<p>全画面にできませんでした。マウスかキーボードで、もう一度押してください。</p>' : '<p>iPhone の Safari では、このボタンで全画面にできません。</p><p>代わりに、Safari の <b>共有ボタン</b>（四角から矢印）→ <b>ホーム画面に追加</b> を選び、ホーム画面のアイコンから開くと、上と下のバーが消えた全画面で遊べます。</p>';
+  box.style.display = 'block'; clearTimeout(howTo.t);
+  if (can) howTo.t = setTimeout(() => (box.style.display = 'none'), 5000); // ハンコンだけで操作している時も、5秒で消える
 }

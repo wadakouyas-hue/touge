@@ -18,7 +18,7 @@ import { LAMPS, lampKind, kelvin, lightMats, Flares } from './car/lights.js';
 import { Sky } from './world/sky.js';
 import { rollSky, clockAt, applySky, skyLabel, valleyMist, mountainFog } from './world/climate.js';
 import { Input, WheelMapper } from './input.js';
-import { TouchControls, isTouchDevice, toggleFullscreen } from './touch.js';
+import { TouchControls, isTouchDevice, toggleFullscreen, isStandalone, press } from './touch.js';
 import { TouchLayout } from './ui/layout.js';
 import { Sound } from './audio/sound.js';
 import { surround } from './audio/surround.js';
@@ -41,7 +41,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.96.0';
+export const VERSION = '0.97.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -568,7 +568,7 @@ function syncS() {
 }
 function setS(on) { if (!car.autoShift) return; settings.sMode = car.sMode = on; saveSettings(); syncS(); }
 syncS();
-$('sBtn').onclick = (e) => { setS(!car.sMode); e.currentTarget.blur(); };
+press($('sBtn'), () => setS(!car.sMode)); // 運転中（ほかの指がペダルにある時）も反応する
 $('mSmode').onchange = (e) => setS(e.target.value === 'on');
 $('mTcs').onchange = (e) => { settings.tcs = car.tcsOn = e.target.value === 'on'; saveSettings(); };
 $('mClutch').onchange = (e) => { settings.autoClutch = e.target.value === 'auto'; saveSettings(); };
@@ -702,8 +702,11 @@ $('rsAgain').onclick = () => placeAtStart();
 $('rsReplay').onclick = () => { closeResult(); startReplay('last'); };
 $('rsMenu').onclick = () => openMenu(true);
 $('rsClose').onclick = closeResult;
-$('mFull').onclick = () => toggleFullscreen();
-$('menuBtn').onclick = () => openMenu(!paused);
+$('mFull').onclick = $('tFullT').onclick = () => toggleFullscreen();
+const syncFull = () => { $('tFullT').innerHTML = barHtml('全画面', document.fullscreenElement || document.webkitFullscreenElement || isStandalone() ? 'オン' : 'オフ'); }; // 開始画面のボタン（v0.97）
+for (const k of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(k, syncFull);
+syncFull();
+press($('menuBtn'), () => openMenu(!paused));
 
 // ---------- リプレイ ----------
 const recorder = new Recorder();
