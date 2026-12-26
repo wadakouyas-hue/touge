@@ -13,6 +13,7 @@ import { buildTunnels, TUNNEL_SIDE } from './tunnels.js';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
 import { buildScenery, bake } from './scenery.js';
 import { planWorks, workAt } from './works.js';
+import { planWork, inWorkSpot } from './roadwork.js';
 import { setupPads, padMethods, buildPads } from './pads.js';
 import { setupTown, buildTown, townGround, townGuides, stoneTexture, groundColor, facade } from './town.js';
 
@@ -170,6 +171,7 @@ export class Course {
     if (data.town) setupTown(this); // 街なかの作り込み（善光寺周回）
     this.conformTerrain();
     this.withLap(() => planWorks(this)); // 擁壁の上の法面（works.js）
+    planWork(this); // 工事現場・除雪車を置ける場所（roadwork.js）
   }
 
   // 群サイの大きなうねり（走行記事「路面のうねりが大きく高低差も激しい」「ジャンピングスポットあり」）。大きさは [推]
@@ -1662,6 +1664,7 @@ export class Course {
     }
     // 4) 神木・参道の杉（data.giant = x, z, 高さ）
     for (const [x, z, h] of this.data.giant || []) spots[0].push([x, this.terrainRaw(x, z), z, h, rnd()]);
+    if (this.workSpots?.length) spots.forEach((L, k) => { spots[k] = L.filter((t) => !inWorkSpot(this, t[0], t[2])); }); // 工事現場・除雪車の場所はあけておく
     // 色：針葉樹は暗い緑、広葉樹は明るめの緑（季節感は後で）
     const COL = [[0x2f4a2c, 0x34502f, 0x29432a, 0x3a5533], [0x4f7a3a, 0x5d8540, 0x46703a, 0x6a8a45], [0x7fa04c, 0x8aa850, 0x739648, 0x95ad58]];
     const g = new THREE.Group();

@@ -1,6 +1,7 @@
 // 道ばたの物：ガードレール、視線誘導標、標識、トンネル照明、擁壁、電柱と電線、路面の模様
 // スピード感を出すための見た目。物理（車の動き）は変えない。ただしガードレールと擁壁には当たる（course.barrier）。
 // 置き方はすべてコースの形と元の地形から自動で決める（同じコースなら毎回同じ）。
+import { inWorkSpot } from './roadwork.js';
 import { retro } from './headbeam.js';
 import * as THREE from 'three';
 import { buildDam, buildRails, buildWorks } from './works.js';
@@ -267,7 +268,7 @@ export function buildRoadside(c, anis) {
     if (c.rail[side][i]) side = 1 - side;
     if (c.shed[i] || c.shed[Math.min(n - 1, i + 15)] || c.shed[Math.max(0, i - 15)] || c.kind[i] !== 0 || c.kind[Math.min(n - 1, i + 15)] !== 0 || c.kind[Math.max(0, i - 15)] !== 0 || c.rail[side][i]) { last = null; continue; }
     const sg = side === LEFT ? -1 : 1;
-    const wk = c.works[side][i], off = sg * (wk ? wk.o2 - (wk.foot ? 0 : 0.25) : c.hw[i] + c.shoulder + 0.7); // 擁壁のある所は、天端の後ろに立てる
+    const wk = c.works[side][i], work = !wk && inWorkSpot(c, ...at(i, sg * (c.hw[i] + c.shoulder + 0.7))), off = work ? sg * (c.hw[i] + 6.8) : sg * (wk ? wk.o2 - (wk.foot ? 0 : 0.25) : c.hw[i] + c.shoulder + 0.7); // 擁壁のある所は、天端の後ろに立てる
     const [x, z] = at(i, off);
     const base = wk ? wk.top : c.terrainRaw(x, z);
     const yaw = frame(i).yaw;
