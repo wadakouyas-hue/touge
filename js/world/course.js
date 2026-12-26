@@ -301,7 +301,7 @@ export class Course {
     this.patches = new Map();
     const pc = Math.floor((this.loop ? this.lapLen - 20 : this.length) / 70);
     for (let c = 0; c < pc; c++) {
-      const cnt = Math.floor(hash(c * 53 + 1) * 3.4), arr = [];
+      const cnt = Math.floor(hash(c * 53 + 1) * 3.4 + (this.data.hi ? 3 * Math.max(0, this.zoneAt(c * 70 + 35, 2) - 0.3) : 0)), arr = []; // 渋峠：荒れた区間は補修跡も多い
       for (let j = 0; j < cnt; j++) {
         const hh = (k) => hash(c * 53 + j * 977 + k);
         const kind = hh(8) < 0.45 ? 0 : hh(8) < 0.85 ? 1 : 2;
@@ -976,13 +976,13 @@ export class Course {
     pos.forEach((p, k) => {
       if (!p.length) return;
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv[k], 2)); geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: k ? 0xa8a294 : 0x7f8286, map: (k ? this.shoulderMat : this.roadMat).map, side: THREE.DoubleSide })); m.receiveShadow = true; g.add(m);
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: k ? 0xa8a294 : this.data.hi ? 0x9c9c9d : 0x7f8286, map: (k ? this.shoulderMat : this.roadMat).map, side: THREE.DoubleSide })); m.receiveShadow = true; g.add(m);
     });
   }
   buildRoadMesh() {
     const g = new THREE.Group();
     const anis = this.anisotropy || 8;
-    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : this.data.look ? (this.data.look.tall ? 0x84878c : 0x969698) : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide, vertexColors: true });
+    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : this.data.look ? (this.data.look.tall ? 0x84878c : 0x969698) : this.data.hi ? 0xa2a2a3 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide, vertexColors: true });
     const conc = this.concS.length ? (i) => this.isConc(this.s[i]) : null;
     const dim = (i) => { if (this.kind[i] !== 2) return 1; let d = 0; while (d < 8 && this.kind[i - d] === 2 && this.kind[i + d] === 2) d++; return 1 - 0.5 * d / 8; }; // トンネルの中は日が届かないので、口から16mかけて暗くする
     const tint = (geo) => { const cl = []; for (let i = 0; i < this.n; i++) { const v = dim(i); cl.push(v, v, v, v, v, v); } geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); return geo; };
@@ -1088,6 +1088,13 @@ export class Course {
         const s = this.s[i], skip = this.kind[i] !== 0 || this.kind[i - 1] !== 0 || this.isConc(s) || this.isStone(s); if (skip) { on = false; continue; }
         const lane = this.hw[i] >= 2.75 && !this.circuit, mid = (lane ? 0.115 : 0) + 0.035 * noise1(s / 7.3 + 4) + 0.02 * noise1(s / 1.9), open = noise1(s / 23 + 31) + 0.5, seal = noise1(s / 110 + 57) > 0.27, w = seal ? 0.032 + 0.012 * noise1(s / 1.3) : 0.007 + 0.02 * Math.max(0, open - 0.35);
         if (seal) col.setHex(0x26272a); else col.setHex(0x303235).lerp(new THREE.Color(0x4c4e50), 1 - Math.min(1, open * 1.4));
+        for (const e of [-w, w]) { const o = this.roadPoint(s, mid + e).pos; pos.push(o.x, o.y + 0.0185, o.z); cols.push(col.r, col.g, col.b); }
+        const v = pos.length / 3; if (on) idx.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2); on = true;
+      }
+      // 渋峠：車線の中を長く続く縦のひび（yas の写真）。敷きならしの継ぎ目と、わだちの外側が割れた物。場所は [推]
+      if (this.data.hi) for (const [k, u] of [[1, -0.56], [2, 0.52], [3, -0.24], [4, 0.27]]) for (let i = 1, on = false; i < this.n && this.s[i] < L; i++) {
+        const s = this.s[i], w = 0.026 * (noise1(s / (k < 3 ? 70 : 38) + k * 19.3) + (k < 3 ? 0.12 : -0.08) + 0.15 * noise1(s / 3.1 + k * 7)); if (w < 0.004 || this.kind[i] !== 0 || this.kind[i - 1] !== 0) { on = false; continue; }
+        const mid = u * this.hw[i] + 0.16 * noise1(s / 9 + k * 3) + 0.07 * noise1(s / 2.3 + k * 5); col.setHex(0x26272a);
         for (const e of [-w, w]) { const o = this.roadPoint(s, mid + e).pos; pos.push(o.x, o.y + 0.0185, o.z); cols.push(col.r, col.g, col.b); }
         const v = pos.length / 3; if (on) idx.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2); on = true;
       }
@@ -1228,6 +1235,12 @@ export class Course {
       g.add(new THREE.Mesh(this.ribbon(() => -0.085, () => 0.085, 0.03, (i) => !white(i) && !twin(i) && !worn(i) && chip(i)), om), new THREE.Mesh(this.ribbon(() => -0.08, () => 0.08, 0.03, (i) => white(i) && chip(i)), cm));
       const fm = look.worn && retro(new THREE.MeshBasicMaterial({ color: 0x84694a, side: THREE.DoubleSide })); if (fm) g.add(new THREE.Mesh(this.ribbon(() => -0.07, () => 0.07, 0.03, (i) => worn(i) && !twin(i) && chip(i)), fm));
       this.lineMats = fm ? [mat, cm, om, fm] : [mat, cm, om]; return g;
+    }
+    const hi = this.data.hi; // 渋峠：白の破線と、オレンジの実線（写真の場所の前後だけ。ほかの範囲は [推]）
+    if (hi) {
+      const om = retro(new THREE.MeshBasicMaterial({ color: 0xd99a52, side: THREE.DoubleSide })), or = (i) => this.inRange(hi.orange, i), chip = (i) => hash(i * 13 + 5) > 0.06;
+      g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => or(i) && chip(i)), om), new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => !or(i) && Math.floor(this.s[i] / 5) % 2 === 0 && chip(i)), cm));
+      this.lineMats = [mat, cm, om]; return g;
     }
     if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75 && !bare(i) && !(this.town && this.town.D.noCenter.some(([a, b]) => this.town.mOf(i) >= a && this.town.mOf(i) < b))), cm));
     this.lineMats = [mat, cm];

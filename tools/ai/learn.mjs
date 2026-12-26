@@ -48,7 +48,7 @@ while (Date.now() - t0 < secs * 1000) {
     best = { total: R.total, splits: R.ta.splits, ghost: R.ta.best.ghost, h: car.spec.cgHeight, fit: FIT, P: Pn, use, corrUse: Array.from(corr) }; sinceOk = 0; if (R.ta.best.time !== R.total) best.ghost = R.ta.rec;
   }
   if (Pn === P && (T.pads ? it % 6 === 0 && age < 0.5 : age < 0.8)) { // ずれを次の走りに持ち越す（ハンドルを切ってから動くまでの遅れ約0.4秒の分、先のずれを見る）
-    for (let k = 3; k < n - 3; k++) { if (Number.isNaN(R.tk[k]) || R.fails.some((q) => k > q[0] - 15 && k < q[0] + 40)) continue; const lag = Math.round(Math.min(8, Math.max(1, R.vv[k] * 0.2))); let e = 0, q = 0; for (let j = -3; j <= 3; j++) if (k + j + lag < n) { e += R.err[k + j + lag]; q++; } corr[k] = Math.max(-0.9, Math.min(0.9, corr[k] + (age < 0.55 ? 0.35 : 0.12) * Math.max(-0.5, Math.min(0.5, e / q)))); }
+    for (let k = 3; k < n - 3; k++) { if (Number.isNaN(R.tk[k]) || R.fails.some((q) => k > q[0] - 15 && k < q[0] + 40)) continue; const lag = Math.round(Math.min(8, Math.max(1, R.vv[k] * 0.2))); let e = 0, q = 0; for (let j = -3; j <= 3; j++) if (k + j + lag < n) { e += R.err[k + j + lag]; q++; } corr[k] = Math.max(-0.9, Math.min(0.9, corr[k] + (+(process.env.CORR ?? 1)) * (age < 0.55 ? 0.35 : 0.12) * Math.max(-0.5, Math.min(0.5, e / q)))); }
   }
   log.push(R.ok && !R.outK.length ? R.total.toFixed(2) : `x${R.fails.length}+${R.outK.length ? 1 : 0}`);
   fs.writeFileSync(name, JSON.stringify({ ...best, total: Number.isFinite(best.total) ? best.total : null, cut, set, Pset: P, corr: Array.from(corr, (v) => +v.toFixed(3)) })); it++;

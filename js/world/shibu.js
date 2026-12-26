@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Bag, tint } from './usui.js';
 import { seasonal } from './season.js';
+import { buildSights } from './shibusights.js';
 
 const H = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, e = (t) => t * t * (3 - 2 * t), a = H(i, j), b = H(i + 1, j), p = H(i, j + 1), q = H(i + 1, j + 1); return (a + (b - a) * e(u)) * (1 - e(v)) + (p + (q - p) * e(u)) * e(v); };
@@ -71,6 +72,7 @@ void main(){ float a = fract(t * 0.11 + id.x), k = id.y; vec3 p = position + vec
 
 export function buildShibu(c, g) {
   if (c.data.gas) buildGas(c, g);
+  buildSights(c, g); // 写真に合わせた景色（v0.118）
   const D = c.data; if (!D.apron) return;
   const DS = { side: THREE.DoubleSide }, bag = new Bag(), S0 = c.s[c.startIdx], Y = (x, z) => Math.max(c.terrainRaw(x, z), c.heightAt(x, z, null).h);
   // 箱：中心・向き yaw・幅 w（右）・高さ h・奥行き d

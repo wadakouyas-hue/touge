@@ -246,7 +246,7 @@ export class Sky {
     if (course) {
       // 路面の濡れ（見た目だけ。雪は降るだけで積もらせない）
       if (course.roadMat) {
-        for (const [m, hex] of [[course.roadMat, 0x6a6d71], [course.concMat, 0xcbc6ba]]) {
+        for (const [m, hex] of [[course.roadMat, course.data.hi ? 0xa2a2a3 : 0x6a6d71], [course.concMat, 0xcbc6ba]]) {
           if (!m) continue;
           const base = new THREE.Color(hex);
           if (W.wet) base.multiplyScalar(1 - 0.35 * W.wet);

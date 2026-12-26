@@ -102,8 +102,8 @@ export class Wildlife {
     if (mode === 'flit') { const lat = rnd(-hw * 0.6, hw + 2), [x, z] = this.at(i, sg() * lat); return add({ m: MODE.flit, n: N, x, z, y, a: rnd(0, 6.28), V: sp.V ?? (sp.id === 'dragonfly' ? 1.6 : 1), D: rnd(1.1, 1.7) }); }
     if (mode === 'graze') { // 草原の離れた所。急な斜面・建物・ほかの道の近くは避ける
       for (let q = 0; q < 6; q++) {
-        const lat = (Math.random() < 0.5 ? -1 : 1) * (hw + rnd(12, 34)), [x, z] = this.at(i, lat), h = (dx, dz) => c.heightAt(x + dx, z + dz, null, y).h, y0 = h(0, 0), r = c.nearestRoad(x, z, null, y);
-        if (c.vegAt(x, z) !== 4 || Math.abs(h(4, 0) - h(-4, 0)) > 2.6 || Math.abs(h(0, 4) - h(0, -4)) > 2.6 || Math.abs(y0 - y) > 9 || !r || r.d < hw + 9 || this.inBuilding(x, z)) continue;
+        const lat = (Math.random() < 0.5 ? -1 : 1) * (hw + rnd(15, 34)), [x, z] = this.at(i, lat), h = (dx, dz) => c.heightAt(x + dx, z + dz, null, y).h, y0 = h(0, 0), r = c.nearestRoad(x, z, null, y);
+        if (c.vegAt(x, z) !== 4 || Math.abs(h(4, 0) - h(-4, 0)) > 2.6 || Math.abs(h(0, 4) - h(0, -4)) > 2.6 || Math.abs(y0 - y) > 9 || !r || r.d < hw + 15 /* 群れは最大14.6m 広がる */ || this.inBuilding(x, z)) continue;
         const d = out(lat > 0 ? 1 : -1); return add({ m: MODE.graze, n: N, x, z, y: y0, a: rnd(0, 6.28), dx: d.dx, dz: d.dz, w: 0.25, wl: rnd(0, 4) });
       }
       return false;

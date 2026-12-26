@@ -54,6 +54,7 @@ export function planRoadside(c) {
     }
     for (let i = 0; i < n; i++) if (c.shed[i]) { c.rail[side][i] = c.shed[i] === 3 ? 1 : 0; c.wallH[side][i] = 0; } // 洞門は自分の壁と柱がある
     for (const [a, b] of c.data.noWall || []) for (let i = 0; i < n; i++) if (c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b) c.wallH[side][i] = 0; // 草の斜面のままの区間（擁壁なし）
+    for (const [a, b, sd] of c.data.hi?.addRail || []) if (sd === side) for (let i = 0; i < n; i++) if (c.kind[i] === 0 && !c.shed[i] && c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b) { c.wallH[side][i] = 0; c.rail[side][i] = 1; } // 写真で柵のある所（渋峠）
     for (const [a, b, sd] of c.data.noRail || []) if (sd === side) for (let i = 0; i < n; i++) if (c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b) { c.wallH[side][i] = 0; c.rail[side][i] = 0; } // 交差点・待避所の出入口
     if (c.apron) for (let i = 0; i < n; i++) if (c.apron[side][i] > 0.3) { c.wallH[side][i] = 0; c.rail[side][i] = 0; } // 待避所・駐車場の出入口
     if (gate.length) for (let i = 0; i < n; i++) if (atGate(i)) { c.wallH[side][i] = 0; c.rail[side][i] = 0; }
