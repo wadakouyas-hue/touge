@@ -20,26 +20,41 @@ export function makeBang(sr, rnd = Math.random) {
   return d;
 }
 
+// 鳴っていない音のもとを、つなぎから外しておく（v0.96、iPhone だけ）。外している間は計算されない。鳴る時は、その場でつなぎ直す
+class Voice {
+  constructor(src, to, light) { this.src = src; this.to = to; this.light = light; this.on = true; this.rest = 0; src.connect(to); }
+  // v = これからの大きさ。音量を変える必要がある時だけ true を返す
+  use(v) {
+    if (!this.light) return true;
+    if (v > 1e-4) { this.rest = 0; if (!this.on) { this.on = true; this.src.connect(this.to); } } else if (this.on && ++this.rest > 90) { this.on = false; this.src.disconnect(this.to); }
+    return this.on;
+  }
+}
+
 export class Sound {
-  constructor() { this.ready = false; this.echoOn = true; this.volume = Number(localStorage.getItem('touge.volume') || 0.8); }
+  // light = iPhone：聞こえ方を変えずに、音の計算を減らす
+  constructor(light = false) { this.light = light; this.ready = false; this.echoOn = true; this.volume = Number(localStorage.getItem('touge.volume') || 0.8); }
 
   async start(layout) {
     if (this.ctx) { this.ctx.resume(); return; }
     const ctx = this.ctx = new AudioContext();
     await Promise.all(['./engine-worklet.js', './tire-worklet.js'].map((f) => ctx.audioWorklet.addModule(new URL(f, import.meta.url))));
+    // 音色のフィルター。高さをいつも少しずつ動かしているので、Safari は1秒に4万8千回計算し直す。iPhone では1秒に375回にする（耳では分からない）
+    const slow = (f) => { if (this.light) try { for (const p of [f.frequency, f.Q, f.gain, f.detune]) p.automationRate = 'k-rate'; } catch { /* 古いブラウザはそのまま */ } return f; };
+    const biquad = () => slow(ctx.createBiquadFilter());
     this.master = ctx.createGain(); this.master.gain.value = this.volume;
     this.master.connect(ctx.destination);
 
     // 車内/車外の違い：車内はこもった音
-    this.cabin = ctx.createBiquadFilter(); this.cabin.type = 'lowpass'; this.cabin.frequency.value = 20000;
+    this.cabin = biquad(); this.cabin.type = 'lowpass'; this.cabin.frequency.value = 20000;
     // 聞く場所：車の音は全部ここを通る。リプレイの「道ばた」のカメラでは、距離で小さく・こもり・遅れて届く（listen）。ほかの視点では素通し
     //   遅れが縮む・伸びることで、近づく時は高く、離れる時は低く聞こえる。カメラが替わる時は、もう1本へ短く切り替える
-    this.airF = ctx.createBiquadFilter(); this.airF.type = 'lowpass'; this.airF.frequency.value = 20000; this.airF.connect(this.master);
+    this.airF = biquad(); this.airF.type = 'lowpass'; this.airF.frequency.value = 20000; this.airF.connect(this.master);
     this.taps = [1, 0].map((v) => { const d = ctx.createDelay(0.6), g = ctx.createGain(); d.delayTime.value = 0; g.gain.value = v; this.cabin.connect(d).connect(g).connect(this.airF); return { d, g, T: 0, v: 0 }; });
     this.tap = 0; this.earKey = null; this.ear = null;
     // 車の外で鳴る音（エンジン・タイヤ・ブローオフ）はここに集め、まわりの物からの反響にも送る
     this.outside = ctx.createGain(); this.outside.connect(this.cabin);
-    this.echo = new Echo(ctx, this.outside, this.cabin); this.echo.enable(this.echoOn);
+    this.echo = new Echo(ctx, this.outside, this.cabin, this.light ? slow : null); this.echo.enable(this.echoOn);
 
     this.engine = new AudioWorkletNode(ctx, 'engine-processor', { outputChannelCount: [2] });
     this.setLayout(layout);
@@ -52,69 +67,70 @@ export class Sound {
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = nb.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const noise = () => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.start(); return s; };
+    const V = this.voices = {}, noise = (name, to) => { const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; s.start(); V[name] = new Voice(s, to, this.light); return to; };
 
     // タイヤの鳴き（スキール）とブレーキのこすれ：tire-worklet.js。滑りの様子は js/car/tirefeel.js
     this.tire = new AudioWorkletNode(ctx, 'tire-processor', { numberOfInputs: 0, outputChannelCount: [1] });
     this.squealG = ctx.createGain(); this.squealG.gain.value = 0.13;
     this.tire.connect(this.squealG).connect(this.outside);
     // 砂利・草の上で滑る音（ザーッ）
-    this.gravelF = ctx.createBiquadFilter(); this.gravelF.type = 'lowpass'; this.gravelF.frequency.value = 1400;
+    this.gravelF = biquad(); this.gravelF.type = 'lowpass'; this.gravelF.frequency.value = 1400;
     this.gravelG = ctx.createGain(); this.gravelG.gain.value = 0;
-    noise().connect(this.gravelF).connect(this.gravelG).connect(this.cabin);
+    noise('gravel', this.gravelF).connect(this.gravelG).connect(this.cabin);
     // ロードノイズ：①タイヤが路面を転がる低い「ゴー」（舗装のざらつき・速度で高さが上がる）
     //               ②トレッドの溝が空気を押し出す「シャー」（タイヤの種類で変わる）
     //               ③ぬれた路面の水はね（雨・雪）
-    this.roadF = ctx.createBiquadFilter(); this.roadF.type = 'lowpass'; this.roadF.frequency.value = 300; this.roadF.Q.value = 0.9;
+    this.roadF = biquad(); this.roadF.type = 'lowpass'; this.roadF.frequency.value = 300; this.roadF.Q.value = 0.9;
     this.roadG = ctx.createGain(); this.roadG.gain.value = 0;
-    noise().connect(this.roadF).connect(this.roadG).connect(this.cabin);
-    this.roadBoom = ctx.createBiquadFilter(); this.roadBoom.type = 'bandpass'; this.roadBoom.frequency.value = 90; this.roadBoom.Q.value = 2.0;
+    noise('road', this.roadF).connect(this.roadG).connect(this.cabin);
+    this.roadBoom = biquad(); this.roadBoom.type = 'bandpass'; this.roadBoom.frequency.value = 90; this.roadBoom.Q.value = 2.0;
     this.roadBoomG = ctx.createGain(); this.roadBoomG.gain.value = 0;
-    noise().connect(this.roadBoom).connect(this.roadBoomG).connect(this.cabin);
-    this.treadF = ctx.createBiquadFilter(); this.treadF.type = 'bandpass'; this.treadF.frequency.value = 900; this.treadF.Q.value = 1.4;
+    noise('roadBoom', this.roadBoom).connect(this.roadBoomG).connect(this.cabin);
+    this.treadF = biquad(); this.treadF.type = 'bandpass'; this.treadF.frequency.value = 900; this.treadF.Q.value = 1.4;
     this.treadG = ctx.createGain(); this.treadG.gain.value = 0;
-    noise().connect(this.treadF).connect(this.treadG).connect(this.cabin);
-    this.splashF = ctx.createBiquadFilter(); this.splashF.type = 'highpass'; this.splashF.frequency.value = 1800;
+    noise('tread', this.treadF).connect(this.treadG).connect(this.cabin);
+    this.splashF = biquad(); this.splashF.type = 'highpass'; this.splashF.frequency.value = 1800;
     this.splashG = ctx.createGain(); this.splashG.gain.value = 0;
-    noise().connect(this.splashF).connect(this.splashG).connect(this.cabin);
+    noise('splash', this.splashF).connect(this.splashG).connect(this.cabin);
     // 駆動系：変速の「コッ」と、ギアのうなり（変速機・最終ギア）
     this.efeel = new EngineFeel();
-    this.clackF = ctx.createBiquadFilter(); this.clackF.type = 'bandpass'; this.clackF.frequency.value = 480; this.clackF.Q.value = 2.2;
+    this.clackF = biquad(); this.clackF.type = 'bandpass'; this.clackF.frequency.value = 480; this.clackF.Q.value = 2.2;
     this.clackG = ctx.createGain(); this.clackG.gain.value = 0;
-    noise().connect(this.clackF).connect(this.clackG).connect(this.cabin);
+    noise('clack', this.clackF).connect(this.clackG).connect(this.cabin);
     this.whine = [0, 1].map(() => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 200; g.gain.value = 0; o.connect(g).connect(this.cabin); o.start(); return { o, g }; });
     this.efeel.pop = this.pop || 0;
     this.bangBuf = [0, 1, 2].map(() => { const b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.3), ctx.sampleRate); b.getChannelData(0).set(makeBang(ctx.sampleRate)); return b; });
     // 継ぎ目・マンホールの「ゴトン」：足が急に縮んだ時に短く鳴らす
-    this.thumpF = ctx.createBiquadFilter(); this.thumpF.type = 'lowpass'; this.thumpF.frequency.value = 160; this.thumpF.Q.value = 1.5;
+    this.thumpF = biquad(); this.thumpF.type = 'lowpass'; this.thumpF.frequency.value = 160; this.thumpF.Q.value = 1.5;
     this.thumpG = ctx.createGain(); this.thumpG.gain.value = 0;
-    noise().connect(this.thumpF).connect(this.thumpG).connect(this.cabin);
+    noise('thump', this.thumpF).connect(this.thumpG).connect(this.cabin);
     this.prevComp = null; this.thumpWait = 0;
     // 風：速度の2乗で大きくなる。①広い帯域の「ゴーッ」②車内ではピラーやミラーの「ヒュー」という風切り音
-    this.windF = ctx.createBiquadFilter(); this.windF.type = 'bandpass'; this.windF.frequency.value = 500; this.windF.Q.value = 0.6;
+    this.windF = biquad(); this.windF.type = 'bandpass'; this.windF.frequency.value = 500; this.windF.Q.value = 0.6;
     this.windG = ctx.createGain(); this.windG.gain.value = 0;
-    noise().connect(this.windF).connect(this.windG).connect(this.cabin);
-    this.whistleF = ctx.createBiquadFilter(); this.whistleF.type = 'bandpass'; this.whistleF.frequency.value = 1800; this.whistleF.Q.value = 9;
+    noise('wind', this.windF).connect(this.windG).connect(this.cabin);
+    this.whistleF = biquad(); this.whistleF.type = 'bandpass'; this.whistleF.frequency.value = 1800; this.whistleF.Q.value = 9;
     this.whistleG = ctx.createGain(); this.whistleG.gain.value = 0;
-    noise().connect(this.whistleF).connect(this.whistleG).connect(this.master);
+    noise('whistle', this.whistleF).connect(this.whistleG).connect(this.master);
     this.gust = 0;
     // ターボ：タービンの「ヒューン」（回転とともに高くなる）＋吸気の「シュー」、アクセルを戻した時のブローオフ「プシュッ」
     this.turboOsc = ctx.createOscillator(); this.turboOsc.type = 'sine'; this.turboOsc.frequency.value = 2000;
     this.turboG = ctx.createGain(); this.turboG.gain.value = 0;
-    this.turboOsc.connect(this.turboG).connect(this.cabin); this.turboOsc.start();
-    this.turboHissF = ctx.createBiquadFilter(); this.turboHissF.type = 'bandpass'; this.turboHissF.frequency.value = 4000; this.turboHissF.Q.value = 1.5;
+    V.turbo = new Voice(this.turboOsc, this.turboG, this.light); this.turboG.connect(this.cabin); this.turboOsc.start();
+    this.turboHissF = biquad(); this.turboHissF.type = 'bandpass'; this.turboHissF.frequency.value = 4000; this.turboHissF.Q.value = 1.5;
     this.turboHissG = ctx.createGain(); this.turboHissG.gain.value = 0;
-    noise().connect(this.turboHissF).connect(this.turboHissG).connect(this.cabin);
-    this.bovF = ctx.createBiquadFilter(); this.bovF.type = 'bandpass'; this.bovF.frequency.value = 2200; this.bovF.Q.value = 0.8;
+    noise('turboHiss', this.turboHissF).connect(this.turboHissG).connect(this.cabin);
+    this.bovF = biquad(); this.bovF.type = 'bandpass'; this.bovF.frequency.value = 2200; this.bovF.Q.value = 0.8;
     this.bovG = ctx.createGain(); this.bovG.gain.value = 0;
-    noise().connect(this.bovF).connect(this.bovG).connect(this.outside);
+    noise('bov', this.bovF).connect(this.bovG).connect(this.outside);
     // 雨音
-    this.rainF = ctx.createBiquadFilter(); this.rainF.type = 'highpass'; this.rainF.frequency.value = 2500;
+    this.rainF = biquad(); this.rainF.type = 'highpass'; this.rainF.frequency.value = 2500;
     this.rainG = ctx.createGain(); this.rainG.gain.value = 0;
-    noise().connect(this.rainF).connect(this.rainG).connect(this.master);
+    noise('rain', this.rainF).connect(this.rainG).connect(this.master);
     this.ready = true;
   }
 
+  rest(z) { if (!this.ready || z === !!this.resting) return; this.resting = z; if (z) this.ctx.suspend(); else this.ctx.resume(); }
   // exhaust: 車の排気系の設定（null ならエンジン形式ごとの初期値）
   setLayout(layout, exhaust = null) { this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
   bang(v) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.bangBuf[Math.random() * 3 | 0]; s.playbackRate.value = 0.9 + 0.25 * Math.random(); g.gain.value = v; s.connect(g).connect(this.engPan); s.start(); this.bangN = (this.bangN || 0) + 1; }
@@ -176,7 +192,8 @@ export class Sound {
   // around: 車のまわりの様子（surround.js）
   update(car, view, weather, around, dt = 1 / 60, live = true) {
     if (!this.ready) return;
-    const t = this.ctx.currentTime, P = this.engine.parameters;
+    const t = this.ctx.currentTime, P = this.engine.parameters, V = this.voices;
+    const amp = (k, x, c) => { if (V[k].use(x)) this[k + 'G'].gain.setTargetAtTime(x, t, c); }; // 続けて鳴る音の大きさ
     const thr = car.input.throttle;
     const EF = this.efeel.update(car, dt, live);
     P.get('rpm').setTargetAtTime(EF.rpm, t, 0.01);
@@ -188,6 +205,7 @@ export class Sound {
     this.cabin.frequency.setTargetAtTime(inside ? 2600 : 16000, t, 0.05);
     this.engGain.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod * E, t, EF.mod === 1 ? 0.05 : 0.012);
     if (EF.bang) this.bang(E * EF.bang * (inside ? 0.72 : 0.6) * (0.75 + 0.25 * Math.min(1, this.pop)));
+    V.clack.use(EF.clack);
     if (EF.clack) { this.clackG.gain.cancelScheduledValues(t); this.clackG.gain.setValueAtTime(E * EF.clack * (inside ? 0.5 : 0.2), t); this.clackG.gain.setTargetAtTime(0, t + 0.008, 0.016); }
     this.whine.forEach((w, k) => { w.o.frequency.setTargetAtTime(Math.min(6000, EF.whine[k * 2]), t, 0.02); w.g.gain.setTargetAtTime(E * EF.whine[k * 2 + 1] * (inside ? 1 : 0.35), t, 0.04); });
     if (around) this.echo.set(around, this.ear ? Math.min(2.2, hearAt(this.ear.d, 0).gain ** -0.4) : inside ? 0.8 : 1); // 遠くで聞くほど、響きの割合が増える
@@ -198,7 +216,7 @@ export class Sound {
       const cue = this.gripCue !== false; set('cue', cue ? 1 : 0); // 後輪は少し高く鳴らし、どちらが滑ったか聞き分けられるようにする
       for (const [k, a] of [['f', FE.F], ['r', FE.R]]) { const A = cue ? a.level : a.sq; set(k + 'Amp', Math.min(1.5, A) * wet); if (A > 0.01) { set(k + 'Hz', a.hz * this.squealPitch * (cue && k === 'r' ? 1.18 : 1), 0.04); set(k + 'Grip', a.grip); set(k + 'Brake', a.brake); set(k + 'Spin', a.spin); } }
       set('grind', FE.grind); set('fAbs', FE.absF); set('rAbs', FE.absR); set('speed', v);
-      this.gravelG.gain.setTargetAtTime(Math.min(0.35, FE.loose * 0.12), t, 0.05);
+      amp('gravel', Math.min(0.35, FE.loose * 0.12), 0.05);
     }
     // マフラーの位置（3人称だけ）
     const side = this.exhaust ? this.exhaust.side : 'center';
@@ -210,20 +228,20 @@ export class Sound {
     const rr = car.surfaceRumble || 0;
     const kv = Math.min(1.4, v / 30);
     const cab = inside ? 1.0 : 0.6;   // 車内は床から響く分、ゴー音が大きい
-    this.roadG.gain.setTargetAtTime(Math.min(0.55, kv * (0.16 + rr * 0.8) * cab), t, 0.05);
+    amp('road', Math.min(0.55, kv * (0.16 + rr * 0.8) * cab), 0.05);
     this.roadF.frequency.setTargetAtTime(180 + v * 4 + rr * 900, t, 0.1);
     this.roadBoom.frequency.setTargetAtTime(70 + v * 0.8, t, 0.2);
-    this.roadBoomG.gain.setTargetAtTime(onPave ? Math.min(0.25, kv * 0.12 * cab) : 0, t, 0.1);
+    amp('roadBoom', onPave ? Math.min(0.25, kv * 0.12 * cab) : 0, 0.1);
     this.treadF.frequency.setTargetAtTime(500 + v * 14, t, 0.1);
-    this.treadG.gain.setTargetAtTime(onPave ? Math.min(0.12, (v / 40) ** 1.5 * 0.05 * tireLoud * (inside ? 0.6 : 1)) : 0, t, 0.1);
-    this.splashG.gain.setTargetAtTime(wetRoad && v > 1 ? Math.min(0.032, (v / 30) * 0.014 * (inside ? 0.7 : 1)) : 0, t, 0.1);
+    amp('tread', onPave ? Math.min(0.12, (v / 40) ** 1.5 * 0.05 * tireLoud * (inside ? 0.6 : 1)) : 0, 0.1);
+    amp('splash', wetRoad && v > 1 ? Math.min(0.032, (v / 30) * 0.014 * (inside ? 0.7 : 1)) : 0, 0.1);
     // ゴトン：どれかの車輪の縮みが一瞬で 6mm 以上変わったら
-    const comp = car.wheels.map((w) => w.compression || 0);
+    const comp = car.wheels.map((w) => w.compression || 0); V.thump.use(0); V.bov.use(0);
     if (this.prevComp && v > 2) {
       let jump = 0; for (let k = 0; k < 4; k++) jump = Math.max(jump, Math.abs(comp[k] - this.prevComp[k]));
       this.thumpWait -= 1;
       if (jump > 0.006 && this.thumpWait <= 0) {
-        const a = Math.min(0.6, jump * 25) * (inside ? 1 : 0.6);
+        const a = Math.min(0.6, jump * 25) * (inside ? 1 : 0.6); V.thump.use(a);
         this.thumpG.gain.cancelScheduledValues(t);
         this.thumpG.gain.setValueAtTime(a, t); this.thumpG.gain.setTargetAtTime(0, t + 0.01, 0.04);
         this.thumpWait = 6;
@@ -234,29 +252,29 @@ export class Sound {
     this.gust += ((Math.random() - 0.5) * 0.08 - this.gust * 0.02);
     const wv = (v / 50) ** 2 * (1 + this.gust);
     this.windF.frequency.setTargetAtTime(300 + v * 9, t, 0.2);
-    this.windG.gain.setTargetAtTime(Math.min(0.45, wv * (inside ? 0.18 : this.ear ? 0.12 : 0.27)), t, 0.1);
+    amp('wind', Math.min(0.45, wv * (inside ? 0.18 : this.ear ? 0.12 : 0.27)), 0.1);
     this.whistleF.frequency.setTargetAtTime(1200 + v * 16, t, 0.3);
-    this.whistleG.gain.setTargetAtTime(inside ? Math.min(0.05, Math.max(0, v - 22) / 30 * 0.03 * (1 + this.gust * 2)) : 0, t, 0.2);
+    amp('whistle', inside ? Math.min(0.05, Math.max(0, v - 22) / 30 * 0.03 * (1 + this.gust * 2)) : 0, 0.2);
     // ターボ
     if (car.spec.turbo?.sc) {
       // スーパーチャージャー：中の羽根が回る「ミャー」。エンジンの回転にそのまま比例し、踏んだ時だけ聞こえる。プシュッは鳴らない [推]
       const b = car.boost || 0, r = car.rpm / car.spec.redline;
       this.turboOsc.frequency.setTargetAtTime(car.rpm * 0.253, t, 0.02);
-      this.turboG.gain.setTargetAtTime(b * (0.15 + 0.85 * r * r) * (inside ? 0.022 : 0.016), t, 0.05);
-      this.turboHissG.gain.setTargetAtTime(b * r * (inside ? 0.02 : 0.014), t, 0.05); car.blowoff = 0;
+      amp('turbo', b * (0.15 + 0.85 * r * r) * (inside ? 0.022 : 0.016), 0.05);
+      amp('turboHiss', b * r * (inside ? 0.02 : 0.014), 0.05); car.blowoff = 0;
     } else if (car.spec.turbo) {
       const b = car.boost || 0;
       this.turboOsc.frequency.setTargetAtTime(1500 + b * 4500 + car.rpm * 0.25, t, 0.08);
-      this.turboG.gain.setTargetAtTime(b * b * (inside ? 0.035 : 0.025), t, 0.05);
-      this.turboHissG.gain.setTargetAtTime(b * (inside ? 0.05 : 0.035), t, 0.05);
+      amp('turbo', b * b * (inside ? 0.035 : 0.025), 0.05);
+      amp('turboHiss', b * (inside ? 0.05 : 0.035), 0.05);
       if (car.blowoff > 0) {
-        const a = Math.min(0.35, car.blowoff * 0.35);
+        const a = Math.min(0.35, car.blowoff * 0.35); V.bov.use(a);
         this.bovG.gain.cancelScheduledValues(t);
         this.bovG.gain.setValueAtTime(a, t); this.bovG.gain.setTargetAtTime(0, t + 0.03, 0.12);
         this.bovF.frequency.setValueAtTime(2600, t); this.bovF.frequency.setTargetAtTime(1200, t, 0.2);
         car.blowoff = 0;
       }
-    } else { this.turboG.gain.setTargetAtTime(0, t, 0.1); this.turboHissG.gain.setTargetAtTime(0, t, 0.1); }
-    this.rainG.gain.setTargetAtTime(weather === 'rain' ? (inside ? 0.0115 : 0.0082) : 0, t, 0.5);
+    } else { amp('turbo', 0, 0.1); amp('turboHiss', 0, 0.1); }
+    amp('rain', weather === 'rain' ? (inside ? 0.0115 : 0.0082) : 0, 0.5);
   }
 }

@@ -20,7 +20,8 @@ class Sight {
     for (const { lo, hi } of course.treeCells || []) { skip.add(lo); if (hi) { skip.add(hi[0]); skip.add(hi[1]); trees.push(...hi); } }
     for (const t of course.treeSupers || []) skip.add(t.m);
     course.group.updateMatrixWorld(true); for (const c of course.lightCells || []) c.m.visible = true; for (const c of course.plainCells || []) c.visible = true; // iPhone で遠い・山の陰で隠していた物も数える（次のコマで戻る）
-    course.group.traverseVisible((o) => { if (o.isMesh && !skip.has(o)) this.addMesh(o); });
+    course.detailAt = null;
+    course.group.traverseVisible((o) => { if (o.isMesh && !skip.has(o) && !o.farTrees) this.addMesh(o); });
     for (const o of trees) this.addMesh(o); // 木は近くで見た時の形（幹と葉）で調べる
     this.near = null;
   }

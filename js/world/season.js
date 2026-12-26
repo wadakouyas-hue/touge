@@ -35,6 +35,8 @@ export function seasonal(mat, kind) {
   { vec4 q = vec4( transformed, 1.0 ); vSeaH = 0.5;
   #ifdef USE_INSTANCING
     q = instanceMatrix * q; vec2 k = fract( instanceMatrix[3].xz * vec2( 0.1731, 0.2917 ) ); vSeaH = fract( ( k.x + k.y * 1.7 ) * 7.13 + k.x * k.y * 31.7 );
+  #elif defined( USE_COLOR_ALPHA )
+    vSeaH = color.a; // 束にした木（bundle.js）。1本ごとの数を、色の4つ目に入れてある
   #endif
   vSeaW = ( modelMatrix * q ).xyz; }`);
     s.fragmentShader = vary + noise + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

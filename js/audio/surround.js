@@ -42,12 +42,13 @@ export function surround(course, r, x, z, fx, fz) {
 
 // 響きを作る部品。たたみ込み（重い）は使わず、遅れ4本を混ぜ合わせて回すだけの軽い作り
 export class Echo {
-  constructor(ctx, input, output) {
-    this.ctx = ctx; this.src = input; this.on = false;
+  // slow = iPhone：フィルターの計算を減らす。響きが要らない所（ひらけた道）が続く間は、つなぎを外して計算も止める
+  constructor(ctx, input, output, slow = null) {
+    this.ctx = ctx; this.src = input; this.out = output; this.on = false; this.light = !!slow; this.quiet = 0; this.asleep = false;
     const gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
-    const lowpass = (f) => { const b = ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = -3.01; return b; }; // Q は山ができない値（回し続けても大きくならない）
+    const lowpass = (f) => { const b = ctx.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = f; b.Q.value = -3.01; return slow ? slow(b) : b; }; // Q は山ができない値（回し続けても大きくならない）
     this.in = gain(1);
-    const pan = [-0.8, 0.8].map((p) => { const n = ctx.createStereoPanner(); n.pan.value = p; n.connect(output); return n; });
+    const pan = this.pan = [-0.8, 0.8].map((p) => { const n = ctx.createStereoPanner(); n.pan.value = p; n.connect(output); return n; });
     this.hall = gain(0); this.in.connect(this.hall);
     const mix = gain(-0.5); // 4本の合計の半分を引いて戻す＝音の量を保ったまま混ざる
     this.lines = [0.0297, 0.0371, 0.0433, 0.0531].map((d, k) => {
@@ -62,9 +63,12 @@ export class Echo {
       return { dl, g };
     });
   }
-  enable(on) { if (on === this.on) return; this.on = on; if (on) this.src.connect(this.in); else this.src.disconnect(this.in); }
+  sleep(z) { if (z === this.asleep) return; this.asleep = z; if (z) { this.src.disconnect(this.in); for (const p of this.pan) p.disconnect(this.out); } else { this.src.connect(this.in); for (const p of this.pan) p.connect(this.out); } }
+  enable(on) { if (on === this.on) return; this.sleep(false); this.on = on; if (on) this.src.connect(this.in); else this.src.disconnect(this.in);
+    if (this.light) for (const p of this.pan) if (on) p.connect(this.out); else p.disconnect(this.out); }
   set(E, k = 1) {
     if (!this.on) return;
+    if (this.light) { if (E.hall > 1e-3 || E.L.g > 1e-3 || E.R.g > 1e-3) { this.quiet = 0; this.sleep(false); } else if (++this.quiet > 240) this.sleep(true); if (this.asleep) return; } // 約4秒つづけて響きが無ければ休む
     const t = this.ctx.currentTime;
     this.hall.gain.setTargetAtTime(E.hall * k, t, 0.12);
     for (const l of this.lines) l.fb.gain.setTargetAtTime(10 ** (-3 * l.d / E.T), t, 0.15);

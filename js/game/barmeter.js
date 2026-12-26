@@ -9,23 +9,29 @@ export class BarMeter {
     canvas.width = W * dpr; canvas.height = H * dpr; this.g.scale(dpr, dpr); this.rpm = 0; this.spd = 0;
   }
   draw(car, dt) {
-    const g = this.g; g.clearRect(0, 0, W, H);
     this.rpm += (car.rpm - this.rpm) * Math.min(1, dt / 0.04); this.spd += (car.speed * 3.6 - this.spd) * Math.min(1, dt / 0.1);
-    const over = this.rpm > this.red - 300;
+    const over = this.rpm > this.red - 300, turbo = this.spec.turbo ? Math.min(1, car.boost || 0) : 0;
+    let lit = 0; while (lit < N && (lit + 0.5) / N * this.max <= this.rpm) lit++;
+    // 見た目が変わらない時は描き直さない（v0.96、iPhone の発熱対策。書き直すたびに電気がいる）
+    const key = [lit, Math.round(this.rpm / 50), car.gearLabel, Math.round(this.spd), over, Math.round(turbo * 168), document.fonts?.status].join(); if (key === this.was) return; this.was = key;
+    const g = this.g; g.clearRect(0, 0, W, H);
     g.fillStyle = 'rgba(13,15,18,0.86)'; g.beginPath(); g.moveTo(23, 0); g.lineTo(W, 0); g.lineTo(W, H); g.lineTo(0, H); g.fill();
     // 回転の棒（赤い所 = レッドゾーン）
     const x0 = 38, w = (W - 24 - x0) / N;
-    for (let k = 0; k < N; k++) {
-      const v = (k + 0.5) / N * this.max, on = v <= this.rpm, red = v >= this.red, x = x0 + k * w;
-      g.fillStyle = red ? (on ? '#ff4a2e' : 'rgba(255,74,46,0.38)') : on ? '#2fe07a' : 'rgba(255,255,255,0.18)';
-      g.beginPath(); g.moveTo(x + 3.5, 12); g.lineTo(x + w + 0.5, 12); g.lineTo(x + w - 3, 32); g.lineTo(x, 32); g.fill();
+    for (const [red, on, col] of [[true, true, '#ff4a2e'], [true, false, 'rgba(255,74,46,0.38)'], [false, true, '#2fe07a'], [false, false, 'rgba(255,255,255,0.18)']]) { // 同じ色の目盛りは、まとめて1回で塗る
+      g.fillStyle = col; g.beginPath();
+      for (let k = 0; k < N; k++) {
+        const v = (k + 0.5) / N * this.max, x = x0 + k * w; if (k < lit !== on || v >= this.red !== red) continue;
+        g.moveTo(x + 3.5, 12); g.lineTo(x + w + 0.5, 12); g.lineTo(x + w - 3, 32); g.lineTo(x, 32); g.closePath();
+      }
+      g.fill();
     }
     g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     const f = (px) => { g.font = `italic 700 ${px}px BC, sans-serif`; };
     g.fillStyle = '#fff'; f(24); const t = (Math.round(this.rpm / 50) * 50).toLocaleString(); g.fillText(t, 34, 116);
     const tw = g.measureText(t).width; g.fillStyle = '#aeb4bb'; f(16); g.fillText('rpm', 39 + tw, 116);
     if (this.spec.turbo) { // 過給（ターボ車だけ）
-      g.fillText('BOOST', 37, 66); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(36, 72, 84, 6); g.fillStyle = '#fff'; g.fillRect(36, 72, 84 * Math.min(1, car.boost || 0), 6);
+      g.fillText('BOOST', 37, 66); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(36, 72, 84, 6); g.fillStyle = '#fff'; g.fillRect(36, 72, 84 * turbo, 6);
     }
     g.textAlign = 'center'; g.fillStyle = over ? '#ff4a2e' : '#2fe07a'; f(92); g.fillText(car.gearLabel, 194, 116);
     g.textAlign = 'right'; g.fillStyle = '#fff'; g.fillText(String(Math.round(this.spd)), W - 66, 116);

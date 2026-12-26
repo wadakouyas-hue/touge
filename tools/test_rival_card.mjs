@@ -15,6 +15,7 @@ for (const [d, w] of [[9.48, /あと\s*9\.48/], [-2.3, /達成[\s\S]*−2\.30/]]
 // 重なり：カード・注意書き・コースの欄・左のボタンが重ならず、画面に収まる
 ok(await p.evaluate(() => { const R = ['tRival', 'tNote', 'tInfo', 'startBtn', 'tSet'].map((i) => document.getElementById(i).getBoundingClientRect()); const g = document.createRange(); g.selectNodeContents(document.querySelector('h1')); R.push(g.getBoundingClientRect()); return R.every((a, i) => a.top >= 0 && a.bottom <= innerHeight && R.every((c, k) => k <= i || a.right <= c.left + 1 || c.right <= a.left + 1 || a.bottom <= c.top + 1 || c.bottom <= a.top + 1)); }), '重なりなし・画面内');
 // 上下キーだけで届く
+await p.waitForSelector('#startBtn.foc', { timeout: 20000 }); // 最初の1コマで「スタート」が選ばれる。その前に押すと、途中で始めに戻ることがある
 for (let i = 0; i < 10 && !(await p.evaluate(() => document.getElementById('tRvGo').classList.contains('foc'))); i++) await p.keyboard.press('ArrowDown');
 ok(await p.evaluate(() => document.getElementById('tRvGo').classList.contains('foc')), '矢印キーで選べる');
 await p.keyboard.press('Enter'); await p.waitForFunction(() => __game.ta.rival && getComputedStyle(document.getElementById('title')).display === 'none', null, { timeout: 15000 });

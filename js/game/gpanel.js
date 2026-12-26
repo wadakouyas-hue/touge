@@ -3,7 +3,9 @@ import * as THREE from '../../vendor/three.module.js';
 
 const G = 9.81;
 export class GPanel {
-  constructor(canvas, spec) {
+  // half = iPhone：計算は毎回、絵は2回に1回（1秒に約15回）
+  constructor(canvas, spec, half = false) {
+    this.half = half; this.n = 0;
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.spec = spec;
     this.W = 250; this.H = 118;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -21,6 +23,7 @@ export class GPanel {
     this.trail.push([this.gx, this.gy]); if (this.trail.length > 40) this.trail.shift();
     const tot = Math.hypot(this.gx, this.gy);
     if (tot > this.peak || this.peakT > 3) { this.peak = tot; this.peakT = 0; } else this.peakT += dt;
+    if (this.half && (this.n ^= 1)) return;
 
     const c = this.ctx, H = this.H;
     c.clearRect(0, 0, this.W, H);

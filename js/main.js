@@ -41,7 +41,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.95.0';
+export const VERSION = '0.96.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -204,7 +204,7 @@ if (TOUCH && settings.touchVer !== 2) { settings.touchSteer = 'swipe'; settings.
 const touch = TOUCH ? new TouchControls(settings.touchSteer || 'swipe') : null;
 if (touch) { input.touch = touch; touch.tiltFlip = !!settings.tiltFlip; touch.show(false); document.body.classList.add('touchmode'); }
 input.steerK = spec.maxSteer / spec.stockDrive.maxSteer; // 切れ角アップを付けた倍率（速い時の切れ角を純正と同じに保つ）
-const sound = new Sound();
+const sound = new Sound(TOUCH);
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
 // ゴースト：settings.rival = best 自分のベスト／crx 黒いCR-X／off 無し（v0.47 までは settings.ghost のあり・なし）
@@ -289,7 +289,7 @@ function updateCamera(dt) {
 }
 
 // ---------- 画面表示 ----------
-const gpanel = new GPanel($('gpanel'), spec);
+const gpanel = new GPanel($('gpanel'), spec, TOUCH);
 // iPhone では全体のマップを上、車のまわりのマップを下（ハンドルとブレーキの間）に分けて置く
 let hudN = 0;
 const mapModes = (m) => TOUCH ? [m === 'both' || m === 'all' ? 'all' : 'off', m === 'both' || m === 'near' ? 'near' : 'off'] : [m, 'off'];
@@ -350,7 +350,7 @@ function updateHud(roadInfo) {
 const menu = $('menu');
 function openMenu(open, tab) { menu.classList.toggle('open', open); paused = open; if (open) { syncMenu(); saveMsg = backMsg; backMsg = ''; fileData = null; snapSure = false; syncSave(); if (tab) showTab(tab); $('mClose').textContent = started ? '走行に戻る' : 'もどる'; } else if (!started) syncTitle(); }
 const tabBtns = [...menu.querySelectorAll('[data-tab]')];
-function showTab(k) { for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; }
+let tabNow = ''; function showTab(k) { tabNow = k; for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; }
 for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
 function syncMenu() {
   $('mWeather').value = settings.weather;
@@ -959,8 +959,10 @@ function frame(now) {
     around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
   }
   if (!player || lesson || rpView !== 'tv') ear = null;
-  sound.listen(ear, dt);
-  sound.update(car, lesson ? (lesson.cam === 'bonnet' ? 'bonnet' : 'chase') : player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
+  // iPhone：設定の画面を開いている間は、音の計算ごと休む（「音」のタブは、つまみを動かして聞けるように鳴らしたまま）
+  sound.rest(TOUCH && paused && !player && tabNow !== 'snd');
+  if (!sound.resting) sound.listen(ear, dt);
+  if (!sound.resting) sound.update(car, lesson ? (lesson.cam === 'bonnet' ? 'bonnet' : 'chase') : player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
   if (lesson) drawLesson(roadInfo); else updateHud(roadInfo);
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;

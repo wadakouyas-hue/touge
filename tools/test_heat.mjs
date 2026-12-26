@@ -16,6 +16,6 @@ await p.selectOption('#mFps', '30'); await p.evaluate(() => document.querySelect
 // 走行：30回でも車の進み方が同じ
 const run = (f) => p.evaluate(async (f) => { const S = f; const g = __game, o = g.input.poll.bind(g.input); g.placeAtStart?.(); g.input.poll = (...a) => { const s = o(...a); s.throttle = 1; s.steer = 0; return s; }; const v0 = g.car.speed, t = performance.now(); await new Promise((r) => setTimeout(r, 1500)); const out = [v0, g.car.speed]; g.input.poll = o; return out; }, f);
 const v = await run(30); ok(v[1] > v[0] + 2, `30回でも加速する ${v.map((x) => (x * 3.6).toFixed(0)).join('→')} km/h`);
-const L = await p.evaluate(() => { const c = __game.course, cam = __game.camera.position, n = () => c.lightCells.filter((l) => l.m.visible).length; c.updateDetail(cam, 16000); const a = n(); c.updateDetail(cam, 16000, 6); const z = n(); c.updateDetail(cam, 16000); return [a, z, n(), c.lightCells.length]; });
+const L = await p.evaluate(() => { const c = __game.course, cam = __game.camera.position, n = () => c.bundles.reduce((a, B) => a + B.parts.filter((q) => !q.tree && q.lim && q.visible).length, 0); c.updateDetail(cam, 16000); const a = n(); c.updateDetail(cam, 16000, 6); const z = n(); c.updateDetail(cam, 16000); return [a, z, n(), c.bundles.reduce((a, B) => a + B.parts.filter((q) => q.lim).length, 0)]; });
 ok(L[0] < L[1] && L[2] === L[0], `遠い小物を隠す ${L}`);
 console.log(bad ? `NG ${bad}` : '全部 OK'); await b.close(); process.exit(bad ? 1 : 0);

@@ -6,6 +6,7 @@
 import { retro } from './headbeam.js';
 import { Unseen, boxOf } from './unseen.js';
 import { lighten, cullSmall } from './lighten.js';
+import { bundle } from './bundle.js';
 import * as THREE from 'three';
 import { seasonal } from './season.js';
 import { buildTunnels, TUNNEL_SIDE } from './tunnels.js';
@@ -768,7 +769,7 @@ export class Course {
       const U = this.unseen = new Unseen(this); group.traverse((o) => { if (o.isMesh && (o.material === this.terrainMat || o.material === this.farMat)) this.plainCells.push(o); });
       for (const m of this.plainCells) U.add(m, boxOf(m), m.material !== this.terrainMat && m.material !== this.farMat);
       for (const { m } of this.lightCells) U.add(m, boxOf(m), true);
-      for (const t of this.treeCells) U.add(t, t.box, true); for (const t of this.treeSupers) U.add(t, t.box, true);
+      for (const t of this.treeCells) U.add(t, t.box, true); bundle(this); // 同じ塗り方の物を1つにまとめて、見える範囲だけ描く
     }
     return group;
   }
@@ -828,7 +829,7 @@ export class Course {
     geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.terrainMat = seasonal(mat, 'ground');
-    return splitMesh(geo, mat, this.lowDetail ? 576 : 800, true); // 見えている区画だけ描く
+    return splitMesh(geo, mat, this.lowDetail ? 384 : 800, true); // 見えている区画だけ描く
   }
 
   // 遠くの山（粗い地形）。詳しい地形の範囲は抜く
@@ -861,7 +862,7 @@ export class Course {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     this.farMat = seasonal(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'ground');
-    return splitMesh(geo, this.farMat, this.lowDetail ? 2880 : 4000, false);
+    return splitMesh(geo, this.farMat, this.lowDetail ? 1920 : 4000, false);
   }
 
   // 道に沿った位置 sm・横の位置 lat の、路面の上の点（ribbon と同じ形になるよう、点ごとの右方向でつなぐ）
@@ -1300,7 +1301,7 @@ export class Course {
       const part = bars.slice(k, k + 260), im = new THREE.InstancedMesh(one, steel, part.length);
       part.forEach(([A, B, tx, ty], j) => {
         d.copy(B).sub(A); const len = d.length(); d.divideScalar(len); up.set(0, 1, 0); if (Math.abs(d.y) > 0.9) up.set(1, 0, 0);
-        rt.crossVectors(d, up).normalize(); up.crossVectors(rt, d); m4.makeBasis(rt.multiplyScalar(tx), up.multiplyScalar(ty), d.multiplyScalar(len)); m4.setPosition((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); im.setMatrixAt(j, m4);
+        rt.crossVectors(up, d).normalize(); up.crossVectors(d, rt); m4.makeBasis(rt.multiplyScalar(tx), up.multiplyScalar(ty), d.multiplyScalar(len)); m4.setPosition((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); im.setMatrixAt(j, m4);
       });
       im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); g.add(im);
     }
@@ -1710,7 +1711,7 @@ export class Course {
         this.treeCells.push({ box, lo, hi });
       }
     });
-    if (this.lowDetail) { // iPhone：4×4区画をまとめた遠くの木。まわり全部が遠い時は、こちらを1回で描く
+    if (this.lowDetail && this.pads) { // iPhone：4×4区画をまとめた遠くの木。まわり全部が遠い時は、こちらを1回で描く
       this.treeSupers = []; const S = new Map(), C3 = CELL * 4;
       for (const t of this.treeCells) { if (!t.hi) continue; const k = [t.lo.geometry.uuid, Math.floor((t.box[0] + t.box[1]) / 2 / C3), Math.floor((t.box[2] + t.box[3]) / 2 / C3)].join(); if (!S.has(k)) S.set(k, []); S.get(k).push(t); }
       for (const L of S.values()) {
@@ -1730,6 +1731,8 @@ export class Course {
   updateDetail(cam, fogFar, zoom = 1, car = cam) {
     const out = (b, p) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[1]), Math.max(b[2] - p.z, 0, p.z - b[3])), NEAR = this.lowDetail ? this.treeNear * Math.min(2, zoom) : this.treeNear; // 望遠では、その分だけ遠くの木まで細かい形
     if (this.unseen) this.unseen.update(cam);
+    // iPhone：カメラが 1.5m 動くまで（または山の陰の調べが進むまで）は、どの区画を描くかを決め直さない
+    if (this.lowDetail && this.bundles) { const D = this.detailAt, u = this.unseen; if (D && D.u === u && D.at === u.at && D.zoom === zoom && D.fog === fogFar && Math.abs(D.x - cam.x) + Math.abs(D.z - cam.z) + Math.abs(D.cx - car.x) + Math.abs(D.cz - car.z) < 1.5) return; this.detailAt = { u, at: u.at, zoom, fog: fogFar, x: cam.x, z: cam.z, cx: car.x, cz: car.z }; }
     if (this.lightCells) cullSmall(this, cam, zoom);
     for (const { box: b, lo, hi, unseen } of this.treeCells || []) {
       if (unseen?.off) { lo.visible = false; if (hi) hi[0].visible = hi[1].visible = false; continue; }

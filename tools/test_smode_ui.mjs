@@ -4,7 +4,7 @@ const out = process.argv[2], phone = process.argv[3] === 'phone'; let ng = 0; co
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext(phone ? { ...devices['iPhone 13 landscape'] } : { viewport: { width: 1440, height: 810 }, deviceScaleFactor: 2 }), p = await ctx.newPage();
 p.on('pageerror', (e) => { ng++; console.log('エラー', e.message); });
-await p.addInitScript(() => { if (!localStorage.getItem('touge.settings')) localStorage.setItem('touge.settings', JSON.stringify({ course: 'gunsai_b', v53: true, weather: 'clear', v93: true, timeMode: 'fixed' })); });
+await p.addInitScript(() => { if (!localStorage.getItem('touge.settings')) localStorage.setItem('touge.settings', JSON.stringify({ course: 'gunsai_b', v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14 })); });
 const load = async () => { await p.goto('http://localhost:8123/index.html'); await p.waitForFunction(() => window.__game?.course?.group, null, { timeout: 40000 }); };
 const st = () => p.evaluate(() => ({ s: __game.car.sMode, on: document.getElementById('sBtn').classList.contains('on'), save: JSON.parse(localStorage.getItem('touge.settings')).sMode, sel: document.getElementById('mSmode').value, vis: document.getElementById('sBtn').getClientRects().length > 0 }));
 const press = async () => { if (phone) await p.tap('#sBtn'); else await p.click('#sBtn'); await p.waitForTimeout(400); };

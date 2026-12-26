@@ -25,7 +25,7 @@ export class MiniMap {
     this.setMode(mode);
   }
   setMode(mode) {
-    this.mode = mode; this.parts = mode === 'both' ? ['all', 'near'] : mode === 'off' ? [] : [mode];
+    this.was = null; this.mode = mode; this.parts = mode === 'both' ? ['all', 'near'] : mode === 'off' ? [] : [mode];
     const m = Math.max(1, this.parts.length), long = SZ * m + 8 * (m - 1);
     const w = SZ, h = long;
     this.cv.width = w * this.dpr; this.cv.height = h * this.dpr;
@@ -48,6 +48,9 @@ export class MiniMap {
     const c = this.ctx, q = car.quat;
     const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y));
     if (Math.hypot(fx, fz) > 0.2) this.head = Math.atan2(fx, -fz); // 北 = 0、時計回り
+    if (this.parts.length === 1 && this.parts[0] === 'all') { // 全体のマップだけの時（iPhone）は、印が半画素より動いた時だけ描き直す
+      const r = (o) => (o ? this.toMap(o.x, o.z).map((v) => Math.round(v * 2)).join() : ''), k = [r(car.pos), Math.round((this.head || 0) * 20), r(ghost), this.stations, this.course.reverse, document.fonts?.status].join('|'); if (k === this.was) return; this.was = k;
+    }
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height);
     this.parts.forEach((p, i) => {
       c.save(); if (i) c.translate(0, (SZ + 8) * i);
