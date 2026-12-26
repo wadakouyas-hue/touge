@@ -2,7 +2,7 @@
 set -e
 T=/home/user/touge/tools/course; mkdir -p /tmp/azusa; cd /tmp/azusa
 [ -f rcl.json ] || python3 $T/azusa/tiles.py | tail -1
-python3 $T/azusa/route.py | head -9
+python3 $T/azusa/route.py | sed -n 1,9p
 [ -f roads_all.json ] || python3 $T/fetch2.py 137.70 36.12 137.80 36.19 | tail -1
 [ -f dem.npz ] || python3 $T/dem.py | tail -2
 ENDFLAT=1 GMAX=0.08 CELL=12 python3 $T/build_course.py | grep -v ^cross | tail -20

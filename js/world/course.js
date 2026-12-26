@@ -820,12 +820,12 @@ export class Course {
         for (const [sx, sz, sr] of [...(this.data.sacred || []), ...(this.data.yard || [])]) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) c.lerp(cStone, 0.7); // 境内は石敷き・砂利
         for (const [sx, sz, sr] of this.data.thin || []) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) { c.lerp(cField, 0.45); break; } // 木を減らした所は明るい草地
         if (this.data.look) { // 碓氷峠：林の地面は落ち葉の茶色、めがね橋の足もとは明るい草の斜面
-          if (rt && rt.d < 70 && (vg === 1 || vg === 2)) c.lerp(cLeaf, 0.5);
+          if (rt && rt.d < (this.data.look.tall ? 34 : 70) && (vg === 1 || vg === 2)) c.lerp(cLeaf, 0.5); else if (this.data.look.tall && vg < 3) c.lerp(cForest, 0.55); // 梓川：道から離れた山は、木におおわれた濃い緑
           for (const [sx, sz, sr] of this.data.look.grassy || []) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) c.copy(cField).multiplyScalar(1.3);
         }
         const tn = this.townAt(cxm, czm);
         if (tn >= 12) c.lerp(cTown, Math.min(0.75, (tn - 12) / 30 + 0.4)); // 街の地面は灰色（舗装・砂利）
-        if (ny < 0.8) c.lerp(this.data.look ? cSlope : c3, clamp((0.8 - ny) * 3, 0, 1));
+        if (ny < 0.8 && !(this.data.look?.tall && !(rt && rt.d < 34))) c.lerp(this.data.look ? cSlope : c3, clamp((0.8 - ny) * 3, 0, 1));
         if (this.town) { const q = groundColor(this, x0 + 1, z0 + 1); if (q !== null) c.setHex(q); } // 航空写真から読んだ色
         c.multiplyScalar(0.94 + hash((ix * 7919 + iz * 104729 + salt) | 0) * 0.1);
         for (let k = 0; k < 9; k++) pos.push(p[k]);
@@ -946,7 +946,7 @@ export class Course {
   buildRoadMesh() {
     const g = new THREE.Group();
     const anis = this.anisotropy || 8;
-    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : this.data.look ? 0x969698 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide, vertexColors: true });
+    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : this.data.look ? (this.data.look.tall ? 0x84878c : 0x969698) : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide, vertexColors: true });
     const conc = this.concS.length ? (i) => this.isConc(this.s[i]) : null;
     const dim = (i) => { if (this.kind[i] !== 2) return 1; let d = 0; while (d < 8 && this.kind[i - d] === 2 && this.kind[i + d] === 2) d++; return 1 - 0.5 * d / 8; }; // トンネルの中は日が届かないので、口から16mかけて暗くする
     const tint = (geo) => { const cl = []; for (let i = 0; i < this.n; i++) { const v = dim(i); cl.push(v, v, v, v, v, v); } geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); return geo; };
@@ -1186,9 +1186,11 @@ export class Course {
     const cm = retro(new THREE.MeshBasicMaterial({ color: 0xf2f2ee, side: THREE.DoubleSide }));
     const look = this.data.look; // 碓氷峠：オレンジの実線。横断歩道の前後だけ白の実線（yas の写真）
     if (look) {
-      const om = retro(new THREE.MeshBasicMaterial({ color: 0xd8893a, side: THREE.DoubleSide })), white = (i) => this.inRange(look.centerWhite, i), chip = (i) => hash(i * 13 + 5) > 0.012; // 所々はがれている [推]
-      g.add(new THREE.Mesh(this.ribbon(() => -0.085, () => 0.085, 0.03, (i) => !white(i) && chip(i)), om), new THREE.Mesh(this.ribbon(() => -0.08, () => 0.08, 0.03, (i) => white(i) && chip(i)), cm));
-      this.lineMats = [mat, cm, om]; return g;
+      const om = retro(new THREE.MeshBasicMaterial({ color: 0xd8893a, side: THREE.DoubleSide })), white = (i) => this.inRange(look.centerWhite, i), worn = (i) => this.inRange(look.worn, i), chip = (i) => hash(i * 13 + 5) > (worn(i) ? 0.12 : 0.012), twin = (i) => this.inRange(look.twin, i); // 所々はがれている [推]。worn = すり切れた所、twin = 2本線（奈川渡ダムの堤の上）
+      for (const o of look.twin ? [-0.13, 0.13] : []) g.add(new THREE.Mesh(this.ribbon(() => o - 0.05, () => o + 0.05, 0.03, (i) => twin(i) && chip(i)), om));
+      g.add(new THREE.Mesh(this.ribbon(() => -0.085, () => 0.085, 0.03, (i) => !white(i) && !twin(i) && !worn(i) && chip(i)), om), new THREE.Mesh(this.ribbon(() => -0.08, () => 0.08, 0.03, (i) => white(i) && chip(i)), cm));
+      const fm = look.worn && retro(new THREE.MeshBasicMaterial({ color: 0x84694a, side: THREE.DoubleSide })); if (fm) g.add(new THREE.Mesh(this.ribbon(() => -0.07, () => 0.07, 0.03, (i) => worn(i) && !twin(i) && chip(i)), fm));
+      this.lineMats = fm ? [mat, cm, om, fm] : [mat, cm, om]; return g;
     }
     if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75 && !bare(i) && !(this.town && this.town.D.noCenter.some(([a, b]) => this.town.mOf(i) >= a && this.town.mOf(i) < b))), cm));
     this.lineMats = [mat, cm];
@@ -1200,7 +1202,7 @@ export class Course {
     const g = new THREE.Group();
     const concrete = new THREE.MeshLambertMaterial({ color: 0xa9a59c, flatShading: true, side: THREE.DoubleSide });
     this.structMats = [concrete];
-    const isB = (i) => this.kind[i] === 1 && this.kind[i - 1] === 1, brown = this.data.look ? (i) => this.inRange(this.data.look.brown, i) : null, isP = brown ? (i) => isB(i) && !brown(i) : isB;
+    const isB = (i) => this.kind[i] === 1 && this.kind[i - 1] === 1, brown = this.data.look ? (i) => this.inRange(this.data.look.brown, i) : null, crest = (i) => this.data.look?.tall && (this.data.noPier || []).some(([a, b]) => i > a && i <= b), isP = brown ? (i) => isB(i) && !brown(i) && !crest(i) : isB; // crest = 奈川渡ダムの堤の上（歩道と欄干は azusa.js）
     for (const sgn of [-1, 1]) {
       if (brown) g.add(this.wall((hw) => sgn * (hw + 0.4), -1.2, 0.12, (i) => isB(i) && brown(i), concrete)); // 欄干の代わりに茶色の柵を付ける所（usui.js）は、低い縁だけ
       g.add(this.wall((hw) => sgn * (hw + 0.4), -1.2, 0.9, isP, concrete)); // 側面 + 欄干の外側

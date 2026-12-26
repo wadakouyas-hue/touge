@@ -2,6 +2,7 @@
 // 見た目だけで、当たり判定はなし。ダムの長さと高さは公表値に合わせ、厚さ・色・細かい形は [推]
 import * as THREE from 'three';
 import { Bag, tint } from './usui.js';
+import { shotTex } from './works.js';
 
 const DS = { side: THREE.DoubleSide };
 // ダムのコンクリート（1枚 = 30m × 15m）：2m ごとの打ち継ぎの線、15m ごとの縦の継ぎ目、水のしみ
@@ -94,6 +95,9 @@ export function buildAzusa(c, g) {
     for (const e of [-0.36, -0.12, 0.12, 0.36]) { box(F, -3, L + 3, -3.2, -0.45, e * w - 0.12, e * w + 0.12, ST); box(F, -3, L + 3, -3.35, -3.2, e * w - 0.45, e * w + 0.45, ST); }
     for (let a = 4; a < L; a += 7) box(F, a - 0.1, a + 0.1, -2.7, -0.9, -w * 0.36, w * 0.36, ST);
     for (const s of [-1, 1]) { box(F, -1, L + 1, 0, 0.35, s * w / 2 - 0.25, s * w / 2 + 0.05, 0xd8d5cb); for (let a = 0; a <= L; a += 2.5) box(F, a - 0.04, a + 0.04, 0.35, 1.3, s * w / 2 - 0.14, s * w / 2 - 0.06, 0xd6dbdc); box(F, 0, L, 1.22, 1.3, s * w / 2 - 0.14, s * w / 2 - 0.06, 0xd6dbdc); }
+    for (const a of [12.5, L - 15]) { // 道のすぐ谷側の橋脚：2本の太い柱と、上の横桁（yas の写真）
+      const p = F(a, 0, 0), d = ground(p[0], p[2]) - y - 3; box(F, a - 1.1, a + 1.1, -5.4, -3.35, -w / 2 - 0.3, w / 2 + 0.3, 0xcfcbc0); for (const s of [-1, 1]) box(F, a - 1, a + 1, d, -5.4, s * w * 0.3 - 1.1, s * w * 0.3 + 1.1, 0xc6c2b6);
+    }
     for (const [a, s] of [[0, -1], [L, 1]]) { // 橋台と坑口。坑口は橋から山の側へ 7m
       box(F, Math.min(a + s * 3, a + s * 9), Math.max(a + s * 3, a + s * 9), -15, -0.1, -w / 2 - 0.4, w / 2 + 0.4, 0xc4c0b4);
       const f = a + s * 8, R = w / 2 - 0.4, n = 14, pt = (k, r) => [Math.cos(Math.PI * k / n) * r, 1.6 + Math.sin(Math.PI * k / n) * r * 0.95], q = (A) => plain.quad(...A.map(([o, b]) => F(f, b, o)), tint(0xc6c2b6, 1)), T = 9.4, X = w / 2 + 3.6;
@@ -102,6 +106,56 @@ export function buildAzusa(c, g) {
       for (let o = -R + 0.4; o < R - 0.6; o += 1.5) box(F, a + s * 5 - 0.05, a + s * 5 + 0.05, 0.4, 1.05, o, o + 1.3, 0xe8822a); // 工事中の柵
     }
   }
+  buildCrest(c, g, plain, box);
   if (wall.p.length) g.add(wall.mesh(new THREE.MeshLambertMaterial({ map: damTex(c.anisotropy || 8), vertexColors: true, ...DS })));
   if (plain.p.length) g.add(plain.mesh(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...DS })));
+}
+
+// ---- 奈川渡ダムの堤の上と両岸（yas の写真 2026年6月）：両側の歩道・鎖の柵・古いコンクリートの欄干、門形の塔、坑口の階段、吹付の斜面。寸法は [推] ----
+// 歩道は当たり（道の端）の外側にあるので、車は歩道の縁石の所で止まる
+export const WALK = 1.35; // 歩道の幅
+function buildCrest(c, g, plain, box) {
+  const D = c.data, L = D.look; if (!L || !L.tall) return;
+  const low = c.lowDetail, at = (i, sd, o) => { const y = c.yawAt(i), rx = Math.cos(y) * sd, rz = -Math.sin(y) * sd, w = c.hw[i] + o, h = c.py[i] + c.cross(sd * c.hw[i], i); return (a, b, d) => [c.px[i] + rx * (w + a) - Math.sin(y) * d, h + b, c.pz[i] + rz * (w + a) - Math.cos(y) * d]; };
+  for (const [a, b] of D.noPier || []) for (const sd of [-1, 1]) for (let i = a + 1; i <= b; i++) {
+    const P = at(i - 1, sd, 0), Q = at(i, sd, 0), strip = (o0, y0, o1, y1, col, k = 1) => plain.quad(P(o0, y0, 0), Q(o0, y0, 0), Q(o1, y1, 0), P(o1, y1, 0), tint(col, k)), v = 0.94 + ((i * 7919) % 13) / 100, X = WALK;
+    strip(0.02, 0, 0.05, 0.17, 0x8d8875, v); strip(0.05, 0.17, 0.24, 0.17, 0x99947f, v); strip(0.24, 0.16, X, 0.15, 0x6b6c6a, v);      // 縁石・歩道の舗装
+    strip(X, 0.1, X + 0.03, 0.98, 0x7f7a6b, v); strip(X + 0.03, 0.98, X - 0.06, 1.0, 0x6f6b5d); strip(X - 0.06, 1.0, X - 0.04, 1.16, 0x8b8675, v); strip(X - 0.04, 1.16, X + 0.36, 1.16, 0x98937f, v); strip(X + 0.36, 1.16, X + 0.34, -1.3, 0x86816f, v); // 欄干：上に張り出した笠
+    if (i % 2 === 0) { const F = at(i, sd, X); box((x, y, z) => F(x, y, z), -0.012, 0.02, 0.48, 0.78, -0.75, 0.75, 0xc9c8bf); }                       // 欄干の明るい板
+    if ((i - a) % 2 === 1) { const F = at(i, sd, 0.15); box(F, -0.035, 0.035, 0.15, 0.82, -0.035, 0.035, 0x6f5a3c); box(F, -0.045, 0.045, 0.82, 0.98, -0.045, 0.045, 0xd68a22); // 鎖の柵の柱
+      if (i > a + 2) { const G = at(i - 2, sd, 0.15), n = low ? 2 : 4, p = (u) => { const A = G(0, 0.86, 0), B = F(0, 0.86, 0); return A.map((q, k) => q + (B[k] - q) * u - (k === 1 ? 1.6 * u * (1 - u) : 0)); }; for (let k = 0; k < n; k++) { const s = p(k / n), e = p((k + 1) / n), up = (q) => [q[0], q[1] + 0.035, q[2]]; plain.quad(s, e, up(e), up(s), tint(0xb7b4aa, 1)); } } }
+  }
+  for (const [a, b] of D.noPier || []) for (const sd of [-1, 1]) for (const [i, s] of [[a, 1], [b, -1]]) box(at(i, sd, WALK), -0.12, 0.42, -1.3, 1.35, -0.3, 0.3, 0x98937f); // 欄干の端の柱
+  // 門形の塔（堤の北の端、下流側）：4本の柱の上に箱、柱の間に斜めの階段
+  for (const [x, z, yaw, hs, h, w, d, y] of L.gantry || []) {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw), F = (a, b, e) => [x + cs * a + sn * e, y + b, z - sn * a + cs * e], C = 0xc9c6ba, R = 0x9a6b45;
+    for (const s of [-1, 1]) for (const t of [-1, 1]) { box(F, s * (w / 2 - 0.5) - 0.5, s * (w / 2 - 0.5) + 0.5, -4, 4, t * (d / 2 - 0.5) - 0.45, t * (d / 2 - 0.5) + 0.45, R); box(F, s * (w / 2 - 0.5) - 0.55, s * (w / 2 - 0.5) + 0.55, 4, hs, t * (d / 2 - 0.5) - 0.5, t * (d / 2 - 0.5) + 0.5, C); }
+    box(F, -w / 2, w / 2, 3.6, 4.4, -d / 2, d / 2, C); box(F, -w / 2 - 0.25, w / 2 + 0.25, hs, h, -d / 2 - 0.25, d / 2 + 0.25, 0xd3d0c5); box(F, -w / 2, w / 2, h, h + 0.3, -d / 2, d / 2, 0x9a978b);
+    for (const t of [-1, 1]) { plain.quad(F(-w / 2 + 1, 4.4, t * d * 0.2), F(-w / 2 + 2.2, 4.4, t * d * 0.2), F(w / 2 - 1, hs, t * d * 0.2), F(w / 2 - 2.2, hs, t * d * 0.2), tint(0xb4b1a6, 1)); for (const a of [-1.3, 1.3]) box(F, a - 0.5, a + 0.5, hs + 1.1, hs + 1.9, t * (d / 2 + 0.27) - 0.02, t * (d / 2 + 0.27) + 0.02, 0x3a3f42); }
+  }
+  // 坑口の両わきの階段と手すり、壁の上の通路 [点の番号, 向き 1/-1]
+  for (const [i, out] of L.stairs || []) {
+    const yw = c.yawAt(i) + (out > 0 ? 0 : Math.PI), cs = Math.cos(yw), sn = Math.sin(yw), F = (a, b, e) => [c.px[i] + a * cs + e * sn, c.py[i] + b, c.pz[i] - a * sn + e * cs], T = 8.4, X0 = 8.6, X1 = 19, n = 14, ST = 0xc3c8c9;
+    for (const s of [-1, 1]) {
+      const m = (a0, a1, b0, b1, e0, e1, col) => box(F, Math.min(s * a0, s * a1), Math.max(s * a0, s * a1), b0, b1, e0, e1, col), Y = (a) => T * (1 - (a - X0) / (X1 - X0));
+      const foot = [F(s * 5.5, -1, 0.3), F(s * (X1 + 14), -1, 0.3), F(s * (X1 + 14), 3.6, 0), F(s * 5.5, T, 0)]; plain.quad(...(s > 0 ? foot : foot.reverse()), tint(0x8f8b7e, 1));           // 足もとの擁壁
+      for (let k = 0; k < n; k++) { const a = X0 + (X1 - X0) * k / n, b = X0 + (X1 - X0) * (k + 1) / n; m(a, b, Y(b) - 0.5, Y(b) + 0.1, 0.3, 1.6, 0xaaa698); if (k % 2 === 0) for (const e of [0.35, 1.55]) m(a - 0.03, a + 0.03, Y(a), Y(a) + 1.05, e - 0.03, e + 0.03, ST); }
+      for (const e of [0.35, 1.55]) for (const h of [0.6, 1.05]) plain.quad(F(s * X0, T + h, e), F(s * X1, h, e), F(s * X1, h + 0.06, e), F(s * X0, T + h + 0.06, e), tint(ST, 1));
+      m(X1 + 0.5, X1 + 14, 3.6, 3.75, -0.4, 0.2, 0xaaa698);
+    }
+    box(F, -X0, X0, T - 0.3, T, 0, 1.6, 0xaaa698); for (const h of [0.5, 1.05]) box(F, -X0, X0, T + h, T + h + 0.06, 1.52, 1.58, ST); for (let a = -X0; a <= X0; a += X0 / 6) box(F, a - 0.03, a + 0.03, T, T + 1.05, 1.52, 1.58, ST);
+  }
+  // 吹付の斜面とロックボルト：円の中の急な地面に、2.5m のマスで沿わせる
+  const shot = new Bag(), S = 2.5, W = [1, 1, 1];
+  const Y = (x, z) => { const r = c.nearestRoad(x, z, null); let y = c.terrainRaw(x, z); if (r && r.kind === 2 && r.d < r.hw + 6) y = Math.max(y, r.y + 8.6); return [y, r]; };
+  for (const [cx, cz, R] of L.shot || []) {
+    const N = Math.ceil(R / S), M = new Map(), pt = (i, j) => { const k = i * 1000 + j; if (!M.has(k)) { const x = cx + i * S, z = cz + j * S, [y0, r] = Y(x, z), q = Math.hypot(i, j) * S / R / (0.8 + 0.2 * Math.sin(i * 0.9 + 1) * Math.cos(j * 0.7)), y = y0 + 0.35 - Math.max(0, q - 0.7) * 5, bad = r && (r.kind === 2 ? y < r.y + 7 : r.d < r.hw + 3.5 || y < r.y + 1.2); M.set(k, { p: [x, y, z], bad: bad || q > 1 }); } return M.get(k); };
+    for (let i = -N; i < N; i++) for (let j = -N; j < N; j++) {
+      const q = [pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)]; if (q.some((v) => v.bad)) continue; const P = q.map((v) => v.p), ys = P.map((v) => v[1]), dh = Math.max(...ys) - Math.min(...ys); if (dh < 1.1 || dh > 14) continue;
+      const U = P.map((v) => [(v[0] + v[2] * 0.6) / 6, v[1] / 6]), k = 0.86 + ((i * 31 + j * 17) % 7 + 7) % 7 * 0.022; shot.quad(...P, tint((i * 5 + j * 3) % 11 === 0 ? 0xb9b08c : 0xe6dfd0, k), ...U); if ((i + j) % 2) continue;
+      const a = P[0], u = [P[3][0] - a[0], P[3][1] - a[1], P[3][2] - a[2]], w = [P[1][0] - a[0], P[1][1] - a[1], P[1][2] - a[2]], n = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]], l = Math.hypot(...n) || 1, m = [a[0] + n[0] / l * 0.2, a[1] + n[1] / l * 0.2, a[2] + n[2] / l * 0.2], e = 0.08;
+      if (!low || i % 2 === 0) plain.quad(...[[-e, -e], [-e, e], [e, e], [e, -e]].map(([s, t]) => m.map((v, z) => v + u[z] * s + w[z] * t)), tint(0xe2e0d6, 1)); // ロックボルトの頭
+    }
+  }
+  if (shot.p.length) { const m = shot.mesh(new THREE.MeshLambertMaterial({ map: shotTex(c.anisotropy || 8), vertexColors: true, flatShading: true, ...DS })); g.add(m); }
 }

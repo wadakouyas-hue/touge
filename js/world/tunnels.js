@@ -144,6 +144,11 @@ export function buildTunnels(c, g, anis) {
       const pl = plate(name, false, 1.9, 0.5); pl.position.set(0, D.top + 1.25, 0.03); G.add(pl);
       box(R + 1.6, 0.05, 0.05, steel, -(R + 1.6) / 2 + 1.4, D.top + 0.66, 0.05); // 電線の管と、箱2つ
       for (const x of [-1.05, 1.4]) { box(0.38, 0.42, 0.2, white, x, D.top + 0.68, 0.12); box(0.04, 0.5, 0.04, steel, x, D.top + 0.25, 0.06); }
+      if (c.data.look?.tall) { // 梓川：坑口の上の落石よけの柵と、黄色いお知らせの板（文字なし）
+        const W = R + 0.9; for (const x of [-W, 0, W]) box(0.09, 1.9, 0.09, steel, x, T + 0.95, -0.5); for (const y of low ? [0.5, 1.0, 1.8] : [0.3, 0.6, 0.9, 1.2, 1.5, 1.85]) box(W * 2, 0.035, 0.035, steel, 0, T + y, -0.5);
+        for (const s of [-1, 1]) { const m = box(0.07, 2.3, 0.07, steel, s * (W - 0.75), T + 0.9, -0.5); m.rotation.z = s * -0.7; }
+        box(1.5, 0.78, 0.05, lam({ color: 0xd9a019 }), R - 0.35, D.top + 0.35, 0.1); for (const y of [0.16, 0, -0.16]) box(1.1, 0.05, 0.01, lam({ color: 0xa8542a }), R - 0.35, D.top + 0.33 + y, 0.13); box(0.5, 0.7, 0.05, white, R + 0.45, D.top - 0.65, 0.1); box(0.45, 0.65, 0.2, steel, R + 0.75, 1.5, 0.12); box(0.06, D.top + 0.6, 0.06, steel, R + 0.98, D.top / 2 + 0.3, 0.05);
+      }
       box(1.9, 4.4, 0.6, mossy, -R - 2.9, 1.4, -0.9); box(1.3, 2.6, 0.6, mossy, R + 2.4, 0.8, 0.3); // わきの古い土留め
       // つた：上のふちと右側から垂れる葉のかたまり
       for (let k = 0; k < 46; k++) { const q = h32(no * 977 + k * 31 + (out > 0 ? 0 : 7)), q2 = h32(no * 977 + k * 31 + 5 + (out > 0 ? 0 : 7)), side = k % 3 === 0 ? 0 : k % 3; const x = side === 0 ? (q - 0.5) * (R * 2 + 3) : side === 1 ? R + 0.7 + q * 3.6 : -R - 0.9 - q * 3.2, y = side === 0 ? T + 0.2 - q2 * q2 * 1.5 : 0.4 + q2 * (T + 0.6); ivy.push([i, out, x, y, -0.15 - (side ? q * 0.7 : 0), 0.5 + h32(k * 7 + no) * 0.75, h32(k * 13 + no)]); }

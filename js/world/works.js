@@ -60,7 +60,7 @@ export function planWorks(c) {
       const N = G.map((_, j) => { const L = new Float32Array(15); for (let q = 0; q < 15; q++) { let s = 0, m = 0; for (let v = Math.max(0, j - 3); v <= Math.min(n - 1, j + 3); v++) { s += G[v][q]; m++; } L[q] = s / m; } return L; });
       const a0 = a, at = (j, o) => { const t = clamp((o - c.hw[a0 + j] - c.shoulder) / 2, 0, 13.999), q = Math.floor(t); return N[j][q] * (1 - t + q) + N[j][q + 1] * (t - q); };
       const plan = (j, type, low = 1.8) => { // 法枠・吹付のある所は、擁壁を低くして法面を長く見せる
-        const i = a + j, e = c.hw[i] + c.shoulder, h = type === GRASS && !D.look ? wh[i] : Math.min(wh[i], low), lean = type === SHOT ? SLOPE[SHOT] : LEAN, o2 = e + 0.05 + lean * h + (type === SHOT ? 0 : 0.5), top = c.py[i] + c.cross(sg * c.hw[i], i) + h, EE = Math.max(o2 + 1.5, rows[j] + 1);
+        const i = a + j, e = c.hw[i] + c.shoulder, h = type === GRASS && (!D.look || D.look.tall) ? wh[i] : Math.min(wh[i], low), lean = type === SHOT ? SLOPE[SHOT] : LEAN, o2 = e + 0.05 + lean * h + (type === SHOT ? 0 : 0.5), top = c.py[i] + c.cross(sg * c.hw[i], i) + h, EE = Math.max(o2 + 1.5, rows[j] + 1);
         let oc = o2; while (oc < EE - 1 && top + cutY(oc - o2, SLOPE[type]) < at(j, oc) && cutY(oc - o2, SLOPE[type]) < MAXCUT) oc += 0.4;
         return { type, h, o2, oc, E: EE, top, cut: cutY(oc - o2, SLOPE[type]) };
       };
@@ -72,7 +72,7 @@ export function planWorks(c) {
         const q = h32(id * 53 + side * 17 + 5), type = D.look ? GRASS : cut > 2.6 ? (q < 0.5 ? FRAME : q < 0.8 ? SHOT : GRASS) : cut > 1.5 ? (q < 0.2 ? FRAME : q < 0.45 ? SHOT : GRASS) : GRASS;
         const inner = h32(id * 53 + side * 17 + 9) < 0.7 ? 0 : 1, foot = type === SHOT && h32(id * 53 + side * 17 + 13) < 0.55; // foot = 擁壁なしで足元から吹付
         const low = 1.5 + Math.floor(h32(id * 53 + side * 17 + 21) * 3) * 0.5;
-        for (let j = j0; j <= j1; j++) { const p = plan(j, type, low); p.inner = inner; p.foot = foot; if (D.look) p.old = [h32(id * 31 + side * 11 + 3) < 0.35, q < 0.42 ? 1 : q < 0.72 ? 2 : 0]; /* 碓氷峠：[古いコンクリートの擁壁か, 上の柵 1=緑の金網 2=柱とワイヤー 0=なし] [推] */ p.anchor = type === FRAME && h32(id * 7 + 3) < 0.5; W[a + j] = p; p.nat = (o) => at(j, o); }
+        for (let j = j0; j <= j1; j++) { const p = plan(j, type, low); p.inner = inner; p.foot = foot; if (D.look?.tall) p.old = [c.inRange(D.look.conc, a + j) || h32(id * 31 + side * 11 + 3) < 0.2, q < 0.72 ? 3 : 0]; /* 梓川：高い積みブロックか古いコンクリート、上はめっきの柵 */ else if (D.look) p.old = [h32(id * 31 + side * 11 + 3) < 0.35, q < 0.42 ? 1 : q < 0.72 ? 2 : 0]; /* 碓氷峠：[古いコンクリートの擁壁か, 上の柵 1=緑の金網 2=柱とワイヤー 0=なし] [推] */ p.anchor = type === FRAME && h32(id * 7 + 3) < 0.5; W[a + j] = p; p.nat = (o) => at(j, o); }
         j0 = j1 + 1;
       }
       // 切土の終わりを前後でならし、両端は低くして地面へすりつける
@@ -153,10 +153,15 @@ const oldConcTex = (anis) => tex(256, 256, anis, (g, w, h, rnd) => {
   g.fillStyle = 'rgba(36,34,26,.55)'; for (const y of [0, 128]) g.fillRect(0, y, w, 2); speck(g, w, h, rnd, 30);
 });
 // 緑の金網（ひし形の目、縦 1.1m ぶん）
-const meshTex = (anis) => tex(128, 128, anis, (g, w, h) => { g.strokeStyle = 'rgba(96,150,126,.95)'; g.lineWidth = 3; for (let k = -4; k <= 8; k++) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(k * 32, 0); g.lineTo(k * 32 + s * 128, 128); g.stroke(); } });
+const meshTex = (anis, col = '96,150,126') => tex(128, 128, anis, (g, w, h) => { g.strokeStyle = `rgba(${col},.95)`; g.lineWidth = 3; for (let k = -4; k <= 8; k++) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(k * 32, 0); g.lineTo(k * 32 + s * 128, 128); g.stroke(); } });
 
+// 擁壁の上から垂れるこけ（梓川）：上（v=1）ほど厚く、下はまばら。1枚 = 4m
+const mossTex = (anis) => tex(512, 256, anis, (g, w, h, rnd) => {
+  g.clearRect(0, 0, w, h); const C = ['92,120,38', '120,146,48', '142,162,62', '74,98,36', '108,112,52'];
+  for (let k = 0; k < 2600; k++) { const x = rnd() * w, y = Math.pow(rnd(), 1.9) * h, r = 3 + rnd() * 9 * (1 - y / h * 0.6); g.fillStyle = `rgba(${C[rnd() * 5 | 0]},${0.75 - y / h * 0.35})`; for (const a of [0, w, -w]) { g.beginPath(); g.ellipse(x + a, y, r, r * 1.25, 0, 0, 7); g.fill(); } }
+});
 // モルタル吹付：灰色のむら、ひび、水のしみ（1枚 = 6m 四方）
-const shotTex = (anis) => tex(512, 512, anis, (g, w, h, rnd) => {
+export const shotTex = (anis) => tex(512, 512, anis, (g, w, h, rnd) => {
   g.fillStyle = '#a19d92'; g.fillRect(0, 0, w, h);
   for (let k = 0; k < 170; k++) { const x = rnd() * w, y = rnd() * h, r = 14 + rnd() * 50, v = rnd() < 0.5 ? '60,58,50' : '205,201,190'; for (const [a, b] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { const s = g.createRadialGradient(x + a, y + b, 0, x + a, y + b, r); s.addColorStop(0, `rgba(${v},.16)`); s.addColorStop(1, `rgba(${v},0)`); g.fillStyle = s; g.fillRect(x + a - r, y + b - r, r * 2, r * 2); } }
   for (let k = 0; k < 12; k++) { const x = rnd() * w, y = rnd() * h * 0.5, L = 120 + rnd() * 240, s = g.createLinearGradient(0, y, 0, y + L); s.addColorStop(0, 'rgba(44,42,34,.45)'); s.addColorStop(1, 'rgba(44,42,34,0)'); g.fillStyle = s; g.fillRect(x, y, 5 + rnd() * 22, L); }
@@ -183,7 +188,7 @@ const DS = { side: THREE.DoubleSide };
 export function buildWorks(c, g, anis) {
   const block = new Bag(), conc = new Bag(), shot = new Bag(), plain = new Bag(), soil = new Bag(), K = new THREE.Color();
   const rgb = (h, k = 1) => K.setHex(h).multiplyScalar(k).toArray();
-  const old = c.data.look, net = new Bag(), CAP = rgb(old ? 0x6c6f50 : 0xb9b6ac), JOINT = rgb(0x3b3a35), DITCH = rgb(old ? 0x6e7440 : 0xa5a298), HOLE = rgb(old ? 0x6f5636 : 0x23241f), BEAM = rgb(0xaeaba0), BEAMD = rgb(0x98958a), PLATE = rgb(0x7f8486);
+  const old = c.data.look, tall = old?.tall, net = new Bag(), net2 = new Bag(), moss = new Bag(), CAP = rgb(tall ? 0x86856f : old ? 0x6c6f50 : 0xb9b6ac), JOINT = rgb(0x3b3a35), DITCH = rgb(old ? 0x6e7440 : 0xa5a298), HOLE = rgb(old ? 0x6f5636 : 0x23241f), BEAM = rgb(0xaeaba0), BEAMD = rgb(0x98958a), PLATE = rgb(0x7f8486);
   const heads = [];
   for (const side of [0, 1]) {
     const sg = side ? 1 : -1, W = c.works[side];
@@ -215,9 +220,14 @@ export function buildWorks(c, g, anis) {
         const cap = (j, w, o, y) => at(j, (j === i ? e1 : e0) + 0.05 + off(w) + o, w.top + y);
         Q(plain, cap(i - 1, p, -0.03, -0.12), cap(i, q, -0.03, -0.12), cap(i, q, -0.03, 0.02), cap(i - 1, p, -0.03, 0.02), CAP);
         Q(plain, cap(i - 1, p, -0.03, 0.02), cap(i, q, -0.03, 0.02), cap(i, q, 0.5, 0.03), cap(i - 1, p, 0.5, 0.03), CAP);
+        if (tall) { // こけ：壁の上から、場所ごとに違う長さで垂れる
+          const v = (s) => clamp(0.55 + 0.75 * noise(s / 19 + side * 37) + (p.old[0] ? 0.25 : 0), 0, 0.96), n = (j, w, k) => { const e = (j === i ? e1 : e0), h = w.h * k; return at(j, e + 0.03 + LEAN * h, (j === i ? b1 : b0) + h); }, k0 = v(s0), k1 = v(s1);
+          if (k0 > 0.08 || k1 > 0.08) Q(moss, n(i - 1, p, 1 - k0), n(i, q, 1 - k1), n(i, q, 1), n(i - 1, p, 1), null, [s0 / 4, 0], [s1 / 4, 0], [s1 / 4, 1], [s0 / 4, 1]);
+        }
         if (old && p.old[1] && q.old[1] === p.old[1]) { // 擁壁の上の柵
           const f = (j, w, y) => cap(j, w, 0.28, y), post = (j, w, r, h, col) => { const a = f(j, w, 0), [rx, rz] = frameOf(c, j); for (const [ux, uz] of [[rx, rz], [-rz, rx]]) plain.quad([a[0] - ux * r, a[1], a[2] - uz * r], [a[0] + ux * r, a[1], a[2] + uz * r], [a[0] + ux * r, a[1] + h, a[2] + uz * r], [a[0] - ux * r, a[1] + h, a[2] - uz * r], col); };
           if (p.old[1] === 1) { post(i, q, 0.035, 1.15, rgb(0x3f8468)); Q(net, f(i - 1, p, 0.03), f(i, q, 0.03), f(i, q, 1.08), f(i - 1, p, 1.08), null, [s0 / 0.45, 0], [s1 / 0.45, 0], [s1 / 0.45, 2.4], [s0 / 0.45, 2.4]); }
+          else if (p.old[1] === 3) { if (i % 2) post(i, q, 0.05, 1.6, rgb(0xb4babb)); Q(net2, f(i - 1, p, 0.05), f(i, q, 0.05), f(i, q, 1.5), f(i - 1, p, 1.5), null, [s0 / 0.6, 0], [s1 / 0.6, 0], [s1 / 0.6, 2.5], [s0 / 0.6, 2.5]); for (const y of [0.05, 1.48]) Q(plain, f(i - 1, p, y), f(i, q, y), f(i, q, y + 0.05), f(i - 1, p, y + 0.05), rgb(0xa9b0b1)); }
           else { if (i % 2) post(i, q, 0.06, 1.55, rgb(0x7f8a86)); for (const y of c.lowDetail ? [0.4, 0.8, 1.2] : [0.25, 0.5, 0.75, 1.0, 1.25, 1.5]) Q(plain, f(i - 1, p, y), f(i, q, y), f(i, q, y + 0.022), f(i - 1, p, y + 0.022), rgb(0x9aa09c)); }
         }
         // 伸縮目地（10m ごと）
@@ -265,7 +275,9 @@ export function buildWorks(c, g, anis) {
   }
   const lam = (o) => new THREE.MeshLambertMaterial({ ...DS, ...o });
   if (net.p.length) { const m = net.mesh(lam({ map: meshTex(anis), transparent: true, depthWrite: false }), false); g.add(m); }
-  const out = [[block, lam({ map: old ? stoneTex(anis) : blockTex(anis) })], [conc, lam({ map: old ? oldConcTex(anis) : concTex(anis) })], [shot, lam({ map: shotTex(anis), flatShading: true })], [plain, lam({ vertexColors: true })], [soil, seasonal(lam({ vertexColors: true, flatShading: true }), 'ground')]];
+  if (net2.p.length) g.add(net2.mesh(lam({ map: meshTex(anis, '176,184,186'), transparent: true, depthWrite: false }), false));
+  if (moss.p.length) g.add(moss.mesh(lam({ map: mossTex(anis), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), false));
+  const out = [[block, lam({ map: old && !tall ? stoneTex(anis) : blockTex(anis) })], [conc, lam({ map: old ? oldConcTex(anis) : concTex(anis) })], [shot, lam({ map: shotTex(anis), flatShading: true })], [plain, lam({ vertexColors: true })], [soil, seasonal(lam({ vertexColors: true, flatShading: true }), 'ground')]];
   for (const [b, m] of out) if (b.p.length) g.add(b.mesh(m, b !== soil));
   if (heads.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.14, 0.22), lam({ color: 0x8b9092 }), heads.length), m = new THREE.Matrix4(); heads.forEach((v, k) => im.setMatrixAt(k, m.makeTranslation(...v))); im.receiveShadow = true; g.add(im); }
 }

@@ -382,7 +382,7 @@ function buildLeafBand(c, g, at, edgeY, anis, width = (s, sd) => c.leafWidth(s, 
       const a = at(i, sg * (hw + out)), b = at(i, sg * hw), d = at(i, sg * (hw - W)), ye = edgeY(i, sg);
       pos.push(a[0], ye + 0.012, a[1], b[0], ye + 0.02, b[1], d[0], c.py[i] + c.cross(sg * (hw - W), i) + 0.02, d[1]);
       const ve = out / (out + W) * 0.999; uv.push(u, 0, u, ve, u, 0.999);
-      if (i > 0 && (!c.data.look || c.s[i] - c.s[c.startIdx] > 420) && c.kind[i] === 0 && c.kind[i - 1] === 0) for (const k of [0, 1]) { const p = i * 3 + k, q = p - 3; sg < 0 ? idx.push(q, q + 1, p, q + 1, p + 1, p) : idx.push(q, p, q + 1, q + 1, p, p + 1); /* 上から見て表になる向き（右側だけ夜に黒かった） */ }
+      if (i > 0 && (!c.data.look || c.s[i] - c.s[c.startIdx] > (c.data.look.leafFrom ?? 420) && !(c.s[i] - c.s[c.startIdx] > c.data.look.leafTo)) && c.kind[i] === 0 && c.kind[i - 1] === 0) for (const k of [0, 1]) { const p = i * 3 + k, q = p - 3; sg < 0 ? idx.push(q, q + 1, p, q + 1, p + 1, p) : idx.push(q, p, q + 1, q + 1, p, p + 1); /* 上から見て表になる向き（右側だけ夜に黒かった） */ }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
