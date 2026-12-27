@@ -48,4 +48,7 @@ export const WIDE_LIP = {
   evo6_tme: [932,937],
   rx7_fd3s: [924,953],
   arteon_3h: [984,991],
+  az1_pg6sa: [742,751],
+  cosmo_jcese: [934,947],
+  delta_evo2: [938,916],
 };

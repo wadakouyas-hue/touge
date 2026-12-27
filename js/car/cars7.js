@@ -299,4 +299,53 @@ export const ARTEON = make({
   meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'digital', face: '#0a0c10', num: '#ffffff', needle: '#5ab4ff', light: '#5ab4ff' },
   frontOverhang: 0.975, color: 0xaeb0b2, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON];
+// オートザム AZ-1（PG6SA、v0.134）: 寸法・重さ・出力・トルク・タイヤは中古車の諸元、変速比・最終減速比・左右のタイヤの間隔は同じ車の兄弟車（スズキ PG6SS）のメーカー諸元表。出典は 車両諸元_3台_v0.134.csv
+// 前後の重さ・重心・ばね・過給の回り方・cdA・回転の上限は [推]。ハンドルの比は端から端まで2.2回転の値から計算
+export const AZ1 = make({
+  id: 'az1_pg6sa', name: 'Autozam AZ-1 (PG6SA, 1992, 5MT)', engineLayout: 'i3', cc: 657,
+  exhaust: { spread: 0.8, merge: '3-1', pipeLen: 0.9, pipeDia: 45, center: 0.35, rear: 'chamber', tips: 1, side: 'center' },
+  length: 3.295, width: 1.395, height: 1.15, wheelbase: 2.235, trackF: 1.20, trackR: 1.195,
+  mass: 720, frontWeight: 0.44, cgHeight: 0.42, wheelMass: 11, tireSize: [155, 65, 13],
+  hz: [1.65, 1.85], turnR: 4.7, steerRatio: 11.5,
+  idleRpm: 950, redline: 9000, limiter: 9200, engineInertia: 0.045,
+  power: { ps: 64, psRpm: 6500, nm: 85.3, nmRpm: 4000 },
+  turbo: { naFrac: 0.55, spoolStart: 2200, spoolFull: 3700, lag: 0.35 },
+  gears: [3.583, 0, 3.818, 2.277, 1.521, 1.030, 0.837], finalDrive: 4.705, drive: 'MR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.52,
+  meter: { tachMax: 11, red: 9000, sweep: 250, speed: 'needle', speedMax: 140, face: '#121214', num: '#ffffff', needle: '#ff4a2a', light: '#ff8a3a' },
+  frontOverhang: 0.56, color: 0xd42417, spoiler: null,
+});
+// ユーノスコスモ 20B タイプE（JCESE、v0.134）: 寸法・重さ・出力・トルク・タイヤ・変速比・最終減速比・左右のタイヤの間隔は車種情報の諸元。出典は 車両諸元_3台_v0.134.csv
+// 前後の重さ・重心・ばね・過給の回り方・cdA・ハンドルの比・回転の上限は [推]。3ローター（654cc×3）の音は engineLayout 'r3'
+export const COSMO = make({
+  id: 'cosmo_jcese', name: 'Eunos Cosmo 20B Type E (JCESE, 1990, 4AT)', engineLayout: 'r3', cc: 1962,
+  exhaust: { spread: 0.4, merge: '3-1', pipeLen: 2.7, pipeDia: 72, center: 0.8, rear: 'chamber', tips: 4, side: 'both' },
+  length: 4.815, width: 1.795, height: 1.305, wheelbase: 2.75, trackF: 1.52, trackR: 1.51,
+  mass: 1610, frontWeight: 0.55, cgHeight: 0.48, wheelMass: 20, tireSize: [215, 60, 15],
+  hz: [1.35, 1.45], turnR: 5.6, steerRatio: 15.5,
+  idleRpm: 750, redline: 7000, limiter: 7300, engineInertia: 0.16,
+  power: { ps: 280, psRpm: 6500, nm: 402, nmRpm: 3000 },
+  turbo: { naFrac: 0.6, spoolStart: 1500, spoolFull: 2800, lag: 0.35 },
+  gears: [2.275, 0, 2.784, 1.544, 1.000, 0.694], finalDrive: 3.909, drive: 'FR',
+  lsd: { type: 'viscous', bias: 1.6, preload: 20 }, cdA: 0.66, automatic: true,
+  meter: { tachMax: 9, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#0c0e10', num: '#e8f4ff', needle: '#ff5a3a', light: '#7fd0ff', boost: true },
+  frontOverhang: 0.96, color: 0x77727d, spoiler: null,
+});
+// デルタ HF インテグラーレ エヴォルツィオーネII（831、v0.134）: 寸法・重さ・出力・トルク・タイヤ・変速比・最終減速比・前後の力の配分 47:53 は車種情報の諸元。出典は 車両諸元_3台_v0.134.csv
+// 前後の重さ・重心・ばね・過給の回り方・cdA・回転の上限は [推]。ハンドルの比は端から端まで2.8回転の値から計算
+export const DELTA = make({
+  id: 'delta_evo2', name: 'Lancia Delta HF Integrale Evoluzione II (831, 1993, 5MT)', engineLayout: 'i4', cc: 1995,
+  exhaust: { spread: 0.7, merge: '4-2-1', pipeLen: 2.0, pipeDia: 60, center: 0.5, rear: 'chamber', tips: 1, side: 'left', popStock: 0.1 },
+  length: 3.898, width: 1.767, height: 1.365, wheelbase: 2.479, trackF: 1.506, trackR: 1.504,
+  mass: 1340, frontWeight: 0.61, cgHeight: 0.50, wheelMass: 19, tireSize: [205, 45, 16],
+  hz: [1.75, 1.85], turnR: 5.2, steerRatio: 14.0,
+  idleRpm: 850, redline: 6500, limiter: 6900, engineInertia: 0.15,
+  power: { ps: 215, psRpm: 5750, nm: 308, nmRpm: 2500 },
+  turbo: { naFrac: 0.5, spoolStart: 1800, spoolFull: 2900, lag: 0.45 },
+  gears: [3.545, 0, 3.500, 2.176, 1.523, 1.156, 0.916], finalDrive: 3.111, drive: 'AWD',
+  awd: { split: 0.47, centerBias: 1.3, frontBias: 1 },
+  lsd: { type: 'torsen', bias: 2.0, preload: 5 }, cdA: 0.80,
+  meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'needle', speedMax: 240, face: '#111213', num: '#f6d23a', needle: '#ff5a2a', light: '#ffc23a', boost: true },
+  frontOverhang: 0.762, color: 0xc2161c, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA];

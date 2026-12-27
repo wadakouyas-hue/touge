@@ -30,6 +30,9 @@ export const CAR_INFO = {
   jimny_jb64: { maker: 'スズカ', jp: 'ジムニイク XC', sub: '2018年', check: '重心の高さなどは推定' },
   evo6_tme: { maker: '三葉', jp: 'ランサンレボリューションVI GSR', sub: '2000年', check: '変速比と前後の力の配分は推定' },
   rx7_fd3s: { maker: 'マツナ', jp: 'RY-7 タイプRS', sub: '1999年・ロータリー', check: '5速の変速比と左右のタイヤの間隔は推定' },
+  az1_pg6sa: { maker: 'オートザワ', jp: 'AZ-ワン', sub: '1992年', check: '前後の重さの配分と回転の上限は推定' },
+  cosmo_jcese: { maker: 'ユーナス', jp: 'コスメ 20B タイプE', sub: '1990年・ロータリー', check: '前後の重さの配分と回転の上限は推定' },
+  delta_evo2: { maker: 'ランチタイム', jp: 'デルダ HF インテグラーレ エヴォルツィオーネII', sub: '1993年', check: '前後の重さの配分と回転の上限は推定' },
   arteon_3h: { maker: 'ホルクスワーゲン', jp: 'アルデンテオン R-Line 4MOTION', sub: '2022年・北米仕様', gear: '7速DSG', check: '変速比と重さの配分は推定' },
   kizashi_re91s: { maker: 'スズカ', jp: 'キザミ', sub: '2009年・2WD', gear: 'CVT' },
   elise_111r: { maker: 'ロータヌ', jp: 'エリーゾ 111R', sub: '2004年' },
@@ -53,7 +56,7 @@ export const CAR_INFO = {
 };
 // 一覧に出さない車（形の保護期間を考えて公開版から外した。yas 2026-12-27）。デベロッパーモードの間だけ選べる
 export const HIDDEN = ['prelude_bf1', 'crosstrek_tb'];
-const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒', v12: 'V型12気筒', r2: 'ロータリー2ローター' };
+const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒', v12: 'V型12気筒', r2: 'ロータリー2ローター', r3: 'ロータリー3ローター' };
 // 表示用にまとめる
 const kg = (spec) => spec.stockMass ?? spec.mass; // 一覧には純正の重さを出す（いまの車だけ軽量化で変わるため）
 export function carCard(spec) {

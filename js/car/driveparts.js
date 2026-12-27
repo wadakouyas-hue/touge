@@ -7,6 +7,7 @@ import { engineFits } from './engineparts.js';
 // 普通の車は屋根の上を流れる空気で少し浮く。背の高い車ほど大きく、羽の付いた車は小さい。表に無い車は DEFAULT
 const DEFAULT = [-0.08, -0.08];
 const STOCK_CLA = {
+  az1_pg6sa: [-0.05, -0.05], cosmo_jcese: [-0.06, -0.06], delta_evo2: [-0.09, -0.05],
   evo6_tme: [0.00, 0.10], rx7_fd3s: [-0.02, 0.06], arteon_3h: [-0.06, -0.05],
   ep3: [-0.06, -0.02], ek9: [-0.06, -0.02], crx_ef8: [-0.09, -0.06], swift_zc31s: [-0.08, -0.06], yaris_mxpa10: [-0.09, -0.07], alto_ha36s: [-0.10, -0.08], a45_amg: [-0.05, -0.02],
   zn8: [-0.03, -0.03], supra_db02: [-0.02, 0.00], nsx_na1: [-0.05, -0.02], elise_111r: [-0.02, 0.02], roadster_ncec: [-0.08, -0.10], m3_e36: [-0.04, -0.05], prelude_bf1: [-0.04, -0.05],
