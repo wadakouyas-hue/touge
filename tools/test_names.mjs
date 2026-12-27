@@ -1,7 +1,7 @@
 // 公開用の車名（v0.129）の確認：画面に実メーカー名・実車名が出ない、外した車が一覧に出ない、チケットが返る。node tools/test_names.mjs <保存先> [phone]（要 http.server 8123）
 import pw from './browser.mjs'; import { CARS } from '../js/car/cars.js'; import { CAR_INFO, HIDDEN } from '../js/car/info.js';
 const [out, ph] = process.argv.slice(2); let ng = 0; const ok = (c, m) => { if (!c) ng++; console.log(c ? 'OK ' : 'NG ', m); };
-const REAL = /ホンダ|スバル|トヨタ|アルファロメオ|日産|マツダ|メルセデス|AMG|スズキ|ダイハツ|BMW|三菱|ロータス|シビック|フォレスター|GR86|GR スープラ|ジュリア|スカイライン|NSX|ロードスター|CX-[0-9]|ヴェゼル|プロボックス|ミラトコット|アルファード|サンバートラック|ヤリス Z|M3|レガシィ B4 3.0R（|アルト ターボ|パジェロ|プレリュード|キザシ|CR-X|マーチ 12|アルシオーネ|コンフォート|フィールダー|プリメーラ|GTV|クロストレック|センチュリー|M635|S2000|アコード|ブレラ|156 GTA|キャンター|DUONIC/;
+const REAL = /ホンダ|スバル|トヨタ|アルファロメオ|日産|マツダ|メルセデス|AMG|スズキ|ダイハツ|BMW|三菱|ロータス|シビック|フォレスター|GR86|GR スープラ|ジュリア|スカイライン|NSX|ロードスター|CX-[0-9]|ヴェゼル|プロボックス|ミラトコット|アルファード|サンバートラック|ヤリス Z|M3|レガシィ B4 3.0R（|アルト ターボ|パジェロ|プレリュード|キザシ|CR-X|マーチ 12|アルシオーネ|コンフォート|フィールダー|プリメーラ|GTV|クロストレック|センチュリー|M635|S2000|アコード|ブレラ|156 GTA|キャンター|DUONIC/, PICKED = /オレガシィ|アルトイイナ|アンブレラ/g, bare = (t) => t.replace(PICKED, ''); // PICKED = 元の名前を含むが yas が選んだ名前（v0.131）
 ok(CARS.every((c) => CAR_INFO[c.id]), '全車に名前がある'); ok(CARS.length - HIDDEN.length === 42, '公開版は42台');
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const open = async (car, dev) => { const ctx = await b.newContext(ph ? { ...pw.devices['iPhone 13 landscape'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(); p.on('pageerror', (e) => ok(false, e.message));
@@ -11,12 +11,12 @@ const open = async (car, dev) => { const ctx = await b.newContext(ph ? { ...pw.d
 const st = (p) => p.evaluate(() => [__game.car.spec.id, __game.garage.d.used, __game.garage.d.cars.join(), __game.garage.d.parts]);
 let p = await open('prelude_bf1', false), s = await st(p); ok(s[0] === 'ep3' && s[1] === 3 && s[2] === 'ep3' && !s[3].prelude_bf1 && s[3].ep3.length === 1, '外した車に乗っていたら初めの車へ、使ったチケット2枚が戻る ' + JSON.stringify(s));
 await p.reload(); await p.waitForFunction('window.__game?.garage', null, { timeout: 60000 }); s = await st(p); ok(s[1] === 3, '読み直しても二重には返らない');
-await p.waitForTimeout(600); await p.screenshot({ path: out + '_title.png' }); let t = await p.innerText('body'); ok(!REAL.test(t), '開始画面に実名が無い ' + (t.match(REAL) || ''));
+await p.waitForTimeout(600); await p.screenshot({ path: out + '_title.png' }); let t = await p.innerText('body'); ok(!REAL.test(bare(t)), '開始画面に実名が無い ' + (bare(t).match(REAL) || ''));
 const h = await p.evaluate(() => { const e = document.querySelector('#tRival h3'); return [e.scrollWidth, e.clientWidth, e.getBoundingClientRect().right, innerWidth]; }); ok(h[0] <= h[1] + 1, '案内の見出しが欄に収まる ' + h);
 await p.click('#tCar'); await p.waitForSelector('.pkCard'); ok(await p.locator('.pkCard').count() === 42, '一覧は42台');
 const over = await p.evaluate(() => [...document.querySelectorAll('.pkCard .pkName')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.parentElement.clientHeight + 1).map((e) => e.innerText.split('\n')[1])); ok(!over.length, '字がはみ出さない ' + over);
 await p.screenshot({ path: out + '_a.png' }); let bad = [];
-for (let i = 0; i < 42; i++) { await p.locator('.pkCard').nth(i).click(); const m = (await p.innerText('#picker')).match(REAL); if (m) bad.push(i + m[0]); if (i === 25) await p.screenshot({ path: out + '_b.png' }); if (i === 41) await p.screenshot({ path: out + '_c.png' }); }
+for (let i = 0; i < 42; i++) { await p.locator('.pkCard').nth(i).click(); const m = bare(await p.innerText('#picker')).match(REAL); if (m) bad.push(i + m[0]); if (i === 25) await p.screenshot({ path: out + '_b.png' }); if (i === 41) await p.screenshot({ path: out + '_c.png' }); }
 ok(!bad.length, '42台の説明に実名が無い ' + bad);
 await p.close(); p = await open('prelude_bf1', true); s = await st(p); ok(s[0] === 'prelude_bf1', 'デベロッパーモードでは乗れる'); await p.click('#tCar'); await p.waitForSelector('.pkCard'); ok(await p.locator('.pkCard').count() === 44, 'デベロッパーモードの一覧は44台');
 await b.close(); console.log(ng ? `NG ${ng}` : '全部OK');
