@@ -51,4 +51,7 @@ export const WIDE_LIP = {
   az1_pg6sa: [742,751],
   cosmo_jcese: [934,947],
   delta_evo2: [938,916],
+  fortis_cx4a: [922,941],
+  zrv_rz4: [970,971],
+  crz_zf2: [905,926],
 };

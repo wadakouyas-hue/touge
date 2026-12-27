@@ -348,4 +348,52 @@ export const DELTA = make({
   meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'needle', speedMax: 240, face: '#111213', num: '#f6d23a', needle: '#ff5a2a', light: '#ffc23a', boost: true },
   frontOverhang: 0.762, color: 0xc2161c, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA];
+// ギャランフォルティス スポーツバック ラリーアート（CX4A、2012年、v0.135）: 寸法・重さ・出力・タイヤ・変速比は中古車の諸元とメーカー（米国）の諸元。出典は 車両諸元_3台_v0.135.csv
+// 重心・ばね・過給の回り方・前後の配分の効き・cdA・変速の途切れは [推]。前後の重さは 58:42、ハンドルの比は同じ車体の米国仕様の値
+export const FORTIS = make({
+  id: 'fortis_cx4a', name: 'Mitsubishi Galant Fortis Sportback Ralliart (CX4A, 2012, 6-speed SST)', engineLayout: 'i4', cc: 1998,
+  exhaust: { spread: 0.35, merge: '4-1', pipeLen: 2.2, pipeDia: 60, center: 0.7, rear: 'chamber', tips: 2, side: 'both', popStock: 0.1 },
+  length: 4.585, width: 1.76, height: 1.515, wheelbase: 2.635, trackF: 1.53, trackR: 1.53,
+  mass: 1580, frontWeight: 0.58, cgHeight: 0.54, wheelMass: 22, tireSize: [215, 45, 18],
+  hz: [1.55, 1.65], turnR: 5.0, steerRatio: 15.2,
+  idleRpm: 800, redline: 6500, limiter: 6900, engineInertia: 0.15,
+  power: { ps: 240, psRpm: 6000, nm: 343, nmRpm: 3000 },
+  turbo: { naFrac: 0.5, spoolStart: 1700, spoolFull: 2800, lag: 0.4 },
+  gears: [4.011, 0, 3.655, 2.368, 1.754, 1.322, 0.983, 0.731], finalDrive: 4.062, drive: 'AWD',
+  awd: { split: 0.5, centerBias: 1.9, frontBias: 1.4 },
+  lsd: { type: 'mechanical', bias: 1.6, preload: 15 }, cdA: 0.76, automatic: true, tcs: true,
+  meter: { tachMax: 9, red: 6500, sweep: 240, speed: 'needle', speedMax: 180, face: '#0e0f12', num: '#ffffff', needle: '#ff3b30', light: '#ff5a4a' },
+  frontOverhang: 0.95, color: 0x1b4fa0, spoiler: null,
+});
+// ZR-V e:HEV Z（RZ4、2023年、v0.135）: 寸法・重さ・モーターとエンジンの出力・減速比（モーター 2.454・直結 0.805・最終 3.888）はメーカーの諸元表
+// 電池・発電の決め方・重心・ばね・cdA は [推]（欧州仕様の公表値 0-100km/h 7.8秒・最高速 173km/h に合わせた）。gears は強い加速の時に回転を段のように見せる比 [推]
+export const ZRV = make({
+  hybrid: { nm: 315, kW: 135, maxRpm: 12650, ratio: 9.54, engNm: 182, engNmRpm: 4500, engKW: 104, engRpm: 6000, direct: 3.13, batKW: 24, kWh: 1.05, evKW: 14, spool: 3800, coast: 0.45, coastS: 1.0, J: 3.6 },
+  id: 'zrv_rz4', name: 'Honda ZR-V e:HEV Z (RZ4, 2023)', engineLayout: 'i4', cc: 1993,
+  exhaust: { spread: 0.4, merge: '4-1', pipeLen: 2.2, pipeDia: 50, center: 1.0, rear: 'chamber', tips: 2, side: 'both', pop: 0 },
+  length: 4.57, width: 1.84, height: 1.62, wheelbase: 2.655, trackF: 1.59, trackR: 1.605,
+  mass: 1580, frontWeight: 0.59, cgHeight: 0.58, wheelMass: 23, tireSize: [225, 55, 18],
+  hz: [1.4, 1.55], turnR: 5.5, steerRatio: 13.0,
+  idleRpm: 1000, redline: 6000, limiter: 6300, engineInertia: 0.13,
+  power: { ps: 184, psRpm: 5000, nm: 315, nmRpm: 1500 },
+  gears: [2.6, 0, 4.2, 2.8, 2.05, 1.6, 1.3], finalDrive: 3.2, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.8, automatic: true, tcs: true,
+  meter: { tachMax: 7, red: 6000, sweep: 240, speed: 'digital', face: '#0c0e12', num: '#ffffff', needle: '#3aa0ff', light: '#9fd0ff' },
+  frontOverhang: 0.975, color: 0xeef0f1, spoiler: null,
+});
+// CR-Z α（ZF2、2015年・6MT、v0.135）: 寸法・重さ・出力・トルク・変速比・タイヤはメーカーの諸元表。モーターがエンジンの軸に付く方式なので、
+// エンジンとモーターを合わせた値（137PS・190N·m）の普通の 6MT として計算する（電池の減りは計算しない）。前後の重さ・重心・ばね・cdA・ハンドルの比は [推]
+export const CRZ = make({
+  id: 'crz_zf2', name: 'Honda CR-Z alpha (ZF2, 2015, 6MT)', engineLayout: 'i4', cc: 1496,
+  exhaust: { spread: 0.5, merge: '4-1', pipeLen: 2.0, pipeDia: 48, center: 0.9, rear: 'chamber', tips: 1, side: 'right' },
+  length: 4.105, width: 1.74, height: 1.395, wheelbase: 2.435, trackF: 1.515, trackR: 1.51,
+  mass: 1150, frontWeight: 0.60, cgHeight: 0.48, wheelMass: 17, tireSize: [205, 45, 17],
+  hz: [1.65, 1.8], turnR: 5.0, steerRatio: 13.5,
+  idleRpm: 850, redline: 6600, limiter: 6900, engineInertia: 0.17, drivetrainEff: 0.86,
+  power: { ps: 137, psRpm: 6600, nm: 190, nmRpm: 1500 },
+  gears: [3.307, 0, 3.142, 1.869, 1.303, 1.054, 0.853, 0.688], finalDrive: 4.111, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.62, tcs: true,
+  meter: { tachMax: 8, red: 6600, sweep: 240, speed: 'digital', face: '#0b0d14', num: '#ffffff', needle: '#5ab4ff', light: '#5ab4ff' },
+  frontOverhang: 0.925, color: 0x1a2fa4, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ];

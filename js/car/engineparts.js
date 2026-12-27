@@ -25,7 +25,7 @@ const smooth = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3
 const peak = (curve) => { let ps = 0, nm = 0; for (const [r, t] of curve) { ps = Math.max(ps, t * r * Math.PI / 30 / 735.5); nm = Math.max(nm, t); } return { ps, nm }; };
 
 // エンジンのパーツが付けられる車か（driveparts.js の partFits から）。モーターで走るハイブリッドには、中身を変える物を出さない
-const HYBRID = ['prelude_bf1', 'vezel_rv5'];
+const HYBRID = ['prelude_bf1', 'vezel_rv5', 'zrv_rz4'];
 export function engineFits(spec, kind, id) {
   const T = (spec.stockEngine || spec).turbo;
   if (kind === 'boost') return !!T;
