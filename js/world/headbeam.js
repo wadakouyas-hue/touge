@@ -27,6 +27,7 @@ if (at < 0) console.error('headbeam: getSpotLightInfo が見つからない');
 else ShaderChunk.lights_pars_begin = src.slice(0, at) + `
   uniform vec4 beamP; uniform vec3 beamR;
 ${beamFn}  void getSpotLightInfo( const in SpotLight spotLight, const in vec3 geometryPosition, out IncidentLight light ) {
+    if ( spotLight.color.g <= 0.0 && beamR.r <= 0.0 ) { light.color = vec3( 0.0 ); light.direction = vec3( 0.0, 1.0, 0.0 ); light.visible = false; return; } // 昼（灯が消えている）は計算しない（v0.127）
     vec3 L = spotLight.position - geometryPosition;
     vec3 f = - spotLight.direction, r = normalize( cross( f, viewMatrix[ 1 ].xyz ) ), u = cross( r, f );
     float X = - dot( L, r ), Y = - dot( L, u ), Z = - dot( L, f );

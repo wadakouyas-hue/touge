@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lampMaterials, fitLights } from './lights.js';
 import { buildWheel } from './wheel.js';
 import { buildKit } from './bodykit.js';
+import { slimBody, Wheels } from './slim.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 
 // EP3 の横から見た輪郭 [前端からの距離 m, 地面からの高さ m]（[推] 公式三面図の比率から作った近似）
@@ -44,7 +45,8 @@ function topAt(profile, d) {
   return best;
 }
 
-export function buildCarModel(spec, color) {
+// light = iPhone：部品をまとめて、描く回数を減らす（slim.js）。見え方は同じ。'ghost' = 半透明の車（車輪は遠い順に描かないと透け方が変わるので、1つずつ）
+export function buildCarModel(spec, color, light = false) {
   color = color ?? spec.color ?? 0xf2f2ee;
   const PROFILE = spec.profile || EP3_PROFILE, GLASS = spec.glass || EP3_GLASS;
   const L = spec.length;
@@ -122,14 +124,17 @@ export function buildCarModel(spec, color) {
     const spinG = new THREE.Group();
     const t = new THREE.Mesh(tireGeo, tireMat); t.castShadow = true;
     const r = new THREE.Mesh(rimGeo, rimMat);
-    if (rimSet) spinG.add(...rimSet[i < 2 ? 0 : 1].map((q) => q.clone())); else spinG.add(t, r);
+    if (light); else if (rimSet) spinG.add(...rimSet[i < 2 ? 0 : 1].map((q) => q.clone())); else spinG.add(t, r);
     steerG.add(spinG);
     wheels.push({ steerG, spinG });
   }
 
-  const tw0 = spec.tireWidth || 205; let kit = null, kitP = {}, body3d = null;
+  const simple = () => [new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat)];
+  const wheelSet = !light ? [] : light === 'ghost' ? wheels.map((w, i) => new Wheels(rimSet ? rimSet[i < 2 ? 0 : 1] : simple(), [w])) : rimSet && rimSet[0] !== rimSet[1] ? [new Wheels(rimSet[0], wheels.slice(0, 2)), new Wheels(rimSet[1], wheels.slice(2))] : [new Wheels(rimSet ? rimSet[0] : simple(), wheels)];
+
+  const tw0 = spec.tireWidth || 205; let kit = null, kitP = {}, body3d = null, slim = null, live = null;
   const m = {
-    root, body, wheels, lamps, lampM,
+    root, body, wheels, lamps, lampM, wheelSet, // wheelSet は、車輪（steerG）と同じ親の、後ろに入れる
     lamp: { front: [spec.width / 2 - 0.3, groundY + 0.65, frontZ + 0.18], rear: [spec.width / 2 - 0.15, groundY + 0.8, frontZ + L - 0.05], pop: null }, // 灯の位置（車体座標、右側）
     // 視点の位置（車体座標）
     eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
@@ -139,7 +144,8 @@ export function buildCarModel(spec, color) {
       kitP = p; wheels.forEach((w, i) => { const d = i < 2 ? 0 : spec.tireStagger || 0; w.spinG.scale.x = ((spec.tireWidth || tw0) + d) / (tw0 + d); });
       if (!body3d) return;
       if (kit) { body.remove(kit); kit.traverse((o) => o.geometry?.dispose()); kit = null; }
-      if (p.wide === 'wide' || (p.aero && p.aero !== 'stock')) { kit = buildKit(body3d, spec, p, { paint, dark }); kit.position.copy(body3d.position); body.add(kit); }
+      if (p.wide === 'wide' || (p.aero && p.aero !== 'stock')) { kit = buildKit(body3d, spec, p, { paint, dark }); kit.position.copy(body3d.position); if (!light) body.add(kit); }
+      if (light) { if (slim) { body.remove(slim); slim.traverse((o) => o.geometry?.dispose()); } slim = slimBody([body3d, kit], paint, live); body.add(slim); }
     },
   };
   // 3Dモデル（models/<id>.glb）があれば外形を差し替える。glb の原点 = ホイールベース中央の地面、前 = -Z
@@ -163,9 +169,15 @@ export function buildCarModel(spec, color) {
       g.position.set(0, groundY, -a + spec.wheelbase / 2);
       const fl = fitLights(g, spec, lampM, paint), sh = (q) => [q[0], q[1] + g.position.y, q[2] + g.position.z];
       m.lamp = { front: sh(fl.front), rear: sh(fl.rear), pop: fl.pop };
-      outer.visible = false;
-      body.add(g); body3d = g; m.setKit();
-      lamps.length = 0; lamps.push(...newLamps, ...(m.lamp.pop ? m.lamp.pop.children : []));
+      outer.visible = false; body3d = g; lamps.length = 0;
+      if (light) { // 光る物・透けた物・立ち上がる灯だけを別に描く。3Dモデルそのものは、形の元として持っておくだけ
+        const moving = new THREE.Group(), glow = new Set([...Object.values(lampM), clear]), pop = m.lamp.pop; live = new Set(pop ? [pop] : []); moving.position.copy(g.position); body.remove(outer);
+        g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), copy = (o) => { const q = o.clone(); inv.clone().multiply(o.matrixWorld).decompose(q.position, q.quaternion, q.scale); moving.add(q); return q; };
+        g.traverse((o) => { if (o.isMesh && glow.has(o.material) && !(pop && (o.parent === pop || o.parent.parent === pop))) live.add(o); });
+        for (const o of live) { const q = copy(o); if (o === pop) { m.lamp.pop = q; } else if (newLamps.includes(o)) lamps.push(q); }
+        body.add(moving);
+      } else { body.add(g); lamps.push(...newLamps); }
+      m.setKit(); lamps.push(...(m.lamp.pop ? m.lamp.pop.children : []));
       resolve(g);
     }, undefined, () => resolve(null));  // 無い・読めない時は今までの形のまま
   });

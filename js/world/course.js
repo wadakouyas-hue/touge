@@ -7,7 +7,8 @@ import { buildHighway, highwayLines, overHighway, under } from './highway.js';
 import { retro } from './headbeam.js';
 import { Unseen, boxOf } from './unseen.js';
 import { lighten, cullSmall } from './lighten.js';
-import { bundle } from './bundle.js';
+import { bundle, smallLeft } from './bundle.js';
+import { Land } from './land.js';
 import * as THREE from 'three';
 import { seasonal } from './season.js';
 import { buildTunnels, TUNNEL_SIDE } from './tunnels.js';
@@ -591,8 +592,15 @@ export class Course {
     };
     let usedHint = false;
     if (hint && hint._ri !== undefined) {
-      for (let i = hint._ri - 12; i <= hint._ri + 12; i++) test(i);
-      usedHint = !(best > 25 * 25 || bi <= hint._ri - 12 || bi >= hint._ri + 11);
+      const h = hint._ri, K = hint._near; let done = false;
+      // 前に調べた場所の近くなら、その時に近かった区間だけを調べる（v0.127、計算を減らすため。答えは全部調べた時と1桁も変わらない）
+      //   控えていない区間は、控えた時に R より遠かった。そこから e 動いただけなら、今も R - e より遠い ＝ それより近い答えが出れば、それがいちばん近い
+      if (K && K.c === this && h - K.h <= 4 && K.h - h <= 4) {
+        const ex = x - K.x, ez = z - K.z, lim = K.R - Math.sqrt(ex * ex + ez * ez) - 1e-6;
+        if (lim > 0) { const L = K.L; for (let j = 0; j < K.n; j++) { const i = L[j]; if (i >= h - 12 && i <= h + 12) test(i); } if (best < lim * lim) done = true; else { best = 1e18; bi = -1; bt = 0; } }
+      }
+      if (!done) { for (let i = h - 12; i <= h + 12; i++) test(i); if (best < 625) this.keepNear(hint, h, x, z); }
+      usedHint = !(best > 25 * 25 || bi <= h - 12 || bi >= h + 11);
     }
     if (!usedHint) {
       const cx = Math.floor(x / this.cellSize), cz = Math.floor(z / this.cellSize);
@@ -614,6 +622,17 @@ export class Course {
       hw: this.hw[bi] + (this.hw[bi + 1] - this.hw[bi]) * bt,
       s: this.s[bi] + L * bt, kind: Math.max(this.kind[bi], this.kind[bi + 1]),
     };
+  }
+
+  // 今の場所の近くの区間を控える。次からの nearestRoad は、ここに控えた区間だけを調べる
+  keepNear(hint, h, x, z) {
+    const K = hint._near ||= { L: new Int32Array(33), D: new Float64Array(33) }, px = this.px, pz = this.pz, i0 = Math.max(0, h - 16), i1 = Math.min(this.n - 2, h + 16); let m = 1e18;
+    for (let i = i0; i <= i1; i++) {
+      const ax = px[i], az = pz[i], dx = px[i + 1] - ax, dz = pz[i + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9), 0, 1), qx = ax + dx * t - x, qz = az + dz * t - z, d = Math.sqrt(qx * qx + qz * qz);
+      K.D[i - i0] = d; if (d < m) m = d;
+    }
+    K.c = this; K.h = h; K.x = x; K.z = z; K.R = m + 2.5; K.n = 0;
+    for (let i = i0; i <= i1; i++) if (K.D[i - i0] <= K.R) K.L[K.n++] = i;
   }
 
   // 待避所・駐車場（data.apron = [左 0／右 1, 舗装 0／砂利 1, 測点, 幅, 測点, 幅, …]。幅は道の端から外へ m、間は直線でつなぐ）。車が走れる面になる
@@ -852,7 +871,7 @@ export class Course {
       const U = this.unseen = new Unseen(this); group.traverse((o) => { if (o.isMesh && (o.material === this.terrainMat || o.material === this.farMat)) this.plainCells.push(o); });
       for (const m of this.plainCells) U.add(m, boxOf(m), m.material !== this.terrainMat && m.material !== this.farMat);
       for (const { m } of this.lightCells) U.add(m, boxOf(m), true);
-      for (const t of this.treeCells) U.add(t, t.box, true); bundle(this); // 同じ塗り方の物を1つにまとめて、見える範囲だけ描く
+      for (const t of this.treeCells) U.add(t, t.box, true); bundle(this); smallLeft(this, boxOf); // 同じ塗り方の物を1つにまとめて、見える範囲だけ描く
     }
     return group;
   }
@@ -880,7 +899,7 @@ export class Course {
     for (const v of T.h) { hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
     // iPhone：道から離れた区画（192m角）は、24m・48m の粗い面にする（区画のふちは細かいままにして、すき間を作らない）
     const holes = this.holes = []; // 描かなかったマス（トンネルの入口のすき間。奥が見えるので unseen.js が使う）
-    const B = 16, level = levels(this, T, B, [[120, 2], [600, 4]]);
+    const B = 16, level = levels(this, T, B, [[120, 2], [600, 4]]), land = this.lowDetail ? new Land(T) : null;
     const TB = new Map(), none = [], thinAt = (x, z) => TB.get(Math.floor(x / 100) * 100000 + Math.floor(z / 100)) || none; // 木を減らした所は数百か所あるので、100m のマスに分けて探す
     for (const q of this.data.thin || []) for (let i = Math.floor((q[0] - q[2]) / 100); i <= Math.floor((q[0] + q[2]) / 100); i++) for (let j = Math.floor((q[1] - q[2]) / 100); j <= Math.floor((q[1] + q[2]) / 100); j++) { const k = i * 100000 + j; if (TB.has(k)) TB.get(k).push(q); else TB.set(k, [q]); }
     for (let iz = 0; iz < T.nz - 1; iz++) for (let ix = 0; ix < T.nx - 1; ix++) {
@@ -914,6 +933,7 @@ export class Course {
         if (ny < 0.8 && !(this.data.look?.tall && !(rt && rt.d < 34))) c.lerp(this.data.look ? cSlope : c3, clamp((0.8 - ny) * 3, 0, 1));
         if (this.town) { const q = groundColor(this, x0 + 1, z0 + 1); if (q !== null) c.setHex(q); } // 航空写真から読んだ色
         c.multiplyScalar(0.94 + hash((ix * 7919 + iz * 104729 + salt) | 0) * 0.1);
+        if (land) return land.add(ix, iz, lv, p, c);
         for (let k = 0; k < 9; k++) pos.push(p[k]);
         for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
       };
@@ -921,12 +941,12 @@ export class Course {
       tri([x0, a, z0, x0, cc, z1, x1, b, z0], 1);
       tri([x1, d, z1, x1, b, z0, x0, cc, z1], 2);
     }
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: !land, flatShading: true });
+    this.terrainMat = seasonal(mat, 'ground'); if (land) return land.build(mat, 384, true);
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.terrainMat = seasonal(mat, 'ground');
-    return splitMesh(geo, mat, this.lowDetail ? 384 : 800, true); // 見えている区画だけ描く
+    return splitMesh(geo, mat, 800, true); // 見えている区画だけ描く
   }
 
   // 遠くの山（粗い地形）。詳しい地形の範囲は抜く
@@ -937,7 +957,7 @@ export class Course {
     const c = new THREE.Color(), cLow = new THREE.Color(0x6d8a52), cMid = new THREE.Color(0x4d6640), cRock = new THREE.Color(0x7d7668), cSnow = new THREE.Color(0xe8ecef);
     const H = (ix, iz) => F.h[iz * F.nx + ix] - 4;
     // iPhone：遠い山ほど大きな面にする（4km の120mは約9画素、9km の240mは約8画素）
-    const FB = 16, level = levels(this, F, FB, [[4000, 2], [9000, 4]]);
+    const FB = 16, level = levels(this, F, FB, [[4000, 2], [9000, 4]]), land = this.lowDetail ? new Land(F) : null;
     for (let iz = 0; iz < F.nz - 1; iz++) for (let ix = 0; ix < F.nx - 1; ix++) {
       const lv = level(ix, iz), big = lv > 1; if (big && (ix % lv || iz % lv)) continue;
       const x0 = F.x0 + ix * F.cell, z0 = F.z0 + iz * F.cell, x1 = x0 + F.cell, z1 = z0 + F.cell;
@@ -951,16 +971,17 @@ export class Course {
         else if (this.data.meadow && hh < 1950) c.copy(cMid).lerp(cLow, (hh - 1500) / 450 * 0.8); // 霧ヶ峰のまわりは高い所も草原
         else if (hh < 1900) c.copy(cMid).lerp(cRock, (hh - 1500) / 400); else c.copy(cRock).lerp(cSnow, Math.min(1, (hh - 1900) / 250));
         c.multiplyScalar(0.95 + hash(ix * 31 + iz * 977 + p.length) * 0.08);
+        if (land) { land.add(ix, iz, lv, p, c); continue; }
         for (let k = 0; k < 9; k++) pos.push(p[k]);
         for (let k = 0; k < 3; k++) col.push(c.r, c.g, c.b);
       }
     }
+    this.farMat = seasonal(new THREE.MeshLambertMaterial({ vertexColors: !land, flatShading: true }), 'ground'); if (land) return land.build(this.farMat, 1920, false);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    this.farMat = seasonal(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'ground');
-    return splitMesh(geo, this.farMat, this.lowDetail ? 1920 : 4000, false);
+    return splitMesh(geo, this.farMat, 4000, false);
   }
 
   // 道に沿った位置 sm・横の位置 lat の、路面の上の点（ribbon と同じ形になるよう、点ごとの右方向でつなぐ）

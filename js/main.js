@@ -12,6 +12,7 @@ import { Garage, FREE, checkDevPassword } from './game/garage.js';
 import { FFB } from './ffb.js';
 import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
+import { calmShadows } from './world/bundle.js';
 import { makeTestCourse } from './world/testcourse.js';
 import { BEAM, RETRO } from './world/headbeam.js';
 import { LAMPS, lampKind, kelvin, lightMats, Flares } from './car/lights.js';
@@ -52,7 +53,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.126.0';
+export const VERSION = '0.127.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -170,9 +171,10 @@ car.setTire(fit.tire, widthOf());
 car.setWeight(fit.weight); car.setSuspension(fit.susp);
 applyEngineParts(spec, fit);
 const ffb = new FFB();
-const model = buildCarModel(spec, LESSON ? AIS.crx.color : undefined);
+const model = buildCarModel(spec, LESSON ? AIS.crx.color : undefined, TOUCH);
 scene.add(model.root); const showKit = () => model.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide }); showKit();
 for (const w of model.wheels) scene.add(w.steerG);
+for (const w of model.wheelSet) scene.add(w);
 // 前照灯（左右2灯の照らし方は world/headbeam.js、位置と色は car/lights.js）
 const lampK = LAMPS[lampKind(spec.id)], lampColor = kelvin(lampK.k);
 const headL = new THREE.SpotLight(lampColor, 0, 0, 1);
@@ -209,9 +211,10 @@ const retroV = new THREE.Vector3(), HEAD_POWER = 60; // 照らす強さ [推]
 const ghosts = {};
 function ghostOf(who) { // who = AIS の名前、null = 自分のベスト
   const ai = who && AIS[who], k = who || 'best'; if (ghosts[k]) return ghosts[k];
-  const sp = ai ? carById(ai.car) : spec, m = buildCarModel(sp, ai ? ai.color : 0x9fd0ff), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, model: m, root: m.root, wheels: m.wheels, mats: new Set() };
+  const sp = ai ? carById(ai.car) : spec, m = buildCarModel(sp, ai ? ai.color : 0x9fd0ff, TOUCH && 'ghost'), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, model: m, root: m.root, wheels: m.wheels, mats: new Set() };
   if (!ai) m.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide });
   m.wheels.forEach((w, i) => { w.steerG.position.set((i % 2 ? 1 : -1) * (i < 2 ? sp.trackF : sp.trackR) / 2, 0, i < 2 ? -a : sp.wheelbase - a); m.root.add(w.steerG); });
+  for (const w of m.wheelSet) m.root.add(w);
   const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } o.castShadow = false; }); G.fade(G.op); };
   G.op = 0.35; G.fade = (v) => { G.op = v; for (const q of G.mats) q.opacity = v; };
   style(); m.glbReady.then(style); m.root.visible = false; scene.add(m.root);
@@ -262,7 +265,7 @@ function placeAtStart() {
   ta.reset(); cones?.reset(); drift?.reset(); wild?.reset(); flora?.reset();
   roadHint._ri = i;
   autoRet.reset(i);
-  newSky();
+  newSky(); if (TOUCH) calmShadows(scene); // 影の材質の取り合いをなくす（world/bundle.js）
 }
 function placeOnRoad() {
   const r = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
