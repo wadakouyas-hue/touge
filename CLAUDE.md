@@ -2,6 +2,12 @@
 
 実在の道（国土地理院データ）を走るドライブシミュレーター。オーナー yas 用。プログラマーではないので説明は短く平易に。
 
+## 公開のしかた（v0.131〜、yas 2026-12-27「公開URLをゲーム用の名前に変える」）
+- 遊ぶURLは https://shinshu-drive-sim.github.io/ 。このリポジトリ touge は作業用で、**touge に push しただけでは遊ぶ方は変わらない**
+- 出す時: touge にコミット・push → `npm i esbuild`（空のフォルダーで）→ `node tools/build_public.mjs <shinshu-drive-sim.github.io の clone> <esbuild のフォルダー>` → clone 側でコミット（名義は Claude、yas の名前・メール・実車名を書かない）・push → 数分後に公開ファイルと比べる
+- build_public.mjs は、作業メモ・道具・コードの中の説明・諸元の実車名（name）・js/moved.js（前のURLだけの引っ越しの案内）を除く。車の id とファイル名は記録のキーなので元のまま
+- 記録はブラウザがURLごとに持つ。前のURL（wadakouyas-hue.github.io/touge）は、yas が記録を移すまで残し、その後 touge を非公開にする
+
 ## 方針（オーナー決定）
 - 見た目はシンプル（面ごとの単色・ローポリ）。光・影・時刻・天気で風景を変える。
 - 挙動はできる限り実車に近く（タイヤ・サスペンション・路面）。
