@@ -63,4 +63,6 @@ export const WIDE_LIP = {
   altezza_sxe10: [905,910],
   aristo_jzs161: [946,949],
   cresta_jzx100: [919,922],
+  celsior_ucf31: [954,959],
+  mark2_jzx100: [918,922],
 };

@@ -541,4 +541,31 @@ const CRESTA = make({ // クレスタ 2.5 エクシード（1996年、4AT）。�
   meter: { tachMax: 8, red: 6400, sweep: 240, speed: 'needle', speedMax: 180, face: '#121315', num: '#f4f4f0', needle: '#ff5a2a', light: '#bfe0ff' },
   frontOverhang: 0.822, color: 0xeff1f1, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA];
+const CELSIOR = make({ // セルシオ C仕様（2000年、5AT）。諸元は公表値、変速比と最終減速比は海外の同じ型の値（変速比は資料が2つあり食い違う）。重さの配分・ばね・駆動の効率は [推]
+  id: 'celsior_ucf31', name: 'Toyota Celsior C (UCF31, 2000, 5AT)', engineLayout: 'v8', cc: 4292,
+  exhaust: { spread: 0.25, merge: 'dual', pipeLen: 3.1, pipeDia: 58, center: 1.2, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.995, width: 1.83, height: 1.47, wheelbase: 2.925, trackF: 1.575, trackR: 1.575,
+  mass: 1800, frontWeight: 0.54, cgHeight: 0.54, wheelMass: 23, tireSize: [225, 60, 16],
+  hz: [1.2, 1.25], turnR: 5.2, steerRatio: 16.0,
+  idleRpm: 650, redline: 6200, limiter: 6400, engineInertia: 0.26,
+  power: { ps: 280, psRpm: 5600, nm: 430, nmRpm: 3400 }, drivetrainEff: 0.785, // 北米の同じ型の 0-60mph 6.3秒に合わせた [推]
+  torqueCurve: [[800, 300], [1200, 336], [1600, 366], [2000, 390], [2400, 409], [2800, 422], [3400, 430], [4000, 412], [4400, 399], [4800, 385], [5200, 369], [5600, 351], [6000, 322], [6400, 282], [6700, 250]],
+  gears: [3.431, 0, 3.357, 2.180, 1.424, 1.000, 0.753], finalDrive: 3.266, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.57, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6200, sweep: 240, speed: 'needle', speedMax: 180, face: '#0d0e10', num: '#ffffff', needle: '#ffffff', light: '#ffffff' },
+  frontOverhang: 0.787, color: 0xf1f2f2, spoiler: null,
+});
+const MARK2 = make({ // マークII グランデ 2.5（1996年、4AT）。前進の変速比は1つ前の型の同じエンジンの車の値、重さの配分・ばね・cdA は [推]
+  id: 'mark2_jzx100', name: 'Toyota Mark II Grande 2.5 (JZX100, 1996, 4AT)', engineLayout: 'i6', cc: 2491,
+  exhaust: { spread: 0.3, merge: 'dual', pipeLen: 2.9, pipeDia: 50, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
+  length: 4.76, width: 1.755, height: 1.4, wheelbase: 2.73, trackF: 1.485, trackR: 1.495,
+  mass: 1400, frontWeight: 0.55, cgHeight: 0.51, wheelMass: 18, tireSize: [195, 65, 15],
+  hz: [1.3, 1.35], turnR: 5.1, steerRatio: 16.5,
+  idleRpm: 700, redline: 6400, limiter: 6600, engineInertia: 0.17,
+  power: { ps: 200, psRpm: 6000, nm: 255, nmRpm: 4000 },
+  gears: [2.393, 0, 2.804, 1.531, 1.000, 0.705], finalDrive: 4.100, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.63, automatic: true,
+  meter: { tachMax: 8, red: 6400, sweep: 240, speed: 'needle', speedMax: 180, face: '#101113', num: '#f6f4ec', needle: '#ff5a2a', light: '#ffd9a0' },
+  frontOverhang: 0.88, color: 0xf0f1f1, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2];

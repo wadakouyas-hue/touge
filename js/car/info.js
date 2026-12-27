@@ -44,6 +44,8 @@ export const CAR_INFO = {
   altezza_sxe10: { maker: 'トヨカ', jp: 'アルケッツァ RS200', sub: '1998年', check: '5・6速の変速比と重さの配分は推定' },
   aristo_jzs161: { maker: 'トヨカ', jp: 'アリストテス V300', sub: '1997年・ターボ', gear: '4AT', check: '左右の車輪の間隔と重さの配分は推定' },
   cresta_jzx100: { maker: 'トヨカ', jp: 'クレソン 2.5 エクシード', sub: '1996年', gear: '4AT', check: '前進の変速比は1つ前の型の値' },
+  celsior_ucf31: { maker: 'トヨカ', jp: 'セレブシオ C仕様', sub: '2000年・V8', gear: '5AT', check: '変速比は海外の同じ型の値' },
+  mark2_jzx100: { maker: 'トヨカ', jp: 'マークシートII グランデ 2.5', sub: '1996年', gear: '4AT', check: '前進の変速比は1つ前の型の値' },
   lancaster_bhe: { maker: 'スパル', jp: 'ランカスタード6', sub: '2001年・ワゴン', gear: '4AT', check: '重さの配分と前後の力の配分は推定' },
   arteon_3h: { maker: 'ホルクスワーゲン', jp: 'アルデンテ R-Line 4MOTION', sub: '2022年・北米仕様', gear: '7速DSG', check: '変速比と重さの配分は推定' },
   kizashi_re91s: { maker: 'スズカ', jp: 'キザミ', sub: '2009年・2WD', gear: 'CVT' },
