@@ -249,4 +249,54 @@ export const JIMNY = make({
   meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 140, face: '#0d0e10', num: '#ffffff', needle: '#ff5a2a', light: '#ffb060' },
   frontOverhang: 0.525, color: 0xf1f1ed, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY];
+// ランサーエボリューションVI GSR トミー・マキネン・エディション（CP9A、2000年、v0.133、yas 2026-12-27）: 寸法・重さ・出力・トルク・タイヤは中古車情報の諸元。出典は 車両諸元_3台_v0.133.csv
+// 変速比は GSR の値、トレッド・前後の重さ・重心・ばね・センターデフの配分・過給の回り方・cdA は [推]。後ろの左右の力の配分（AYC）は入れていない
+export const EVO6 = make({
+  id: 'evo6_tme', name: 'Mitsubishi Lancer GSR Evolution VI TME (CP9A, 2000, 5MT)', engineLayout: 'i4', cc: 1997,
+  exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.1, pipeDia: 70, center: 0.45, rear: 'chamber', tips: 1, side: 'left', popStock: 0.2 },
+  length: 4.35, width: 1.77, height: 1.405, wheelbase: 2.51, trackF: 1.51, trackR: 1.505,
+  mass: 1360, frontWeight: 0.60, cgHeight: 0.48, wheelMass: 20, tireSize: [225, 45, 17],
+  hz: [1.8, 1.9], turnR: 5.5, steerRatio: 13.0,
+  idleRpm: 850, redline: 7000, limiter: 7500, engineInertia: 0.14,
+  power: { ps: 280, psRpm: 6500, nm: 372.6, nmRpm: 2750 },
+  turbo: { naFrac: 0.45, spoolStart: 2200, spoolFull: 3300, lag: 0.45 },
+  gears: [3.416, 0, 2.785, 1.950, 1.407, 1.031, 0.720], finalDrive: 4.529, drive: 'AWD',
+  awd: { split: 0.5, centerBias: 2.2, frontBias: 1.5 },
+  lsd: { type: 'mechanical', bias: 2.2, preload: 40 }, cdA: 0.74,
+  meter: { tachMax: 9, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#101113', num: '#ffffff', needle: '#ff3b30', light: '#ff7a3a', boost: true },
+  frontOverhang: 0.89, color: 0xf1f1ed, spoiler: null,
+});
+// RX-7 タイプRS（FD3S 5型、v0.133）: 寸法・重さ・出力・トルク・タイヤ・変速比（1〜4速と後退）・最終減速比は中古車・車種情報の諸元。出典は 車両諸元_3台_v0.133.csv
+// 5速の変速比・トレッド・重心・ばね・過給の回り方・cdA は [推]。ロータリー（13B-REW、654cc×2）の音は engineLayout 'r2'
+export const RX7 = make({
+  id: 'rx7_fd3s', name: 'Mazda RX-7 Type RS (FD3S, 1999, 5MT)', engineLayout: 'r2', cc: 1308,
+  exhaust: { spread: 0.5, merge: '2-1', pipeLen: 2.2, pipeDia: 75, center: 0.55, rear: 'chamber', tips: 2, side: 'right', popStock: 0.25 },
+  length: 4.285, width: 1.76, height: 1.23, wheelbase: 2.425, trackF: 1.46, trackR: 1.46,
+  mass: 1280, frontWeight: 0.50, cgHeight: 0.45, wheelMass: 19, tireSize: [235, 45, 17], tireSizeR: [255, 40, 17],
+  hz: [1.8, 1.9], turnR: 5.1, steerRatio: 15.0,
+  idleRpm: 850, redline: 8000, limiter: 8200, engineInertia: 0.11,
+  power: { ps: 280, psRpm: 6500, nm: 314, nmRpm: 5000 },
+  turbo: { naFrac: 0.6, spoolStart: 1800, spoolFull: 3600, lag: 0.3 },
+  gears: [3.288, 0, 3.483, 2.015, 1.391, 1.000, 0.719], finalDrive: 4.300, drive: 'FR',
+  lsd: { type: 'torsen', bias: 2.5, preload: 20 }, cdA: 0.60,
+  meter: { tachMax: 9, red: 8000, sweep: 250, speed: 'needle', speedMax: 180, face: '#0c0c0e', num: '#ffffff', needle: '#ff4a2a', light: '#ff8a3a', boost: true },
+  frontOverhang: 0.94, color: 0x1f4fb0, spoiler: null,
+});
+// アルテオン SEL R-Line 4MOTION（3H、北米 2022年、v0.133。写真の車が北米仕様）: 寸法・重さ・出力・トルク・タイヤは北米の車種情報。出典は 車両諸元_3台_v0.133.csv
+// 7速DSG の変速比は1つの最終減速比にまとめた値 [推]、前後の重さ・重心・ばね・前後の力の配分・過給の回り方は [推]
+export const ARTEON = make({
+  id: 'arteon_3h', name: 'Volkswagen Arteon SEL R-Line 4MOTION (3H, US 2022)', engineLayout: 'i4', cc: 1984,
+  exhaust: { spread: 0.4, merge: '4-1', pipeLen: 2.4, pipeDia: 65, center: 0.85, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.864, width: 1.871, height: 1.443, wheelbase: 2.842, trackF: 1.588, trackR: 1.577,
+  mass: 1785, frontWeight: 0.58, cgHeight: 0.54, wheelMass: 24, tireSize: [245, 35, 20],
+  hz: [1.5, 1.6], turnR: 5.9, steerRatio: 14.5,
+  idleRpm: 750, redline: 6500, limiter: 6700, engineInertia: 0.15,
+  power: { ps: 304, psRpm: 5350, nm: 400, nmRpm: 2000 },
+  turbo: { naFrac: 0.5, spoolStart: 1600, spoolFull: 2600, lag: 0.35 },
+  gears: [3.40, 0, 3.40, 2.22, 1.48, 1.08, 0.85, 0.71, 0.59], finalDrive: 4.17, drive: 'AWD',
+  awd: { split: 0.7, centerBias: 1.8, frontBias: 1.3 },
+  lsd: { type: 'open', bias: 1 }, cdA: 0.65, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'digital', face: '#0a0c10', num: '#ffffff', needle: '#5ab4ff', light: '#5ab4ff' },
+  frontOverhang: 0.975, color: 0xaeb0b2, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON];

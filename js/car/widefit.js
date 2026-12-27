@@ -45,4 +45,7 @@ export const WIDE_LIP = {
   crosstrek_tb: [956,959],
   century_gzg50: [976,981],
   jimny_jb64: [785,772],
+  evo6_tme: [932,937],
+  rx7_fd3s: [924,953],
+  arteon_3h: [984,991],
 };

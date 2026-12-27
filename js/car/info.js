@@ -28,6 +28,9 @@ export const CAR_INFO = {
   pajero_v55w: { maker: '三葉', jp: 'バチェラ エボリューション', sub: '1997年' },
   prelude_bf1: { maker: 'ホンマ', jp: 'プレリューダ e:HEV', sub: '2025年', gear: '電気式CVT', check: '出力はモーターの値。減速比と電池は推定' },
   jimny_jb64: { maker: 'スズカ', jp: 'ジムニイク XC', sub: '2018年', check: '重心の高さなどは推定' },
+  evo6_tme: { maker: '三葉', jp: 'ランサンレボリューションVI GSR', sub: '2000年', check: '変速比と前後の力の配分は推定' },
+  rx7_fd3s: { maker: 'マツナ', jp: 'RY-7 タイプRS', sub: '1999年・ロータリー', check: '5速の変速比と左右のタイヤの間隔は推定' },
+  arteon_3h: { maker: 'ホルクスワーゲン', jp: 'アルデンテオン R-Line 4MOTION', sub: '2022年・北米仕様', gear: '7速DSG', check: '変速比と重さの配分は推定' },
   kizashi_re91s: { maker: 'スズカ', jp: 'キザミ', sub: '2009年・2WD', gear: 'CVT' },
   elise_111r: { maker: 'ロータヌ', jp: 'エリーゾ 111R', sub: '2004年' },
   crx_ef8: { maker: 'ホンマ', jp: 'CR-Y SiR', sub: '1989年' },
@@ -50,7 +53,7 @@ export const CAR_INFO = {
 };
 // 一覧に出さない車（形の保護期間を考えて公開版から外した。yas 2026-12-27）。デベロッパーモードの間だけ選べる
 export const HIDDEN = ['prelude_bf1', 'crosstrek_tb'];
-const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒', v12: 'V型12気筒' };
+const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒', v12: 'V型12気筒', r2: 'ロータリー2ローター' };
 // 表示用にまとめる
 const kg = (spec) => spec.stockMass ?? spec.mass; // 一覧には純正の重さを出す（いまの車だけ軽量化で変わるため）
 export function carCard(spec) {
