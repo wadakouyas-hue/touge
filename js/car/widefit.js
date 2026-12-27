@@ -54,4 +54,7 @@ export const WIDE_LIP = {
   fortis_cx4a: [922,941],
   zrv_rz4: [970,971],
   crz_zf2: [905,926],
+  esse_l235s: [771,780],
+  atenza_gj: [948,963],
+  cx7_er3p: [980,989],
 };

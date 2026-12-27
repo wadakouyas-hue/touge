@@ -1,6 +1,6 @@
 // 選択画面に出す車の名前など。check = 出典で確かめていない値が残っている車に出す注意書き
 //   メーカー名と車名は、公開用にもじった架空の名前（yas 2026-12-27、v0.129。グレード名はそのまま、型式は出さない）。
-//   元の車との対応は /mnt/project-files/レースゲーム/車名対応表_v0.135.csv（13台は yas が冗談の強い案から選んだ、v0.131）。車の id は記録と開放のキーなので変えない
+//   元の車との対応は /mnt/project-files/レースゲーム/車名対応表_v0.136.csv（13台は yas が冗談の強い案から選んだ、v0.131）。車の id は記録と開放のキーなので変えない
 export const CAR_INFO = {
   ep3: { maker: 'ホンマ', jp: 'シビッコ タイプR', sub: '2001年' },
   ek9: { maker: 'ホンマ', jp: 'シビッコ タイプR', sub: '1997年' },
@@ -36,6 +36,9 @@ export const CAR_INFO = {
   fortis_cx4a: { maker: '三葉', jp: 'ガランドウ フォルテシモ ラリーアート', sub: '2012年・スポーツバック', gear: '6速ツインクラッチ', check: '重心の高さなどは推定' },
   zrv_rz4: { maker: 'ホンマ', jp: 'ZR-W e:HEV Z', sub: '2023年', gear: '電気式CVT', check: '出力はモーターの値。電池と重さの配分は推定' },
   crz_zf2: { maker: 'ホンマ', jp: 'CR-ZZZ α', sub: '2015年・ハイブリッド', check: '出力はエンジンとモーターの合計。電池の減りは計算していない' },
+  esse_l235s: { maker: 'ダイハチ', jp: 'エッサホイサ D', sub: '2010年', check: '重さの配分と左右のタイヤの間隔は推定' },
+  atenza_gj: { maker: 'マツナ', jp: 'アテンションワゴン XD Lパッケージ', sub: '2015年・ディーゼル', gear: '6速AT', check: '重心の高さなどは推定' },
+  cx7_er3p: { maker: 'マツナ', jp: 'シックリ7', sub: '2006年・4WD', gear: '6速AT', check: '前後の力の配分などは推定' },
   arteon_3h: { maker: 'ホルクスワーゲン', jp: 'アルデンテオン R-Line 4MOTION', sub: '2022年・北米仕様', gear: '7速DSG', check: '変速比と重さの配分は推定' },
   kizashi_re91s: { maker: 'スズカ', jp: 'キザミ', sub: '2009年・2WD', gear: 'CVT' },
   elise_111r: { maker: 'ロータヌ', jp: 'エリーゾ 111R', sub: '2004年' },

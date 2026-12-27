@@ -396,4 +396,56 @@ export const CRZ = make({
   meter: { tachMax: 8, red: 6600, sweep: 240, speed: 'digital', face: '#0b0d14', num: '#ffffff', needle: '#5ab4ff', light: '#5ab4ff' },
   frontOverhang: 0.925, color: 0x1a2fa4, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ];
+// エッセ D（L235S、2010年・5MT、v0.136）: 寸法・重さ・出力・トルク・タイヤは中古車の諸元、変速比・最終減速比は純正の値を載せた個人の改造記録。出典は 車両諸元_3台_v0.136.csv
+// 左右のタイヤの間隔・前後の重さ・重心・ばね・cdA・ハンドルの比・回転の上限は [推]
+export const ESSE = make({
+  id: 'esse_l235s', name: 'Daihatsu Esse D (L235S, 2010, 5MT)', engineLayout: 'i3', cc: 658,
+  exhaust: { spread: 0.6, merge: '3-1', pipeLen: 2.0, pipeDia: 38, center: 0.9, rear: 'chamber', tips: 1, side: 'right' },
+  length: 3.395, width: 1.475, height: 1.47, wheelbase: 2.39, trackF: 1.30, trackR: 1.29,
+  mass: 710, frontWeight: 0.62, cgHeight: 0.50, wheelMass: 11, tireSize: [145, 80, 13],
+  hz: [1.45, 1.6], turnR: 4.2, steerRatio: 17.0,
+  idleRpm: 850, redline: 7500, limiter: 7700, engineInertia: 0.05,
+  power: { ps: 58, psRpm: 7200, nm: 65, nmRpm: 4000 },
+  gears: [3.250, 0, 3.416, 1.947, 1.250, 0.916, 0.750], finalDrive: 4.933, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.65,
+  meter: { tachMax: 9, red: 7500, sweep: 240, speed: 'needle', speedMax: 140, face: '#17181a', num: '#ffffff', needle: '#ff6a2a', light: '#ffb060' },
+  frontOverhang: 0.54, color: 0xb7bec7, spoiler: null,
+});
+// アテンザワゴン XD Lパッケージ（GJ2FW、2015年、v0.136）: 寸法・重さ・出力・トルク・タイヤは中古車の諸元、変速比・最終減速比・左右のタイヤの間隔は豪州仕様の同じ機関と変速機の値。出典は 車両諸元_3台_v0.136.csv
+// 前後の重さ・重心・ばね・過給の回り方・cdA・ハンドルの比は [推]
+export const ATENZA = make({
+  id: 'atenza_gj', name: 'Mazda Atenza Wagon XD L Package (GJ2FW, 2015, 6AT)', engineLayout: 'i4', cc: 2188,
+  exhaust: { spread: 0.6, merge: '4-1', pipeLen: 2.5, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 2, side: 'both', diesel: 0.6 },
+  length: 4.805, width: 1.84, height: 1.48, wheelbase: 2.75, trackF: 1.595, trackR: 1.585,
+  mass: 1520, frontWeight: 0.60, cgHeight: 0.54, wheelMass: 23, tireSize: [225, 45, 19],
+  hz: [1.45, 1.6], turnR: 5.5, steerRatio: 15.0,
+  idleRpm: 750, redline: 5000, limiter: 5300, engineInertia: 0.22,
+  power: { ps: 175, psRpm: 4500, nm: 420, nmRpm: 2000 },
+  // 最高出力 175PS を越えないように、回転ごとの力を直接書く（最高出力と最大トルク以外の点は [推]）
+  torqueCurve: [[800, 200], [1200, 300], [1600, 390], [2000, 420], [2400, 420], [2800, 398], [3200, 366], [3600, 334], [4000, 304], [4500, 273], [5000, 225], [5600, 160]],
+  turbo: { naFrac: 0.40, spoolStart: 1300, spoolFull: 2000, lag: 0.7 },
+  gears: [3.990, 0, 3.487, 1.992, 1.449, 1.000, 0.707, 0.600], finalDrive: 3.804, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.66, automatic: true, tcs: true,
+  meter: { tachMax: 6, red: 5000, sweep: 240, speed: 'needle', speedMax: 240, face: '#101113', num: '#ffffff', needle: '#ff3020', light: '#ffffff' },
+  frontOverhang: 0.917, color: 0x9c0d1a, spoiler: null,
+});
+// CX-7 クルージングパッケージ（ER3P、2006年・4WD、v0.136）: 寸法・重さ・出力・トルク・タイヤ・左右のタイヤの間隔・最終減速比はカタログの諸元、変速比は豪州仕様の値。出典は 車両諸元_3台_v0.136.csv
+// 前後の重さ・重心・ばね・過給の回り方・前後の力の配分・cdA・ハンドルの比・回転の上限は [推]
+export const CX7 = make({
+  id: 'cx7_er3p', name: 'Mazda CX-7 Cruising Package (ER3P, 2006, 4WD 6AT)', engineLayout: 'i4', cc: 2260,
+  exhaust: { spread: 0.45, merge: '4-1', pipeLen: 2.4, pipeDia: 62, center: 0.85, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.68, width: 1.87, height: 1.645, wheelbase: 2.75, trackF: 1.615, trackR: 1.61,
+  mass: 1740, frontWeight: 0.60, cgHeight: 0.62, wheelMass: 25, tireSize: [235, 60, 18],
+  hz: [1.4, 1.5], turnR: 5.7, steerRatio: 16.0,
+  idleRpm: 750, redline: 6300, limiter: 6600, engineInertia: 0.17,
+  power: { ps: 238, psRpm: 5000, nm: 350, nmRpm: 2500 },
+  // 最高出力 238PS（5000回転）の後は力が落ちる形を直接書く（最高出力と最大トルク以外の点は [推]）
+  torqueCurve: [[800, 193], [1200, 258], [1600, 306], [2000, 336], [2500, 350], [3000, 350], [3500, 350], [4000, 347], [4500, 342], [5000, 334], [5400, 308], [5800, 282], [6300, 248], [6900, 200]],
+  turbo: { naFrac: 0.5, spoolStart: 1500, spoolFull: 2500, lag: 0.4 },
+  gears: [3.393, 0, 4.148, 2.370, 1.555, 1.154, 0.859, 0.685], finalDrive: 3.749, drive: 'AWD',
+  awd: { split: 0.75, centerBias: 1.6, frontBias: 1 },
+  lsd: { type: 'open', bias: 1 }, cdA: 0.92, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6300, sweep: 240, speed: 'needle', speedMax: 180, face: '#0e0f12', num: '#ffffff', needle: '#ff4a2a', light: '#ff7a4a' },
+  frontOverhang: 1.022, color: 0xf0f1f1, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7];
