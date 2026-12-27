@@ -16,7 +16,7 @@ const bar = (y, a, b = '', s = 64) => `<div class="p" style="top:${y}px"><div cl
 const season = (c, name, road) => `<div class="p sh" style="top:300px;display:flex;align-items:center;gap:34px"><div class="big" style="font-size:210px;line-height:1">${c}</div><div style="border-left:8px solid #2fe07a;padding-left:30px"><div class="big" style="font-size:62px">${name}</div><div style="font-size:36px;font-weight:700">${road}</div></div></div>`;
 const title = (y, k = 1) => `<div class="p" style="top:${y}px;text-align:center"><div class="big sh" style="font-size:${150 * k}px">信州</div><div style="display:inline-block;background:#0b0f0dee;transform:skewX(-12deg);border-bottom:12px solid #2fe07a;padding:14px 44px 20px"><div class="big" style="transform:skewX(12deg);font-size:${76 * k}px;white-space:nowrap">ドライブシミュレーター</div></div></div>`;
 const T = {
-  open: `<div class="p sh" style="top:1240px;text-align:center"><div class="big" style="font-size:86px">実在の道を、走ろう。</div></div>`,
+  open: `<div class="p sh" style="top:1240px;text-align:center"><div class="big" style="font-size:86px">信州の道を、走ろう。</div></div>`,
   title: title(450),
   spring: season('春', '浅川ループライン', '長野市'), summer: season('夏', '渋峠', '志賀草津道路'), autumn: season('秋', 'ダム街道', '国道158号 梓川'), winter: season('冬', 'ビーナスライン', '霧ヶ峰〜白樺湖'),
   m1: bar(310, '足回りの動きまで', '善光寺〜七曲り'), m2: bar(310, '地形データから作った道', '真田線 地蔵峠'), m3: bar(310, '地形データから作った道', '戸隠 バードライン'),
