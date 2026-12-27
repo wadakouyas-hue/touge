@@ -58,6 +58,7 @@ export function make(o) {
   const brakeTotal = 2450 * (s.mass / 1190) * (s.tireRadius / 0.308);
   const fs = Math.min(0.75, s.frontWeight + 0.1);
   s.brakeF = Math.round(brakeTotal * fs); s.brakeR = Math.round(brakeTotal * (1 - fs));
+  if (o.brakeK) { s.brakeF = Math.round(s.brakeF * o.brakeK[0]); s.brakeR = Math.round(s.brakeR * o.brakeK[1]); } // 車ごとのブレーキの強さの倍率 [前, 後] [推]
   s.torqueCurve = o.torqueCurve || torqueCurve({ ...o.power, limiter: s.limiter, turbo: !!o.turbo, sc: !!o.turbo?.sc, vtec: o.vtecRpm });
   // 選択画面に出す値（power と tireSize は下で消すので写しておく）
   s.info = { ...o.power, tire: `${o.tireSizeR ? '前 ' : ''}${o.tireSize[0]}/${o.tireSize[1]}R${o.tireSize[2]}${o.tireSizeR ? `・後 ${o.tireSizeR[0]}/${o.tireSizeR[1]}R${o.tireSizeR[2]}` : ''}` };

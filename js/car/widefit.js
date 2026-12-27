@@ -57,4 +57,7 @@ export const WIDE_LIP = {
   esse_l235s: [771,780],
   atenza_gj: [948,963],
   cx7_er3p: [980,989],
+  levorg_vmg: [935,943],
+  vivio_kk4: [733,741],
+  lancaster_bhe: [916,917],
 };

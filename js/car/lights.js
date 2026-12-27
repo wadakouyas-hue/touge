@@ -8,8 +8,8 @@ export const LAMPS = {
   led: { k: 5700, power: 1.45, sharp: 0.004 },
 };
 // 純正の種類。EP3・ER34（キセノンは注文品）とセンチュリー（前期は装備なし）はカタログで確認、ほかは年式・グレードから [推]
-const HID = ['sg9', 'giulia', 'roadster_ncec', 'legacy_bpe', 'alto_ha36s', 'kizashi_re91s', 's2000_ap1', 'accord_cl1', 'alfa_8c', 'brera_939', 'alfa156_gta', 'evo6_tme', 'rx7_fd3s', 'fortis_cx4a', 'cx7_er3p'];
-const LED = ['zn8', 'supra_db02', 'a45_amg', 'cx5_kf', 'vezel_rv5', 'alphard_agh40w', 'cx60_kh3p', 'yaris_mxpa10', 'skyline_rv37', 'prelude_bf1', 'crosstrek_tb', 'jimny_jb64', 'arteon_3h', 'zrv_rz4', 'crz_zf2', 'atenza_gj'];
+const HID = ['sg9', 'giulia', 'roadster_ncec', 'legacy_bpe', 'alto_ha36s', 'kizashi_re91s', 's2000_ap1', 'accord_cl1', 'alfa_8c', 'brera_939', 'alfa156_gta', 'evo6_tme', 'rx7_fd3s', 'fortis_cx4a', 'cx7_er3p', 'lancaster_bhe'];
+const LED = ['zn8', 'supra_db02', 'a45_amg', 'cx5_kf', 'vezel_rv5', 'alphard_agh40w', 'cx60_kh3p', 'yaris_mxpa10', 'skyline_rv37', 'prelude_bf1', 'crosstrek_tb', 'jimny_jb64', 'arteon_3h', 'zrv_rz4', 'crz_zf2', 'atenza_gj', 'levorg_vmg'];
 export const lampKind = (id) => (LED.includes(id) ? 'led' : HID.includes(id) ? 'hid' : 'halogen');
 
 // 色温度 → 色。目は夜に電球色へ慣れるので、4900K を白とみなして大半を差し引く [推]

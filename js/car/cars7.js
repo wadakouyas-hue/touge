@@ -448,4 +448,56 @@ export const CX7 = make({
   meter: { tachMax: 8, red: 6300, sweep: 240, speed: 'needle', speedMax: 180, face: '#0e0f12', num: '#ffffff', needle: '#ff4a2a', light: '#ff7a4a' },
   frontOverhang: 1.022, color: 0xf0f1f1, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7];
+// レヴォーグ 2.0GT-S アイサイト（VMG、2014年、v0.137）: 寸法・重さ・出力・トルク・タイヤは中古車の諸元、変速比の幅・左右のタイヤの間隔・ハンドルの比は発売時の主要諸元表。出典は 車両諸元_3台_v0.137.csv
+// 最終減速比 4.111 は表の並びからの読み取り。段のように変える時の比（同じ機関の WRX の8段を幅に合わせて縮めた）・前後の重さ・重心・ばね・過給の回り方・cdA は [推]
+export const LEVORG = make({
+  id: 'levorg_vmg', name: 'Subaru Levorg 2.0GT-S EyeSight (VMG, 2014, CVT)', engineLayout: 'b4', cc: 1998,
+  exhaust: { spread: 0.1, merge: '4-2-1', pipeLen: 2.4, pipeDia: 60, center: 0.95, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.69, width: 1.78, height: 1.49, wheelbase: 2.65, trackF: 1.53, trackR: 1.54,
+  mass: 1560, frontWeight: 0.60, cgHeight: 0.52, wheelMass: 21, tireSize: [225, 45, 18],
+  hz: [1.55, 1.7], turnR: 5.5, steerRatio: 14.5,
+  idleRpm: 750, redline: 6300, limiter: 6500, engineInertia: 0.16,
+  power: { ps: 300, psRpm: 5600, nm: 400, nmRpm: 2000 },
+  // 公表の最大トルクは 2000〜4800回転で同じ。最高出力 300PS を越えないように直接書く（ほかの点は [推]）
+  torqueCurve: [[800, 210], [1200, 270], [1600, 345], [2000, 400], [2800, 400], [3600, 400], [4400, 400], [4800, 400], [5200, 393], [5600, 376], [6000, 340], [6500, 285], [6800, 250]],
+  turbo: { naFrac: 0.5, spoolStart: 1400, spoolFull: 2000, lag: 0.4 },
+  cvt: { ratio: [3.105, 0.482], steps: [3.105, 2.131, 1.643, 1.368, 1.114, 0.914, 0.758, 0.634] }, drivetrainEff: 0.70, brakeK: [1.4, 0.7], gears: [2.077, 0, 3.105], finalDrive: 4.111, drive: 'AWD',
+  awd: { split: 0.45, centerBias: 1.8, frontBias: 1.0 }, lsd: { type: 'open', bias: 1 }, cdA: 0.68, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'needle', speedMax: 260, face: '#0c0d10', num: '#f4f6f8', needle: '#e8402e', light: '#ff5a4a', boost: true },
+  frontOverhang: 0.942, color: 0x6f86a4, spoiler: null,
+});
+// ヴィヴィオ RX-R（KK4、1996年・4WD・5MT、v0.137）: 寸法・重さ・出力・トルク・タイヤ・変速比・左右のタイヤの間隔は中古車の諸元、最終減速比は諸元サイト1件。出典は 車両諸元_3台_v0.137.csv
+// 前後の重さ・重心・ばね・過給の回り方・前後の力の配分・cdA・ハンドルの比・回転の上限は [推]
+export const VIVIO = make({
+  id: 'vivio_kk4', name: 'Subaru Vivio RX-R 4WD (KK4, 1996, 5MT)', engineLayout: 'i4', cc: 658,
+  exhaust: { spread: 0.45, merge: '4-2-1', pipeLen: 1.9, pipeDia: 40, center: 0.75, rear: 'chamber', tips: 2, side: 'right' },
+  length: 3.295, width: 1.395, height: 1.375, wheelbase: 2.31, trackF: 1.22, trackR: 1.20,
+  mass: 760, frontWeight: 0.60, cgHeight: 0.48, wheelMass: 11, tireSize: [155, 65, 13],
+  hz: [1.7, 1.85], turnR: 4.9, steerRatio: 17.0,
+  idleRpm: 900, redline: 8500, limiter: 9000, engineInertia: 0.045,
+  power: { ps: 64, psRpm: 7200, nm: 88, nmRpm: 4000 },
+  // 最高出力 64PS を越えないように直接書く（最高出力と最大トルク以外の点は [推]）
+  torqueCurve: [[800, 55], [1600, 69], [2400, 79], [3200, 85.5], [4000, 88], [4400, 87.5], [5000, 85], [5600, 79], [6400, 70], [7200, 62.4], [8000, 53], [8600, 46], [9300, 37]],
+  turbo: { sc: true, naFrac: 0.68, spoolStart: 900, spoolFull: 2200, lag: 0.08 },
+  gears: [3.461, 0, 3.307, 2.050, 1.322, 0.972, 0.738], finalDrive: 5.29, drive: 'AWD',
+  awd: { split: 0.70, centerBias: 1.5, frontBias: 1 },
+  lsd: { type: 'open', bias: 1 }, cdA: 0.60,
+  meter: { tachMax: 11, red: 9000, sweep: 240, speed: 'needle', speedMax: 140, face: '#141518', num: '#ffffff', needle: '#ff5a2a', light: '#ffb060' },
+  frontOverhang: 0.497, color: 0x1c4fa8, spoiler: null,
+});
+// レガシィ ランカスター6（BHE、2001年・4AT、v0.137）: 寸法・重さ・出力・トルク・タイヤ・変速比・最終減速比・左右のタイヤの間隔は中古車の諸元。出典は 車両諸元_3台_v0.137.csv
+// 前後の重さ・重心・ばね・cdA・ハンドルの比・回転の上限は [推]
+export const LANCASTER = make({
+  id: 'lancaster_bhe', name: 'Subaru Legacy Lancaster 6 (BHE, 2001, 4AT)', engineLayout: 'b6', cc: 2999,
+  exhaust: { spread: 0.4, merge: 'dual', pipeLen: 2.6, pipeDia: 54, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.72, width: 1.745, height: 1.55, wheelbase: 2.65, trackF: 1.47, trackR: 1.465,
+  mass: 1570, frontWeight: 0.57, cgHeight: 0.58, wheelMass: 21, tireSize: [215, 60, 16],
+  hz: [1.3, 1.4], travel: 0.20, rest: 0.33, turnR: 5.6, steerRatio: 16.5,
+  idleRpm: 700, redline: 6500, limiter: 6700, engineInertia: 0.18,
+  power: { ps: 220, psRpm: 6000, nm: 289, nmRpm: 4400 },
+  drivetrainEff: 0.73, brakeK: [1.2, 1.2], gears: [2.272, 0, 2.785, 1.545, 1.000, 0.694], finalDrive: 4.111, drive: 'AWD',
+  awd: { split: 0.45, centerBias: 1.8, frontBias: 1.0 }, lsd: { type: 'open', bias: 1 }, cdA: 0.78, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'needle', speedMax: 180, face: '#101113', num: '#ffffff', needle: '#ff5a2a', light: '#ffffff' },
+  frontOverhang: 0.94, color: 0x23493a, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER];
