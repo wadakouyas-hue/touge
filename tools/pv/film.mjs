@@ -40,6 +40,7 @@ for (const q of list) {
     const sec = q.lead + q.sec + 0.6, v0 = q.v; car.vel.set(-Math.sin(yaw0) * v0, 0, -Math.cos(yaw0) * v0); car.wheels.forEach((w) => { w.spin = v0 / car.radius(w); });
     // 段：この速さで約2,300回転にいちばん近い段に固定する（1速から始めると、撮る間に高い回転のまま残る）
     if (!car.spec.cvt && !car.spec.hybrid) { const S = car.spec, toRpm = (g) => v0 / car.radius(car.wheels[car.driveWheels()[0]]) * S.gears[g] * S.finalDrive * 30 / Math.PI, top = S.gears.length - 1; let g = top; for (let k = 2; k <= top; k++) if (Math.abs(toRpm(k) - (q.rpm || 2300)) < Math.abs(toRpm(g) - (q.rpm || 2300))) g = k; car.gear = q.gear || g; car.autoShift = false; car.rpm = toRpm(car.gear); car.engW = car.rpm * Math.PI / 30; }
+    if (car.spec.cvt) { const S = car.spec, k = v0 / car.radius(car.wheels[car.driveWheels()[0]]) * S.finalDrive * 30 / Math.PI, [lo, hi] = S.cvt.ratio; car.cvtR = Math.max(hi, Math.min(lo, 1800 / k)); car.gear = 2; car.rpm = k * car.cvtR; car.engW = car.rpm * Math.PI / 30; } // CVT も巡航の変速比から始める
     if (q.slide) car.tcsOn = false; G.recorder.start(); const log = [];
     for (let k = 0; k < sec * 500; k++) {
       const t = k / 500, r = c.nearestRoad(car.pos.x, car.pos.z, h, car.pos.y), u = car.quat, idx = (m) => Math.max(0, Math.min(c.n - 1, r.i + dir * Math.round(m / 2))), L = idx(5 + car.speed * 0.6), [lx, lz] = at(L), yaw = Math.atan2(2 * (u.x * u.z + u.w * u.y), 1 - 2 * (u.x ** 2 + u.y ** 2));
