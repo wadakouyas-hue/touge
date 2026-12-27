@@ -9,6 +9,8 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const [mode, out, ids = 'all'] = process.argv.slice(2), FPS = 30, still = mode === 'still', audio = mode === 'audio';
 const list = ids === 'all' ? SHOTS : ids.split(',').map((id) => SHOTS.find((s) => s.id === id) || (() => { throw Error('場面なし ' + id); })());
+// EXTRA='[{"id":"x1","base":"n1","m":4900}]' = 表の場面を少し変えた候補を、下書きで見比べる
+const EX = JSON.parse(process.env.EXTRA || '[]').map((e) => ({ ...SHOTS.find((s) => s.id === e.base), ...e })); if (EX.length) list.splice(0, list.length, ...EX);
 mkdirSync(out, { recursive: true });
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const size = audio ? { width: 270, height: 480 } : still ? { width: 540, height: 960 } : { width: 1080, height: 1920 };
@@ -32,11 +34,13 @@ for (const q of list) {
     let mist = null; if (q.mist === 'sea') { const y = c.data.pts.map((v) => v[2]); mist = (await import('/js/world/moments.js')).seaOfClouds(Math.min(...y), Math.max(...y)); }
     const sky = { weather: q.weather || 'clear', time: q.time ?? 13, flow: 0, auto: false, mist, season: q.season || 'summer', show: q.show || {}, flora: { seed: q.flora || 7, miss: [] } }; G.setSky(sky);
     // 自動運転：左の車線の真ん中を、決めた速さで走る（slide = 練習場で後ろを滑らせる）
-    const i0 = c.idxAtS(c.sOfPt(q.m)), yaw0 = c.runYawAt(i0), side = q.center || c.loop ? 0 : 1, off = (i) => -side * c.hw[i] * 0.48;
+    const i0 = c.idxAtS(c.sOfPt(q.m)), yaw0 = c.runYawAt(i0), side = q.center || c.loop ? 0 : 1, off = (i) => q.lat ?? -side * c.hw[i] * 0.48;
     const at = (i) => { const y = c.runYawAt(i); return [c.px[i] + Math.cos(y) * off(i), c.pz[i] - Math.sin(y) * off(i), y]; };
     { const [x, z, y] = at(i0); car.place(x, z, y); } car.autoShift = car.autoClutch = true; car.sMode = !!q.slide; G.wild.reset(); G.wild.left = 1e9;
     const sec = q.lead + q.sec + 0.6, v0 = q.v; car.vel.set(-Math.sin(yaw0) * v0, 0, -Math.cos(yaw0) * v0); car.wheels.forEach((w) => { w.spin = v0 / car.radius(w); });
-    if (q.slide) { car.tcsOn = false; car.gear = 2; } G.recorder.start(); const log = [];
+    // 段：この速さで約2,300回転にいちばん近い段に固定する（1速から始めると、撮る間に高い回転のまま残る）
+    if (!car.spec.cvt && !car.spec.hybrid) { const S = car.spec, toRpm = (g) => v0 / car.radius(car.wheels[car.driveWheels()[0]]) * S.gears[g] * S.finalDrive * 30 / Math.PI, top = S.gears.length - 1; let g = top; for (let k = 2; k <= top; k++) if (Math.abs(toRpm(k) - (q.rpm || 2300)) < Math.abs(toRpm(g) - (q.rpm || 2300))) g = k; car.gear = q.gear || g; car.autoShift = false; car.rpm = toRpm(car.gear); car.engW = car.rpm * Math.PI / 30; }
+    if (q.slide) car.tcsOn = false; G.recorder.start(); const log = [];
     for (let k = 0; k < sec * 500; k++) {
       const t = k / 500, r = c.nearestRoad(car.pos.x, car.pos.z, h, car.pos.y), u = car.quat, idx = (m) => Math.max(0, Math.min(c.n - 1, r.i + dir * Math.round(m / 2))), L = idx(5 + car.speed * 0.6), [lx, lz] = at(L), yaw = Math.atan2(2 * (u.x * u.z + u.w * u.y), 1 - 2 * (u.x ** 2 + u.y ** 2));
       const dy = dA(Math.atan2(-(lx - car.pos.x), -(lz - car.pos.z)), yaw); let inp;
@@ -46,7 +50,7 @@ for (const q of list) {
         if (k % 100 === 0) log.push(`${t.toFixed(1)}s ${(g * 3.6).toFixed(0)}km/h ${(beta * 57.3).toFixed(0)}°`);
       } else {
         let bend = 0; for (let m = 6; m < 60; m += 8) bend = Math.max(bend, Math.abs(dA(c.yawAt(idx(m + 10)), c.yawAt(idx(m)))) / 10);
-        const want = Math.min(q.v, Math.sqrt((q.g || 3) / Math.max(0.004, bend))); inp = { steer: Math.max(-1, Math.min(1, -dy * 1.9)), throttle: Math.max(0, Math.min(0.8, (want - car.speed) * 0.5 + 0.15)), brake: car.speed > want + 1.5 ? 0.35 : 0, handbrake: 0 };
+        const want = Math.min(q.v, Math.sqrt((q.g || 4.5) / Math.max(0.004, bend))); inp = { steer: Math.max(-1, Math.min(1, -dy * 1.9)), throttle: Math.max(0, Math.min(0.6, (want - car.speed) * 0.4 + 0.15)), brake: car.speed > want + 1.5 ? 0.35 : 0, handbrake: 0 };
       }
       if (q.lift && t > q.lift[0] && t < q.lift[1]) { inp.throttle = 0; } if (q.full && t > q.full[0] && t < q.full[1]) { inp.throttle = 1; inp.brake = 0; }
       Object.assign(car.input, inp, { clutch: 0 }); car.step(0.002); if (k % 16 === 0) G.recorder.capture(t, car, inp.steer * 200);
@@ -74,9 +78,9 @@ for (const q of list) {
     const big = innerHeight / 900; G.sky.starMat.size = 2 * big; if (G.moments) G.moments.fire.material.uniforms.px.value *= big;
     G.scene.traverse((o) => { const m = o.material; if (o.isPoints && m.vertexShader?.includes('clamp(size / max(-mv.z, 0.3), 1.0, 9.0)')) { m.vertexShader = m.vertexShader.replace('clamp(size / max(-mv.z, 0.3), 1.0, 9.0)', `clamp(${big.toFixed(3)} * size / max(-mv.z, 0.3), 1.0, ${(9 * big).toFixed(1)})`); m.needsUpdate = true; } });
     P.seek(0); if (q.fw !== undefined) { P.apply(car, []); place(); cam.updateMatrixWorld(); const M = G.moments; M.k = -1; M.t = 0; M.next = 0; for (let t = 0; t < q.fw; t += 0.05) M.update(0.05, sky.show, 1, true, sky.time, cam, false, null); }
-    P.playing = true; const e = rep.n - 1; return { log, dist: Math.hypot(d[e * S + 1] - d[1], d[e * S + 3] - d[3]), mean: d.filter((_, k) => k % S === 15).reduce((a, v) => a + v * 3.6, 0) / rep.n };
+    P.playing = true; const e = rep.n - 1; return { log, dist: Math.hypot(d[e * S + 1] - d[1], d[e * S + 3] - d[3]), rpm: (() => { let a = 1e9, b = 0; for (let k = 0; k < rep.n; k++) if (d[k * S] > q.lead) { a = Math.min(a, d[k * S + 14]); b = Math.max(b, d[k * S + 14]); } return [a, b, d[e * S + 18]]; })(), mean: d.filter((_, k) => k % S === 15).reduce((a, v) => a + v * 3.6, 0) / rep.n };
   }, { q, still });
-  console.log(q.id, `平均 ${info.mean.toFixed(0)}km/h`, info.log.join(' | ').slice(0, 700));
+  console.log(q.id, `平均 ${info.mean.toFixed(0)}km/h 回転 ${info.rpm.map(Math.round).join('〜').replace(/〜(\d+)$/, '（$1）')}`, info.log.join(' | ').slice(0, 700));
   if (audio) {
     const wav = await p.evaluate(async (q) => {
       const G = __game, P = G.player; if (!G.sound.ctx) return null; await G.sound.ctx.resume(); P.seek(0); const c = __ac, n = c.createScriptProcessor(4096, 2, 2), L = [], R = []; let on = false; n.onaudioprocess = (e) => { if (on) { L.push(e.inputBuffer.getChannelData(0).slice()); R.push(e.inputBuffer.getChannelData(1).slice()); } };

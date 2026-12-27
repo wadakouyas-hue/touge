@@ -5,8 +5,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const [V, T, A, out] = process.argv.slice(2), L = SHOTS.map((s) => s.id), len = Object.fromEntries(SHOTS.map((s) => [s.id, Math.round(s.sec * 30) / 30]));
 let t = 0; const at = {}; for (const id of L) { at[id] = t; t += len[id]; } const total = t;
 // [文字, 出始めの場面, ずらす秒, 消える場面（その場面の終わりまで）, ふわっと出る秒]
-const TX = [['open', 'a1', 1.0, 'a1', 0.5], ['title', 'a2', 0.35, 'a3', 0.3], ['spring', 'sp1', 0.1, 'sp1', 0.2], ['spring2', 'sp2', 0, 'sp2', 0], ['summer', 'su1', 0.1, 'su2', 0.2], ['autumn', 'au1', 0.1, 'au2', 0.2], ['winter', 'wi1', 0.1, 'wi2', 0.2],
-  ...L.filter((id) => /^c\d/.test(id)).map((id) => [id, id, 0, id, 0]), ['m1', 'm1', 0.15, 'm1', 0.2], ['m2', 'm2', 0.15, 'm3', 0.2], ['zukan', 'n1', 0.15, 'n3', 0.2], ['practice', 'd1', 0.1, 'd2', 0.2], ['end', 'e1', 0.7, 'e1', 0.6]];
+const TX = [['open', 'a1', 1.0, 'a1', 0.5], ['title', 'a2', 0.35, 'a3', 0.3], ['spring', 'sp1', 0.1, 'sp2', 0.2], ['summer', 'su1', 0.1, 'su2', 0.2], ['autumn', 'au1', 0.1, 'au2', 0.2], ['winter', 'wi1', 0.1, 'wi2', 0.2],
+  ...L.filter((id) => /^[ct]\d/.test(id)).map((id) => [id, id, 0, id, 0]), ['m1', 'm1', 0.15, 'm1', 0.2], ['m2', 'm2', 0.15, 'm2', 0.2], ['m3', 'm3', 0, 'm3', 0], ['night', 'n1', 0.15, 'n1b', 0.2], ['zukan', 'n2', 0.15, 'n3', 0.2], ['practice', 'd1', 0.1, 'd2', 0.2], ['end', 'e1', 0.7, 'e1', 0.6]];
 const vi = L.flatMap((id) => ['-i', `${V}/${id}.mp4`]), span = ([, a, o, b]) => [at[a] + o, at[b] + len[b]], ti = TX.flatMap((x) => { const [s, e] = span(x); return ['-loop', '1', '-framerate', '30', '-t', (e - s).toFixed(3), '-itsoffset', s.toFixed(3), '-i', `${T}/t_${x[0]}.png`]; }) /* 出ている間の分だけ読む（全部の長さ分読むと3倍遅い） */; let g = L.map((_, i) => `[${i}:v]`).join('') + `concat=n=${L.length}:v=1:a=0,fade=t=in:d=0.6,fade=t=out:st=${(total - 0.5).toFixed(3)}:d=0.5[v0];`;
 TX.forEach((x, n) => { const [s] = span(x), f = x[4], i = L.length + n; g += `[${i}:v]format=rgba${f ? `,fade=t=in:st=${s.toFixed(3)}:d=${f}:alpha=1` : ''}[x${n}];[v${n}][x${n}]overlay=eof_action=pass[v${n + 1}];`; });
 // 音：各場面の頭と終わりを 0.06秒でなめらかに。車や場面で大きさが最大25dB ちがうので、差を4分の1まで縮める（スマホでも聞こえるように）
