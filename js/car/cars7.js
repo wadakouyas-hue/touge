@@ -233,4 +233,20 @@ export const CENTURY = make({
   meter: { tachMax: 7, red: 5800, sweep: 240, speed: 'needle', speedMax: 180, face: '#14140f', num: '#f1ecd8', needle: '#f08a3a', light: '#f6e6b4' },
   frontOverhang: 0.86, color: 0x2b2e34, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY];
+// スズキ ジムニー XC（JB64W、2018年・5MT、v0.132、yas 2026-12-27）: 寸法・重さ・出力・変速比・最小回転半径はスズキの諸元表（2018年7月〜）、トレッドは中古車情報の諸元。出典は 車両諸元_ジムニー_v0.132.csv
+// 駆動は、舗装で使う 2WD（後輪、パートタイム4WD の 2H）。最終減速比 = 3.818 × 副変速機の高速側 1.320。重さの配分・重心・ばね・ハンドルのギア比・過給の始まり・cdA・回転の上限は [推]
+export const JIMNY = make({
+  id: 'jimny_jb64', name: 'Suzuki Jimny XC (JB64W, 2018, 5MT)', engineLayout: 'i3', cc: 658,
+  exhaust: { spread: 0.8, merge: '3-1', pipeLen: 2.3, pipeDia: 42, center: 0.9, rear: 'chamber', tips: 1, side: 'right' },
+  length: 3.395, width: 1.475, height: 1.725, wheelbase: 2.25, trackF: 1.265, trackR: 1.275,
+  mass: 1030, frontWeight: 0.54, cgHeight: 0.65, wheelMass: 24, tireSize: [175, 80, 16],
+  hz: [1.4, 1.5], travel: 0.22, rest: 0.34, arb: [1.3, 0.6], turnR: 4.8, steerRatio: 18.0,
+  idleRpm: 900, redline: 7000, limiter: 7200, engineInertia: 0.08,
+  power: { ps: 64, psRpm: 6000, nm: 96, nmRpm: 3500 },
+  turbo: { naFrac: 0.55, spoolStart: 1900, spoolFull: 3000, lag: 0.35 },
+  gears: [5.861, 0, 5.809, 3.433, 2.171, 1.354, 1.000], finalDrive: 5.040, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 1.0, tcs: true,
+  meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 140, face: '#0d0e10', num: '#ffffff', needle: '#ff5a2a', light: '#ffb060' },
+  frontOverhang: 0.525, color: 0xf1f1ed, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY];

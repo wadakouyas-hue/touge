@@ -77,7 +77,7 @@ class Car:
             for w, k, kd in zip(ws[::-1], (.99, .92, .7, .42, 0), (12, 30, 42, 48, 50)):
                 b = planr(w); q = []
                 for j, (h, off) in enumerate(T):
-                    q.append((L - b * (1 if j < 6 else .92 if j == 6 else .8 if j == 7 else .6) - off, h, w * (0 if j == 0 else .93 if j == 1 else 1 - g('leanr', .055) * max(0, j - 6))))
+                    q.append((L - b * (1 if j < 6 else .92 if j == 6 else .8 if j == 7 else .6) - off, h, w * (g('tw')[j] if g('tw') else 0 if j == 0 else .93 if j == 1 else 1 - g('leanr', .055) * max(0, j - 6))))
                 q += [(dt + kd + 30, ht - cd * .75, r * k), (dt + kd, ht - cd * .33, (r - 48) * k), (dt + kd, ht - 8, (r - 48) * .55 * k), (dt + kd, ht - 2, 0)]; P.append(q)
         s.P = P = refine(np.array(P, float), 3, hard=s.hard); s.m = Mesh()
         inw = lambda i, j: j >= 10 and any(a * 3 <= i < b * 3 for a, b in s.ws)

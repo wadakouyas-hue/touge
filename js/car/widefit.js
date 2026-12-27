@@ -44,4 +44,5 @@ export const WIDE_LIP = {
   gtv_916: [935,931],
   crosstrek_tb: [956,959],
   century_gzg50: [976,981],
+  jimny_jb64: [785,772],
 };

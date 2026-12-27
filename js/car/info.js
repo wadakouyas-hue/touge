@@ -1,6 +1,6 @@
 // 選択画面に出す車の名前など。check = 出典で確かめていない値が残っている車に出す注意書き
 //   メーカー名と車名は、公開用にもじった架空の名前（yas 2026-12-27、v0.129。グレード名はそのまま、型式は出さない）。
-//   元の車との対応は /mnt/project-files/レースゲーム/車名対応表_v0.131.csv（13台は yas が冗談の強い案から選んだ、v0.131）。車の id は記録と開放のキーなので変えない
+//   元の車との対応は /mnt/project-files/レースゲーム/車名対応表_v0.132.csv（13台は yas が冗談の強い案から選んだ、v0.131）。車の id は記録と開放のキーなので変えない
 export const CAR_INFO = {
   ep3: { maker: 'ホンマ', jp: 'シビッコ タイプR', sub: '2001年' },
   ek9: { maker: 'ホンマ', jp: 'シビッコ タイプR', sub: '1997年' },
@@ -27,6 +27,7 @@ export const CAR_INFO = {
   skyline_rv37: { maker: 'ニッサソ', jp: 'スカイランナー 400R', sub: '2020年' },
   pajero_v55w: { maker: '三葉', jp: 'バチェラ エボリューション', sub: '1997年' },
   prelude_bf1: { maker: 'ホンマ', jp: 'プレリューダ e:HEV', sub: '2025年', gear: '電気式CVT', check: '出力はモーターの値。減速比と電池は推定' },
+  jimny_jb64: { maker: 'スズカ', jp: 'ジムニイク XC', sub: '2018年', check: '重心の高さなどは推定' },
   kizashi_re91s: { maker: 'スズカ', jp: 'キザミ', sub: '2009年・2WD', gear: 'CVT' },
   elise_111r: { maker: 'ロータヌ', jp: 'エリーゾ 111R', sub: '2004年' },
   crx_ef8: { maker: 'ホンマ', jp: 'CR-Y SiR', sub: '1989年' },
