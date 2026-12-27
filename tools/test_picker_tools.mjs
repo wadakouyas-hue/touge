@@ -14,6 +14,6 @@ await set('maker', 'スズカ'); ok(await p.inputValue('[data-f=drive]') === '' 
 await set('maker', ''); await set('own', '1'); ok(await n() === 1, '開放済みは1台（EP3）'); await set('own', '');
 await set('sort', 'mass'); const kg = (await names()).map((x) => +x.match(/([\d,]+)kg/)[1].replace(',', '')); ok(kg.every((v, i) => !i || v >= kg[i - 1]), `軽い順 ${kg.slice(0, 4)}…${kg.at(-1)}`);
 if (!phone) { await p.keyboard.press('ArrowRight'); ok(await p.locator('.pkCard.on').count() === 1, '矢印キーで選べる'); }
-await p.click('.pkClose'); await open(); ok(await n() === all && (await p.innerText('.pkCard.on')).includes('EP3'), '開き直すと全車に戻り、使用中の車を選んでいる'); await p.click('.pkClose');
+await p.click('.pkClose'); await open(); ok(await n() === all && (await p.innerText('.pkCard.on')).includes('シビッコ'), '開き直すと全車に戻り、使用中の車を選んでいる'); await p.click('.pkClose');
 await p.click('#tCourse'); await p.waitForSelector('.pkCard'); ok(!(await p.locator('.pkTools').isVisible()), 'コースの画面には出ない');
 console.log(ng ? `NG ${ng}件` : '全部OK'); await b.close();
