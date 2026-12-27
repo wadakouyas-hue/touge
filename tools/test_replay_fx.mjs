@@ -37,12 +37,12 @@ const n = await p.evaluate(async () => {
 
   const calm = await run((t, q) => ({ throttle: q.speed < 11 ? 0.35 : 0, brake: q.speed > 13 ? 0.2 : 0 }), 14); res.calm = count(calm);
   const slide = await run((t, q) => ({ throttle: t < 7 ? 1 : 0, brake: t > 7 && t < 10 ? 1 : 0, ...(t > 8.2 && t < 9.2 ? { handbrake: 1, steer: 0.7 } : {}) }), 14); res.slide = count(slide);
-  G.testRep = slide; await saveReplay(G.ta.key + '.last', slide); await G.startReplay('last'); return res;
+  G.testRep = slide; await saveReplay(G.ta.key + '.last', slide); await G.startReplay('last'); G.setReplayView('tv'); return res;
 });
 console.log('   痕の付く割合 %', JSON.stringify(n)); ok(+n.calm === 0 && +n.slide > 2, 'ふつうの走りでは付かず、滑らせると付く');
 const at = async (t, name) => { await p.evaluate((t) => { const G = __game, q = G.player; q.playing = false; q.seek(q.t0 + t); }, t); await p.waitForTimeout(250); if (name) { await p.evaluate(() => new Promise((r) => { window.drawOn = true; requestAnimationFrame(() => requestAnimationFrame(() => { window.drawOn = false; r(); })); })); } if (name) await p.screenshot({ path: `${out}/${name}.png` }); return p.evaluate(() => { const f = __game.trackFx; return { mark: f.marks.visible ? f.nMark : 0 }; }); };
 const L = {}; for (const [t, nm] of [[4, 'tv4'], [9.4, 'tv9'], [10.5, 'tv10']]) L[t] = await at(t, nm);
-await p.evaluate(() => document.getElementById('rpCam').click()); L.chase = await at(9.6, 'chase9'); L.end = await at(13.9); L.back = await at(0);
+await p.evaluate(() => __game.setReplayView('chase')); L.chase = await at(9.6, 'chase9'); L.end = await at(13.9); L.back = await at(0);
 await p.evaluate(() => { __game.freeCam = [6, 1.8, 6]; }); await at(8.7, 'free8'); await p.evaluate(() => { __game.freeCam = [7.5, 1.3, 5]; }); await at(6.5, 'free6'); await p.evaluate(() => { __game.freeCam = null; });
 console.log('  ', JSON.stringify(L)); ok(L[9.4].mark > 20, '痕が出る'); ok(L.back.mark === 0, '巻き戻すと消える');
 const ex = await p.evaluate(async () => { document.getElementById('rpExit').click(); await new Promise((r) => setTimeout(r, 500)); const f = __game.trackFx; return f.marks.visible; }); ok(!ex, 'リプレイを終えると消える');

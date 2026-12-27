@@ -190,11 +190,15 @@ body.touchmode #hud { z-index: 6; } /* 配置を変えても「設定」のボ�
 #replayBar button { padding: 5px 10px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; cursor: pointer; }
 #replayBar input[type=range] { width: 260px; }
 #rpTitle { color: var(--ac); font-weight: bold; }
+#rpCams { display: none; position: absolute; right: 60px; top: calc(100% + 6px); grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; background: var(--bg); border-left: 7px solid var(--ac); }
+#rpCams.on { display: grid; }
+#rpCams button.now { background: var(--ac); border-color: var(--ac); color: #06140c; }
 body.replaying #touch, body.replaying #credit, body.replaying #tl2 { display: none !important; }
 /* iPhone のリプレイ：操作は画面のいちばん上に細く1列（yas 2026-12-23）。タイムは操作の列に出るので左上の表示は消し、ほかはその下に置く */
 body.touchmode #replayBar { left: 0; right: 0; top: 0; transform: none; box-sizing: border-box; height: 34px; gap: 7px; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); border-left: 0; border-bottom: 2px solid var(--ac); font-size: 12px; }
 body.touchmode #replayBar button { height: 28px; padding: 0 10px; font-size: 12px; flex: none; }
 body.touchmode #replayBar input[type=range] { flex: 1; width: auto; min-width: 60px; height: 28px; margin: 0; }
+body.touchmode #rpCams button { height: 38px; min-width: 116px; font-size: 13px; }
 body.touchmode #rpTime { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
 body.touchmode.replaying :is(#tl, #info, #fps, #menuBtn) { display: none; }
 body.touchmode.replaying :is(#profile, #meter, #bar) { top: 40px; }

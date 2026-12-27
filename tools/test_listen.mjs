@@ -39,10 +39,10 @@ const g = await p.evaluate(async () => {
   G.recorder.start(); const i0 = c.idxAtS(c.runS(60)), dir = c.runS(c.s ? c.s[0] : 0) < 1 ? 1 : -1; car.gear = 4; car.rpm = 5000; car.speed = 25; car.input.throttle = 1;
   for (let k = 0; k < 600; k++) { const x = k * 0.0333 * 25 / 2, i = i0 + Math.floor(x) * dir, f = x % 1, j = i + dir; car.pos.set(c.px[i] + (c.px[j] - c.px[i]) * f, c.py[i] + car.spec.cgHeight, c.pz[i] + (c.pz[j] - c.pz[i]) * f); G.recorder.capture(k * 0.0333, car, 0); }
   G.recorder.stop(); const rep = G.recorder.take({ course: c.data.id, car: G.ta.key, time: 20, h: car.spec.cgHeight, sky: { ...G.skySt } });
-  const { saveReplay } = await import('/js/game/replay.js'); await saveReplay(G.ta.key + '.last', rep); await G.startReplay('last'); const n = { min: 9, max: 0, keys: new Set() };
+  const { saveReplay } = await import('/js/game/replay.js'); await saveReplay(G.ta.key + '.last', rep); await G.startReplay('last'); G.setReplayView('tv'); const n = { min: 9, max: 0, keys: new Set() };
   for (let k = 0; k < 70; k++) { await w(100); if (S.ear) { const v = S.taps[S.tap].g.gain.value; n.min = Math.min(n.min, v); n.max = Math.max(n.max, v); n.keys.add(S.ear.key); } }
-  document.getElementById('rpCam').click(); await w(400); const chase = [!!S.ear, S.taps[S.tap].g.gain.value, S.taps[S.tap].d.delayTime.value]; document.getElementById('rpCam').click(); await w(400); const inside = S.cabin.frequency.value;
-  for (let k = 0; k < 1; k++) document.getElementById('rpCam').click(); await w(300); const tv = [!!S.ear, S.cabin.frequency.value]; document.getElementById('rpExit').click(); await w(400); return { min: n.min, max: n.max, keys: n.keys.size, chase, inside, tv, end: [!!S.ear, S.taps[S.tap].g.gain.value] };
+  __game.setReplayView('chase'); await w(400); const chase = [!!S.ear, S.taps[S.tap].g.gain.value, S.taps[S.tap].d.delayTime.value]; __game.setReplayView('bonnet'); await w(400); const inside = S.cabin.frequency.value;
+  __game.setReplayView('tv'); await w(300); const tv = [!!S.ear, S.cabin.frequency.value]; document.getElementById('rpExit').click(); await w(400); return { min: n.min, max: n.max, keys: n.keys.size, chase, inside, tv, end: [!!S.ear, S.taps[S.tap].g.gain.value] };
 });
 console.log('  ', JSON.stringify(g)); ok(g.max > 1.8 * g.min && g.max <= 1.26, '再生中、音の大きさがカメラとの距離で変わる'); ok(!g.chase[0] && g.chase[1] > 0.98 && g.chase[2] < 1e-3, '後ろからの視点では今まで通り'); ok(g.inside < 4000 && g.tv[1] > 9000, 'ボンネットの再生だけ、車内のこもった音'); ok(!g.end[0] && g.end[1] > 0.98, '終わると元に戻る');
 ok(!err.length, 'エラーなし ' + err.slice(0, 3).join(' / ')); console.log(ng ? `NG ${ng}件` : '全部OK'); await b.close();

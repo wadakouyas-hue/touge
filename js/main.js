@@ -47,13 +47,14 @@ import { BarMeter } from './game/barmeter.js';
 import { ProfileStrip } from './game/profile.js';
 import { UiNav } from './ui/nav.js';
 import { TrackCams } from './game/replaycam.js';
+import { Director, RIGS } from './game/director.js';
 import { TICKET_SVG, showTicket } from './ui/ticket.js';
 import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
 import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.127.0';
+export const VERSION = '0.128.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -806,9 +807,8 @@ press($('menuBtn'), () => openMenu(!paused));
 
 // ---------- リプレイ ----------
 const recorder = new Recorder();
-let player = null, rpView = 'tv', recPrev = 'ready', recPost = 0, trackCams = null;
-const RP_VIEWS = ['tv', 'chase', 'bonnet'];
-const RP_NAMES = { tv: '道ばた', chase: '後ろから', bonnet: 'ボンネット' };
+let player = null, rpView = 'mix', recPrev = 'ready', recPost = 0, trackCams = null, directors = {}; // directors = おまかせ・足回りなど、選んだカメラごとの撮り方の順番（v0.128）
+const RP_NAMES = { mix: RIGS.mix.name, tv: '道ばた', chase: '後ろから', wheel: RIGS.wheel.name, near: RIGS.near.name, air: RIGS.air.name, far: RIGS.far.name, bonnet: 'ボンネット' }, RP_VIEWS = Object.keys(RP_NAMES);
 const RP_SPEEDS = [0.25, 0.5, 1, 2, 4];
 const rpKey = (kind) => ta.key + '.' + kind;
 // 走り始めてからの秒数（時計を進めるのは、計測している間とリプレイの間だけ）
@@ -838,7 +838,7 @@ async function startReplay(kind) {
   if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
   openMenu(false); closeResult();
   if (!trackCams) trackCams = new TrackCams(course);
-  player = new Player(rep); lastPlayed = rep; roadHint._ri = undefined; trackFx ||= new TrackFx(scene, course);
+  player = new Player(rep); lastPlayed = rep; directors = {}; roadHint._ri = undefined; trackFx ||= new TrackFx(scene, course);
   if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); } // 走った時の空にする
   document.body.classList.add('replaying');
   $('replayBar').classList.add('on');
@@ -848,7 +848,7 @@ async function startReplay(kind) {
 function endReplay() {
   player = null;
   document.body.classList.remove('replaying');
-  $('replayBar').classList.remove('on');
+  $('replayBar').classList.remove('on'); $('rpCams').classList.remove('on'); directors = {};
   placeAtStart();
 }
 function syncReplayBar() {
@@ -856,20 +856,36 @@ function syncReplayBar() {
   $('rpPlay').textContent = player.playing ? '⏸' : '▶';
   $('rpSpeed').textContent = '×' + player.speed;
   $('rpCam').textContent = 'カメラ：' + RP_NAMES[rpView];
+  for (const b of $('rpCams').children) b.classList.toggle('now', b.dataset.view === rpView);
 }
 $('rpPlay').onclick = () => { if (player.t >= player.t1) player.seek(player.t0); player.playing = !player.playing; syncReplayBar(); };
 $('rpBack').onclick = () => { player.seek(player.t - 10); roadHint._ri = undefined; syncReplayBar(); };
 $('rpSpeed').onclick = () => { player.speed = RP_SPEEDS[(RP_SPEEDS.indexOf(player.speed) + 1) % RP_SPEEDS.length]; syncReplayBar(); };
-$('rpCam').onclick = () => { rpView = RP_VIEWS[(RP_VIEWS.indexOf(rpView) + 1) % RP_VIEWS.length]; chaseInit = false; syncReplayBar(); };
+// カメラ：押すと一覧が開く。ハンコン・コントローラーの「視点」ボタンは順番に切り替え
+function setReplayView(v) { rpView = v; chaseInit = false; $('rpCams').classList.remove('on'); syncReplayBar(); }
+$('rpCams').innerHTML = RP_VIEWS.map((v) => `<button data-view="${v}">${RP_NAMES[v]}</button>`).join('');
+for (const b of $('rpCams').children) b.onclick = () => setReplayView(b.dataset.view);
+$('rpCam').onclick = () => $('rpCams').classList.toggle('on');
 $('rpSeek').oninput = (e) => { player.seek(player.t0 + player.length * e.target.value / 1000); roadHint._ri = undefined; };
 $('rpExit').onclick = () => endReplay();
 $('mReplayLast').onclick = () => startReplay('last');
 $('mReplayBest').onclick = () => startReplay('best');
 const rpCamPos = new THREE.Vector3();
 let ear = null; // リプレイの「道ばた」で音を聞く場所（sound.listen）
+const farSight = () => !skySt || skySt.mist ? 0 : skySt.weather === 'clear' || skySt.weather === 'cloudy' ? 700 : 240; // 遠くから眺められる距離(m)。霧の日はしない
+function follow(v, dt) { const v0 = view; view = v; updateCamera(dt); view = v0; }
+let shotNow = null;
 function updateReplayCamera(dt, sCar) {
+  ear = null; if (rpView === 'chase' || rpView === 'bonnet') { follow(rpView, dt); return; }
+  if (rpView !== 'tv') {
+    const D = directors[rpView] ||= new Director(trackCams, player.rep, car, rpView, farSight()), s = D.pick(player.t); D.prepare(player.t);
+    if (s !== shotNow) { shotNow = s; chaseInit = false; }
+    if (s.kind === 'chase' || s.kind === 'bonnet') { follow(s.kind, dt); return; }
+    chaseInit = false; ear = D.shoot(camera, s, player.t, car); if (ear) ear.speed = player.speed;
+    for (const l of model.lamps) l.visible = true; return;
+  }
   const c = trackCams.pick(sCar); trackCams.ahead(sCar);
-  ear = null; if (c.chase) { const v0 = view; view = 'chase'; updateCamera(dt); view = v0; return; } // どこからも見えない所（せまい谷・密な林など）は、車の後ろから
+  if (c.chase) { follow('chase', dt); return; } // どこからも見えない所（せまい谷・密な林など）は、車の後ろから
   chaseInit = false;
   rpCamPos.set(c.x, c.y, c.z);
   camera.position.copy(rpCamPos); camera.up.set(0, 1, 0);
@@ -952,7 +968,7 @@ function frame(now) {
     if (layout?.editing) continue;
     if (ev === 'menu' && !picker.opened && !mapper) { if (resultOpen() && !paused) closeResult(); else openMenu(!paused); }
     if (inUi || paused || mapper) continue;
-    if (player) { if (ev === 'camera') $('rpCam').onclick(); if (ev === 'reset' || ev === 'restart') endReplay(); continue; }
+    if (player) { if (ev === 'camera') setReplayView(RP_VIEWS[(RP_VIEWS.indexOf(rpView) + 1) % RP_VIEWS.length]); if (ev === 'reset' || ev === 'restart') endReplay(); continue; }
     if (ev === 'shiftUp' && !car.shiftUp()) needClutch();
     if (ev === 'shiftDown' && !car.shiftDown()) needClutch();
     if (ev === 'camera') { view = VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]; settings.view = view; saveSettings(); }
@@ -1052,7 +1068,7 @@ function frame(now) {
 
   if (!started) updateTitleCamera(now);
   else if (lesson) { if (lesson.cam === 'side' || lesson.cam === 'above') { chaseInit = false; for (const l of model.lamps) l.visible = true; lessonCamera(camera, lesson.cam, car, course, roadInfo); } else { const v0 = view; view = lesson.cam; if (lesson.jumped) chaseInit = false; updateCamera(dt); view = v0; } }
-  else if (player) { if (rpView === 'tv') updateReplayCamera(dt, roadInfo ? roadInfo.s : 0); else { const v0 = view; view = rpView; updateCamera(dt); view = v0; } }
+  else if (player) updateReplayCamera(dt, roadInfo ? roadInfo.s : 0);
   else updateCamera(dt);
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
   if (!paused || player) sky.time = clockAt(sky, skySt, skySec());
@@ -1066,11 +1082,11 @@ function frame(now) {
     aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);
     around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
   }
-  if (!player || lesson || rpView !== 'tv') ear = null;
+  if (!player || lesson) ear = null;
   // iPhone：設定の画面を開いている間は、音の計算ごと休む（「音」のタブは、つまみを動かして聞けるように鳴らしたまま）
   sound.rest(TOUCH && paused && !player && tabNow !== 'snd');
   if (!sound.resting) sound.listen(ear, dt);
-  if (!sound.resting) sound.update(car, lesson ? (lesson.cam === 'bonnet' ? 'bonnet' : 'chase') : player ? (rpView === 'tv' ? 'chase' : rpView) : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
+  if (!sound.resting) sound.update(car, lesson ? (lesson.cam === 'bonnet' ? 'bonnet' : 'chase') : player ? (rpView === 'bonnet' || (rpView === 'mix' && shotNow?.kind === 'bonnet') ? 'bonnet' : 'chase') : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
   if (lesson) drawLesson(roadInfo); else updateHud(roadInfo);
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;
@@ -1089,4 +1105,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { get trackFx() { return trackFx; }, sights, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, sights, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

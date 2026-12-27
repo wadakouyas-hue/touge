@@ -23,7 +23,7 @@ class Sight {
     course.detailAt = null;
     course.group.traverseVisible((o) => { if (o.isMesh && !skip.has(o) && !o.farTrees) this.addMesh(o); });
     for (const o of trees) this.addMesh(o); // 木は近くで見た時の形（幹と葉）で調べる
-    this.near = null;
+    this.area = near; this.near = null;
   }
   addMesh(o) {
     const mats = [].concat(o.material); if (mats.every((m) => m.visible === false)) return; // 金網や波板の屋根のような、すけて見える物も邪魔になるので数える
@@ -57,13 +57,14 @@ class Sight {
       const L = this.cells.get(k); if (L) L.push(id); else this.cells.set(k, [id]);
     }
   }
+  covers(x, z) { return this.area.has(key(Math.floor(x / CELL), Math.floor(z / CELL))); } // 面を集めた範囲（道の近く）か
   // a から b まで、間に何も無ければ true
   clear(ax, ay, az, bx, by, bz) {
     const dx = bx - ax, dy = by - ay, dz = bz - az;
     let cx = Math.floor(ax / CELL), cz = Math.floor(az / CELL); const ex = Math.floor(bx / CELL), ez = Math.floor(bz / CELL);
     const sx = Math.sign(dx), sz = Math.sign(dz), tx = dx ? CELL / Math.abs(dx) : Infinity, tz = dz ? CELL / Math.abs(dz) : Infinity;
     let mx = dx ? ((sx > 0 ? cx + 1 : cx) * CELL - ax) / dx : Infinity, mz = dz ? ((sz > 0 ? cz + 1 : cz) * CELL - az) / dz : Infinity;
-    for (let n = 0; n < 200; n++) {
+    for (let n = 0; n < 400; n++) {
       const L = this.cells.get(key(cx, cz));
       if (L) for (let q = 0; q < L.length; q++) if (this.hit(L[q] * 9, ax, ay, az, dx, dy, dz)) return false;
       if (cx === ex && cz === ez) break;
