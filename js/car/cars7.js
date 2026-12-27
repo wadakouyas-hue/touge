@@ -500,4 +500,45 @@ export const LANCASTER = make({
   meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'needle', speedMax: 180, face: '#101113', num: '#ffffff', needle: '#ff5a2a', light: '#ffffff' },
   frontOverhang: 0.94, color: 0x23493a, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER];
+const ALTEZZA = make({ // アルテッツァ RS200（1998年、6MT）。出典と推定は 車両諸元_3台_v0.138.csv。5・6速の比・重さの配分・ばね・cdA は [推]
+  id: 'altezza_sxe10', name: 'Toyota Altezza RS200 (SXE10, 1998, 6MT)', engineLayout: 'i4', cc: 1998,
+  exhaust: { spread: 0.35, merge: '4-2-1', pipeLen: 2.5, pipeDia: 57, center: 0.75, rear: 'chamber', tips: 1, side: 'right' },
+  length: 4.40, width: 1.725, height: 1.41, wheelbase: 2.67, trackF: 1.495, trackR: 1.485,
+  mass: 1340, frontWeight: 0.53, cgHeight: 0.49, wheelMass: 19, tireSize: [215, 45, 17],
+  hz: [1.65, 1.75], turnR: 5.1, steerRatio: 14.8,
+  idleRpm: 800, redline: 7800, limiter: 8000, engineInertia: 0.13,
+  power: { ps: 210, psRpm: 7600, nm: 216, nmRpm: 6400 },
+  gears: [3.672, 0, 3.874, 2.175, 1.484, 1.223, 1.000, 0.869], finalDrive: 4.100, drive: 'FR',
+  lsd: { type: 'torsen', bias: 2.0, preload: 20 }, cdA: 0.63,
+  meter: { tachMax: 9, red: 7800, sweep: 240, speed: 'needle', speedMax: 180, face: '#0f1113', num: '#ffffff', needle: '#ff4a2a', light: '#ff8a4a' },
+  frontOverhang: 0.725, color: 0xb9bdc0, spoiler: null,
+});
+const ARISTO = make({ // アリスト V300（1997年、4AT）。トレッド・重さの配分・ばね・cdA は [推]
+  id: 'aristo_jzs161', name: 'Toyota Aristo V300 (JZS161, 1997, 4AT)', engineLayout: 'i6', cc: 2997,
+  exhaust: { spread: 0.3, merge: 'dual', pipeLen: 2.9, pipeDia: 65, center: 0.9, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.805, width: 1.80, height: 1.435, wheelbase: 2.80, trackF: 1.535, trackR: 1.51,
+  mass: 1680, frontWeight: 0.54, cgHeight: 0.52, wheelMass: 22, tireSize: [235, 45, 17],
+  hz: [1.45, 1.5], turnR: 5.5, steerRatio: 15.0,
+  idleRpm: 700, redline: 6400, limiter: 6600, engineInertia: 0.20,
+  torqueCurve: [[800, 250], [1200, 310], [1600, 365], [2000, 405], [2400, 430], [2800, 444], [3200, 450], [3600, 451], [4000, 444], [4400, 426], [4800, 401], [5200, 376], [5600, 351], [6000, 322], [6400, 290], [6800, 250]],
+  power: { ps: 280, psRpm: 5600, nm: 451, nmRpm: 3600 },
+  turbo: { naFrac: 0.6, spoolStart: 1600, spoolFull: 2800, lag: 0.4 },
+  gears: [2.393, 0, 2.804, 1.531, 1.000, 0.705], finalDrive: 3.769, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.64, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6400, sweep: 240, speed: 'needle', speedMax: 180, face: '#101214', num: '#ffffff', needle: '#ff5a2a', light: '#ffffff' },
+  frontOverhang: 0.815, color: 0xc6cccd, spoiler: null,
+});
+const CRESTA = make({ // クレスタ 2.5 エクシード（1996年、4AT）。前進の変速比は1つ前の型の同じエンジンの車の値、重さの配分・ばね・cdA は [推]
+  id: 'cresta_jzx100', name: 'Toyota Cresta 2.5 Exceed (JZX100, 1996, 4AT)', engineLayout: 'i6', cc: 2491,
+  exhaust: { spread: 0.3, merge: 'dual', pipeLen: 2.9, pipeDia: 50, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.75, width: 1.755, height: 1.42, wheelbase: 2.73, trackF: 1.485, trackR: 1.495,
+  mass: 1400, frontWeight: 0.55, cgHeight: 0.52, wheelMass: 18, tireSize: [195, 65, 15],
+  hz: [1.3, 1.35], turnR: 5.1, steerRatio: 16.5,
+  idleRpm: 700, redline: 6400, limiter: 6600, engineInertia: 0.17,
+  power: { ps: 200, psRpm: 6000, nm: 255, nmRpm: 4000 },
+  gears: [2.393, 0, 2.804, 1.531, 1.000, 0.705], finalDrive: 4.300, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.65, automatic: true,
+  meter: { tachMax: 8, red: 6400, sweep: 240, speed: 'needle', speedMax: 180, face: '#121315', num: '#f4f4f0', needle: '#ff5a2a', light: '#bfe0ff' },
+  frontOverhang: 0.822, color: 0xeff1f1, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA];

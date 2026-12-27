@@ -60,4 +60,7 @@ export const WIDE_LIP = {
   levorg_vmg: [935,943],
   vivio_kk4: [733,741],
   lancaster_bhe: [916,917],
+  altezza_sxe10: [905,910],
+  aristo_jzs161: [946,949],
+  cresta_jzx100: [919,922],
 };

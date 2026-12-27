@@ -8,7 +8,7 @@ export const LAMPS = {
   led: { k: 5700, power: 1.45, sharp: 0.004 },
 };
 // 純正の種類。EP3・ER34（キセノンは注文品）とセンチュリー（前期は装備なし）はカタログで確認、ほかは年式・グレードから [推]
-const HID = ['sg9', 'giulia', 'roadster_ncec', 'legacy_bpe', 'alto_ha36s', 'kizashi_re91s', 's2000_ap1', 'accord_cl1', 'alfa_8c', 'brera_939', 'alfa156_gta', 'evo6_tme', 'rx7_fd3s', 'fortis_cx4a', 'cx7_er3p', 'lancaster_bhe'];
+const HID = ['sg9', 'giulia', 'roadster_ncec', 'legacy_bpe', 'alto_ha36s', 'kizashi_re91s', 's2000_ap1', 'accord_cl1', 'alfa_8c', 'brera_939', 'alfa156_gta', 'evo6_tme', 'rx7_fd3s', 'fortis_cx4a', 'cx7_er3p', 'lancaster_bhe', 'altezza_sxe10', 'aristo_jzs161'];
 const LED = ['zn8', 'supra_db02', 'a45_amg', 'cx5_kf', 'vezel_rv5', 'alphard_agh40w', 'cx60_kh3p', 'yaris_mxpa10', 'skyline_rv37', 'prelude_bf1', 'crosstrek_tb', 'jimny_jb64', 'arteon_3h', 'zrv_rz4', 'crz_zf2', 'atenza_gj', 'levorg_vmg'];
 export const lampKind = (id) => (LED.includes(id) ? 'led' : HID.includes(id) ? 'hid' : 'halogen');
 
@@ -23,7 +23,7 @@ export function kelvin(K) {
 // 3Dモデルの前照灯の印（lamp_front）が前照灯の場所に無い車 [右への距離, 高さ, 前後]（glb の座標 m）
 const FRONT = { nsx_na1: [0.555, 0.71, -1.80], beat_pp1: [0.6, 0.58, -1.5] };
 // 高い所の制動灯の高さの範囲（red の面のうち車の中央の物）
-const HIGH = { evo6_tme: [1.3, 1.4], jimny_jb64: [1.55, 1.63], accord_cl1: [1, 1.2], brera_939: [1.1, 1.3], crosstrek_tb: [1.35, 1.5], ep3: [1.3, 1.4], er34: [0.9, 0.95], gtv_916: [1, 1.1], kizashi_re91s: [1.1, 1.2], primera_p10: [1, 1.1], roadster_ncec: [0.8, 0.83], s2000_ap1: [0.87, 0.91], svx_cxw: [0.95, 1] };
+const HIGH = { altezza_sxe10: [1.14, 1.2], aristo_jzs161: [1.08, 1.15], evo6_tme: [1.3, 1.4], jimny_jb64: [1.55, 1.63], accord_cl1: [1, 1.2], brera_939: [1.1, 1.3], crosstrek_tb: [1.35, 1.5], ep3: [1.3, 1.4], er34: [0.9, 0.95], gtv_916: [1, 1.1], kizashi_re91s: [1.1, 1.2], primera_p10: [1, 1.1], roadster_ncec: [0.8, 0.83], s2000_ap1: [0.87, 0.91], svx_cxw: [0.95, 1] };
 
 const dot = () => { // ふちのぼけた光の玉
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
