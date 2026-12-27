@@ -117,6 +117,13 @@
   - 置き場所は Sight で車が隠れないか 0.1秒ごとに確かめる（heli・far は木が一瞬よぎるのは可）。道から34m より外は、地面＋木の高さ top() を越えているかで見る。どれもできない時は後ろから。霧の日は far なし、雨・雪は 240m まで（main.js farSight）
   - 計算は1コマ約2ms ずつ（prepare）。音は far・heli では 45m で止める。長さ・距離・割合はすべて [推]。サスペンションの部品（ばね・腕）は3Dモデルに無く、見えるのは車輪の上下・向きと車体の傾き
   - 確認は `node tools/test_director.mjs <コースid> <保存先.jpg|-> [mix|wheel|near|air|far] [始まりm] [秒] [phone]`（絵が並ぶ）。リプレイを使う試験は `__game.setReplayView('tv')` で視点を決めてから
+- 車体の底の火花と、マフラーの火・煙（v0.130、yas 2026-12-27「負担にならないように」「火の出方は何種類か」）: js/game/carfx.js CarFx。見た目だけ＝AI の作り直し不要。割合・大きさはすべて [推]
+  - 火: FIRE の6種類（lick ちろっと・tongue 長い・blue 短く青い・ball 火の玉＋煙・spit 火の粉・twin 2回）。大きな5種類は破裂音 EF.bang と同時で、きっかけ by（lift・up・down）ごとの割合が PICK。lick はバブリングの粒が鳴った時（engine-worklet → sound.popN）。音が鳴らない車（純正・ディーゼル・ハイブリッド）と設定「バブリング」なしでは出ない。受け渡しは sound.fx
+  - 煙: 湯気（冬、夏以外の朝夕。低い速さだけ、4分で消える）、黒い煙（キャンターを深く踏んだ時）、火の玉の後
+  - 火花: 底の6か所 bellyOf の下の路面を heightAt で調べ、触れたら出る。背の低い車の床は 15cm 以下とみなす。回数は `FX=1 PARTS='{"susp":"sport"}' node tools/test_real.js zn8`（1km あたり、純正の浅川 0.4回・荒れた渋峠 3.6回・スポーツ足 約2回）
+  - 出口と床の高さの表 js/car/underfx.js は `cd tools/car && python3 make_underfx.py`（約2分半）が作る。**車を足した時・後ろの形を直した時は作り直す**。表に無い車は exhaust.side から決める
+  - 粒は最大110個を点1つにまとめ、描く命令は +1回、出ていない間は0。リプレイは再生の時刻に合わせ、とばすと消える（どの出方かは毎回抽選）。ゴーストには出ない
+  - 確認は `node tools/test_carfx.mjs`、`node tools/test_carfx.mjs ui <画像> [phone]`、絵は tools/shot_carfx.mjs
 - 走り方のレクチャー（v0.61、yas 2026-12-24「黒いCRXの走行データ1つとリプレイ機能を使って、走るコツをレクチャー」）: 開始画面 #tLesson → `?lesson=1` で読み直し、黒い CR-X と群サイB（閉鎖された練習コース）を一時的に使う。main.js の LESSON の間は saveSettings と garage の保存を止めるので、yas の設定・開放・距離・記録は変わらない。「終わる」で元の URL へ
   - 教材: data/lesson/gunsai_b.bin・.json（リプレイと同じ並び、86.86秒）。AI のゴーストの記録は位置と向きだけなので、学習結果から同じ走りをやり直して書き出した: `node tools/ai/lesson.mjs /mnt/project-files/レースゲーム/AIの走り_CR-X_v0.62/gunsai_b-r.json`。**物理・コース・CR-X を変えて AI を作り直しても、再生は記録だけで動くので、そのままでもよい。作り直すと場面（後輪が滑る所など）が変わり文の直しが要るので、v0.62 では AI の走りだけ作り直し、教材は v0.61 の走りのまま。作り直した時は `node tools/test_lesson.mjs` で文の中の数値と場面の時刻を確かめる**
   - 場面（11個、文・時刻・再生の速さ・カメラ・検算 check）は js/game/lesson.js の SCENES。1場面 = a 見る所（再生）→ b なぜ（止めて説明）→ c コツ（続きを再生）。図 LessonPanel はタイヤの重さとグリップを前後 win 秒ならし、ペダルも前後0.2秒ならして描く（自動運転は細かく踏み直すため）。路面の線 = 走った跡（緑アクセル・赤ブレーキ）

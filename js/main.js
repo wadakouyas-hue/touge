@@ -23,6 +23,7 @@ import { TouchControls, isTouchDevice, toggleFullscreen, isStandalone, press } f
 import { TouchLayout } from './ui/layout.js';
 import { Sound } from './audio/sound.js';
 import { TrackFx } from './game/trackfx.js';
+import { CarFx } from './game/carfx.js';
 import { surround } from './audio/surround.js';
 import { tireFeel } from './car/tirefeel.js';
 import { padRumble } from './padrumble.js';
@@ -54,7 +55,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.129.0';
+export const VERSION = '0.130.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -835,6 +836,14 @@ function recordStep(dt, steerDeg) {
   recPrev = ta.state;
 }
 let lastRep = null, lastPlayed = null, trackFx = null; // trackFx = リプレイのタイヤ痕
+// 火花・マフラーの火と煙（v0.130）。リプレイは再生の時刻の進み方に合わせる（とんだ時は消す）
+const carFx = new CarFx(scene, course, car, TOUCH ? 1 : renderer.getPixelRatio()); let fxT = null;
+function carFxStep(dt) {
+  let d = paused || !started ? 0 : dt; const t = player ? player.t : null;
+  if (player) { d = fxT === null ? 0 : t - fxT; if (d < 0 || d > 0.3) { carFx.clear(); d = 0; } carFx.run = t; } else if (fxT !== null) carFx.clear();
+  fxT = t; const cool = sky.sunElev < 5 ? 0.55 : 0, E = sound.fx; sound.fx = null;
+  carFx.update(d, E, { cold: skySt?.season === 'winter' ? 1 : skySt?.season === 'summer' ? 0 : cool, light: 1 - 0.85 * sky.darkness, H: renderer.domElement.height / 2 });
+}
 async function startReplay(kind) {
   const rep = kind === 'last' && lastRep ? lastRep : await loadReplay(rpKey(kind)).catch(() => null);
   if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
@@ -1094,6 +1103,7 @@ function frame(now) {
     drawnAt = now;
     cones?.pack(camera.position);
     if (player && !lesson) trackFx?.update(player, spec); else trackFx?.hide();
+    carFxStep(dt);
     if (wild) { wild.winter = skySt.season === 'winter'; wild.draw(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position); }
     if (flora) { flora.setSeason(skySt?.season || 'summer', skySt?.flora); flora.update(camera.position, dt, started && !paused && !player ? car.pos : null, onMeet, sky.darkness); }
     const dim = 0.35 + 0.65 * Math.min(1, Math.max(0, (6 - sky.sunElev) / 8)); flares.update(model.root, camera.position, model.lamp.front, model.lamp.rear, lampColor, lit.on * dim, Math.max(lit.on * 0.16, lit.stop * 0.75) * dim);
@@ -1107,4 +1117,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, sights, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

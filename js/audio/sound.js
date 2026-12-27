@@ -69,6 +69,7 @@ export class Sound {
     this.engGain = ctx.createGain(); this.engGain.gain.value = 0.35;
     // マフラーの位置：3人称では出口の側から少し聞こえる
     this.engPan = ctx.createStereoPanner(); this.engPan.pan.value = 0;
+    this.engine.port.onmessage = (e) => { if (e.data.pop) this.popN = (this.popN || 0) + 1; }; // バブリングの粒が鳴った知らせ（マフラーの小さな火に使う）
     this.engine.connect(this.engGain).connect(this.engPan).connect(this.outside);
 
     // 雑音のもと
@@ -255,6 +256,7 @@ export class Sound {
     const amp = (k, x, c) => { if (V[k].use(x)) this[k + 'G'].gain.setTargetAtTime(x, t, c); }; // 続けて鳴る音の大きさ
     const thr = car.input.throttle;
     const EF = this.efeel.update(car, dt, live);
+    this.fx = { bang: EF.bang, by: EF.by, burst: EF.burst && this.pop >= 0.3 ? EF.burst : 0, pops: this.popN || 0 }; this.popN = 0; // 見た目の火（js/game/carfx.js）
     P.get('rpm').setTargetAtTime(EF.rpm, t, 0.01);
     P.get('load').setTargetAtTime(EF.load, t, 0.02);
     if (EF.burst) this.engine.port.postMessage({ burst: EF.burst });

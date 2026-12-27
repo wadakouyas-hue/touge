@@ -198,7 +198,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       const noise = this.rnd();
       let crack = 0;
       if (this.pops.length || this.popEnv > 1e-4) {
-        for (let p = this.pops.length - 1; p >= 0; p--) if (--this.pops[p].wait <= 0) { this.popEnv += this.pops[p].a; x += this.pops[p].a * 0.8; this.pops.splice(p, 1); }
+        for (let p = this.pops.length - 1; p >= 0; p--) if (--this.pops[p].wait <= 0) { if (this.pops[p].a > 0.6) this.port.postMessage({ pop: 1 }); this.popEnv += this.pops[p].a; x += this.pops[p].a * 0.8; this.pops.splice(p, 1); }
         this.popEnv *= popDecay;
         crack = this.popBP.run((0.35 + noise) * this.popEnv) * 1.5;
       }

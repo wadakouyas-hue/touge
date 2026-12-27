@@ -34,8 +34,10 @@ let shifts = 0, flips = 0, lastG = 1, lastT = -9, lastD = 0, rpmSum = 0, rpmN = 
 car.place(course.px[si], course.pz[si], course.runYawAt(si));
 const dt = 1 / 500; let t = 0; const rh = {};
 let maxIdx = 0, minClear = 1e9, resets = 0, wraps = 0, lastS = null, lapT = 0;
+let fx = null, fxS = [], fxN = 0, fxMs = 0; if (process.env.FX) { const { CarFx } = await import('../js/game/carfx.js'); fx = new CarFx({ add() {} }, course, car); } // FX=1 で、底を擦って火花が出た場所と回数を数える
 t0 = Date.now();
 for (let i = 0; i < 500 * 1500; i++) {
+  if (fx && i % 8 === 0) { const n0 = fx.nSpark, a = performance.now(); fx.update(8 / 500, null, { cold: 0, light: 1, H: 400 }); fxMs += performance.now() - a; fxN++; if (fx.nSpark > n0) { const l = fxS[fxS.length - 1]; if (l && t - l[1] < 0.3) { l[1] = t; l[2] += fx.nSpark - n0; } else fxS.push([t, t, fx.nSpark - n0, rh._ri ? course.s[rh._ri] : 0]); } }
   if (i % 10 === 0) {
     const r = course.nearestRoad(car.pos.x, car.pos.z, rh, car.pos.y);
     if (!r) { console.log('lost road at', t.toFixed(1)); break; }
@@ -72,3 +74,5 @@ for (let i = 0; i < 500 * 1500; i++) {
   if (Number.isNaN(car.pos.x)) { console.log('NaN', t); break; }
 }
 console.log('sim', t.toFixed(0), 's cpu', Date.now() - t0, 'ms maxIdx', maxIdx, '/', course.n, 'resets', resets, 'v', (car.speed*3.6).toFixed(0), '変速', shifts, '回 すぐ戻した', flips, '回 平均', Math.round(rpmSum / rpmN), '回転');
+
+if (fx) console.log(`火花 ${fxS.length}回 粒 ${fx.nSpark} 1kmあたり ${(fxS.length / course.length * 1000).toFixed(2)}回 計算 ${(fxMs / fxN).toFixed(4)}ms/コマ 場所 ${fxS.slice(0, 12).map((e) => Math.round(e[3]) + 'm:' + e[2]).join(' ')}`);
