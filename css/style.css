@@ -319,3 +319,4 @@ body.laying :is(#title, #msg, .getMsg, #ffbAsk, #fps, #info, #result) { display:
 .layBtns { display: flex; gap: 5px; margin-top: 5px; } .layBtns button { flex: auto; padding: 7px 4px; font-size: 11px; } .layBtns .hot { background: var(--ac); color: var(--ink); border-color: var(--ac); font-weight: 900; }
 
 #tZukan * { white-space: nowrap; }
+.pkName, .pkInfo h3 { word-break: keep-all; overflow-wrap: anywhere; } /* 車の名前を言葉の途中で折り返さない（v0.129） */

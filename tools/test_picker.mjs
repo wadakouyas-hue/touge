@@ -17,7 +17,7 @@ await p.click('.pkDir [data-rev="1"]'); await p.screenshot({ path: out + '_cours
 await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready();
 await p.screenshot({ path: out + '_title.png' });
 await p.click('#tCar'); console.log('車', await p.locator('.pkCard').count());
-await p.click('.pkCard:has-text("NSX")'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_car.png' });
+await p.click('.pkCard:has-text("NSZ")'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_car.png' });
 await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready(); console.log(await saved());
 const fast = () => p.evaluate(() => { __game.renderer.render = () => {}; });
 if (!phone) { await fast(); // メニューから矢印キーと Enter でも選べるか
@@ -34,8 +34,8 @@ if (part !== 'pick') {
 const p2 = await (await b.newContext(phone ? { ...pw.devices['iPhone 13 landscape'], defaultBrowserType: undefined } : { viewport: { width: 1280, height: 720 } })).newPage(); let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
 p2.on('pageerror', (e) => { bad++; console.log('ERR', e.message); }); const rdy = () => p2.waitForFunction('window.__game', null, { timeout: 60000 }), cars = () => p2.evaluate(() => [__game.car.spec.id, __game.garage.tickets, __game.garage.d.cars.length]);
 await p2.goto('http://localhost:8123/index.html'); await rdy(); await p2.waitForTimeout(400); await p2.screenshot({ path: out + '_first.png' });
-await p2.click('#tCar'); await p2.click('.pkCard:has-text("NSX")'); console.log(await p2.innerText('.pkOk')); await p2.click('.pkOk'); await p2.click('.pkOk'); ok(await p2.locator('#picker.open').count() === 1 && (await cars())[0] === 'ep3', '0枚では開放できない'); await p2.screenshot({ path: out + '_lock.png' }); await p2.evaluate(() => { __game.renderer.render = () => {}; });
-await p2.evaluate(() => { __game.garage.drive(5000); __game.garage.save(); }); await p2.click('.pkCard:has-text("GR86")'); await p2.click('.pkCard:has-text("NSX")'); console.log(await p2.innerText('.pkOk')); await p2.click('.pkOk'); ok((await cars())[1] === 1, '1回目では減らない ' + await p2.innerText('.pkOk'));
+await p2.click('#tCar'); await p2.click('.pkCard:has-text("NSZ")'); console.log(await p2.innerText('.pkOk')); await p2.click('.pkOk'); await p2.click('.pkOk'); ok(await p2.locator('#picker.open').count() === 1 && (await cars())[0] === 'ep3', '0枚では開放できない'); await p2.screenshot({ path: out + '_lock.png' }); await p2.evaluate(() => { __game.renderer.render = () => {}; });
+await p2.evaluate(() => { __game.garage.drive(5000); __game.garage.save(); }); await p2.click('.pkCard:has-text("RG68")'); await p2.click('.pkCard:has-text("NSZ")'); console.log(await p2.innerText('.pkOk')); await p2.click('.pkOk'); ok((await cars())[1] === 1, '1回目では減らない ' + await p2.innerText('.pkOk'));
 await Promise.all([p2.waitForNavigation(), p2.click('.pkOk')]); await rdy(); const r = await cars(); ok(r[0] === 'nsx_na1' && r[1] === 0 && r[2] === 2, '2回目で開放 ' + r);
 await p2.click('#tCourse'); await p2.waitForSelector('#picker.open .pkCard'); ok(await p2.locator('.pkLock').count() === await p2.locator('.pkCard').count() - 1, 'コースの鍵');
 console.log(bad ? 'NG あり' : '開放の流れ OK');

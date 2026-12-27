@@ -1,7 +1,7 @@
 // ゲームのまとめ役：画面・ループ・視点・メニュー
 import * as THREE from 'three';
 import { CARS, carById } from './car/cars.js';
-import { carCard } from './car/info.js';
+import { carCard, HIDDEN } from './car/info.js';
 import { Picker, carItems, carTools, courseItems } from './ui/picker.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES } from './car/tires.js';
@@ -54,7 +54,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.128.0';
+export const VERSION = '0.129.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -154,6 +154,8 @@ const AMBIENT = 22; // AI の走りと同じ気温
 function newSky(st) { skySt = st || rollSky(sky, course, settings); if (!st) skySt.flora = { seed: 1 + Math.floor(Math.random() * 1e6), miss: PLANTS.filter((p) => !zukan.d.seen[p.id]).map((p) => p.id) }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); if (window.__game && !started) syncTitle(); }
 course.setWeather('clear'); course.rough = 1; delete settings.rough;
 
+// 公開版から外した車を選んでいた時は、初めの車に戻す（デベロッパーモードの間は乗れる、v0.129）
+if (HIDDEN.includes(settings.car) && localStorage.getItem('touge.dev') !== '1') settings.car = FREE.car;
 const spec = carById(settings.car);
 const car = new Vehicle(spec, course);
 const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? spec.drive : settings.drive);
@@ -520,7 +522,7 @@ const showDev = (msg = '') => { $('mDevPw').style.display = garage.dev ? 'none' 
 const devGo = async () => {
   if (garage.dev) {
     garage.setDev(false);
-    if (!garage.has('cars', spec.id)) settings.car = FREE.car;
+    if (!garage.has('cars', spec.id) || HIDDEN.includes(spec.id)) settings.car = FREE.car;
     if (!garage.has('courses', curCourse.id)) settings.course = FREE.course;
     saveSettings(); location.reload(); return;
   }
@@ -575,7 +577,7 @@ function showWidths() { for (const [k, t] of [['down', '1サイズ下'], ['auto'
 showWidths();
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker'));
-const pickCar = () => { const items = carItems(CARS.map(carCard)); picker.open({ title: '車を選ぶ', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } }); };
+const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || !HIDDEN.includes(c.id)).map(carCard)); picker.open({ title: '車を選ぶ', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } }); };
 let coursesInfo = null, aiTimes = [];
 async function pickCourse(rank = false) {
   const get = (f) => fetch(f, { cache: 'no-cache' }).then((r) => r.json());
@@ -724,7 +726,7 @@ function syncTitle() {
 }
 // 開始画面の「黒いCR-X（AI）にチャレンジ！」：性能は諸元とパーツから計算、タイムは今のコースと向き（周回コースは2周）
 { const A = AIS.crx, c = CARS.find((c) => c.id === A.car), s = { ...c }; applyEngineParts(s, A.parts);
-  $('tRvSpec').innerHTML = `<span><i>${enginePower(s).ps}</i>PS</span><span><i>${(c.stockMass || c.mass) - weightCut(c.stockMass || c.mass)}</i>kg</span><span><i>FF</i></span><small>CR-X SiR（1989年）</small>`; $('tRvParts').textContent = A.partsText; }
+  $('tRvSpec').innerHTML = `<span><i>${enginePower(s).ps}</i>PS</span><span><i>${(c.stockMass || c.mass) - weightCut(c.stockMass || c.mass)}</i>kg</span><span><i>FF</i></span><small>${carCard(c).jp}（${carCard(c).sub}）</small>`; $('tRvParts').textContent = A.partsText; }
 let rvTimes = null;
 async function syncRival() {
   rvTimes ||= await fetch(AIS.crx.dir + '/index.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}));

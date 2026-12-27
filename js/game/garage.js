@@ -1,6 +1,7 @@
 // チケットと開放（yas 2026-12-23）：5km 走るごとにチケットが1枚（v0.54、yas。前は10km）。車・コース・パーツは1つにつき1枚で開放する。チケットは全車種共通
 //   パーツの開放と、いま付けているパーツは車ごと。保存は localStorage 'touge.garage'（ブラウザごと）
 import { TUNE } from '../car/tuning.js';
+import { HIDDEN } from '../car/info.js';
 export const TICKET_M = 5000;
 export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える車とコース [Claude が決めた]
 // パーツの種類。free = 開放しなくても選べるもの（1つ目が純正）
@@ -27,7 +28,10 @@ export class Garage {
     // v0.41 で無くした群サイAコース：開放していたらチケットを1枚返す
     const old = this.d.courses.indexOf('gunsai_a');
     if (old >= 0) { this.d.courses.splice(old, 1); if (this.d.used > 0) this.d.used--; }
-    this.saved = this.d.m; if (!d || old >= 0) this.save();
+    // v0.129 で公開版から外した車：車とパーツの開放に使ったチケットを返す（走りの記録と調整の値は残す）
+    const gone = this.d.cars.filter((c) => HIDDEN.includes(c)).concat(HIDDEN.flatMap((c) => this.d.parts[c] || []));
+    if (gone.length) { this.d.cars = this.d.cars.filter((c) => !HIDDEN.includes(c)); for (const c of HIDDEN) delete this.d.parts[c]; this.d.used = Math.max(0, this.d.used - gone.length); }
+    this.saved = this.d.m; if (!d || old >= 0 || gone.length) this.save();
   }
   save() { if (this.frozen) return; /* セーブデータを戻した直後（save.js）は、古い中身で上書きしない */ this.saved = this.d.m; try { this.store.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.warn(e); } }
   get tickets() { return Math.floor(this.d.m / TICKET_M) + (this.d.bonus || 0) - this.d.used; } // bonus = 動物図鑑でもらった分（v0.102）
