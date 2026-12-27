@@ -461,7 +461,7 @@ export const LEVORG = make({
   // 公表の最大トルクは 2000〜4800回転で同じ。最高出力 300PS を越えないように直接書く（ほかの点は [推]）
   torqueCurve: [[800, 210], [1200, 270], [1600, 345], [2000, 400], [2800, 400], [3600, 400], [4400, 400], [4800, 400], [5200, 393], [5600, 376], [6000, 340], [6500, 285], [6800, 250]],
   turbo: { naFrac: 0.5, spoolStart: 1400, spoolFull: 2000, lag: 0.4 },
-  cvt: { ratio: [3.105, 0.482], steps: [3.105, 2.131, 1.643, 1.368, 1.114, 0.914, 0.758, 0.634] }, drivetrainEff: 0.70, brakeK: [1.4, 0.7], gears: [2.077, 0, 3.105], finalDrive: 4.111, drive: 'AWD',
+  cvt: { ratio: [3.105, 0.482], steps: [3.105, 2.131, 1.643, 1.368, 1.114, 0.914, 0.758, 0.634] }, drivetrainEff: 0.68, brakeK: [1.4, 0.7], gears: [2.077, 0, 3.105], finalDrive: 4.111, drive: 'AWD',
   awd: { split: 0.45, centerBias: 1.8, frontBias: 1.0 }, lsd: { type: 'open', bias: 1 }, cdA: 0.68, automatic: true, tcs: true,
   meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'needle', speedMax: 260, face: '#0c0d10', num: '#f4f6f8', needle: '#e8402e', light: '#ff5a4a', boost: true },
   frontOverhang: 0.942, color: 0x6f86a4, spoiler: null,
