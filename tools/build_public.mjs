@@ -10,7 +10,7 @@ if (!out || !esb) throw new Error('保存先と esbuild のフォルダーを指
 const root = path.resolve(import.meta.dirname, '..');
 const { transformSync } = createRequire(path.resolve(esb) + '/')('esbuild');
 const KEEP = /^(css|js|vendor|fonts|img|models|data)\/|^(index\.html|manifest\.json|apple-touch-icon\.png|icon-512\.png|README\.md)$/;
-const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => KEEP.test(f));
+const files = execFileSync('git', ['-c', 'core.quotepath=off', 'ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter((f) => KEEP.test(f) && f !== 'js/moved.js');
 // 諸元の中の実車名（画面には出ない name）を、画面と同じ架空の名前に置き換える。id は記録と開放のキーなのでそのまま
 const { CAR_INFO } = await import('../js/car/info.js');
 const rename = (code) => code.replace(/name:\s*(['"])(Honda|Toyota|Nissan|Subaru|Mazda|BMW|Alfa Romeo|Lotus|Mercedes[^'" ]*|Suzuki|Mitsubishi|Daihatsu|Fuso|[A-Z])[^'"]*\1/g, (all, q, mk, at) => {
@@ -27,7 +27,8 @@ for (const f of files) {
   if (loader && !f.startsWith('vendor/')) {
     const r = transformSync(fs.readFileSync(path.join(root, f), 'utf8'), { loader, charset: 'utf8', minifyWhitespace: true, legalComments: 'none', target: 'esnext' });
     fs.writeFileSync(to, /^js\/car\/(cars\d*|specs)\.js$/.test(f) ? rename(r.code) : r.code);
-  } else fs.copyFileSync(path.join(root, f), to);
+  } else if (f === 'index.html') fs.writeFileSync(to, fs.readFileSync(path.join(root, f), 'utf8').replace('<script type="module" src="js/moved.js"></script>\n', ''));   // 前のURLだけの案内
+  else fs.copyFileSync(path.join(root, f), to);
 }
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 console.log(files.length + ' ファイル → ' + out);
