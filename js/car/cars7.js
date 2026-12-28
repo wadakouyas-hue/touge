@@ -640,4 +640,45 @@ const SEQUOIA = make({ // トヨタ セコイア SR5 5.7 4WD（2代目、2008年
   meter: { tachMax: 8, red: 5800, sweep: 230, speed: 'needle', speedMax: 240, face: '#111316', num: '#ffffff', needle: '#ff4a2a', light: '#9fd8ff' },
   frontOverhang: 0.9, color: 0x2b2e34, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA];
+const FIT_RS = make({ // ホンダ フィット RS（GK5、2014年、6MT）。変速比・トレッドはホンダの資料。重さの配分・重心・ばね・cdA は [推]
+  id: 'fit_rs_gk5', name: 'Honda Fit RS (GK5, 2014, 6MT)', engineLayout: 'i4', cc: 1496,
+  exhaust: { spread: 0.3, merge: '4-1', pipeLen: 2.1, pipeDia: 48, center: 0.8, rear: 'chamber', tips: 1, side: 'right' },
+  length: 3.955, width: 1.695, height: 1.525, wheelbase: 2.53, trackF: 1.475, trackR: 1.465,
+  mass: 1050, frontWeight: 0.63, cgHeight: 0.53, wheelMass: 17, tireSize: [185, 55, 16],
+  hz: [1.55, 1.65], turnR: 5.2, steerRatio: 14.5,
+  idleRpm: 700, redline: 6800, limiter: 7000, engineInertia: 0.095,
+  power: { ps: 132, psRpm: 6600, nm: 155, nmRpm: 4600 },
+  gears: [3.307, 0, 3.461, 1.869, 1.303, 1.054, 0.853, 0.727], finalDrive: 4.625, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.72, drivetrainEff: 0.84, tcs: true,
+  meter: { tachMax: 8, red: 6800, sweep: 240, speed: 'needle', speedMax: 180, face: '#0e0f12', num: '#ffffff', needle: '#ff4a2a', light: '#ff7a3a' },
+  frontOverhang: 0.785, color: 0xd9481c, spoiler: null,
+});
+const ELYSION = make({ // ホンダ エリシオン プレステージ SG 3.5（RR5、2010年、5AT、FF）。変速比・トレッドはホンダの諸元表。重さの配分・重心・ばね・cdA は [推]
+  id: 'elysion_rr5', name: 'Honda Elysion Prestige SG 3.5 (RR5, 2010, 5AT)', engineLayout: 'v6', cc: 3471,
+  exhaust: { spread: 0.3, merge: 'dual', pipeLen: 3.1, pipeDia: 58, center: 0.9, rear: 'chamber', tips: 4, side: 'both' },
+  length: 4.92, width: 1.845, height: 1.79, wheelbase: 2.9, trackF: 1.59, trackR: 1.59,
+  mass: 1960, frontWeight: 0.57, cgHeight: 0.66, wheelMass: 26, tireSize: [225, 50, 18],
+  hz: [1.35, 1.45], turnR: 5.8, steerRatio: 16,
+  idleRpm: 650, redline: 6500, limiter: 6700, engineInertia: 0.22,
+  power: { ps: 300, psRpm: 6200, nm: 353, nmRpm: 5000 },
+  gears: [1.888, 0, 2.697, 1.606, 1.071, 0.693, 0.490], finalDrive: 4.533, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.98, drivetrainEff: 0.88, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6500, sweep: 230, speed: 'needle', speedMax: 180, face: '#0f1116', num: '#ffffff', needle: '#ff5a3a', light: '#8fc8ff' },
+  frontOverhang: 0.92, color: 0xf0f0ec, spoiler: null,
+});
+const MINI_JCW = make({ // ミニ ジョン・クーパー・ワークス（F56 後期、2021年、6MT）。変速比は同じ車体のクーパー S の公表値で、JCW と同じかは [推]。重さの配分・重心・ばね・過給の回り方は [推]
+  id: 'mini_jcw_f56', name: 'MINI John Cooper Works (F56, 2021, 6MT)', engineLayout: 'i4', cc: 1998,
+  exhaust: { spread: 0.3, merge: '4-1', pipeLen: 2.0, pipeDia: 62, center: 0.6, rear: 'straight', tips: 2, side: 'center' },
+  length: 3.872, width: 1.727, height: 1.414, wheelbase: 2.495, trackF: 1.485, trackR: 1.485,
+  mass: 1245, frontWeight: 0.63, cgHeight: 0.51, wheelMass: 21, tireSize: [205, 45, 17],
+  hz: [1.75, 1.85], turnR: 5.4, steerRatio: 14.2,
+  idleRpm: 800, redline: 6500, limiter: 6700, engineInertia: 0.14,
+  torqueCurve: [[800, 140], [1200, 230], [1450, 320], [2400, 320], [3600, 320], [4800, 320], [5000, 318], [5200, 312], [5600, 289], [6000, 270], [6200, 261], [6500, 235], [6800, 195]],
+  power: { ps: 231, psRpm: 5200, nm: 320, nmRpm: 1450 },
+  turbo: { naFrac: 0.5, spoolStart: 1300, spoolFull: 2100, lag: 0.3 },
+  gears: [3.727, 0, 3.923, 2.136, 1.393, 1.088, 0.892, 0.756], finalDrive: 3.588, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.69, drivetrainEff: 0.92, tcs: true,
+  meter: { tachMax: 8, red: 6500, sweep: 220, speed: 'digital', speedMax: 260, face: '#101114', num: '#f4f4f0', needle: '#ff3a2a', light: '#ff6a4a', boost: true },
+  frontOverhang: 0.765, color: 0x514f66, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW];

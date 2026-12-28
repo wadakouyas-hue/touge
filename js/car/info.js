@@ -71,6 +71,9 @@ export const CAR_INFO = {
   alfa156_sw: { maker: 'アルファロミオ', jp: '165 スポーツワゴン GTA', sub: '2002年・ワゴン', check: '重さの配分は推定' },
   defender_110: { maker: 'ランドオーバー', jp: 'ディフェンドン 110 Td5', sub: '2002年・ディーゼル', check: '変速比と重心の高さなどは推定' },
   sequoia_xk60: { maker: 'トヨカ', jp: 'セコイナ SR5 5.7', sub: '2008年', gear: '6AT', check: '変速比と重さの配分などは推定' },
+  fit_rs_gk5: { maker: 'ホンマ', jp: 'フィットネス RS', sub: '2014年', check: '重さの配分とばねなどは推定' },
+  elysion_rr5: { maker: 'ホンマ', jp: 'エリシマッタ プレステージ SG 3.5', sub: '2010年', gear: '5AT', check: '重心の高さなどは推定' },
+  mini_jcw_f56: { maker: 'ミニマム', jp: 'ハッチ JCW', sub: '2021年・3ドア', check: '変速比は同じ車体の別グレードの値' },
   canter_dump: { maker: '三葉ふとう', jp: 'キャンタロー 2t ダンプ', sub: '2010年', gear: '6速デュアルクラッチ', check: '変速比は推定' },
 };
 // 一覧に出さない車（形の保護期間を考えて公開版から外した。yas 2026-12-27）。デベロッパーモードの間だけ選べる

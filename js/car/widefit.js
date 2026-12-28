@@ -70,4 +70,7 @@ export const WIDE_LIP = {
   alfa156_sw: [933,935],
   defender_110: [941,941],
   sequoia_xk60: [1050,1053],
+  fit_rs_gk5: [893,896],
+  elysion_rr5: [969,969],
+  mini_jcw_f56: [908,912],
 };
