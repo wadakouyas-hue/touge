@@ -4,7 +4,7 @@ import { ZOO, byId as animal } from '../world/zoo.js';
 import { PLANTS } from '../world/flora.js';
 import { SIGHTS, sightById } from '../world/sights.js';
 export const ALL = [...ZOO, ...PLANTS, ...SIGHTS];
-const byId = { ...animal, ...Object.fromEntries(PLANTS.map((p) => [p.id, p])), ...sightById };
+export const byId = { ...animal, ...Object.fromEntries(PLANTS.map((p) => [p.id, p])), ...sightById };
 const KEY = 'touge.zukan';
 export const STEP = 10, FULL = 3;
 export class Zukan {

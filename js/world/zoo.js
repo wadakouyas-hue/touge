@@ -1,13 +1,15 @@
 // 動物図鑑の一覧と、出る決まり（v0.102、v0.105 で増やした、yas 2026-12-26）。割合・季節・標高の境は Claude が決めた値 [推]
-//   id（図鑑の記録のキー、変えない）、name、k 形の番号、v 形の中の色違い、m 動き、r めずらしさ 1〜3（4 = 極まれ）、w(E) その場面での出やすさ（0 = 出ない）、at 図鑑に出す場所の手がかり、t 説明
+//   id（図鑑の記録のキー、変えない）、name、k 形の番号、v 形の中の色違い、m 動き、r めずらしさ 1〜3（4 = 極まれ、5 = 超激レア〔v0.146〕）、w(E) その場面での出やすさ（0 = 出ない）、at 図鑑に出す場所の手がかり、t 説明
 //   E = { night, town, y 標高, high 800m以上, season, calm 晴れか曇り, rain, forest, field 田畑, meadow 高原の草原, water, pads, warm 冬以外, wild 街でも練習場でもない }
-//   m: flee 逃げる／wander 道ばたにいて、近づくと去る／dash 飛び出すこともある／flock 地面の鳥の群れ／pass 上を横切る／soar 輪を描く／glide 滑空／flit ひらひら／graze 草原で草を食べる
+//   m: flee 逃げる／wander 道ばたにいて、近づくと去る／dash 飛び出すこともある／flock 地面の鳥の群れ／pass 上を横切る／soar 輪を描く／glide 滑空／flit ひらひら／graze 草原で草を食べる／chase 車と並んで走る
 import { KIND as K } from './critters.js';
 import './critters2.js';
 import './critters3.js';
 import './critters4.js';
+import './critters5.js';
 export const HIGH = 800; // 鹿とウサギが出る標高 m
 const S = (id, name, k, m, r, w, at, t, o = {}) => ({ id, name, k: K[k], m, r, w, at, t, v: 0, ...o });
+const M = (id, name, k, m, w, at, t, o = {}) => S('m_' + id, name, k, m, 5, w, at, t, { odd: 'myth', ...o }), X = (id, name, k, m, w, at, t, o = {}) => S('x_' + id, name, k, m, 5, w, at, t, { odd: 'far', ...o }); // 超激レア
 const is = (E, ...L) => L.includes(E.season);
 export const ZOO = [
   // 昼の鳥
@@ -198,6 +200,55 @@ export const ZOO = [
   S('gomadara', 'ゴマダラカミキリ', 'gomadara', 'flit', 1, (E) => E.season === 'summer' && !E.night && !E.pads && E.y < 1000 && 1.4, '夏の昼・標高1000mより下', '黒い体に白い点。長い触角もしま模様。', { n: [1, 1] }),
   S('tiger', 'ハンミョウ', 'tiger', 'flit', 2, (E) => !E.night && E.wild && E.calm && is(E, 'spring', 'summer') && E.y < 1100 && 1.6, '春と夏の昼・山道（標高1100mより下）', '人の前を飛んでは止まるので「道教え」と呼ばれる。', { n: [1, 1], V: 1.8 }),
   S('bumblebee', 'マルハナバチ', 'bumblebee', 'flit', 1, (E) => !E.night && E.wild && E.calm && E.warm && 2, '春から秋の昼・花の近く', '丸い毛むくじゃらのハチ。高原の花の花粉を運ぶ。', { n: [1, 3], V: 1.4 }),
+  // ---- v0.146 超激レア（yas 2026-12-28）。ふだんの割合とは別に、出会い1回あたり UR の確率でだけ選ばれる ----
+  // 不思議なもの：宇宙人・幽霊・言い伝え・都市伝説。o.odd = 図鑑の絞り込み
+  M('alienG', '宇宙人（グレイ）', 'alienG', 'wander', (E) => E.night && E.wild && 3, '夜・街の外', '大きな黒い目の、灰色の宇宙人。こちらを見ているが、何も言わない。', { V: 3, off: [1.5, 6], stare: true, n: [1, 3] }),
+  M('alienS', '銀色の宇宙人', 'alienS', 'wander', (E) => E.night && E.wild && 2, '夜・街の外', '全身が銀色。道を聞きたそうにしている。', { V: 3, off: [1.5, 6], stare: true }),
+  M('alienM', '小さな緑の宇宙人', 'alienM', 'flee', (E) => E.night && !E.pads && 2, '夜・街や里', '触角の先が光る。見つかると、あわてて逃げる。', { V: 5 }),
+  M('yurei', '白い着物の幽霊', 'yurei', 'wander', (E) => E.night && !E.pads && 3, '夜・街や里', '足は無い。驚かせるつもりはなく、立っているだけ。', { V: 2.5, off: [0.8, 5], stare: true }),
+  M('ochimusha', '落武者の幽霊', 'ochimusha', 'wander', (E) => E.night && E.wild && 2, '夜・街の外', '川中島の合戦から道に迷ったまま、という設定。', { V: 2, off: [1, 5], n: [1, 3] }),
+  M('nopperabo', 'のっぺらぼう', 'nopperabo', 'wander', (E) => E.night && !E.pads && 2, '夜・街や里', '振り向くと、顔が無い。', { V: 2, off: [0.6, 4], stare: true }),
+  M('hitotsume', '一つ目小僧', 'hitotsume', 'flee', (E) => E.night && !E.pads && 2, '夜・街や里', '驚かせるのが仕事の、小さな妖怪。車には自分が驚く。', { V: 4.5 }),
+  M('rokuro', 'ろくろ首', 'rokuro', 'wander', (E) => E.night && !E.pads && (E.town ? 4 : 1), '夜・街に多い', '夜になると首が伸びる。今夜はこれでも短め。', { V: 2, off: [0.6, 4], stare: true }),
+  M('kasa', '傘おばけ', 'kasa', 'flee', (E) => !E.pads && (E.rain ? 6 : E.night ? 1 : 0), '雨の日・夜', '古い傘が化けたもの。一本足で跳ねていく。', { V: 4 }),
+  M('ittan', '一反木綿', 'ittan', 'pass', (E) => E.night && !E.pads && 2, '夜の空', '夜空を飛ぶ白い布。はるばる鹿児島から来たらしい。', { n: [1, 1], h: [3.5, 6], V: 7 }),
+  M('nurikabe', 'ぬりかべ', 'nurikabe', 'wander', (E) => E.night && E.wild && 2, '夜・街の外', '夜道をふさぐ壁の妖怪。この道では、よけて立ってくれる。', { V: 0.8, off: [1.2, 4], stare: true }),
+  M('zashiki', '座敷わらし', 'zashiki', 'flee', (E) => E.town && 3, '市街地・昼も夜も', '出会うと家が栄えるという、子どもの姿の福の神。', { V: 4 }),
+  M('yukionna', '雪女', 'yukionna', 'wander', (E) => E.night && E.season === 'winter' && !E.town && !E.pads && 6, '冬の夜・街の外', '雪の夜に立つ白い姿。暖房は苦手。', { V: 2, off: [1, 6], stare: true }),
+  M('tengu', '天狗', 'tengu', 'wander', (E) => E.forest && E.y > 600 && 3, '標高600m以上の林・昼も夜も', '山の奥でくらす、赤い顔と長い鼻。飯縄山にも天狗の言い伝えがある。', { V: 7, off: [1.5, 6], stare: true }),
+  M('momiji', '鬼女紅葉', 'momiji', 'wander', (E) => E.wild && E.season === 'autumn' && 5, '秋・街の外', '戸隠と鬼無里に伝わる女性。戸隠では鬼女、鬼無里では村を助けた貴女として語られる。', { V: 2, off: [1, 5], stare: true }),
+  M('kappa', '河童', 'kappa', 'flee', (E) => E.wild && E.warm && (E.water || E.field || E.rain ? 4 : 0.6), '春から秋・川や田の近く', '頭の皿の水がかわくと力が出ない。きゅうりが好物。', { V: 4.5 }),
+  M('okuriinu', '送り犬', 'okuriinu', 'wander', (E) => E.night && E.forest && 3, '夜・林', '夜の山道で後をついてくる犬。転ばなければ、家まで守ってくれるという。', { V: 6, off: [0.8, 3] }),
+  M('kuchisake', '口裂け女', 'kuchisake', 'wander', (E) => E.night && !E.pads && (E.town ? 4 : 1), '夜・街に多い', '1970年代の終わりに全国へ広まった、大きなマスクの女性のうわさ。', { V: 2.5, off: [0.6, 4], stare: true }),
+  M('turbo', 'ターボばあちゃん', 'turbo', 'chase', (E) => E.night && !E.pads && !E.town && 3, '夜・街の外の道', '走っている車に追いつき、追い抜いていく。競わずに見送ること。'),
+  M('tsuchinoko', 'ツチノコ', 'tsuchinoko', 'wander', (E) => !E.night && E.wild && E.warm && 5, '春から秋の昼・街の外', '胴の太い幻のヘビ。賞金をかけて探している町もある。', { V: 1.5, off: [0.4, 1.6] }),
+  M('kunekune', 'くねくね', 'kunekune', 'wander', (E) => !E.night && E.field && E.season === 'summer' && 6, '夏の昼・田畑', '田のむこうで揺れる白い影。くわしく見ない方がよいとされる。', { V: 0.4, off: [6, 14], stare: true }),
+  M('jinmen', '人面犬', 'jinmen', 'flee', (E) => E.night && !E.pads && 2, '夜・街や里', '1989年ごろに流行したうわさ。「ほっといてくれ」と言うらしい。', { V: 7 }),
+  M('skyfish', 'スカイフィッシュ', 'skyfish', 'pass', (E) => !E.night && E.calm && !E.pads && 3, '晴れや曇りの昼・空', '高速で飛ぶ棒のような生物。正体は、カメラに写った虫の残像とされる。', { n: [1, 3], h: [2.5, 5], V: 24 }),
+  M('yeti', '雪男', 'yeti', 'wander', (E) => E.wild && E.y > 1000 && 3, '標高1000m以上の山・昼も夜も', 'ヒマラヤから引っ越してきたのか、遠くの山からこちらを見ている。', { V: 4, off: [3, 10], stare: true }),
+  M('chupa', 'チュパカブラ', 'chupa', 'flee', (E) => E.night && E.wild && 2, '夜・街の外', '1990年代に中南米で広まった、なぞの生物のうわさ。', { V: 7.5 }),
+  M('mothman', 'モスマン', 'mothman', 'pass', (E) => E.night && E.wild && 2, '夜の空・街の外', '1960年代のアメリカで目撃が相次いだという、赤い目の飛ぶ影。', { n: [1, 1], h: [5, 8], V: 8 }),
+  // 日本にいないもの（ジョーク）：海外の動物と、大昔の動物
+  X('wolf', 'ニホンオオカミ', 'wolf', 'wander', (E) => E.forest && 3, '林・昼も夜も', '1905年の記録を最後に、絶滅したとされる。もしかすると、まだ。', { V: 6, off: [2, 7], stare: true }),
+  X('naumann', 'ナウマンゾウ', 'naumann', 'wander', (E) => E.wild && !E.night && 2.5, '昼・街の外', '数万年前、信濃町の野尻湖のまわりにいたゾウ。ずいぶん長生き。', { V: 2.5, off: [5, 12] }),
+  X('trex', 'ティラノサウルス', 'trex', 'wander', (E) => E.wild && !E.night && 1.5, '昼・街の外', '約6600万年前に絶滅。長野ではナンバー登録ができない大きさ。', { V: 4, off: [6, 13], stare: true }),
+  X('lion', 'ライオン', 'lion', 'wander', (E) => !E.night && E.wild && 2, '昼・街の外', 'アフリカなどの草原でくらす。信州の夏は涼しくて快適らしい。', { V: 6, off: [3, 9], stare: true }),
+  X('tiger2', 'トラ', 'tiger5', 'wander', (E) => E.forest && 2, '林・昼も夜も', 'アジアの森でくらす、ネコの仲間で最大の動物。', { V: 6, off: [2.5, 8] }),
+  X('giraffe', 'キリン', 'giraffe', 'wander', (E) => !E.night && E.wild && 2, '昼・街の外', '背の高さは約5m。高い枝のリンゴもひと口。', { V: 4, off: [5, 12], n: [1, 2] }),
+  X('elephant', 'ゾウ', 'elephant', 'wander', (E) => !E.night && E.wild && 2, '昼・街の外', '陸でいちばん大きな動物。ゆっくり道をゆずる。', { V: 2.5, off: [5, 12] }),
+  X('zebra', 'シマウマ', 'zebra', 'wander', (E) => !E.night && E.wild && 2, '昼・街の外', '横断歩道のそばにいると、よく見えない。', { V: 7, off: [3, 9], n: [1, 3] }),
+  X('camel', 'ラクダ', 'camel', 'wander', (E) => !E.night && E.wild && E.calm && 2, '晴れや曇りの昼・街の外', '砂漠を行く動物。背のこぶの中身は脂肪。', { V: 3.5, off: [3, 9], n: [1, 2] }),
+  X('alpaca', 'アルパカ', 'alpaca', 'wander', (E) => !E.night && E.wild && 2, '昼・街の外', '南米アンデスの高地でくらす。野生が現れたら、それは大ごと。', { V: 4, off: [1.5, 6], n: [1, 3] }),
+  X('capybara', 'カピバラ', 'capybara', 'wander', (E) => !E.pads && 2, '街や里・昼も夜も', '南米の水辺でくらす、世界最大のネズミの仲間。温泉の場所を探している。', { V: 3, off: [0.8, 4], n: [1, 4] }),
+  X('polar', 'ホッキョクグマ', 'polar', 'wander', (E) => E.wild && E.season === 'winter' && 4, '冬・街の外', '北極の海氷の上でくらす。冬の信州は、少し暑い。', { V: 5, off: [4, 11] }),
+  X('panda', 'ジャイアントパンダ', 'panda', 'wander', (E) => E.wild && E.y > 600 && 2, '標高600m以上・昼も夜も', '中国の山の竹林でくらす。信州のササの味を見に来た。', { V: 2.5, off: [1.5, 6] }),
+  X('kangaroo', 'カンガルー', 'kangaroo', 'flee', (E) => !E.night && E.wild && 2, '昼・街の外', 'オーストラリアの草原で跳ねる動物。後ろ向きには進みにくい。', { V: 8 }),
+  X('penguin', 'ペンギン', 'penguin', 'wander', (E) => !E.pads && !E.night && (E.season === 'winter' ? 5 : 1), '昼・冬に多い', '南半球の海鳥。一列に並んで、駅へ向かっているらしい。', { V: 0.9, off: [0.6, 3], n: [3, 6] }),
+  X('ostrich', 'ダチョウ', 'ostrich', 'flee', (E) => !E.night && E.wild && 2, '昼・街の外', '世界最大の鳥。時速60km以上で走る。追い抜かなくてよい。', { V: 11 }),
+  X('flamingo', 'フラミンゴ', 'flamingo', 'flock', (E) => !E.night && !E.pads && (E.water || E.field ? 3 : 1), '昼・水辺や田に多い', '食べ物の色で桃色になる鳥。片足で休む。', { n: [3, 7], V: 8 }),
+  X('toucan', 'オオハシ', 'toucan', 'pass', (E) => !E.night && E.forest && 2, '昼・林', '中南米の森の鳥。大きなくちばしは見た目より軽い。', { n: [1, 3], h: [3, 6], V: 9 }),
+  X('macaw', 'コンゴウインコ', 'macaw', 'pass', (E) => !E.night && E.wild && 2, '昼・街の外', '中南米の大きなインコ。赤・黄・青の翼が目立つ。', { n: [2, 4], h: [3.5, 7], V: 10 }),
+  X('morpho', 'モルフォチョウ', 'morpho', 'flit', (E) => !E.night && E.wild && E.warm && E.calm && 2, '春から秋の昼・街の外', '中南米の青くかがやくチョウ。色素ではなく、羽の細かい形で青く見える。', { n: [1, 3], V: 1.4 }),
 ];
 export const byId = Object.fromEntries(ZOO.map((s) => [s.id, s]));
 
@@ -206,8 +257,11 @@ export const byId = Object.fromEntries(ZOO.map((s) => [s.id, s]));
 // まだ図鑑に無い種類は NEW 倍選ばれやすい（星3が2%だと、同じ種類ばかりでは図鑑がそろわないため）[Claude が決めた値]
 export const SHARE = [80, 18, 2], NEW = 4;
 const draw = (L, R) => { let r = R() * L.reduce((a, b) => a + b[1], 0); for (const [v, w] of L) if ((r -= w) < 0) return v; return L[0][0]; };
+// 超激レア（r 5）は、この割合とは別に ur の確率で先に抽選する。出会い1回あたり 0.5%、皆神山のそばの地蔵峠コースは 1.0%（yas「0.5〜1.0%ぐらいかな？任せるよ」）
+export const urOf = (course) => (course?.data?.id === 'sanada_jizo' ? 0.01 : 0.005);
 // L = [[種類, 出やすさ], …]、has(id) = 図鑑にあるか、R = 0〜1 の乱数
-export function starPick(L, has = null, R = Math.random) {
-  const G = [[], [], []]; for (const q of L) G[Math.min(3, q[0].r) - 1].push(q);
-  return draw(draw(G.map((g, k) => [g, SHARE[k]]).filter((q) => q[0].length), R).map(([s, w]) => [s, has && !has(s.id) ? w * NEW : w]), R);
+export function starPick(L, has = null, R = Math.random, ur = 0) {
+  const G = [[], [], []], U = [], nw = ([s, w]) => [s, has && !has(s.id) ? w * NEW : w]; for (const q of L) (q[0].r === 5 ? U : G[Math.min(3, q[0].r) - 1]).push(q);
+  if (U.length && ur > 0 && R() < ur) return draw(U.map(nw), R);
+  const T = G.map((g, k) => [g, SHARE[k]]).filter((q) => q[0].length); return T.length ? draw(draw(T, R).map(nw), R) : null;
 }

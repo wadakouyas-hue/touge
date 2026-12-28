@@ -12,6 +12,7 @@ for (const [k, q] of JSON.parse(list).entries()) {
     g.car.place(c.px[i], c.pz[i], c.yawAt(i)); const w = g.wild; w.reset(); w.left = 1e9; g.car.input.brake = 1;
     for (let n = 0; n < 60 && !w.list.length; n++) { w.make(q.what, c.nearestRoad(c.px[i], c.pz[i], null, c.py[i]), (q.time ?? 13) > 19 || (q.time ?? 13) < 4, { m: q.d + (n % 20), road: q.road, dash: q.dash || false }); if (q.n && w.list[0]?.n < q.n || q.k !== undefined && w.list[0] && w.list[0].k !== q.k) w.list = []; }
     const e = w.list[0]; if (!e) return 'この場所には置けない'; if (q.run !== undefined) { const t0 = w.t; e.t1 = w.t; const u = w.update; w.update = function () { this.t = t0 + q.run; return null; }; w._u = u; } else if (w._u) { w.update = w._u; }
+    if (q.fx) { e.met = 1; g.meet(q.what, () => w.where(e)); } // fx:1 = 出会いの光も出す
     return JSON.stringify({ k: e.k, n: e.n, D: e.D });
   }, q);
   await p.waitForTimeout(1500); await p.screenshot({ path: `${out}_${k}.png` }); console.log(k, q.what, r, await p.evaluate(() => { const g = window.__game; return `${g.wild.ni / 3}面 太陽 ${g.sky.sunElev.toFixed(0)}°`; }));

@@ -3,6 +3,7 @@
 //   軽くするため：画像なし。空の物は板1枚（模様は描く計算の中）、舞う物は点の集まり1つ。出る時に初めて作り、出ていない物は描く命令も計算も0
 //   近くで見えたら（seen）図鑑に載る。前からある花火・ホタル・流れ星・雲海（moments.js）もここで判定する
 import * as THREE from 'three';
+import { MORE, RARE, CLOUDS, SKY2, HEAD2, MAKE2, UP2, PEAK, rollMore } from './sights2.js';
 const h = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5453; return x - Math.floor(x); }, D = Math.PI / 180;
 const S = (id, name, r, at, t) => ({ id: 's_' + id, k: id, name, r, at, t, scene: true });
 // 図鑑の一覧。id は記録のキーなので変えない
@@ -27,11 +28,14 @@ export const SIGHTS = [
   S('dust', 'ダイヤモンドダスト', 3, '冬の晴れた朝（標高1000m以上）', '空気中の水分が凍った細かい氷が、日の光できらめきます。'),
   S('koi', '鯉のぼり', 1, '春の昼', '道ばたの広い所に立つ鯉のぼり。長野県には、ひと月遅れで飾る地域もあります。'),
   S('dondo', 'どんど焼き', 2, '冬の夕方から夜（標高1200mまで）', '正月飾りやだるまを燃やして、一年の無事を願う小正月の行事です。'),
+  ...MORE.map((a) => S(...a)), ...RARE.map(([k, n, at, t]) => ({ ...S(k, n, 5, at, t), odd: 'myth' })),
 ];
 export const sightById = Object.fromEntries(SIGHTS.map((s) => [s.id, s]));
 
-// 走るたびの抽選。el = 始まりの太陽の高さ（度）、spots = 道ばたの空き地の数。合わせて2つまで
-export function rollSights({ season, w, time, el, sr, ss, lo, hi, spots }) {
+// 走るたびの抽選。el = 始まりの太陽の高さ（度）、spots = 道ばたの空き地の数。空の物は雲も入れて2つまで、地面の近くの物（陽炎など）はほかに1つ。超激レアは先に決める（sights2.js）
+const LOW = new Set(['kagero', 'nigemizu', 'tsumuji']);
+export function rollSights(o) {
+  const { season, w, time, el, sr, ss, lo, hi, spots } = o;
   const P = [], day = el > 4, clear = w === 'clear', calm = clear || w === 'cloudy', warm = season !== 'winter', noon = (sr + ss) / 2, late = time > ss - 0.9 || time < sr - 1.6, add = (k, p) => { if (Math.random() < p) P.push([Math.random(), k]); };
   if (day && el < 38) add('rainbow', w === 'rain' ? 0.75 : warm && calm ? 0.05 : 0);
   if (clear && warm && el > 12 && el < 42) add('halo', 0.22);
@@ -49,14 +53,16 @@ export function rollSights({ season, w, time, el, sr, ss, lo, hi, spots }) {
   if (clear && !warm && time < noon - 2 && el > -1 && hi > 1000) add('dust', 0.6);
   if (spots && season === 'spring' && w !== 'rain' && day) add('koi', 0.4);
   if (spots && !warm && calm && time > ss - 0.9 && time < 20.5 && lo < 1200) add('dondo', 0.5);
-  return P.length ? { k: P.sort((a, b) => a[0] - b[0]).slice(0, 2).map((p) => p[1]), seed: 1 + Math.floor(Math.random() * 9999) } : null;
+  const M = rollMore(o); P.push(...M.P); if (M.cloud) P.push([Math.random() * 0.7, M.cloud]); P.sort((a, b) => a[0] - b[0]); const names = P.map((p) => p[1]), low = names.filter((k) => LOW.has(k)).slice(0, 1);
+  const k = [...(M.ur ? [M.ur] : []), ...names.filter((q) => !LOW.has(q))].slice(0, 2).concat(low);
+  return k.length ? { k, seed: 1 + Math.floor(Math.random() * 9999) } : null;
 }
 
 // ---- 空の板：カメラを中心に、向き（方位 az と高さ el、ラジアン）で場所を決める。az は 0 = 南、正 = 東
 const PATCH = { // [方位の幅の半分, 下の高さ, 上の高さ]
   rainbow: [1.05, -0.05, 0.98], halo: [1.0, -0.05, 1.4], ladder: [0.75, -0.05, 0.7], pillar: [0.12, -0.06, 0.45], milky: [1.5, 0.02, 1.45], contrail: [1.15, 0.08, 0.6], iss: [1.2, 0.1, 0.5], bolt: [0.7, -0.03, 0.62] };
-const skyV = `uniform float az; uniform float R; uniform float far; varying vec3 vD; varying vec2 vP;
-void main(){ float a = az + position.x, e = position.y; vD = vec3(sin(a) * cos(e), sin(e), cos(a) * cos(e)); vP = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + vD * R, 1.0); if (far > 0.5) gl_Position.z = gl_Position.w; }`;
+const skyV = `uniform float az; uniform float ey; uniform float R; uniform float far; varying vec3 vD; varying vec2 vP;
+void main(){ float a = az + position.x, e = position.y + ey; vD = vec3(sin(a) * cos(e), sin(e), cos(a) * cos(e)); vP = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + vD * R, 1.0); if (far > 0.5) gl_Position.z = gl_Position.w; }`;
 const skyF = {
   rainbow: `float a = degrees(acos(clamp(dot(d, -sun), -1.0, 1.0))), x = (a - 40.0) / 2.5, y = (53.6 - a) / 3.4;
     vec3 c1 = clamp(1.25 - abs(vec3(x) - vec3(0.86, 0.52, 0.2)) * 3.0, 0.0, 1.0), c2 = clamp(1.25 - abs(vec3(y) - vec3(0.86, 0.52, 0.2)) * 3.0, 0.0, 1.0);
@@ -118,13 +124,40 @@ export class Sights {
   set(show) {
     const key = show ? show.k.join() + show.seed : ''; this.reset(); if (key === this.key) return; this.key = key;
     for (const o of Object.values(this.on)) { this.scene.remove(o.g); o.g.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); } this.on = {}; if (!show) return;
-    this.seed = show.seed; this.az0 = this.roadAz() + (h(show.seed) - 0.5) * 0.7; for (const k of show.k) { const o = PATCH[k] ? this.patch(k) : DRIFT[k] ? this.drift(k) : this[k]?.(); if (o) { o.g.visible = false; this.scene.add(o.g); this.on[k] = o; } }
+    this.seed = show.seed; this.az0 = this.roadAz() + (h(show.seed) - 0.5) * 0.7; for (const k of show.k) { const o = PATCH[k] || SKY2[k] ? this.patch(k) : DRIFT[k] ? this.drift(k) : MAKE2[k] ? this.odd(k) : this[k]?.(); if (o) { o.g.visible = false; this.scene.add(o.g); this.on[k] = o; } }
   }
   patch(k) {
-    const [w, e0, e1] = PATCH[k], g = new THREE.PlaneGeometry(w * 2, e1 - e0, 28, 18).translate(0, (e0 + e1) / 2, 0), V = (v) => ({ value: v });
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: skyV, fragmentShader: skyHead + skyF[k] + skyTail, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: ['milky', 'iss', 'bolt', 'pillar'].includes(k) ? THREE.AdditiveBlending : THREE.NormalBlending,
-      uniforms: { az: V(0), R: V(20000), far: V(k === 'rainbow' ? 0 : 1), sun: V(new THREE.Vector3(0, 1, 0)), sunEl: V(0), t: V(0), seed: V(this.seed % 97), amp: V(1), low: V(0) } }));
-    m.frustumCulled = false; m.renderOrder = -0.5; return { g: m, sky: k };
+    const N = SKY2[k], [w, e0, e1] = N ? N.p : PATCH[k], g = new THREE.PlaneGeometry(w * 2, e1 - e0, 28, 18).translate(0, (e0 + e1) / 2, 0), V = (v) => ({ value: v });
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: skyV, fragmentShader: N ? skyHead.replace('void main', HEAD2 + 'void main') + N.f + skyTail : skyHead + skyF[k] + skyTail, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: N?.plus || ['milky', 'iss', 'bolt', 'pillar'].includes(k) ? THREE.AdditiveBlending : THREE.NormalBlending,
+      uniforms: { az: V(0), ey: V(0), R: V(20000), far: V(k === 'rainbow' || N?.near ? 0 : 1), sun: V(new THREE.Vector3(0, 1, 0)), sunEl: V(0), t: V(0), seed: V(this.seed % 97), amp: V(1), low: V(0) } }));
+    m.frustumCulled = false; m.renderOrder = -0.5; return { g: m, sky: k, N };
+  }
+  odd(k) { const o = MAKE2[k](this, Bag); if (o) o.odd = k; return o; }
+  // 今いる道の番号と、その先 d m の道の上の点（陽炎・逃げ水）
+  here(p) { const r = this.c.nearestRoad(p.x, p.z, this.hint ||= {}, p.y); return r ? r.i : 0; }
+  // まっすぐ見通せる道の先（d m まで）。曲がった先だと、道の外の草の上に出てしまう
+  ahead(p, i, dir, d) {
+    const c = this.c; for (let n = Math.round(d / 2); n > 20; n -= 4) { const j = i + dir * n; if (j < 1 || j > c.n - 2) continue; const X = c.px[j] - p.x, Z = c.pz[j] - p.z, L = Math.hypot(X, Z) || 1; let ok = true; for (const f of [0.3, 0.55, 0.8]) { const k = i + dir * Math.round(n * f); if (Math.abs((c.px[k] - p.x) * Z - (c.pz[k] - p.z) * X) / L > 3.2) { ok = false; break; } } if (ok) return j; }
+    return Math.max(1, Math.min(c.n - 2, i));
+  }
+  // 道にそって 600m ごとの決まった場所（狐火・人魂・つむじ風）。橋・トンネルは避ける。場所は走行ごとに変わるが、リプレイでは同じ
+  roadside(o, p) {
+    const c = this.c, G = 300, i = this.here(p), off = Math.floor(h(this.seed) * G); let j = Math.round((i - off) / G) * G + off; j = Math.max(12, Math.min(c.n - 20, j)); for (let q = 0; q < 60 && (c.kind[j] || c.shed?.[j]); q++) j = j + 4 < c.n - 20 ? j + 4 : j - 200 > 12 ? j - 200 : j;
+    if (o.j === j) return; o.j = j; const s = h(j + this.seed) > 0.5 ? 1 : -1, y = c.yawAt(j), d = (c.hw[j] + (o.off || 0)) * s; if (o.seat) o.seat({ i: j, s, dir: 1 }); else { const x = c.px[j] + Math.cos(y) * d, z = c.pz[j] - Math.sin(y) * d; o.g.position.set(x, Math.max(this.ground(x, z, c.py[j]), c.py[j] - 4), z); }
+  }
+  // 追加の空の板：向き・見える強さ・図鑑の判定点
+  sky2(k, o, x, sun, az, el, st) {
+    const N = o.N, u = o.g.material.uniforms, up = x.sky.sunElev, p = x.cam.position, amp = N.amp(up, x.sky.darkness, st); o.g.visible = amp > 0.02 && !x.roofed; if (!o.g.visible) return null;
+    let a0 = this.az0, ey = 0, R = 20000;
+    if (N.az === 'sun') a0 = az; else if (N.az === 'anti') a0 = az + Math.PI; else if (typeof N.az === 'number') a0 = N.az;
+    else if (N.az === 'mina') { const dx = PEAK[0] - p.x, dz = PEAK[1] - p.z; a0 = Math.atan2(dx, dz); ey = Math.atan2(659 - p.y, Math.hypot(dx, dz)); }
+    else if (N.az === 'ahead') { const c = this.c, i = this.here(p), y = c.yawAt(i), dir = -Math.sin(y) * this.v.x - Math.cos(y) * this.v.z >= 0 ? 1 : -1, j = this.ahead(p, i, dir, N.d), dx = c.px[j] - p.x, dz = c.pz[j] - p.z, L = Math.hypot(dx, dz) || 1, A = Math.atan2(dx, dz), E = Math.atan2(c.py[j] - p.y, L), da = Math.atan2(Math.sin(A - (o.a ?? A)), Math.cos(A - (o.a ?? A)));
+      if (o.a === undefined || Math.abs(da) > 0.5) { o.a = A; o.e = E; } else { o.a += da * 0.15; o.e += (E - o.e) * 0.15; } a0 = o.a; ey = o.e; R = L * 0.55; o.pt = new THREE.Vector3(c.px[j], c.py[j] + 0.5, c.pz[j]); if (L < 45 || c.kind[j] || c.shed?.[j] || Math.abs(E) > 0.12) { o.g.visible = false; return null; } }
+    if (N.ey === 'anti') ey = -el; if (N.near === 'fog') R = 7; else if (typeof N.near === 'number') R = N.near;
+    u.az.value = a0; u.ey.value = ey; u.R.value = R; u.sun.value.copy(sun); u.sunEl.value = el; u.t.value = x.sec; u.amp.value = amp; u.low.value = st(12, 1, up); if (amp < 0.4) return null;
+    if (N.az === 'ahead') return [k, o.pt]; if (N.ey === 'anti') return [k, new THREE.Vector3(Math.sin(a0) * Math.cos(ey), Math.sin(ey), Math.cos(a0) * Math.cos(ey)).multiplyScalar(6).add(p)];
+    const w = 0.384 / Math.max(Math.cos(el), 0.4), L = typeof N.aims === 'function' ? N.aims(x.sec, this.seed % 97) : N.aims;
+    return [k, ...L.map(([q, e]) => (q === 'sun' ? [a0, el + e] : q === 'dogL' ? [a0 - w, el] : q === 'dogR' ? [a0 + w, el] : q === 'bow' ? [a0, e * D - el] : q === 'mina' ? [a0, ey + e] : [a0 + q, e]))];
   }
   drift(k) {
     const q = DRIFT[k], p = new Float32Array(q.n * 3), id = new Float32Array(q.n); for (let i = 0; i < q.n; i++) { p.set([h(i) * q.box, h(i + 0.3) * q.box, h(i + 0.6) * q.box], i * 3); id[i] = h(i + 0.8); }
@@ -201,7 +234,11 @@ void main(){ float a = id * 251.0, q; vec3 p; float s; if (kind < 0.5) { q = fra
     const { dt, sky, cam, roofed } = x, p = cam.position, el = sky.sunElev * D, sun = sky.sunDir, az = Math.atan2(sun.x, sun.z), dark = sky.darkness; this.t += dt; cam.getWorldDirection(this.v); const look = this.v, foc = x.H / Math.tan(cam.fov * Math.PI / 360), st = (a, b, q) => Math.min(1, Math.max(0, (q - a) / (b - a)));
     const lit = 0.12 + 0.88 * st(-6, 8, sky.sunElev), aims = [];
     for (const [k, o] of Object.entries(this.on)) {
-      if (o.sky) {
+      if (o.N) { const A = this.sky2(k, o, x, sun, az, el, st); if (A && A.length > 1) aims.push(A); }
+      else if (o.odd) {
+        if (o.L) { o.g.visible = !roofed && this.nearSpot(o, p, x.work); if (!o.g.visible) continue; } else if (o.ahead) { this.roadside(o, p); o.g.visible = !roofed; }
+        if (o.g.visible || o.odd === 'pyramid') for (const q of o.step({ st, dark, lit, foc, roofed })) if (!o.see || q.distanceTo(p) < o.see) aims.push([k, q]);
+      } else if (o.sky) {
         const up = sky.sunElev, amp = { rainbow: st(1, 4, up) * st(42, 36, up), halo: st(8, 13, up), ladder: st(3, 7, up) * st(42, 36, up), pillar: st(-5, -2, up) * st(8, 4, up), milky: st(0.55, 0.95, dark), contrail: st(-4, 2, up), iss: st(0.05, 0.3, dark), bolt: st(12, 0, up) }[k];
         o.g.visible = amp > 0.02 && !roofed; if (!o.g.visible) continue; const u = o.g.material.uniforms, a0 = k === 'rainbow' ? az + Math.PI : k === 'halo' || k === 'ladder' || k === 'pillar' ? az : k === 'milky' ? 0.3 : this.az0;
         u.az.value = a0; u.R.value = k === 'rainbow' ? (sky.weather === 'rain' ? 900 : 2600) : 20000; u.sun.value.copy(sun); u.sunEl.value = el; u.t.value = x.sec; u.amp.value = amp; u.low.value = st(12, 1, up);

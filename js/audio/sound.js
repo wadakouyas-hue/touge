@@ -204,6 +204,11 @@ export class Sound {
     s.connect(f).connect(g).connect(this.master); s.start(t); s.stop(t + 1.6);
   }
   // りんごチケットをもらった時の、小さな2つの音
+  // 星3以上に出会った時の音：1 = 星3（3つの音）、2 = 極まれ、3 = 超激レア（少し不思議な響き）
+  rare(lv) {
+    if (!this.ready) return; const ctx = this.ctx, N = [[784, 988, 1319], [784, 1047, 1319, 1568], [554, 740, 932, 1109, 1480, 1865]][lv - 1], gap = lv === 3 ? 0.13 : 0.10;
+    N.forEach((f, k) => { const t = ctx.currentTime + k * gap, o = ctx.createOscillator(), g = ctx.createGain(), L = lv === 3 ? 1.5 : 0.8; o.type = lv === 3 ? 'triangle' : 'sine'; o.frequency.value = f; if (lv === 3) o.detune.linearRampToValueAtTime(k % 2 ? 22 : -22, t + L); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.065, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0005, t + L); o.connect(g).connect(this.master); o.start(t); o.stop(t + L + 0.05); });
+  }
   chime() {
     if (!this.ready) return;
     const ctx = this.ctx;

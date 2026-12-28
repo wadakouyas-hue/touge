@@ -30,6 +30,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .getMsg b { color: var(--ac); } .getMsg small { display: block; font: 500 11px NJ, sans-serif; color: var(--sub); }
 .getMsg.on { opacity: 1; transform: none; } .getMsg.on .tkMark { animation: tk .7s .25s ease-out; }
 #zukanGet { top: 228px; } #zukanGet i { font-style: normal; color: #f0b030; margin-left: 8px; }
+/* 星3以上に出会った時（js/game/rarefx.js）：ふちの光と、名前の帯の色 */
+#rareFx { position: absolute; inset: 0; pointer-events: none; opacity: 0; --g: #ffb52a; }
+#rareFx.lv2 { --g: #ff6fae; } #rareFx.lv1, #rareFx.lv2 { background: linear-gradient(90deg, var(--g), transparent 9%, transparent 91%, var(--g)), linear-gradient(0deg, var(--g), transparent 7%, transparent 95%, var(--g)); }
+#rareFx.lv3 { background: linear-gradient(90deg, #ff5a6a, transparent 11%, transparent 89%, #6a8cff), linear-gradient(0deg, #5ae8a0, transparent 9%, transparent 94%, #ffd84a); }
+#rareFx.on { animation: rare 4.2s ease-out; } @keyframes rare { 0% { opacity: 0 } 12% { opacity: .72 } 45% { opacity: .5 } 100% { opacity: 0 } }
+#zukanGet.lv1, #zukanGet.lv2, #zukanGet.lv3 { font-size: 19px; box-shadow: inset 5px 0 0 #ffb52a; } #zukanGet.lv2 { box-shadow: inset 5px 0 0 #ff6fae; } #zukanGet.lv3 { box-shadow: inset 6px 0 0 #fff; }
+#zukanGet.lv2 i { color: #ff8cc0; } #zukanGet.lv3 i { background: linear-gradient(90deg, #ff7a7a, #ffd84a, #6ae8a0, #7aa8ff, #d08cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+body.touchmode #zukanGet.lv1, body.touchmode #zukanGet.lv2, body.touchmode #zukanGet.lv3 { font-size: 14px; }
 @keyframes tk { 0% { transform: rotate(0) } 35% { transform: rotate(-7deg) scale(1.08) } 70% { transform: rotate(3deg) } 100% { transform: none } }
 #tTicket .tkMark { width: 32px; height: 20px; vertical-align: -5px; margin-right: 8px; }
 #info { position: absolute; left: 24px; bottom: 6px; font: 500 11px NJ, sans-serif; opacity: .75; text-shadow: 0 1px 3px #000; }

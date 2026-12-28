@@ -43,7 +43,8 @@ import { Steam } from './world/shibu.js';
 import { NightLights } from './world/highway.js';
 import { Roadwork } from './world/roadwork.js';
 import { TUNE, tuneFits, tuneText, cleanTune } from './car/tuning.js';
-import { Zukan, ALL } from './game/zukan.js';
+import { Zukan, ALL, byId as zukanById } from './game/zukan.js';
+import { RareFx, levelOf } from './game/rarefx.js';
 import { zukanScreen, paint } from './ui/zukan.js';
 import { Meter } from './game/meter.js';
 import { BarMeter } from './game/barmeter.js';
@@ -57,7 +58,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.145.1';
+export const VERSION = '0.146.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -253,6 +254,7 @@ const moments = LESSON ? null : new Moments(course, scene, renderer.getPixelRati
 const sights = LESSON ? null : new Sights(course, scene, renderer.getPixelRatio()); // 虹・熱気球・桜吹雪など（v0.120）
 const wildSky = () => ({ season: skySt?.season, calm: sky.weather === 'clear' || sky.weather === 'cloudy', rain: sky.weather === 'rain' });
 const zukan = new Zukan(); let zukanT = 0; // 生きもの図鑑の記録
+const rareFx = new RareFx(scene, document.getElementById('rareFx')); // 星3以上に出会った時の光
 const wild = LESSON ? null : new Wildlife(course, scene); // 動物（見た目だけ。車の動きは変えない）
 const flora = LESSON ? null : new Flora(course, scene, wild); // 季節の花と植物（見た目だけ）
 const showGuide = () => { if (course.guide) course.guide.visible = settings.guide !== false; };
@@ -264,7 +266,7 @@ if (course.circuit) { car.startTemp = 50; car.resetTireTemps(); }
 
 const runMet = new Map(); // この走行で出会った生きもの id → [回数, 初めてか]（v0.109、結果画面に出す）
 function placeAtStart() {
-  runMet.clear();
+  runMet.clear(); rareFx.hide();
   document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
@@ -617,11 +619,18 @@ $('tRank').innerHTML = barHtml('ランキング', ''); $('mRank').onclick = $('t
 // 生きもの図鑑（v0.102）
 const syncZukan = () => { const t = `${zukan.count} / ${ALL.length}種類`; $('tZukan').innerHTML = barHtml('信州図鑑', `${zukan.count}/${ALL.length}`); $('mZukan').textContent = `${t}（見る）`; };
 $('mZukan').onclick = $('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
-const onMeet = (id) => {
+// 図鑑の知らせ。星3以上の知らせが出ている間に来た物は、消えてから順に出す（ふつうの花の知らせで上書きされないように）
+const getQ = []; let getLv = -1;
+const tellGet = (html, lv) => {
+  if (getLv > 0 && lv <= getLv) { if (getQ.length < 4) getQ.push([html, lv]); return; }
+  const el = $('zukanGet'); getLv = lv; el.innerHTML = html; el.classList.remove('on', 'lv1', 'lv2', 'lv3'); void el.offsetWidth; el.classList.add('on', ...(lv ? ['lv' + lv] : [])); clearTimeout(zukanT);
+  zukanT = setTimeout(() => { el.classList.remove('on'); getLv = -1; const n = getQ.shift(); if (n) zukanT = setTimeout(() => tellGet(...n), 500); }, lv ? 4600 : 3600);
+};
+const onMeet = (id, where) => {
   const g = zukan.meet(id, curCourse.name), m = runMet.get(id); if (m) m[0]++; else runMet.set(id, [1, !!g]);
-  if (!g) return; syncZukan();
-  const el = $('zukanGet'); el.innerHTML = `<span><small>信州図鑑に登録（${zukan.count} / ${ALL.length}）</small>${g.name}<i>${g.r > 3 ? '極まれ' : '★'.repeat(g.r)}</i></span>`; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(zukanT); zukanT = setTimeout(() => el.classList.remove('on'), 3600);
-  if (g.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
+  const S = zukanById[id], lv = levelOf(S); if (lv) { rareFx.start(lv, where); sound.rare(lv); } if (!g && !lv) return; if (g) syncZukan();
+  tellGet(`<span><small>${g ? `信州図鑑に登録（${zukan.count} / ${ALL.length}）` : `また出会いました（${zukan.d.seen[id][0]}回目）`}</small>${S.name}<i>${lv === 3 ? '超激レア' : lv === 2 ? '極まれ' : '★'.repeat(S.r)}</i></span>`, lv);
+  if (g?.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
 };
 if (wild) { wild.onMeet = onMeet; wild.has = (id) => !!zukan.d.seen[id]; }
 $('titleVer').textContent = 'v' + VERSION;
@@ -1113,6 +1122,7 @@ function frame(now) {
     if (player && !lesson) trackFx?.update(player, spec); else trackFx?.hide();
     carFxStep(dt);
     if (wild) { wild.winter = skySt.season === 'winter'; wild.draw(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position); }
+    if (player) rareFx.hide(); else if (!paused) rareFx.update(dt, camera.position);
     if (flora) { flora.setSeason(skySt?.season || 'summer', skySt?.flora); flora.update(camera.position, dt, started && !paused && !player ? car.pos : null, onMeet, sky.darkness); }
     const dim = 0.35 + 0.65 * Math.min(1, Math.max(0, (6 - sky.sunElev) / 8)); flares.update(model.root, camera.position, model.lamp.front, model.lamp.rear, lampColor, lit.on * dim, Math.max(lit.on * 0.16, lit.stop * 0.75) * dim);
     course.updateDetail(camera.position, sky.fog.far, Math.max(1, 0.577 / Math.tan(camera.fov * Math.PI / 360)), car.pos);
@@ -1125,4 +1135,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

@@ -4,7 +4,8 @@
 //   ・咲く季節・標高・場所はおおよそ、量と大きさは Claude が決めた値 [推]。花は走りながら見えるように実物の約1.5〜2倍
 import * as THREE from 'three';
 import { inWorkSpot } from './roadwork.js';
-import { starPick } from './zoo.js';
+import { starPick, urOf } from './zoo.js';
+import { FAR, MAKE3 } from './flora2.js';
 export const PLANTS = [];
 const is = (E, ...L) => L.includes(E.season);
 // g 作り方と寸法、q [本数, 道に沿った長さ m, 奥行き m]、w(E) 出やすさ。ほかは zoo.js と同じ
@@ -196,6 +197,7 @@ G('kinoko', 'dokutsuru', 'ドクツルタケ（毒）', 2, SA, (E) => deep(E) &&
 G('kinoko', 'kaentake', 'カエンタケ（毒）', 3, SA, (E) => deep(E) && E.y < 1200 && 1.1, '夏から秋・枯れたナラの根元', '赤い炎のような形の猛毒。さわるのも危険とされる。', { k: 'flame', h: 0.26 }, [6, 8, 2]);
 G('kinoko', 'tengutake', 'テングタケ（毒）', 2, SA, (E) => deep(E) && 1.6, '夏から秋・林の中', '毒きのこ。茶色の傘に、白いいぼが散る。', kino(0.32, [0x7a5a3c, 0x86664a], { st: 0xf0ece2, ring: 1, dot: 0xf4f0e6, sh: 'flat', wide: 1.1 }), [9, 8, 2.2]);
 G('kinoko', 'kakishimeji', 'カキシメジ（毒）', 2, AU, (E) => deep(E) && 1.5, '秋・ナラやマツの林', '毒きのこ。地味な茶色で、食中毒の原因になりやすい。', kino(0.22, [0x9c5a34, 0xa8643c], { st: 0xe8d8c4, sh: 'dome', n: 3 }), [11, 8, 2.2]);
+PLANTS.push(...FAR); // 日本に自生しない植物（超激レア）
 // ---- 形 ----
 const C = new THREE.Color(), rng = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 class Pen {
@@ -215,6 +217,7 @@ class Pen {
 }
 const pick = (R, L) => L[Math.floor(R() * L.length)];
 const MAKE = {
+  ...MAKE3,
   stem(n, g) {
     const { R } = n, low = g.h < 0.35, big = g.flat ? 1.35 : low ? 1.75 : g.h < 1 ? 1.3 : 1.1, h = g.h * (low ? 1.35 : 1) * (0.8 + R() * 0.35), a0 = R() * 6.283, lean = 0.08 * h, tx = Math.cos(a0) * lean, tz = Math.sin(a0) * lean, lc = g.lc ?? gr, sw = Math.max(0.006, h * 0.012), w = g.wide ? 0.32 : 0.14, col = pick(R, g.hc);
     n.tri([-sw, 0, 0], [sw, 0, 0], [tx, h, tz], lc, 0.9); n.tri([0, 0, -sw], [0, 0, sw], [tx, h, tz], lc, 0.8);
@@ -344,14 +347,14 @@ export class Flora {
       // その側の植生だけを見る（反対側が畑でも、こちらが林なら林の花）
       if (E.wild) { const v = this.c.vegAt(...this.wild.at(s.i, s.sd ? 22 : -22)); E.meadow = E.meadow && v === 4; E.field = v === 3; E.forest = !E.meadow && v < 3; }
       // 田畑は少ないので、田畑にしか無い物（稲・リンゴなど）を選びやすくする。同じ物は続きにくい
-      const L = PLANTS.map((p) => [p, p.q[2] > 1.2 + s.w || p.g.k === 'tree' && s.w < 3 || p.g.k === 'mat' && (s.len < 8 || s.w < Math.min(3, p.q[2])) ? 0 : p.w(E) * (E.field && !p.w({ ...E, field: false }) ? 3 : 1) / (1 + 1.4 * (cnt[p.id] || 0))]).filter((q) => q[1] > 0), sum = L.reduce((a, b) => a + b[1], 0);
+      const L = PLANTS.map((p) => [p, p.q[2] > 1.2 + s.w || (p.g.k === 'tree' || p.r === 5 && p.g.h > 3) && s.w < 3 || p.g.k === 'mat' && (s.len < 8 || s.w < Math.min(3, p.q[2])) ? 0 : p.w(E) * (E.field && !p.w({ ...E, field: false }) ? 3 : 1) / (1 + 1.4 * (cnt[p.id] || 0))]).filter((q) => q[1] > 0 && (plan || q[0].r < 5)), sum = L.reduce((a, b) => a + (b[0].r < 5 ? b[1] : 0), 0);
       if (!sum || R() > Math.min(0.95, 0.35 + sum * 0.05) * (season === 'winter' ? 0.6 : 1)) { end[s.sd] = at + 14; continue; }
-      let p = L[0][0]; if (plan) p = starPick(L, (id) => !miss.has(id), R); else { let r = R() * sum; for (const [q, w] of L) if ((r -= w) < 0) { p = q; break; } }
+      let p = L[0][0]; if (plan) p = starPick(L, (id) => !miss.has(id), R, urOf(this.c) * 0.2) || L[0][0]; else { let r = R() * sum; for (const [q, w] of L) if ((r -= w) < 0) { p = q; break; } }
       cnt[p.id] = (cnt[p.id] || 0) + 1; const len = Math.min(s.len, p.q[1]), m = Math.min(this.c.n - 3, s.i + Math.round(len / 4)); this.plots.push({ p, s, len, dep: Math.min(s.w, p.q[2]), seed: Math.floor(R() * 1e9), x: this.c.px[m], z: this.c.pz[m], y: this.c.py[m], g: null }); end[s.sd] = at + len + EVERY * (0.4 + R() * 1.2);
     }
   }
   build(P) {
-    const c = this.c, n = new Pen(rng(P.seed)), { p, s, len, dep } = P, sg = s.sd ? 1 : -1, tr = p.g.k === 'tree'; n.lite = this.lite;
+    const c = this.c, n = new Pen(rng(P.seed)), { p, s, len, dep } = P, sg = s.sd ? 1 : -1, tr = p.g.k === 'tree' || p.r === 5 && p.g.h > 3; n.lite = this.lite;
     const at = (u, v) => { const f = s.i + Math.max(0, u) / 2, i = Math.min(c.n - 3, Math.floor(f)), t = f - i, o = (k) => this.wild.at(k, sg * (c.hw[k] + s.base + 0.5 + v)), [a, b] = [o(i), o(i + 1)], x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; return [x, c.heightAt(x, z, null, c.py[i]).h, z]; };
     if (p.g.k === 'mat') field(n, p.g, len, dep, at);
     else { const N = Math.max(1, Math.round(p.q[0] * len / p.q[1] * (this.lite && p.q[0] > 12 ? 0.6 : 1))); for (let i = 0; i < N; i++) { const q = at((i + 0.2 + n.R() * 0.6) / N * len, tr ? Math.max(1.8, s.w * 0.5) + (n.R() - 0.5) * 0.8 : 0.15 + n.R() * dep); n.o = [q[0], q[1] - 0.02, q[2]]; MAKE[p.g.k](n, p.g); } }
@@ -360,7 +363,7 @@ export class Flora {
   // cam = カメラ。car = 図鑑に載せるための車の場所（リプレイ中は null）。onMeet(id)
   update(cam, dt, car, onMeet, dark = 0) {
     this.glow.value = 0.25 * (1 - dark);
-    if (car && onMeet) { this.calm -= dt; if (this.calm <= 0) for (const P of this.plots) if (!this.met.has(P) && Math.abs(P.x - car.x) < 24 && Math.abs(P.z - car.z) < 24 && Math.abs(P.y - car.y) < 12) { this.met.add(P); onMeet(P.p.id); this.calm = 3.8; break; } }
+    if (car && onMeet) { this.calm -= dt; if (this.calm <= 0) for (const P of this.plots) if (!this.met.has(P) && Math.abs(P.x - car.x) < 24 && Math.abs(P.z - car.z) < 24 && Math.abs(P.y - car.y) < 12) { this.met.add(P); onMeet(P.p.id, () => ({ x: P.x, y: P.y, z: P.z })); this.calm = 3.8; break; } }
     let make = this.next || null; this.next = null;
     if (!this.last || Math.hypot(cam.x - this.last[0], cam.z - this.last[1]) > 14) { this.last = [cam.x, cam.z]; this.see = this.plots.map((P) => [Math.hypot(P.x - cam.x, P.z - cam.z), P]).filter((q) => q[0] < this.far).sort((a, b) => a[0] - b[0]).map((q) => q[1]); make = true; }
     if (!make) return; let done = 0; for (const P of this.see) if (!P.g) { if (done++ && this.ready) { this.next = true; break; } this.build(P); } this.ready = true; // 走行中は1コマに1か所だけ作る
