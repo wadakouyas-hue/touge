@@ -14,7 +14,7 @@ class Car:
     L W WB AF(前の車軸) RA(タイヤハウスの半径) R(タイヤの半径) gc(床の高さ)
     top[(d,h)] 中心の屋根の線 / crease belt[(d,h)] 肩と窓の下 / wbody wbelt[(d,w)] / roofw[(d,w)] 屋根のふちの幅 / hoodw[(d,w)]
     nose[8つの(h,off)] 前の顔の縦の形 / plan[(w,off)] 上から見た前の丸み / hs ボンネットの先の d / h0 幅いっぱいになる d
-    cowl header: ((端 d,h,w), (中心 d,h)) 前窓の下と上 / cd 屋根のふちが中心より低い量
+    cowl header: ((端 d,h,w), (中心 d,h)) 前窓の下と上 / cd 屋根のふちが中心より低い量（[(d,量)] でもよい） / ltop 視点の高さに使う上の線（ボンネットを別の立体で足した車）
     細かく作る車（v0.69、156 GTA から）: jn = 線の間を割る数（なめらかな曲線）、sculpt(d,h,w) → (d,h,w) = 細かくした点を動かして張り出し・段・くぼみを付ける、hbv = 肩の線に沿ってドアの線を上げ下げする
     後ろ: roofend d。箱形は tail[9つの(h,off)]、段つきは rtop rbase（後ろ窓の上と下）deckw tail[8つの(h,off)] ds（ふたの端から後端まで） endw eb（ふたの後ろの角の幅の割合と、丸みの割合） ef（ボンネットの先の丸みの割合） dropr（ふたの角の下がり） open（幌を開けた車。cabin() も呼ぶ） bow bowc（前後の窓のふくらみ mm と、中央だけに掛ける倍率）。 planr[(w,off)]"""
 
@@ -52,10 +52,10 @@ class Car:
                 m = a * .3 + b * .7; m[2] = a[2] * .55; m[1] = (a[1] + b[1]) / 2 + 6; r = w0 * (1 - t) + w1 * t; d = a[0]
                 P.append(side(d) + [(d, max(a[1] - 12, s.belt(d) + 22), min(a[2] + r, s.wbelt(d) - 8)), tuple(a), tuple(m), tuple(b)])
         s.hard.append(len(P)); i0 = len(P); gw = g('gw', (40, 68)); glass(cS, cC, hS, hC, *gw); s.hard.append(len(P) - 1); s.ws = [(i0, len(P) - 1)]
-        cd = g('cd', 78); notch = 'rbase' in c
+        cdf = g('cd', 78); cdf = F(cdf) if isinstance(cdf, list) else (lambda v: (lambda d: v))(cdf); notch = 'rbase' in c
         d0, d1 = hS[0], (c['rtop'][0][0] if notch else c['roofend'])
         for d in np.linspace(d0, d1, g('nr', 6) + 2)[1:-1 if notch else None]:
-            r = s.roofw(d); P.append(side(d) + [(d, s.top(d) - cd, r), (d, s.top(d) - cd * .33, r - 48), (d, s.top(d) - 6, (r - 48) * .55), (d, s.top(d), 0)])
+            r = s.roofw(d); cd = cdf(d); P.append(side(d) + [(d, s.top(d) - cd, r), (d, s.top(d) - cd * .33, r - 48), (d, s.top(d) - 6, (r - 48) * .55), (d, s.top(d), 0)])
         hr = L - c['h1']
         if notch:
             (rS, rC), (bS, bC) = c['rtop'], c['rbase']; i0 = len(P); glass(rS, rC, bS, bC, *gw[::-1]); s.hard += [i0, len(P) - 1]; s.ws.append((i0, len(P) - 1))
@@ -73,7 +73,7 @@ class Car:
                 for k in (.22, .5, .77): d_, w_ = e + (hc - e) * k, we * (1 - k); q.append((d_, zr(d_, w_) - lo * (1 - k)**3, w_))
                 q.append((hc, s.top(hc), 0)); P.append(q)
         else:
-            s.hard.append(len(P) - 1); dt = c['roofend']; r = s.roofw(dt); T = c['tail']; ht = s.top(dt)
+            s.hard.append(len(P) - 1); dt = c['roofend']; r = s.roofw(dt); T = c['tail']; ht = s.top(dt); cd = cdf(dt)
             for w, k, kd in zip(ws[::-1], (.99, .92, .7, .42, 0), (12, 30, 42, 48, 50)):
                 b = planr(w); q = []
                 for j, (h, off) in enumerate(T):
@@ -230,7 +230,7 @@ class Car:
         """運転席・ボンネット視点と室内の位置に使う、横の輪郭と窓（m）。bed = 荷台の (始まり, 終わり, 高さ)"""
         c = s.c; q = lambda p: [[round(float(v) / 1000, 3) for v in x] for x in p]; L = c['L']; e = c['rbase'][0][0] if 'rbase' in c else c['roofend']; X = np.linspace(c['header'][0][0], e, 5)
         tail = [(bed[0], bed[2]), (bed[1], bed[2]), (bed[1], c['gc'])] if bed else [(L, c['gc'])]
-        return {'profile': q([(0, c['gc']), (15, c['nose'][4][0])] + [(d, s.top(d)) for d in np.linspace(c['hs'], L - 40, 20)] + tail),
+        return {'profile': q([(0, c['gc']), (15, c['nose'][4][0])] + [(d, (F(c['ltop']) if 'ltop' in c else s.top)(d)) for d in np.linspace(c['hs'], L - 40, 20)] + tail),
                 'glass': q([c['cowl'][0][:2]] + [(d, s.cant(d)) for d in X] + [(d, s.belt(d) + 14) for d in X[::-1]])}
 
     def save(s, path, note):
@@ -242,4 +242,4 @@ def round_(W, d, k=(0, .037, .125, .30, .60, 1)):
     return [(q * W / 2, d * f) for q, f in zip((0, .355, .613, .826, .932, 1), k)]
 
 
-def circ(x, y, r, n=12): return [(x + r * np.cos(a), y + r * np.sin(a)) for a in np.linspace(0, 2 * np.pi, n + 1)[:-1]]
+def circ(x, y, r, n=12, k=1): return [(x + r * np.cos(a), y + r * k * np.sin(a)) for a in np.linspace(0, 2 * np.pi, n + 1)[:-1]]

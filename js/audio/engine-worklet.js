@@ -6,6 +6,8 @@ const LAYOUTS = {
   // fire: 720° のうち点火する角度、delay: その気筒の排気が集合部に届くまでの遅れ(ms)、amp: 強さ
   i3: { fire: [0, 240, 480], delay: [0, 0.2, 0.1], amp: [1, 0.97, 1.02], pipeHz: 95, rasp: 820, body: 1.0 },
   i4: { fire: [0, 180, 360, 540], delay: [0, 0.15, 0.05, 0.2], amp: [1, 0.98, 1.01, 0.99], pipeHz: 130, rasp: 1100, body: 0.9 },
+  // 直列5気筒: 144°ごとの等間隔。3気筒と6気筒の間の、少しうなる音 [推]
+  i5: { fire: [0, 144, 288, 432, 576], delay: [0, 0.3, 0.1, 0.4, 0.2], amp: [1, 0.96, 1.03, 0.95, 1.02], pipeHz: 110, rasp: 950, body: 1.0 },
   // ロータリー2ローター（13B）: 出力軸1回転に2回の爆発。間隔は直4と同じだが、排気の出口が大きく開くので立ち上がりが鋭く、高い音が多い [推]
   r2: { fire: [0, 180, 360, 540], delay: [0, 0.5, 0.02, 0.52], amp: [1.04, 0.93, 1.02, 0.95], pipeHz: 165, rasp: 1900, body: 0.75 },
   // ロータリー3ローター（20B）: 出力軸1回転に3回の爆発。直6と同じ間隔で、2ローターより澄んで高い音 [推]
@@ -33,6 +35,7 @@ const LAYOUTS = {
 export const EXHAUST_DEFAULTS = {
   i3: { spread: 1, merge: '3-1', pipeLen: 2.5, pipeDia: 48, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
   i4: { spread: 1, merge: '4-2-1', pipeLen: 1.85, pipeDia: 55, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
+  i5: { spread: 0.8, merge: '5-1', pipeLen: 2.4, pipeDia: 58, center: 0.7, rear: 'chamber', tips: 1, side: 'right' },
   r2: { spread: 0.6, merge: '2-1', pipeLen: 2.2, pipeDia: 72, center: 0.55, rear: 'chamber', tips: 2, side: 'right' },
   r3: { spread: 0.4, merge: '3-1', pipeLen: 2.6, pipeDia: 72, center: 0.75, rear: 'chamber', tips: 4, side: 'both' },
   i6: { spread: 1, merge: '6-2-1', pipeLen: 2.0, pipeDia: 60, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },

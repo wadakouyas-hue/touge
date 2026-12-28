@@ -69,11 +69,13 @@ export const CAR_INFO = {
   alfa156_gta: { maker: 'アルファロミオ', jp: '165 GTA', sub: '2002年' },
   alfa155: { maker: 'アルファロミオ', jp: '515 2.5 V6', sub: '1997年', check: '変速比は1993年の競技用の書類の値' },
   alfa156_sw: { maker: 'アルファロミオ', jp: '165 スポーツワゴン GTA', sub: '2002年・ワゴン', check: '重さの配分は推定' },
+  defender_110: { maker: 'ランドオーバー', jp: 'ディフェンドン 110 Td5', sub: '2002年・ディーゼル', check: '変速比と重心の高さなどは推定' },
+  sequoia_xk60: { maker: 'トヨカ', jp: 'セコイナ SR5 5.7', sub: '2008年', gear: '6AT', check: '変速比と重さの配分などは推定' },
   canter_dump: { maker: '三葉ふとう', jp: 'キャンタロー 2t ダンプ', sub: '2010年', gear: '6速デュアルクラッチ', check: '変速比は推定' },
 };
 // 一覧に出さない車（形の保護期間を考えて公開版から外した。yas 2026-12-27）。デベロッパーモードの間だけ選べる
 export const HIDDEN = ['prelude_bf1', 'crosstrek_tb'];
-const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒', v12: 'V型12気筒', r2: 'ロータリー2ローター', r3: 'ロータリー3ローター' };
+const ENGINE = { i3: '直列3気筒', i4: '直列4気筒', i5: '直列5気筒', i6: '直列6気筒', v6: 'V型6気筒', b4: '水平対向4気筒', b6: '水平対向6気筒', v8: 'V型8気筒', v12: 'V型12気筒', r2: 'ロータリー2ローター', r3: 'ロータリー3ローター' };
 // 表示用にまとめる
 const kg = (spec) => spec.stockMass ?? spec.mass; // 一覧には純正の重さを出す（いまの車だけ軽量化で変わるため）
 export function carCard(spec) {

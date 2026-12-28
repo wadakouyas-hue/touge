@@ -68,4 +68,6 @@ export const WIDE_LIP = {
   beetle_rline: [957,961],
   alfa155: [909,911],
   alfa156_sw: [933,935],
+  defender_110: [941,941],
+  sequoia_xk60: [1050,1053],
 };

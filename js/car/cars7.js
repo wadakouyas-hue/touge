@@ -611,4 +611,33 @@ const ALFA156SW = make({ // アルファロメオ 156 スポーツワゴン GTA�
   meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 280, face: '#141416', num: '#ffffff', needle: '#ff3a2a', light: '#ffb070' },
   frontOverhang: 0.935, color: 0xaab2ba, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW];
+// 2026-12-28 追加の2台（v0.141、yas「ディフェンダー、セコイア。ディフェンダーは緑で、セコイアは黒でいこう」）。出典は 車両諸元_2台_v0.141.csv
+const DEFENDER = make({ // ランドローバー ディフェンダー 110 ステーションワゴン Td5（2002年、5MT、常時四駆）。最終減速比 = 前後の軸 3.54 × 副変速機の高速側 1.41。1〜4速・後退は同じ変速機（R380）の値で Td5 と同じかは未確認。重さの配分・重心・ばね・cdA・過給の回り方・トルク曲線は [推]
+  id: 'defender_110', name: 'Land Rover Defender 110 Td5 (LT15, 2002, 5MT)', engineLayout: 'i5', cc: 2495,
+  exhaust: { spread: 0.8, merge: '5-1', pipeLen: 3.6, pipeDia: 60, center: 0.8, rear: 'chamber', tips: 1, side: 'left', diesel: 0.85, pop: 0 },
+  length: 4.565, width: 1.785, height: 2.07, wheelbase: 2.794, trackF: 1.486, trackR: 1.486,
+  mass: 2020, frontWeight: 0.47, cgHeight: 0.76, wheelMass: 38, tireSize: [235, 85, 16],
+  hz: [1.4, 1.6], travel: 0.26, rest: 0.38, arb: [1.1, 0.8], turnR: 6.3, steerRatio: 19.0,
+  idleRpm: 760, redline: 4600, limiter: 4850, engineInertia: 0.32,
+  torqueCurve: [[700, 130], [1000, 185], [1400, 255], [1950, 300], [2400, 297], [2800, 285], [3200, 256], [3600, 231], [4200, 204], [4600, 172], [5000, 120]],
+  power: { ps: 122, psRpm: 4200, nm: 300, nmRpm: 1950 },
+  turbo: { naFrac: 0.5, spoolStart: 1200, spoolFull: 1950, lag: 0.5 },
+  gears: [3.429, 0, 3.321, 2.132, 1.397, 1.0, 0.770], finalDrive: 4.99, drive: 'AWD',
+  awd: { split: 0.5, centerBias: 1.2, frontBias: 1 }, lsd: { type: 'open', bias: 1 }, cdA: 1.9, drivetrainEff: 0.74,
+  meter: { tachMax: 6, red: 4600, sweep: 230, speed: 'needle', speedMax: 160, face: '#101112', num: '#ffffff', needle: '#ff6a2a', light: '#c8e8b0' },
+  frontOverhang: 0.62, color: 0x2f5a40, spoiler: null,
+});
+const SEQUOIA = make({ // トヨタ セコイア SR5 5.7 4WD（2代目、2008年、6AT）。中央の差動はトルセン。変速比・重さの配分・重心・ばね・cdA は [推]
+  id: 'sequoia_xk60', name: 'Toyota Sequoia SR5 5.7 4WD (XK60, 2008, 6AT)', engineLayout: 'v8', cc: 5663,
+  exhaust: { spread: 0.5, merge: 'dual', pipeLen: 3.6, pipeDia: 62, center: 0.9, rear: 'chamber', tips: 1, side: 'right' },
+  length: 5.21, width: 2.03, height: 1.955, wheelbase: 3.1, trackF: 1.725, trackR: 1.755,
+  mass: 2715, frontWeight: 0.52, cgHeight: 0.74, wheelMass: 38, tireSize: [275, 55, 20],
+  hz: [1.3, 1.4], travel: 0.24, rest: 0.36, arb: [1.2, 0.7], turnR: 5.8, steerRatio: 16.5,
+  idleRpm: 650, redline: 5800, limiter: 6000, engineInertia: 0.34,
+  power: { ps: 386, psRpm: 5600, nm: 544, nmRpm: 3600 },
+  gears: [3.061, 0, 3.333, 1.960, 1.353, 1.0, 0.728, 0.588], finalDrive: 3.92, drive: 'AWD',
+  awd: { split: 0.4, centerBias: 1.6, frontBias: 1 }, lsd: { type: 'open', bias: 1 }, cdA: 1.3, drivetrainEff: 0.89, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 5800, sweep: 230, speed: 'needle', speedMax: 240, face: '#111316', num: '#ffffff', needle: '#ff4a2a', light: '#9fd8ff' },
+  frontOverhang: 0.9, color: 0x2b2e34, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA];
