@@ -9,6 +9,7 @@ export const PARTS = {
   tire: { free: ['sportRadial', 'comfort'] }, susp: { free: ['stock'] }, muffler: { free: ['stock'] }, ecu: { free: ['stock'] }, intake: { free: ['stock'] }, weight: { free: ['stock'] },
   boost: { free: ['stock'] }, lsd: { free: ['stock'] }, gear: { free: ['stock'] }, flywheel: { free: ['stock'] }, brake: { free: ['stock'] }, aero: { free: ['stock'] }, wide: { free: ['stock'] }, steer: { free: ['stock'] },
   charger: { free: ['stock'] }, disp: { free: ['stock'] }, rev: { free: ['stock'] }, body: { free: ['stock'] }, wheel: { free: ['stock'] }, shift: { free: ['stock'] }, // v0.110
+  paint: { free: ['stock'] }, // ボディカラー（car/paints.js、v0.143）。1色につき1枚
 };
 const KEY = 'touge.garage';
 // デベロッパーモード（yas が試す用、2026-12-23）：入っている間は、りんごチケットなしで全部の車・コース・パーツを使える。

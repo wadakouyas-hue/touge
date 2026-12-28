@@ -138,7 +138,8 @@ export function buildCarModel(spec, color, light = false) {
     lamp: { front: [spec.width / 2 - 0.3, groundY + 0.65, frontZ + 0.18], rear: [spec.width / 2 - 0.15, groundY + 0.8, frontZ + L - 0.05], pop: null }, // 灯の位置（車体座標、右側）
     // 視点の位置（車体座標）
     eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
-    setColor(c) { paint.color.set(c); },
+    // iPhone の羽などは、色を形に焼き込んであるので作り直す
+    setColor(c) { paint.color.set(c); if (light && kit) m.setKit(); },
     // 見た目のパーツ（羽・オーバーフェンダー）と、タイヤの幅を合わせる。p = { aero, wide }
     setKit(p = kitP) {
       kitP = p; wheels.forEach((w, i) => { const d = i < 2 ? 0 : spec.tireStagger || 0; w.spinG.scale.x = ((spec.tireWidth || tw0) + d) / (tw0 + d); });
