@@ -65,4 +65,7 @@ export const WIDE_LIP = {
   cresta_jzx100: [919,922],
   celsior_ucf31: [954,959],
   mark2_jzx100: [918,922],
+  beetle_rline: [957,961],
+  alfa155: [909,911],
+  alfa156_sw: [933,935],
 };

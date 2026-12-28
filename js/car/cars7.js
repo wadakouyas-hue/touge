@@ -568,4 +568,47 @@ const MARK2 = make({ // マークII グランデ 2.5（1996年、4AT）。前進
   meter: { tachMax: 8, red: 6400, sweep: 240, speed: 'needle', speedMax: 180, face: '#101113', num: '#f6f4ec', needle: '#ff5a2a', light: '#ffd9a0' },
   frontOverhang: 0.88, color: 0xf0f1f1, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2];
+// 2026-12-28 追加の3台（v0.140、yas「ビートル2.0Rライン、155、156のワゴン」）。出典は 車両諸元_3台_v0.140.csv
+const BEETLE = make({ // ザ・ビートル 2.0 R-Line（2018年、6速DSG）。最終減速比は 1〜4速 4.058・5、6速 3.136 なので、5・6速の変速比に 3.136/4.058 を掛けて1つにまとめた。重さの配分・ばね・cdA・過給の回り方は [推]
+  id: 'beetle_rline', name: 'Volkswagen The Beetle 2.0 R-Line (16, 2018, 6DSG)', engineLayout: 'i4', cc: 1984,
+  exhaust: { spread: 0.4, merge: '4-1', pipeLen: 2.2, pipeDia: 60, center: 0.8, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.285, width: 1.825, height: 1.495, wheelbase: 2.535, trackF: 1.57, trackR: 1.535,
+  mass: 1380, frontWeight: 0.62, cgHeight: 0.54, wheelMass: 23, tireSize: [235, 40, 19],
+  hz: [1.5, 1.6], turnR: 5.0, steerRatio: 14.5,
+  idleRpm: 750, redline: 6500, limiter: 6700, engineInertia: 0.14,
+  torqueCurve: [[800, 130], [1200, 190], [1700, 280], [2400, 280], [3200, 280], [4200, 280], [5200, 280], [5300, 279], [5600, 264], [5900, 251], [6200, 239], [6500, 214], [6800, 180]],
+  power: { ps: 211, psRpm: 5600, nm: 280, nmRpm: 3000 },
+  drivetrainEff: 0.75, // 海外の同じ型（210PS）の 0-100km/h 7.3秒に合わせた [推]
+  turbo: { naFrac: 0.5, spoolStart: 1400, spoolFull: 2200, lag: 0.35 },
+  gears: [3.083, 0, 3.461, 2.150, 1.464, 1.078, 0.845, 0.712], finalDrive: 4.058, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.80, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6500, sweep: 240, speed: 'needle', speedMax: 260, face: '#0f1012', num: '#ffffff', needle: '#ff3a2a', light: '#ffffff', boost: true },
+  frontOverhang: 0.885, color: 0xeef0f0, spoiler: null,
+});
+const ALFA155 = make({ // アルファロメオ 155 2.5 V6（1997年、5MT）。変速比は 1993年の競技の公認書。重さの配分・重心・ばね・ハンドルの比は [推]。タイヤの大きさは写真の車（17インチ、注文品のホイール）
+  id: 'alfa155', name: 'Alfa Romeo 155 2.5 V6 (167A1E, 1997, 5MT)', engineLayout: 'v6', cc: 2492,
+  exhaust: { spread: 0.5, merge: 'dual', pipeLen: 2.3, pipeDia: 52, center: 0.7, rear: 'chamber', tips: 2, side: 'left' },
+  length: 4.445, width: 1.73, height: 1.425, wheelbase: 2.54, trackF: 1.493, trackR: 1.427,
+  mass: 1370, frontWeight: 0.63, cgHeight: 0.51, wheelMass: 19, tireSize: [205, 45, 17],
+  hz: [1.5, 1.6], turnR: 5.5, steerRatio: 13.5,
+  idleRpm: 800, redline: 6500, limiter: 6700, engineInertia: 0.17,
+  power: { ps: 166, psRpm: 5800, nm: 216, nmRpm: 4500 },
+  gears: [3.545, 0, 3.500, 2.176, 1.524, 1.156, 0.917], finalDrive: 3.412, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.62,
+  meter: { tachMax: 8, red: 6500, sweep: 230, speed: 'needle', speedMax: 240, face: '#111214', num: '#ffffff', needle: '#ff4a2a', light: '#ffc060' },
+  frontOverhang: 0.92, color: 0xb8141c, spoiler: null,
+});
+const ALFA156SW = make({ // アルファロメオ 156 スポーツワゴン GTA（2002年、6MT）。変速比はセダンの GTA（上）と同じ。重さの配分・重心・ばねは、セダンの値から後ろを重くした [推]
+  id: 'alfa156_sw', name: 'Alfa Romeo 156 Sportwagon GTA (932, 2002, 6MT)', engineLayout: 'v6', cc: 3179,
+  exhaust: { spread: 0.45, merge: 'dual', pipeLen: 2.1, pipeDia: 58, center: 0.6, rear: 'chamber', tips: 2, side: 'left' },
+  length: 4.43, width: 1.765, height: 1.411, wheelbase: 2.595, trackF: 1.522, trackR: 1.509,
+  mass: 1460, frontWeight: 0.64, cgHeight: 0.51, wheelMass: 20, tireSize: [225, 45, 17],
+  hz: [1.6, 1.75], turnR: 5.8, steerRatio: 9.6,
+  idleRpm: 800, redline: 7000, limiter: 7200, engineInertia: 0.18,
+  power: { ps: 250, psRpm: 6200, nm: 300, nmRpm: 4800 },
+  gears: [3.545, 0, 3.5, 2.235, 1.52, 1.161, 0.971, 0.818], finalDrive: 3.733, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.67, tcs: true,
+  meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 280, face: '#141416', num: '#ffffff', needle: '#ff3a2a', light: '#ffb070' },
+  frontOverhang: 0.935, color: 0xaab2ba, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW];

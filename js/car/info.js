@@ -1,6 +1,6 @@
 // 選択画面に出す車の名前など。check = 出典で確かめていない値が残っている車に出す注意書き
 //   メーカー名と車名は、公開用にもじった架空の名前（yas 2026-12-27、v0.129。グレード名はそのまま、型式は出さない）。
-//   元の車との対応は /mnt/project-files/レースゲーム/車名対応表_v0.137.csv（13台は yas が冗談の強い案から選んだ、v0.131）。車の id は記録と開放のキーなので変えない
+//   元の車との対応は /mnt/project-files/レースゲーム/車名対応表_v0.140.csv（13台は yas が冗談の強い案から選んだ、v0.131）。車の id は記録と開放のキーなので変えない
 export const CAR_INFO = {
   ep3: { maker: 'ホンマ', jp: 'シビッコ タイプR', sub: '2001年' },
   ek9: { maker: 'ホンマ', jp: 'シビッコ タイプR', sub: '1997年' },
@@ -47,6 +47,7 @@ export const CAR_INFO = {
   celsior_ucf31: { maker: 'トヨカ', jp: 'セレブシオ C仕様', sub: '2000年・V8', gear: '5AT', check: '変速比は海外の同じ型の値' },
   mark2_jzx100: { maker: 'トヨカ', jp: 'マークシートII グランデ 2.5', sub: '1996年', gear: '4AT', check: '前進の変速比は1つ前の型の値' },
   lancaster_bhe: { maker: 'スパル', jp: 'ランカスタード6', sub: '2001年・ワゴン', gear: '4AT', check: '重さの配分と前後の力の配分は推定' },
+  beetle_rline: { maker: 'ホルクスワーゲン', jp: 'ザ・カブトル 2.0 R-Line', sub: '2018年', gear: '6速DSG', check: '重さの配分と過給の効き方は推定' },
   arteon_3h: { maker: 'ホルクスワーゲン', jp: 'アルデンテ R-Line 4MOTION', sub: '2022年・北米仕様', gear: '7速DSG', check: '変速比と重さの配分は推定' },
   kizashi_re91s: { maker: 'スズカ', jp: 'キザミ', sub: '2009年・2WD', gear: 'CVT' },
   elise_111r: { maker: 'ロータヌ', jp: 'エリーゾ 111R', sub: '2004年' },
@@ -66,6 +67,8 @@ export const CAR_INFO = {
   accord_cl1: { maker: 'ホンマ', jp: 'アコーディオン ユーロR', sub: '2000年', check: 'LSD の種類と回転の上限は推定' },
   brera_939: { maker: 'アルファロミオ', jp: 'アンブレラ 3.2 Q4', sub: '2006年' },
   alfa156_gta: { maker: 'アルファロミオ', jp: '165 GTA', sub: '2002年' },
+  alfa155: { maker: 'アルファロミオ', jp: '515 2.5 V6', sub: '1997年', check: '変速比は1993年の競技用の書類の値' },
+  alfa156_sw: { maker: 'アルファロミオ', jp: '165 スポーツワゴン GTA', sub: '2002年・ワゴン', check: '重さの配分は推定' },
   canter_dump: { maker: '三葉ふとう', jp: 'キャンタロー 2t ダンプ', sub: '2010年', gear: '6速デュアルクラッチ', check: '変速比は推定' },
 };
 // 一覧に出さない車（形の保護期間を考えて公開版から外した。yas 2026-12-27）。デベロッパーモードの間だけ選べる
