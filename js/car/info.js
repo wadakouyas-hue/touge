@@ -74,6 +74,9 @@ export const CAR_INFO = {
   fit_rs_gk5: { maker: 'ホンマ', jp: 'フィットネス RS', sub: '2014年', check: '重さの配分とばねなどは推定' },
   elysion_rr5: { maker: 'ホンマ', jp: 'エリシマッタ プレステージ SG 3.5', sub: '2010年', gear: '5AT', check: '重心の高さなどは推定' },
   mini_jcw_f56: { maker: 'ミニマム', jp: 'ハッチ JCW', sub: '2021年・3ドア', check: '変速比は同じ車体の別グレードの値' },
+  ferrari_roma: { maker: 'ヘラーリ', jp: 'ロマン', sub: '2020年', gear: '8速デュアルクラッチ', check: '変速比と重心の高さなどは推定' },
+  porsche_993t: { maker: 'ポルチーニ', jp: '119 ターボ', sub: '1995年・四輪駆動', check: '変速比と前後の力の配分などは推定' },
+  porsche_968: { maker: 'ポルチーニ', jp: '896 クーペ', sub: '1992年', check: '重さは資料で差がある。重心とばねなどは推定' },
   canter_dump: { maker: '三葉ふとう', jp: 'キャンタロー 2t ダンプ', sub: '2010年', gear: '6速デュアルクラッチ', check: '変速比は推定' },
 };
 // 一覧に出さない車（形の保護期間を考えて公開版から外した。yas 2026-12-27）。デベロッパーモードの間だけ選べる

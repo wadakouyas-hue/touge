@@ -9,6 +9,7 @@ const DEFAULT = [-0.08, -0.08];
 const STOCK_CLA = {
   beetle_rline: [-0.10, -0.06], alfa155: [-0.07, -0.05], alfa156_sw: [-0.07, -0.06],
   fit_rs_gk5: [-0.07, -0.05], elysion_rr5: [-0.12, -0.10], mini_jcw_f56: [-0.05, -0.03],
+  ferrari_roma: [0.02, 0.05], porsche_993t: [-0.02, 0.01], porsche_968: [-0.04, -0.02],
   defender_110: [-0.18, -0.16], sequoia_xk60: [-0.14, -0.12],
   celsior_ucf31: [-0.06, -0.05], mark2_jzx100: [-0.08, -0.05],
   altezza_sxe10: [-0.05, -0.02], aristo_jzs161: [-0.06, -0.04], cresta_jzx100: [-0.09, -0.08],

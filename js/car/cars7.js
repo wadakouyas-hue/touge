@@ -681,4 +681,49 @@ const MINI_JCW = make({ // ミニ ジョン・クーパー・ワークス（F56 
   meter: { tachMax: 8, red: 6500, sweep: 220, speed: 'digital', speedMax: 260, face: '#101114', num: '#f4f4f0', needle: '#ff3a2a', light: '#ff6a4a', boost: true },
   frontOverhang: 0.765, color: 0x514f66, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW];
+// v0.144（yas 2026-12-28）の3台。出典は 車両諸元_3台_v0.144.csv
+const ROMA = make({ // フェラーリ ローマ（2020年、8速DCT、FR）。寸法・重さ・出力・トルク・タイヤは公表値。変速比・最終減速比は見つからず、最高速 320km/h に届くように決めた [推]。重心・ばね・過給の回り方・cdA も [推]
+  id: 'ferrari_roma', name: 'Ferrari Roma (2020, 8DCT)', engineLayout: 'v8', cc: 3855,
+  exhaust: { spread: 0.25, merge: 'dual', pipeLen: 2.7, pipeDia: 64, center: 0.55, rear: 'straight', tips: 4, side: 'both', popStock: 0.25 },
+  length: 4.656, width: 1.974, height: 1.301, wheelbase: 2.67, trackF: 1.652, trackR: 1.679,
+  mass: 1570, frontWeight: 0.50, cgHeight: 0.46, wheelMass: 25, tireSize: [245, 35, 20], tireSizeR: [285, 35, 20],
+  hz: [1.75, 1.85], turnR: 5.8, steerRatio: 12.5,
+  idleRpm: 800, redline: 7500, limiter: 7600, engineInertia: 0.17,
+  torqueCurve: [[800, 260], [1500, 430], [2200, 620], [3000, 760], [4000, 760], [5000, 760], [5750, 757], [6200, 702], [6600, 660], [7000, 622], [7500, 580], [7900, 500]],
+  power: { ps: 620, psRpm: 7500, nm: 760, nmRpm: 3000 },
+  turbo: { naFrac: 0.5, spoolStart: 1500, spoolFull: 2900, lag: 0.25 },
+  gears: [2.9, 0, 3.40, 2.19, 1.63, 1.29, 1.03, 0.84, 0.72, 0.60], finalDrive: 4.30, drive: 'FR', automatic: true, shiftTime: 0.05,
+  lsd: { type: 'mechanical', bias: 2.5 }, cdA: 0.78, tcs: true,
+  meter: { tachMax: 10, red: 7500, sweep: 240, speed: 'digital', speedMax: 340, face: '#0e0f12', num: '#ffffff', needle: '#e8252a', light: '#ff5a4a', boost: true },
+  frontOverhang: 0.94, color: 0xeceeec, spoiler: null,
+});
+const P993T = make({ // ポルシェ911ターボ（993、1995年、6MT、四輪駆動）。寸法・重さ・出力・トルク・タイヤ・回転半径は車種情報の諸元。変速比は記憶による値、重さの配分・重心・ばね・前後の力の配分・過給の回り方・cdA は [推]
+  id: 'porsche_993t', name: 'Porsche 911 Turbo (993, 1995, 6MT)', engineLayout: 'b6', cc: 3600,
+  exhaust: { spread: 0.25, merge: 'dual', pipeLen: 1.6, pipeDia: 60, center: 0.7, rear: 'chamber', tips: 4, side: 'both', popStock: 0.15 },
+  length: 4.245, width: 1.795, height: 1.285, wheelbase: 2.272, trackF: 1.411, trackR: 1.504,
+  mass: 1500, frontWeight: 0.40, cgHeight: 0.46, wheelMass: 22, tireSize: [225, 40, 18], tireSizeR: [285, 30, 18],
+  hz: [1.75, 1.95], turnR: 5.85, steerRatio: 16.5,
+  idleRpm: 850, redline: 6600, limiter: 6800, engineInertia: 0.17,
+  torqueCurve: [[800, 190], [1500, 290], [2200, 400], [3000, 490], [3800, 528], [4500, 540], [5000, 533], [5750, 498], [6200, 450], [6800, 375], [7100, 320]],
+  power: { ps: 408, psRpm: 5750, nm: 540, nmRpm: 4500 },
+  turbo: { naFrac: 0.5, spoolStart: 1900, spoolFull: 3300, lag: 0.35 },
+  gears: [2.86, 0, 3.818, 2.150, 1.560, 1.212, 0.937, 0.750], finalDrive: 3.444, drive: 'AWD',
+  awd: { split: 0.22, centerBias: 1.3, frontBias: 1 },
+  lsd: { type: 'mechanical', bias: 1.8, preload: 10 }, cdA: 0.66,
+  meter: { tachMax: 8, red: 6600, sweep: 240, speed: 'needle', speedMax: 320, face: '#0f1011', num: '#f4f4f0', needle: '#ff5a2a', light: '#ffd9b0', boost: true },
+  frontOverhang: 0.93, color: 0xeef0f1, spoiler: null,
+});
+const P968 = make({ // ポルシェ968 クーペ（1992年、6MT、FR・変速機は後ろ）。寸法・出力・トルク・タイヤ・変速比・回転半径は車種の資料。重さは資料で 1,370〜1,470kg と分かれるため 1,370kg にした。重心・ばね・cdA は [推]
+  id: 'porsche_968', name: 'Porsche 968 Coupe (1992, 6MT)', engineLayout: 'i4', cc: 2990,
+  exhaust: { spread: 0.25, merge: '4-2-1', pipeLen: 2.7, pipeDia: 60, center: 0.75, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.32, width: 1.735, height: 1.275, wheelbase: 2.4, trackF: 1.477, trackR: 1.451,
+  mass: 1370, frontWeight: 0.50, cgHeight: 0.46, wheelMass: 19, tireSize: [205, 55, 16], tireSizeR: [225, 50, 16],
+  hz: [1.6, 1.7], turnR: 5.85, steerRatio: 17,
+  idleRpm: 850, redline: 6600, limiter: 6800, engineInertia: 0.2,
+  power: { ps: 240, psRpm: 6200, nm: 305, nmRpm: 4100 },
+  gears: [3.455, 0, 3.182, 2.000, 1.435, 1.111, 0.912, 0.778], finalDrive: 3.778, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.64,
+  meter: { tachMax: 8, red: 6600, sweep: 240, speed: 'needle', speedMax: 280, face: '#0f1011', num: '#f4f4f0', needle: '#ff5a2a', light: '#ffc89a' },
+  frontOverhang: 0.90, color: 0xb4b9bf, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968];
