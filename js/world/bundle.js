@@ -31,7 +31,7 @@ export class Bundle extends THREE.Mesh {
   intersectsFrustum(f) {
     this.main ||= f; const sh = f === this.main ? 0 : 1, L = this.lists[sh], P = f.planes, B = this.B, parts = this.parts; let n = 0, end = -1;
     for (let i = 0; i < parts.length; i++) {
-      const p = parts[i]; if (!p.visible || (sh && !p.cast)) continue; const k = i * 6; let ok = true;
+      const p = parts[i]; if (!p.visible || (sh ? !p.cast : p.hide)) continue; const k = i * 6; let ok = true;
       for (let q = 0; q < 6; q++) { const N = P[q].normal; if (N.x * B[k] + N.y * B[k + 1] + N.z * B[k + 2] + P[q].constant + Math.abs(N.x) * B[k + 3] + Math.abs(N.y) * B[k + 4] + Math.abs(N.z) * B[k + 5] < 0) { ok = false; break; } }
       if (!ok) continue;
       if (n && p.start - end <= (p.tree ? 0 : GAP)) L.c[n - 1] = p.start + p.count - L.s[n - 1]; else { L.s[n] = p.start; L.c[n++] = p.count; }
@@ -160,6 +160,8 @@ export function bundle(course) {
   }
   if (course.treeCells) { for (const B of treeBundles(course)) { B.root = G; course.bundles.push(B); } course.treeSupers = []; }
   for (const o of drop) { o.removeFromParent(); if (o.isInstancedMesh) o.dispose(); }
+  // 高速道路：道が長くまっすぐ見通せるので、1.3km より先のガードレール・白線・舗装の重ね塗り・トンネルの内側まで毎コマ描いていた。1画素より細く、消しても絵が変わらない（v0.145.1、確認は tools/test_far.mjs）
+  if (course.hwy) for (const B of course.bundles) if (!B.material.flatShading && !B.material.transparent) for (const p of B.parts) if (['路面', '白線', '橋・トンネル', '高速道路'].includes(p.name) && Math.max(p.flat[1] - p.flat[0], p.flat[3] - p.flat[2]) < 600) p.lim = Math.min(p.lim || 1e9, 1300);
   for (const B of course.bundles) B.root.add(B);
   course.lightCells = course.lightCells.filter((p) => !drop.has(p.m)); course.plainCells = course.plainCells.filter((m) => !drop.has(m));
 }

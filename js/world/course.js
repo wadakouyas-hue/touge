@@ -7,7 +7,7 @@ import { buildHighway, highwayLines, overHighway, under } from './highway.js';
 import { retro } from './headbeam.js';
 import { Unseen, boxOf } from './unseen.js';
 import { lighten, cullSmall } from './lighten.js';
-import { bundle, smallLeft } from './bundle.js';
+import { bundle, smallLeft } from './bundle.js'; import { Tubes } from './tube.js';
 import { Land } from './land.js';
 import * as THREE from 'three';
 import { seasonal } from './season.js';
@@ -783,7 +783,7 @@ export class Course {
       const k = iz * T.nx + ix;
       const cx = Math.floor(x / this.cellSize), cz = Math.floor(z / this.cellSize);
       const h = T.h[k];
-      let bestW = 1, bestH = h, cutTo = Infinity, dTun = Infinity, dNorm = Infinity, tunTop = -Infinity, nearRoad = Infinity, nearD = Infinity, nearY = 0, bestD = Infinity;
+      let bestW = 1, bestH = h, cutTo = Infinity, dTun = Infinity, dNorm = Infinity, tunTop = -Infinity, nearRoad = Infinity, nearD = Infinity, nearY = 0, bestD = Infinity, deck = false;
       const cand = [];
       for (const R of roads) for (let gx = cx - 2; gx <= cx + 2; gx++) for (let gz = cz - 2; gz <= cz + 2; gz++) {
         const arr = R.grid.get(gx * 100003 + gz), dam = R.data.noPier || [];
@@ -803,6 +803,7 @@ export class Course {
           }
           if (kind === 0) { dNorm = Math.min(dNorm, d); nearRoad = Math.min(nearRoad, d - edge); }
           if (kind === 1 && dam.some(([a, b]) => i >= a && i <= b)) { if (d < edge + 1) cutTo = Math.min(cutTo, ry - 1.5); continue; } // ダムの堤の上の道：まわりの地形はデータの側で作ってある
+          if (kind === 1 && this.hwy && d < edge + 3 && tRaw >= 0 && tRaw <= 1) deck = true;
           if (kind === 1) { if (d < edge + 30) cutTo = Math.min(cutTo, ry - 1.5 - Math.max(0, d - edge - 2) * 0.6); continue; }
           if (d < edge + pad && tRaw >= 0 && tRaw <= 1) cand.push(ry); // 真横に当たる区間だけ（坂の後ろ側の低い点は数えない）
           if (d < nearD) { nearD = d; nearY = ry; }
@@ -819,7 +820,7 @@ export class Course {
       for (const y of cand) if (y > nearY - 1.5 && y < lowH) lowH = y;
       if (nh > lowH - 0.35) nh = lowH - 0.35; // 坂やカーブで三角形が路面より上に出ないよう少し下げる
       if (nh > cutTo) nh = cutTo;
-      if (nh < tunTop && !onRoad) nh = tunTop;
+      if (nh < tunTop && !onRoad && !deck) nh = tunTop; // deck：口のすぐ手前が橋の時、橋の上まで土を盛らない（盛ると、とがった山が口をふさぐ。v0.145.1）
       T.h[k] = nh;
     }
     // 仕上げ：つづら折りで高さの違う道どうしが近い所など、まだ路面より上に出ている三角形の角を下げる
@@ -871,7 +872,7 @@ export class Course {
       const U = this.unseen = new Unseen(this); group.traverse((o) => { if (o.isMesh && (o.material === this.terrainMat || o.material === this.farMat)) this.plainCells.push(o); });
       for (const m of this.plainCells) U.add(m, boxOf(m), m.material !== this.terrainMat && m.material !== this.farMat);
       for (const { m } of this.lightCells) U.add(m, boxOf(m), true);
-      for (const t of this.treeCells) U.add(t, t.box, true); bundle(this); smallLeft(this, boxOf); // 同じ塗り方の物を1つにまとめて、見える範囲だけ描く
+      for (const t of this.treeCells) U.add(t, t.box, true); bundle(this); smallLeft(this, boxOf); this.tubes = new Tubes(this); // 同じ塗り方の物を1つにまとめて、見える範囲だけ描く
     }
     return group;
   }
@@ -1923,6 +1924,7 @@ export class Course {
     // iPhone：カメラが 1.5m 動くまで（または山の陰の調べが進むまで）は、どの区画を描くかを決め直さない
     if (this.lowDetail && this.bundles) { const D = this.detailAt, u = this.unseen; if (D && D.u === u && D.at === u.at && D.zoom === zoom && D.fog === fogFar && Math.abs(D.x - cam.x) + Math.abs(D.z - cam.z) + Math.abs(D.cx - car.x) + Math.abs(D.cz - car.z) < 1.5) return; this.detailAt = { u, at: u.at, zoom, fog: fogFar, x: cam.x, z: cam.z, cx: car.x, cz: car.z }; }
     if (this.lightCells) cullSmall(this, cam, zoom);
+    if (this.tubes) this.tubes.update(cam);
     for (const { box: b, lo, hi, unseen } of this.treeCells || []) {
       if (unseen?.off) { lo.visible = false; if (hi) hi[0].visible = hi[1].visible = false; continue; }
       const d = out(b, cam), near = !!hi && d < NEAR;
