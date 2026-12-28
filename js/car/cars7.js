@@ -726,4 +726,43 @@ const P968 = make({ // ポルシェ968 クーペ（1992年、6MT、FR・変速�
   meter: { tachMax: 8, red: 6600, sweep: 240, speed: 'needle', speedMax: 280, face: '#0f1011', num: '#f4f4f0', needle: '#ff5a2a', light: '#ffc89a' },
   frontOverhang: 0.90, color: 0xb4b9bf, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968];
+const LEGEND = make({ // ホンダ レジェンド α（KA7、1990年、4AT、縦置きエンジンの前輪駆動）。寸法・出力・トルク・変速比・タイヤ・回転半径はホンダの発表資料。最終減速は 1.394×3.133。重さの配分・重心・ばね・cdA は [推]
+  id: 'legend_ka7', name: 'Honda Legend Alpha (KA7, 1990, 4AT)', engineLayout: 'v6', cc: 3206,
+  exhaust: { spread: 0.35, merge: 'dual', pipeLen: 3.3, pipeDia: 54, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
+  length: 4.94, width: 1.81, height: 1.405, wheelbase: 2.91, trackF: 1.55, trackR: 1.54,
+  mass: 1590, frontWeight: 0.60, cgHeight: 0.52, wheelMass: 19, tireSize: [205, 65, 15],
+  hz: [1.25, 1.35], turnR: 5.3, steerRatio: 16,
+  idleRpm: 700, redline: 6200, limiter: 6400, engineInertia: 0.22,
+  power: { ps: 215, psRpm: 5500, nm: 299, nmRpm: 4500 },
+  gears: [1.809, 0, 2.476, 1.451, 0.973, 0.630], finalDrive: 4.367, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.70, drivetrainEff: 0.785, automatic: true,
+  meter: { tachMax: 8, red: 6200, sweep: 240, speed: 'needle', speedMax: 180, face: '#111213', num: '#f2f2ec', needle: '#ff6a3a', light: '#ffd9a8' },
+  frontOverhang: 0.835, color: 0x56535c, spoiler: null,
+});
+const CAYMAN = make({ // ポルシェ ケイマン 2.9（987後期、2009年、6MT、MR）。寸法・重さ・出力・トルク・変速比・タイヤ・回転直径はメーカーの諸元表。重さの配分・重心・ばね・cdA（Cd 0.29 は公表値）は [推]
+  id: 'cayman_987', name: 'Porsche Cayman 2.9 (987, 2009, 6MT)', engineLayout: 'b6', cc: 2893,
+  exhaust: { spread: 0.2, merge: 'dual', pipeLen: 1.7, pipeDia: 56, center: 0.7, rear: 'chamber', tips: 1, side: 'center' },
+  length: 4.347, width: 1.801, height: 1.304, wheelbase: 2.415, trackF: 1.49, trackR: 1.534,
+  mass: 1330, frontWeight: 0.45, cgHeight: 0.46, wheelMass: 20, tireSize: [205, 55, 17], tireSizeR: [235, 50, 17],
+  hz: [1.6, 1.75], turnR: 5.55, steerRatio: 15.5,
+  idleRpm: 750, redline: 7400, limiter: 7500, engineInertia: 0.13,
+  power: { ps: 265, psRpm: 7200, nm: 300, nmRpm: 4800 },
+  gears: [3.333, 0, 3.667, 2.050, 1.407, 1.133, 0.972, 0.841], finalDrive: 3.875, drive: 'MR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.57, drivetrainEff: 0.81, tcs: true,
+  meter: { tachMax: 9, red: 7300, sweep: 240, speed: 'needle', speedMax: 300, face: '#0f1011', num: '#f4f4f0', needle: '#ff4a2a', light: '#ffffff' },
+  frontOverhang: 0.98, color: 0xeef0f1, spoiler: null,
+});
+const FJ_CRUISER = make({ // トヨタ FJクルーザー（GSJ15W、2010年、5AT）。舗装で使う 2WD（後輪駆動）で走る。寸法・重さ・出力・トルク・回転半径はトヨタの諸元表、変速比は同じ変速機の資料。重さの配分・重心・ばね・cdA は [推]
+  id: 'fj_cruiser', name: 'Toyota FJ Cruiser (GSJ15W, 2010, 5AT)', engineLayout: 'v6', cc: 3955,
+  exhaust: { spread: 0.45, merge: 'dual', pipeLen: 3.2, pipeDia: 57, center: 0.95, rear: 'chamber', tips: 1, side: 'right' },
+  length: 4.635, width: 1.905, height: 1.84, wheelbase: 2.69, trackF: 1.605, trackR: 1.605,
+  mass: 1940, frontWeight: 0.54, cgHeight: 0.72, wheelMass: 34, tireSize: [265, 70, 17],
+  hz: [1.4, 1.5], travel: 0.24, rest: 0.36, arb: [1.1, 0.6], turnR: 6.2, steerRatio: 17,
+  idleRpm: 650, redline: 5800, limiter: 6000, engineInertia: 0.26,
+  power: { ps: 276, psRpm: 5600, nm: 380, nmRpm: 4400 },
+  gears: [3.224, 0, 3.520, 2.042, 1.400, 1.000, 0.716], finalDrive: 3.727, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 1.15, drivetrainEff: 0.78, automatic: true, tcs: true,
+  meter: { tachMax: 7, red: 5800, sweep: 230, speed: 'needle', speedMax: 180, face: '#17181a', num: '#ffffff', needle: '#ff5a2a', light: '#ffc27a' },
+  frontOverhang: 0.88, color: 0xc9b48c, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER];

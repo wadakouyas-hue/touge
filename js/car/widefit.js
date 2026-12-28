@@ -76,4 +76,7 @@ export const WIDE_LIP = {
   ferrari_roma: [1023,1030],
   porsche_993t: [918,935],
   porsche_968: [899,903],
+  legend_ka7: [949,952],
+  cayman_987: [926,942],
+  fj_cruiser: [1001,1000],
 };

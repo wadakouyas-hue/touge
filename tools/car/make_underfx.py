@@ -13,7 +13,7 @@ def pipe(s, w, h, r, d1=None, side='part', ln=260, mat='metal'):
     return orig(s, w, h, r, d1, side, ln, mat)
 shape.Car.pipe = pipe
 # pipe() を使わず専用の形で作った出口 (横, 高さ, 前からの距離) mm、左右対称
-OWN = {'nsx_na1': [(580, 271, 4406)], 'svx_cxw': [(640, 312, 4548)], 'brera_939': [(536, 388, 4322), (444, 388, 4356)]}
+OWN = {'cayman_987': [(0, 412, 4349)], 'nsx_na1': [(580, 271, 4406)], 'svx_cxw': [(640, 312, 4548)], 'brera_939': [(536, 388, 4322), (444, 388, 4356)]}
 rows = []
 for i in cars.CARS:
     rec.clear(); s = cars.CARS[i](); c = s.c
