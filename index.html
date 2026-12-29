@@ -41,33 +41,19 @@
 
 <button id="ffbAsk">ハンドルの手ごたえが切れています<b>マウスでここを押してつなぐ</b></button>
 
-<div id="title" class="layer">
-  <h1>信州<b>ドライブ</b>シミュレーター</h1>
-  <p class="sub">SHINSHU DRIVE SIMULATOR <span id="titleVer"></span></p>
+<div id="title" class="layer" data-spatial>
+  <svg id="ridge" aria-hidden="true"></svg>
+  <h1>信州ドライブシミュレーター</h1>
   <p id="tTicket"></p>
-  <div class="bars">
-    <button id="startBtn" class="bar" data-first>スタート</button>
-    <button id="tCar" class="bar"></button>
-    <button id="tCourse" class="bar"></button>
-    <button id="tSky" class="bar"></button>
-    <button id="tGhost" class="bar"></button>
-    <button id="tLesson" class="bar"></button>
-    <button id="tReplay" class="bar"></button>
-    <div class="tTwo"><button id="tRank" class="bar"></button><button id="tZukan" class="bar"></button></div>
-    <div class="tTwo"><button id="tSet" class="bar">設定</button><button id="tFullT" class="bar"></button></div>
+  <button id="tCourse" aria-label="コースを選ぶ"></button>
+  <button id="tCar" aria-label="車を選ぶ"></button>
+  <button id="tZukan" aria-label="信州図鑑"></button>
+  <button id="startBtn" data-first aria-label="スタート"></button>
+  <div id="tItems">
+    <button id="tSky"></button><button id="tGhost"></button><button id="tLesson"></button><button id="tReplay"></button><button id="tRank"></button><button id="tSet"></button><button id="tFullT"></button>
   </div>
-  <div id="tRival">
-    <h3>黒いCR-Y<small>（AI）</small>に<b>チャレンジ！</b></h3>
-    <img src="img/cars/crx_ef8_ai.png" alt="">
-    <div id="tRvSpec"></div>
-    <div id="tRvParts"></div>
-    <div id="tRvTime"></div>
-    <button id="tRvGo" class="bar"><span>この車と走る</span><small>▶</small></button>
-  </div>
-  <div id="tFoot">
-    <p id="tNote">このゲームは架空の走行を楽しむドライブシミュレーターです。実際の道路では交通ルールを守り、安全運転をお願いします。</p>
-    <div id="tInfo"></div>
-  </div>
+  <p id="tNote">架空の走行を楽しむドライブシミュレーターです。実際の道路では交通ルールを守り、安全運転をお願いします。</p>
+  <span id="titleVer"></span>
 </div>
 
 <div id="result" class="layer">
@@ -158,7 +144,6 @@
     <section data-sec="road">
       <div class="row"><label>コース</label><button id="mCourse"></button></div>
       <div class="row"><label>走る向き</label><select id="mDir"><option value="fwd">順走</option><option value="rev">逆走</option></select></div>
-      <div class="row"><label>天気</label><select id="mWeather"><option value="auto">おまかせ（季節・時刻も走るたびに変わる）</option><option value="clear">晴れ</option><option value="cloudy">くもり</option><option value="rain">雨</option><option value="snow">雪</option><option value="fog">霧</option></select></div>
       <div class="row" id="mGuideRow"><label>走る道筋（緑の線）</label><select id="mGuide"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>コースを外れた時</label><select id="mAutoRet"><option value="on">自動で道に戻す</option><option value="off">戻さない</option></select></div>
       <div class="row"><label>ランキング</label><button id="mRank">コースごとの走行記録を見る</button></div>
@@ -171,7 +156,6 @@
       <div class="row"><label>マップ（前の画面）</label><select id="mMiniMap"><option value="both">全体とまわり</option><option value="all">コース全体だけ</option><option value="near">車のまわりだけ</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>道ばたの測点の札</label><select id="mStations"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>マップの中の測点</label><select id="mMapStations"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
-      <div class="row"><label>ゴースト</label><select id="mGhost"><option value="best">自分のベスト</option><option value="crx">AI（黒いCR-Y）</option><option value="off">表示しない</option></select></div>
       <div class="row" id="mFpsRow"><label>画面のなめらかさ</label><select id="mFps"><option value="60">ふつう（1秒に60回）</option><option value="30">発熱をおさえる（1秒に30回）</option></select></div>
       <div class="row"><label>全画面</label><button id="mFull">全画面にする／戻す</button></div>
     </section>

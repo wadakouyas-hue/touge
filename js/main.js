@@ -29,7 +29,7 @@ import { CarFx } from './game/carfx.js';
 import { surround } from './audio/surround.js';
 import { tireFeel } from './car/tirefeel.js';
 import { padRumble } from './padrumble.js';
-import { AIS, loadAi, aiRecord, aiFile } from './game/rival.js';
+import { AIS, loadAi, aiRecord } from './game/rival.js';
 import { TimeAttack, fmt, sign } from './game/timeattack.js';
 import { GPanel } from './game/gpanel.js';
 import { MiniMap } from './game/minimap.js';
@@ -53,13 +53,14 @@ import { LensHud } from './game/lens.js';
 import { UiNav } from './ui/nav.js';
 import { TrackCams } from './game/replaycam.js';
 import { Director, RIGS } from './game/director.js';
-import { TICKET_SVG, showTicket } from './ui/ticket.js';
+import { Ridge, icon } from './ui/ridge.js';
+import { showTicket } from './ui/ticket.js';
 import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
-import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
+import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.147.1';
+export const VERSION = '0.148.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -155,6 +156,7 @@ if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);
 // 天気・開始時刻・霧は走るたびに抽選（yas 2026-12-24、world/climate.js）。路面の滑りやすさと気温は、いつも晴れと同じ
 if (!settings.v53) { settings.weather = 'auto'; settings.v53 = true; } delete settings.timeSpeed;
 if (!settings.v93) { for (const k of ['time', 'timeMode', 'flow']) delete settings[k]; settings.v93 = true; } // 時刻と時間の流れは選べなくした（yas 2026-12-26）。timeMode: 'fixed' は試験とレクチャーだけが使う
+if (settings.timeMode !== 'fixed') settings.weather = 'auto'; // 天気を自分で選ぶ設定は v0.148 で削除（yas 2026-12-29）。開始画面の「空模様」を押すと抽選し直す
 const roadwork = LESSON ? null : new Roadwork(course, scene); // 路肩の工事現場・除雪車（見た目だけ）
 let skySt = null; // この回の空
 const AMBIENT = 22; // AI の走りと同じ気温
@@ -245,8 +247,10 @@ const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
 // ゴースト：settings.rival = best 自分のベスト／crx 黒いCR-X／off 無し（v0.47 までは settings.ghost のあり・なし）
 if (!settings.rival) settings.rival = settings.ghost === false ? 'off' : 'best';
 delete settings.ghost;
+if (settings.rival === 'off' && !LESSON) settings.rival = 'best'; // 「なし」は v0.148 で無くした（AI・直前・ベストの3つ、yas 2026-12-29）
 if (settings.rival === 'ai') settings.rival = 'crx'; // v0.49 までの黒い NSX を選んでいた時は CR-X に
-const aiData = {}, aiRec = (laps) => aiRecord(aiData[settings.rival], laps); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
+const lastGhost = {}; // 直前の走りのゴースト（車と駆動方式ごと。リプレイの「直前」の記録から作る）
+const aiData = {}, aiRec = (laps) => (settings.rival === 'last' ? lastGhost[taKey()] || null : aiRecord(aiData[settings.rival], laps)); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
 const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec(t.laps); attachGhost(t); return t; };
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
@@ -273,7 +277,7 @@ function placeAtStart() {
   document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
-  ta.reset(); cones?.reset(); drift?.reset(); wild?.reset(); flora?.reset();
+  ta.reset(); if (settings.rival === 'last') ta.rival = aiRec(ta.laps); cones?.reset(); drift?.reset(); wild?.reset(); flora?.reset();
   roadHint._ri = i;
   autoRet.reset(i);
   newSky(); if (TOUCH) calmShadows(scene); // 影の材質の取り合いをなくす（world/bundle.js）
@@ -377,7 +381,7 @@ function updateHud(roadInfo) {
   put(hud.time, player ? fmt(player.t) : ta.state === 'ready' ? '--:--.--' : fmt(ta.total));
   // 走っている間はベストとの差、それ以外はベストのタイム
   const df = player ? null : ta.liveDiff();
-  put(hud.diffL, ta.rival ? (df === null ? 'AI' : 'AIとの差') : df === null ? 'ベスト' : 'ベスト差');
+  put(hud.diffL, ta.rival ? (ta.rival.last ? '直前' : 'AI') + (df === null ? '' : 'との差') : df === null ? 'ベスト' : 'ベスト差');
   put(hud.diff, df === null ? (ta.ref ? fmt(ta.ref.time) : 'なし') : sign(df));
   hud.diff.className = df === null ? '' : df <= 0 ? 'fast' : 'slow';
   hudMsg();
@@ -408,7 +412,6 @@ const tabBtns = [...menu.querySelectorAll('[data-tab]')];
 let tabNow = ''; function showTab(k) { tabNow = k; for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; }
 for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
 function syncMenu() {
-  $('mWeather').value = settings.weather;
   $('mView').value = view; syncS();
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
   $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
@@ -422,15 +425,11 @@ function syncMenu() {
   $('mSound').value = settings.engineSound; $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
   $('mVol').value = sound.volume; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
   $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
-  $('mGhost').value = settings.rival;
   $('mRange').value = String(input.wheelRange);
   $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
   soundNote(); $('mVersion').textContent = 'v' + VERSION;
 }
-const timeLabel = (t) => `${String(Math.floor(t)).padStart(2, '0')}:${String(Math.floor((t % 1) * 60)).padStart(2, '0')}`;
 // 天気の設定を変えたら、その場で反映する
-function resetSky() { saveSettings(); newSky(); const sec = skySec(); if (sec) { sky.time = clockAt(sky, skySt, sec); } syncMenu(); }
-$('mWeather').onchange = (e) => { settings.weather = e.target.value; resetSky(); };
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settings.map).forEach((m, i) => [minimap, minimapNear][i].setMode(m)); saveSettings(); };
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); layout?.apply(); saveSettings(); };
 $('mMapStations').onchange = (e) => { settings.mapStations = e.target.value === 'on'; showStations(); saveSettings(); };
@@ -508,7 +507,7 @@ function syncParts() {
   syncTune();
   for (const [k, [id, list]] of Object.entries(PART_UI)) { $(id).innerHTML = list.map(([v, t]) => `<option value="${v}">${t}${garage.hasPart(spec.id, k, v) ? '' : ' ※りんごチケット1枚'}</option>`).join(''); $(id).value = fit[k]; syncPart(k); }
   const p = enginePower(spec), q = spec.info; $('mPower').textContent = `${p.ps}PS / ${p.nm}Nm` + (p.ps !== q.ps || p.nm !== q.nm ? `（純正 ${q.ps}PS / ${q.nm}Nm）` : '');
-  $('mTicket').textContent = $('mTicket2').textContent = ticketText(); $('tTicket').innerHTML = `${TICKET_SVG}りんごチケット ${ticketText()}`;
+  $('mTicket').textContent = $('mTicket2').textContent = ticketText(); $('tTicket').innerHTML = `${icon('apple')}<span>${garage.dev ? '∞' : garage.tickets}</span>`;
 }
 for (const [k, [id]] of Object.entries(PART_UI)) {
   $(id).onchange = (e) => { if (garage.hasPart(spec.id, k, e.target.value)) { setPart(k, e.target.value); syncParts(); } else syncPart(k); };
@@ -600,7 +599,7 @@ const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || 
 // ボディカラー（v0.143、yas）：選ぶと、その場で塗り替わる。レクチャーは黒い車の走りを見せる画面なので出さない
 const paintShop = new PaintShop(renderer, spec, TOUCH, () => renderer.render(scene, camera));
 const syncPaint = () => { $('mPaint').textContent = `${paintById(fit.paint)?.name || '純正の色'}（変える）`; $('mPaintRow').style.display = LESSON ? 'none' : ''; }; syncPaint();
-$('mPaint').onclick = () => picker.open(paintShop.screen({ current: fit.paint || 'stock', kit: kitNow, onPick: (id) => { setPart('paint', id); syncPaint(); },
+$('mPaint').onclick = () => picker.open(paintShop.screen({ current: fit.paint || 'stock', kit: kitNow, onPick: (id) => { setPart('paint', id); syncPaint(); syncTitleCar(); },
   lock: { ...lockOf('paint'), has: (id) => garage.hasPart(spec.id, 'paint', id), open: (id) => { const ok = garage.openPart(spec.id, 'paint', id); syncParts(); return ok; } } }));
 let coursesInfo = null, aiTimes = [];
 async function pickCourse(rank = false) {
@@ -615,22 +614,23 @@ if (curCourse.dirs) [...$('mDir').options].forEach((o) => { o.textContent = curC
 $('mDir').value = settings.reverse ? 'rev' : 'fwd';
 $('mDir').onchange = (e) => { settings.reverse = e.target.value === 'rev'; saveSettings(); location.reload(); };
 // ゴーストの相手を選ぶ（開始画面のボタンと、設定「画面」の「ゴースト」）
-const aiLabel = () => { const r = aiRec(ta.laps); return AIS[settings.rival].name + (r ? ' ' + fmt(r.time) : ' 記録なし'); };
 async function setRival(v) {
   settings.rival = v; saveSettings();
+  if (v === 'last' && !lastGhost[taKey()]) { const k = taKey(), g = ghostOfReplay(await loadReplay(rpKey('last')).catch(() => null)); if (g && !lastGhost[k]) lastGhost[k] = g; if (settings.rival !== v) return; }
   if (AIS[v]) { aiData[v] ||= await loadAi(v, fileOf(curCourse), course.reverse); if (settings.rival !== v) return; if (aiData[v]) ghostOf(v); }
   ta.rival = aiRec(ta.laps);
-  $('mGhost').value = settings.rival;
-  $('tGhost').innerHTML = barHtml('ゴースト', AIS[settings.rival] ? aiLabel() : settings.rival === 'off' ? 'なし' : `自分のベスト${ta.best ? ' ' + fmt(ta.best.time) : '（まだなし）'}`);
+  $('tGhost').innerHTML = barHtml('ghost', 'ゴースト', v === 'crx' ? '黒いCR-Y' : v === 'last' ? (ta.rival ? '直前の走り' : '直前（まだなし）') : ta.best ? 'ベスト' : 'ベスト（まだなし）');
 }
-$('tGhost').onclick = () => setRival({ best: 'crx', crx: 'off', off: 'best' }[settings.rival]);
-const barHtml = (a, b) => `<span>${a}</span><small>${b}</small>`;
-$('tCar').innerHTML = barHtml('車', carCard(spec).jp); $('tCourse').innerHTML = barHtml('コース', `${curCourse.name} ${runLabel()}`);
+$('tGhost').onclick = () => setRival({ crx: 'last', last: 'best' }[settings.rival] || 'crx'); // 押すたびに AI → 直前 → ベスト（yas 2026-12-29）
+const barHtml = (k, a, b) => `${icon(k)}<span>${a}</span><small>${b}</small>`;
+{ const [, a, b] = curCourse.name.match(/^([^（]+)(?:（(.+)）)?$/) || [0, curCourse.name]; $('tCourse').innerHTML = `<span>${a}</span><small>${b ? b + '　' : ''}${runLabel()}</small>`; }
+$('startBtn').innerHTML = icon('start');
+function syncTitleCar() { const p = paintById(fit.paint), c = p && fit.paint !== 'stock'; $('tCar').innerHTML = (c ? `<b style="background:#${p.hex.toString(16).padStart(6, '0')}"></b>` : `<i style="background-image:url(img/cars/${spec.id}.png)"></i>`) + `<span>${carCard(spec).jp}</span>`; }
 $('mCar').onclick = $('tCar').onclick = pickCar;
 $('mCourse').onclick = $('tCourse').onclick = () => pickCourse();
-$('tRank').innerHTML = barHtml('ランキング', ''); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
+$('tRank').innerHTML = barHtml('rank', 'ランキング', ''); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
 // 生きもの図鑑（v0.102）
-const syncZukan = () => { const t = `${zukan.count} / ${ALL.length}種類`; $('tZukan').innerHTML = barHtml('信州図鑑', `${zukan.count}/${ALL.length}`); $('mZukan').textContent = `${t}（見る）`; };
+const syncZukan = () => { const t = `${zukan.count} / ${ALL.length}種類`; $('tZukan').innerHTML = `<i>${icon('zukan')}</i><span>信州図鑑<small>${zukan.count} / ${ALL.length}</small></span>`; $('mZukan').textContent = `${t}（見る）`; };
 $('mZukan').onclick = $('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
 // 図鑑の知らせ。星3以上の知らせが出ている間に来た物は、消えてから順に出す（ふつうの花の知らせで上書きされないように）
 const getQ = []; let getLv = -1;
@@ -699,7 +699,7 @@ $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
 const STILL = { F: { sq: 0, level: 0, grip: 0 }, R: { sq: 0, level: 0, grip: 0 }, abs: 0, absF: 0, absR: 0, grind: 0, warn: 0, under: 0, spin: 0, loose: 0, hum: 0, humHz: 0 };
 let around = null, aroundAt = 0; const aroundF = new THREE.Vector3();
 const applyEngineSound = () => { for (const m of Object.values(meters)) m.setRange(); lens.setRange(); sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo && !spec.turbo.sc }); sound.setEcho(settings.echo !== false); };
-$('mGhost').onchange = (e) => setRival(e.target.value);
+
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
 $('mFpsRow').style.display = TOUCH ? '' : 'none'; $('mFps').value = settings.fps30 ? '30' : '60'; $('mFps').onchange = (e) => { settings.fps30 = e.target.value === '30'; saveSettings(); };
@@ -750,31 +750,19 @@ async function begin(drive = true) {
 $('startBtn').onclick = () => { AutoFile.ask(); begin(); };
 document.body.classList.add('titling');
 function syncTitle() {
-  setRival(settings.rival); syncRival();
+  setRival(settings.rival); syncTitleCar();
   syncParts();
-  { const L = skyLabel(sky, skySt); $('tSky').innerHTML = barHtml('空模様', `${timeLabel(sky.time)} ${L.when}・${L.sky}`); }
-  $('tInfo').innerHTML = `<small>${curCourse.kind}・${curCourse.area}</small><b>${curCourse.name}</b><div><span><small>${ta.loop ? '1周' : '長さ'}</small><i>${((ta.loop ? course.lapLen : ta.sFinish - ta.sStart) / 1000).toFixed(1)}</i> km</span><span><small>ベスト${ta.loop ? `（${ta.laps}周）` : ''}</small><i class="fast">${ta.best ? fmt(ta.best.time) : 'なし'}</i></span></div>`;
+  { const L = skyLabel(sky, skySt); $('tSky').innerHTML = barHtml('sky', '空模様', `${L.when}・${L.sky}`); }
 }
-// 開始画面の「黒いCR-X（AI）にチャレンジ！」：性能は諸元とパーツから計算、タイムは今のコースと向き（周回コースは2周）
-{ const A = AIS.crx, c = CARS.find((c) => c.id === A.car), s = { ...c }; applyEngineParts(s, A.parts);
-  $('tRvSpec').innerHTML = `<span><i>${enginePower(s).ps}</i>PS</span><span><i>${(c.stockMass || c.mass) - weightCut(c.stockMass || c.mass)}</i>kg</span><span><i>FF</i></span><small>${carCard(c).jp}（${carCard(c).sub}）</small>`; $('tRvParts').textContent = A.partsText; }
-let rvTimes = null;
-async function syncRival() {
-  rvTimes ||= await fetch(AIS.crx.dir + '/index.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}));
-  const v = rvTimes[aiFile(fileOf(curCourse), course.reverse)], t = Array.isArray(v) ? v[ta.laps - 1] : v, B = ta.best;
-  $('tRival').style.display = t ? '' : 'none'; if (!t) return;
-  const d = B ? B.time - t : 0;
-  $('tRvTime').innerHTML = `<span><small>このコース${ta.loop ? `（${ta.laps}周）` : ''}</small> <i>${fmt(t)}</i></span><span>${!B ? '<small>まだ走っていません</small>' : d < 0 ? `<i class="fast">達成</i> <small>${sign(d)}秒</small>` : `<small>あと</small> <i>${d.toFixed(2)}</i> <small>秒</small>`}</span>`;
-}
-$('tRvGo').onclick = async () => { AutoFile.ask(); await setRival('crx'); begin(); };
-$('tSky').onclick = () => openMenu(true, 'road');
+$('tSky').onclick = () => { newSky(); if (TOUCH) calmShadows(scene); }; // 押すたびに季節・時刻・天気を抽選し直す（yas 2026-12-29）
+$('tSet').innerHTML = barHtml('set', '設定', '');
 $('tSet').onclick = () => openMenu(true, 'car');
 // 開始画面のリプレイ：直前の走り、無ければベスト
 let titleRep = null;
-$('tReplay').innerHTML = barHtml('リプレイ', ''); $('tReplay').disabled = true;
+$('tReplay').innerHTML = barHtml('replay', 'リプレイ', ''); $('tReplay').disabled = true;
 async function syncTitleReplay() {
-  for (const k of ['last', 'best']) { const r = await loadReplay(rpKey(k)).catch(() => null); if (r && r.n >= 10) { titleRep = k; $('tReplay').innerHTML = barHtml('リプレイ', `${k === 'last' ? '直前の走り' : 'ベスト'} ${fmt(r.time)}`); $('tReplay').disabled = false; return; } }
-  $('tReplay').innerHTML = barHtml('リプレイ', 'まだありません'); $('tReplay').disabled = true;
+  for (const k of ['last', 'best']) { const r = await loadReplay(rpKey(k)).catch(() => null); if (r && r.n >= 10) { titleRep = k; $('tReplay').innerHTML = barHtml('replay', 'リプレイ', k === 'last' ? '直前の走り' : 'ベスト'); $('tReplay').disabled = false; return; } }
+  $('tReplay').innerHTML = barHtml('replay', 'リプレイ', 'まだありません'); $('tReplay').disabled = true;
 }
 $('tReplay').onclick = async () => { await begin(false); startReplay(titleRep); };
 // 開始画面のカメラ：車を斜め前から（車は画面の右寄り）
@@ -784,7 +772,7 @@ function updateTitleCamera(now) {
   camera.position.copy(car.pos).addScaledVector(f, Math.cos(a) * d).addScaledVector(side, -Math.sin(a) * d);
   camera.position.y = Math.max(car.pos.y + 0.75, course.heightAt(camera.position.x, camera.position.z, null, car.pos.y).h + 0.5);
   camera.up.set(0, 1, 0); camera.lookAt(car.pos.x, car.pos.y + 0.45, car.pos.z); camera.fov = 42;
-  camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, -innerHeight * 0.03, innerWidth, innerHeight);
+  camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, innerHeight * 0.11, innerWidth, innerHeight);
   for (const l of model.lamps) l.visible = true;
 }
 // ---------- ゴール後の結果画面 ----------
@@ -804,8 +792,8 @@ function showResult() {
   if (drift && drift.max >= 10) notes.push(`横滑り角 最大${Math.round(drift.max)}°・10°以上 ${drift.time.toFixed(1)}秒`);
   $('rsDiff').innerHTML += (notes.length && d !== null ? '<br>' : '') + notes.map((t, i) => `<small${i ? '' : ' class="rk"'}>${t}</small>`).join('<br>');
   if (R.ai) { // AI との勝ち負け
-    const g = R.time - R.ai.time; if (g < 0) $('rsTitle').textContent = 'AIより速くゴール';
-    $('rsDiff').innerHTML = `${AIS[settings.rival]?.name || 'AI'} ${fmt(R.ai.time)} <b class="${cls(g)}">${sign(g)}</b><br>` + $('rsDiff').innerHTML;
+    const g = R.time - R.ai.time; if (g < 0 && R.ai.ai) $('rsTitle').textContent = 'AIより速くゴール';
+    $('rsDiff').innerHTML = `${R.ai.last ? '直前の走り' : AIS[settings.rival]?.name || 'AI'} ${fmt(R.ai.time)} <b class="${cls(g)}">${sign(g)}</b><br>` + $('rsDiff').innerHTML;
   }
   // 区間ごと（周回は1周ごと）のタイムと、ベスト（または AI）の同じ区間との差
   const parts = (t, sp) => [...sp, t].map((v, i, a) => v - (i ? a[i - 1] : 0));
@@ -833,7 +821,7 @@ $('rsReplay').onclick = () => { closeResult(); startReplay('last'); };
 $('rsMenu').onclick = () => openMenu(true);
 $('rsClose').onclick = closeResult;
 $('mFull').onclick = $('tFullT').onclick = () => toggleFullscreen();
-const syncFull = () => { $('tFullT').innerHTML = barHtml('全画面', document.fullscreenElement || document.webkitFullscreenElement || isStandalone() ? 'オン' : 'オフ'); }; // 開始画面のボタン（v0.97）
+const syncFull = () => { $('tFullT').innerHTML = barHtml('full', '全画面', document.fullscreenElement || document.webkitFullscreenElement || isStandalone() ? 'オン' : ''); }; // 開始画面のボタン（v0.97）
 for (const k of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(k, syncFull);
 syncFull();
 press($('menuBtn'), () => openMenu(!paused));
@@ -855,11 +843,11 @@ function recordStep(dt, steerDeg) {
       recPost += dt; recorder.capture(ta.time + recPost, car, steerDeg);
       if (recPost > 3) {
         recorder.stop();
-        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, wild: wild?.log(), h: spec.cgHeight, sky: { ...skySt }, date: new Date().toISOString() });
+        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, wild: wild?.log(), h: spec.cgHeight, sky: { ...skySt }, splits: ta.result ? [...ta.result.splits] : [], end: ta.time, pens: ta.penLog.length ? [...ta.penLog] : undefined, date: new Date().toISOString() });
         backup();
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
         if (ta.result && ta.result.isBest) saveReplay(rpKey('best'), rep).catch(() => {});
-        lastRep = rep; showResult();
+        lastRep = rep; { const g = ghostOfReplay(rep); if (g) lastGhost[taKey()] = g; } showResult();
       }
     } else recorder.stop(); // やり直した時
   }
@@ -944,7 +932,7 @@ function updateReplayCamera(dt, sCar) {
 // ---------- 走り方のレクチャー ----------
 let lesson = null, lsPanel = null;
 $('tLesson').onclick = () => { location.href = lessonUrl(true); };
-$('tLesson').innerHTML = barHtml('走り方のレクチャー', `全${SCENES.length}場面`);
+$('tLesson').innerHTML = barHtml('lesson', 'レクチャー', '');
 function exitLesson() { location.href = lessonUrl(false); }
 function startLesson() {
   $('title').style.display = 'none'; document.body.classList.remove('titling'); document.body.classList.add('lesson');
@@ -988,6 +976,7 @@ const slideSteer = () => { const s = car.slideInfo(); return s.k * s.dir / spec.
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
 const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper || layout?.editing ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
+const ridge = new Ridge($('title'), course, ta); document.fonts?.ready.then(() => { ridge.key = ''; ridge.draw(); });
 syncTitle(); syncTitleReplay(); if (lessonRep) startLesson();
 // iPhone の発熱を減らす（v0.64）：走っていない画面は1秒に約20回、走行中は60回まで（設定「画面のなめらかさ」で30回）。車の計算はいつも同じ細かさ
 const EASY = 45, frameGap = () => (!started || paused && !player || resultOpen() && !player || player && !player.playing && !lesson ? EASY : settings.fps30 ? 30 : 12);
@@ -1097,7 +1086,7 @@ function frame(now) {
   for (const g of Object.values(ghosts)) g.root.visible = false;
   ghostSeen = false;
   if (!player && settings.rival !== 'off' && ta.ref && ta.state === 'running' && ta.ghostAt(ta.time, ghostPos, ghostQuat)) {
-    const ai = !!ta.rival, G = ghostOf(ai ? settings.rival : null), lift = ai ? 0 : recordLift(spec, ta.best), ground = ai ? ta.rival.h : spec.cgHeight;
+    const ai = !!ta.rival?.ai, G = ghostOf(ai ? settings.rival : null), lift = ai ? 0 : recordLift(spec, ta.ref), ground = ai ? ta.rival.h : spec.cgHeight;
     ghostSeen = true; G.root.visible = true;
     const v = G.last ? Math.hypot(ghostPos.x - G.last.x, ghostPos.z - G.last.z) : 0; G.last = ghostPos.clone();
     G.wheels.forEach((w, i) => { const R = (i > 1 && G.spec.tireRadiusR) || G.spec.tireRadius; w.steerG.position.y = R - ground; if (v < 5) w.spinG.rotation.x -= v / R; });

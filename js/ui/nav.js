@@ -73,6 +73,7 @@ export class UiNav {
     const it = this.items(l), i = it.indexOf(this.el), e = it[i];
     const go = (d) => this.focus(it[(Math.max(i, 0) + d + it.length) % it.length]);
     if (a === 'back') l.back?.();
+    else if ('spatial' in l.el.dataset && ['up', 'down', 'left', 'right'].includes(a)) this.near(it, e, a); // 開始画面：見えている場所の通りに動く
     else if (a === 'up' || a === 'prev') go(-1);
     else if (a === 'down' || a === 'next') go(1);
     else if (a === 'tabPrev' || a === 'tabNext') this.tab(l, a === 'tabNext' ? 1 : -1);
@@ -85,6 +86,13 @@ export class UiNav {
       else if (e.closest('.hz')) go(d);
       else { const side = l.el.querySelector(d > 0 ? '.tabs .on' : '.mnL .bar'); if (side && side.offsetParent && !!e.closest('.mnR') !== d > 0) this.focus(side); }
     }
+  }
+  near(it, e, a) {
+    if (!e) { this.focus(it[0]); return; }
+    const c = (x) => { const r = x.getBoundingClientRect(); return [r.left + Math.min(r.width, r.height) / 2, r.top + r.height / 2]; }, [x0, y0] = c(e), hz = a === 'left' || a === 'right', sg = a === 'left' || a === 'up' ? -1 : 1;
+    let best = null, bd = 1e9;
+    for (const t of it) { if (t === e) continue; const [x, y] = c(t), al = (hz ? x - x0 : y - y0) * sg, ac = Math.abs(hz ? y - y0 : x - x0); if (al < 6) continue; const d = hz ? al + ac * 6 : al * 4 + ac; if (d < bd) { bd = d; best = t; } }
+    this.focus(best);
   }
   tab(l, d) { const t = [...l.el.querySelectorAll('[data-tab]')]; if (!t.length) return; const n = t[(t.findIndex((x) => x.classList.contains('on')) + d + t.length) % t.length]; n.click(); this.focus(n); }
   change(e, d, wrap) {

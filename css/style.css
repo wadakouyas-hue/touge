@@ -6,6 +6,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 @font-face { font-family: NJ; font-weight: 500; src: url(../fonts/noto-jp-500.woff2); font-display: swap; }
 @font-face { font-family: NJ; font-weight: 700; src: url(../fonts/noto-jp-700.woff2); font-display: swap; }
 @font-face { font-family: NJ; font-weight: 900; src: url(../fonts/noto-jp-900.woff2); font-display: swap; }
+@font-face { font-family: LL; font-weight: 300; src: url(../fonts/noto-latin-300.woff2); font-display: swap; }
+@font-face { font-family: NL; font-weight: 300; src: url(../fonts/noto-jp-300.woff2); font-display: swap; }
 @font-face { font-family: MN; font-weight: 200; src: url(../fonts/montserrat-num-200.woff2); font-display: swap; }
 @font-face { font-family: MN; font-weight: 300; src: url(../fonts/montserrat-num-300.woff2); font-display: swap; }
 /* 色：アクセントは緑（yas 2026-12-22）。速い = 緑、遅い・レッドゾーン = 赤 */
@@ -41,7 +43,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #zukanGet.lv2 i { color: #ff8cc0; } #zukanGet.lv3 i { background: linear-gradient(90deg, #ff7a7a, #ffd84a, #6ae8a0, #7aa8ff, #d08cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 body.touchmode #zukanGet.lv1, body.touchmode #zukanGet.lv2, body.touchmode #zukanGet.lv3 { font-size: 14px; }
 @keyframes tk { 0% { transform: rotate(0) } 35% { transform: rotate(-7deg) scale(1.08) } 70% { transform: rotate(3deg) } 100% { transform: none } }
-#tTicket .tkMark { width: 32px; height: 20px; vertical-align: -5px; margin-right: 8px; }
 #info { position: absolute; left: 24px; bottom: 6px; font: 500 11px NJ, sans-serif; opacity: .75; text-shadow: 0 1px 3px #000; }
 #fps { position: absolute; right: 66px; top: 24px; font-size: 11px; opacity: .45; }
 #credit { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; font-size: 10px; opacity: .55; white-space: nowrap; }
@@ -75,19 +76,6 @@ body.titling #ffbAsk { top: 10px; bottom: auto; }
 .bar small { font-size: 15px; opacity: .85; text-align: right; }
 .bar.foc { color: var(--ink); } .bar.foc::before { background: var(--ac); }
 .bar:disabled { opacity: .5; cursor: default; }
-#title { background: linear-gradient(90deg, #000b, #0000 62%); padding: 6.5vh 5vw; overflow: hidden; }
-h1 { margin: 0; font: 900 clamp(28px, min(8.6vh, 6vw), 68px)/1.1 NJ, sans-serif; letter-spacing: -.03em; transform: skewX(-10deg); transform-origin: 0 100%; white-space: nowrap; }
-h1 b { font-weight: 900; color: var(--ac); }
-.sub { margin: 8px 0 2.5vh; font: italic 700 21px BC, sans-serif; letter-spacing: .2em; } .sub span { font-size: 16px; letter-spacing: .05em; opacity: .6; margin-left: 8px; }
-.bars { width: min(500px, 60vw); }
-#startBtn { font-weight: 900; font-size: 23px; }
-.tTwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#tFoot { position: absolute; left: calc(5vw + min(500px, 60vw) + 34px); right: 0; bottom: 5vh; display: flex; justify-content: flex-end; align-items: flex-end; gap: 20px; pointer-events: none; }
-#tInfo { position: relative; flex: none; padding: 16px 40px 16px 44px; isolation: isolate; }
-#tInfo::before { content: ''; position: absolute; z-index: -1; inset: 0 -40px 0 10px; background: var(--bg); transform: skewX(-10deg); border-left: 7px solid var(--ac); }
-#tInfo small { display: block; font-size: 13px; color: var(--sub); } #tInfo b { font-size: 19px; }
-#tInfo div { display: flex; gap: 30px; margin-top: 8px; font: italic 700 20px BC, NJ, sans-serif; } #tInfo div small { font: 500 13px NJ, sans-serif; }
-#tInfo i { font: italic 700 40px/1.05 BC, NJ, sans-serif; }
 #menu { display: none; background: #07090ceb; padding: 5vh 4vw; gap: 3vw; } #menu.open { display: flex; }
 .mnL { width: 330px; flex: none; } .mnL .bar { min-height: 50px; font-size: 17px; }
 body.titling #mRestart, body.titling #mReplayLast, body.titling #mReplayBest, body.titling #mTitle { display: none; }
@@ -124,9 +112,7 @@ body:has(#result.open) #tl, body:has(#result.open) #tl2, body:has(#result.open) 
 #rsTable td { text-align: right; font: italic 700 23px BC, sans-serif; font-variant-numeric: tabular-nums; } #rsTable tr { border-bottom: 1px solid #ffffff24; }
 .hz { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; } .hz .bar { margin: 0; min-height: 48px; font-size: 17px; } .hz .bar::before { background: #2a3036; } .hz .bar.foc::before { background: var(--ac); }
 @media (max-height: 480px) {
-  .layer .bar { min-height: 34px; font-size: 14px; margin-bottom: 3px; padding: 0 20px; } .bar small { font-size: 12px; } #startBtn { font-size: 16px; }
-  #title { padding: 4vh max(5vw, env(safe-area-inset-left)); } .sub { font-size: 14px; margin: 5px 0 2.5vh; } .bars { width: 46vw; }
-  #tFoot { left: calc(max(5vw, env(safe-area-inset-left)) + 46vw + 14px); bottom: 7vh; gap: 10px; } #tInfo { padding: 8px 24px 8px 30px; } #tInfo i { font-size: 24px; } #tInfo b { font-size: 14px; } #tInfo div { font-size: 14px; gap: 18px; margin-top: 2px; } #tInfo small, #tInfo div small { font-size: 10px; }
+  .layer .bar { min-height: 34px; font-size: 14px; margin-bottom: 3px; padding: 0 20px; } .bar small { font-size: 12px; }
   #menu { padding: 3vh max(3vw, env(safe-area-inset-left)); } .mnL { width: 200px; } .tabs button { min-height: 34px; font-size: 14px; } .row { min-height: 36px; } .row label { width: 130px; font-size: 13px; } h2 { font-size: 18px; margin-bottom: 8px; }
   #rsWild { top: 6vh; max-height: 88vh; padding: 8px 10px; } #rsWildHead { font-size: 12px; margin-bottom: 5px; } #rsWildHead b { font-size: 13px; } #rsWildList { gap: 5px; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); } .rsCard { font-size: 10.5px; } #rsWild .bar { min-height: 30px; margin-top: 6px; font-size: 13px; }
   #result { padding-top: 3vh; padding-bottom: 3vh; padding-left: max(5vw, env(safe-area-inset-left)); } #rsTitle { font-size: 18px; margin: 0; } #rsTime { font-size: 40px; } #rsDiff { font-size: 12px; line-height: 1.25; min-height: 20px; } #rsDiff b { font-size: 16px; line-height: 1; } #rsDiff small.rk { font-size: 12px; } #rsTable { margin: 4px 0 8px; } #rsTable th { font-size: 12px; padding: 1px 0; } #rsTable td { font-size: 15px; padding: 1px; } .hz .bar { min-height: 34px; }
@@ -268,7 +254,6 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 
 #mInput { white-space: pre-wrap; font-size: 12px; line-height: 1.6; color: var(--sub); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* チケットと開放 */
-#tTicket { margin: 2px 0 10px; font-size: 13px; font-weight: 700; color: var(--ac); }
 .pkLock { position: absolute; left: 8px; top: 5px; font-size: 10px; font-weight: 700; color: #f0b030; }
 .pkOk.off { opacity: 0.55; }
 /* 設定の「調整」（v0.109） */
@@ -278,21 +263,7 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 .row .buy, h3 .buy { flex: none; background: var(--ac); color: #08130c; font-weight: 700; }
 [data-sec=tune] h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; } #mTuneList .lock { opacity: .4; }
 .row .buy:disabled, h3 .buy:disabled { background: #2a2f34; color: #b8bec4; }
-#title .bar { min-height: min(56px, 6.9vh); }
-/* 黒い CR-X（AI）への案内 */
-#tRival { position: absolute; right: 0; top: 4vh; width: clamp(300px, 27vw, 400px); padding: 12px 24px 14px 44px; display: grid; grid-template-columns: 44% 1fr; column-gap: 12px; align-items: center; isolation: isolate; }
-#tRival::before { content: ''; position: absolute; z-index: -1; inset: 0 -40px 0 0; background: var(--bg); transform: skewX(-10deg); border-left: 7px solid var(--ac); }
-#tRival h3, #tRvParts, #tRvTime, #tRvGo { grid-column: 1 / -1; } #tRival h3 { margin: 0; font-size: 19px; font-weight: 900; white-space: nowrap; } #tRival h3 b { color: var(--ac); font-weight: 900; } #tRival h3 small { font-size: 12px; }
-#tRival img { width: 100%; margin: 6px 0 4px; padding: 5px 8px; box-sizing: border-box; background: linear-gradient(100deg, #aab4bc, #6d777f); clip-path: polygon(7% 0, 100% 0, 93% 100%, 0 100%); }
-#tRvParts { font-size: 11px; line-height: 1.5; color: var(--sub); }
-#tRvSpec { font-size: 12px; line-height: 1.4; } #tRvSpec i { font: italic 700 25px/1.1 BC, sans-serif; margin-right: 1px; } #tRvSpec span { margin-right: 9px; white-space: nowrap; } #tRvSpec small { display: block; font-size: 11px; color: var(--sub); }
-#tRvTime { padding-top: 4px; font-size: 12px; display: flex; justify-content: space-between; align-items: baseline; } #tRvTime i { font: italic 700 25px/1.2 BC, NJ, sans-serif; } #tRvTime small { color: var(--sub); }
-#title #tRvGo::before { border: 1px solid var(--ac); }
-#title #tRvGo { width: 100%; min-height: 34px; margin: 6px 0 0; padding: 0 18px; font-size: 15px; }
-#tNote { flex: 0 1 400px; margin: 0; padding: 10px 14px; background: var(--bg); font-size: 12px; line-height: 1.6; }
 .pkRank th { width: 2.2em; font: italic 700 18px BC, sans-serif; opacity: .8; } .pkRank td { text-align: left; } .pkRank td:nth-child(2) { font: italic 700 18px BC, sans-serif; white-space: nowrap; } .pkRank td:last-child { text-align: right; font-size: 11px; opacity: .65; white-space: nowrap; } .pkRank .top th, .pkRank .top td:nth-child(2) { color: var(--ac); opacity: 1; }
-@media (max-height: 480px) { #title .bar { min-height: min(30px, 7vh); margin-bottom: 2px; } #title .bar small { font-size: 11px; } #title .sub { margin: 2px 0 1vh; } #tTicket { margin: 0 0 4px; font-size: 12px; } #tNote { font-size: 9px; line-height: 1.45; padding: 5px 8px; }
-  #tRival { top: 3vh; width: 31vw; padding: 5px 16px 7px 30px; grid-template-columns: 36% 1fr; column-gap: 8px; } #tRival h3 { font-size: 13px; } #tRival h3 small { font-size: 9px; } #tRival img { margin: 2px 0; padding: 2px 4px; } #tRvParts { font-size: 8px; line-height: 1.35; } #tRvSpec { font-size: 9px; line-height: 1.3; } #tRvSpec i { font-size: 15px; } #tRvSpec span { margin-right: 4px; } #tRvSpec small { font-size: 8px; } #tRvTime { font-size: 9px; padding-top: 0; } #tRvTime i { font-size: 16px; } #title #tRvGo { min-height: 24px; font-size: 12px; margin-top: 2px; } }
 #rsDiff small.rk { color: inherit; }
 
 #mDevPw { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font-size: 16px; color: inherit; background: #0006; border: 1px solid #ffffff30; } #mDevMsg { flex: none; font-size: 13px; } #mDevPw.foc { border-color: var(--ac); }
@@ -343,3 +314,31 @@ body.replaying #lensT { display: none !important; }
 body:is(.replaying, .lesson) :is(#lens, #lensT) { translate: none !important; scale: none !important; }
 body.lens #touch .tbtns { left: max(14px, env(safe-area-inset-left)); transform: none; }
 body.lens:not(.titling) #credit { display: none; } /* 出典は開始画面に出る。走行中はメーターと重なるため */
+
+/* ---------- 開始画面「稜線」（v0.148、js/ui/ridge.js が --u・--L・--R と、線・スタート・図鑑の位置を決める） ---------- */
+#title { --mint: #96f0cd; --u: 1px; --L: 60px; --R: 60px; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); overflow: hidden; color: #fff; font-family: MN, LL, NL, NJ, sans-serif; font-weight: 300; text-shadow: 0 0 10px rgba(0,0,0,.6), 0 0 3px rgba(0,0,0,.6); background: linear-gradient(100deg, rgba(20,20,20,.4), rgba(20,20,20,.22) 28%, rgba(20,20,20,0) 50%); }
+#title > * { position: absolute; margin: 0; }
+#title svg { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#ridge { inset: 0; width: 100%; height: 100%; pointer-events: none; } #ridge text { fill: #fff; stroke: none; text-anchor: middle; }
+#title h1 { left: var(--L); top: calc(var(--u) * 42); font: inherit; font-size: calc(var(--u) * 25); line-height: 1.3; letter-spacing: .16em; white-space: nowrap; }
+#tTicket { right: var(--R); top: calc(var(--u) * 46); display: flex; align-items: center; gap: calc(var(--u) * 6); font-size: calc(var(--u) * 16); opacity: .9; } #tTicket svg { width: calc(var(--u) * 21); }
+#title button { display: flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1.25; text-shadow: inherit; text-align: left; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+#title button.foc { color: var(--mint); } #title button:disabled { opacity: .45; cursor: default; }
+#tCourse { left: var(--L); top: calc(var(--u) * 112); min-height: calc(var(--u) * 56); max-width: calc(100% - var(--L) - var(--R)); align-items: baseline !important; gap: calc(var(--u) * 18); } #tCourse span { font-size: calc(var(--u) * 42); letter-spacing: .06em; } #tCourse small { font-size: calc(var(--u) * 17); letter-spacing: .06em; }
+#title #tCar { left: var(--L); top: calc(var(--u) * 184); min-height: calc(var(--u) * 60); gap: calc(var(--u) * 14); font-size: calc(var(--u) * 24); } #tCar i { width: calc(var(--u) * 112); height: calc(var(--u) * 60); background: 50% 62% / 148% no-repeat; } #tCar b { width: calc(var(--u) * 26); aspect-ratio: 1; border-radius: 50%; border: 1px solid #fffc; }
+#startBtn, #tZukan i { border-radius: 50%; border: 1px solid rgba(255,255,255,.6) !important; background: rgba(24,24,24,.62) !important; } #startBtn { justify-content: center; } #startBtn svg { width: 56%; margin-left: 4%; }
+#startBtn.foc, #tZukan.foc i { border-color: var(--mint) !important; box-shadow: 0 0 0 1px var(--mint); }
+#tZukan { gap: calc(var(--u) * 13); } #tZukan i { height: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; } #tZukan svg { width: 54%; } #tZukan span { font-size: calc(var(--u) * 17); letter-spacing: .06em; } #tZukan small { display: block; font-size: calc(var(--u) * 13); letter-spacing: 0; opacity: .85; }
+#tItems { left: calc(var(--L) - var(--u) * 10); right: calc(var(--R) - var(--u) * 10); bottom: calc(var(--u) * 48); display: grid; grid-template-columns: repeat(7, 1fr); }
+#tItems button { flex-direction: column; justify-content: flex-start; gap: calc(var(--u) * 3); min-height: calc(var(--u) * 66); font-size: calc(var(--u) * 14); text-align: center; } #tItems svg { width: calc(var(--u) * 26); } #tItems small { font-size: calc(var(--u) * 12); min-height: 1.25em; opacity: .85; }
+#tNote { left: 0; width: 100%; bottom: calc(var(--u) * 24); text-align: center; font-size: calc(var(--u) * 12); line-height: 1.3; opacity: .9; white-space: nowrap; }
+body.titling #hud { z-index: 31; } body.titling #credit { bottom: 8px; opacity: .85; font: 300 10px MN, LL, NL, NJ, sans-serif; } #titleVer { right: var(--R); bottom: calc(var(--u) * 24); font-size: calc(var(--u) * 11); opacity: .7; }
+@media (max-height: 480px) {
+  #title h1 { top: calc(var(--u) * 20); font-size: calc(var(--u) * 16); } #tTicket { top: calc(var(--u) * 21); font-size: calc(var(--u) * 13); } #tTicket svg { width: calc(var(--u) * 17); }
+  #tCourse { top: calc(var(--u) * 47); min-height: calc(var(--u) * 36); gap: calc(var(--u) * 12); } #tCourse span { font-size: calc(var(--u) * 25); } #tCourse small { font-size: calc(var(--u) * 12); }
+  #title #tCar { top: calc(var(--u) * 84); min-height: calc(var(--u) * 40); gap: calc(var(--u) * 10); font-size: calc(var(--u) * 16); } #tCar i { width: calc(var(--u) * 74); height: calc(var(--u) * 40); } #tCar b { width: calc(var(--u) * 18); }
+  #tZukan { gap: calc(var(--u) * 9); } #tZukan span { font-size: calc(var(--u) * 13); } #tZukan small { font-size: calc(var(--u) * 10.5); }
+  #tItems { bottom: calc(var(--u) * 27); } #tItems button { min-height: calc(var(--u) * 48); font-size: calc(var(--u) * 11.5); gap: calc(var(--u) * 1); } #tItems svg { width: calc(var(--u) * 20); } #tItems small { font-size: calc(var(--u) * 10); }
+  #tNote { bottom: calc(var(--u) * 13); font-size: calc(var(--u) * 9); } #titleVer { bottom: calc(var(--u) * 13); font-size: calc(var(--u) * 8); }
+  body.titling #credit { bottom: 2px; font-size: 7.5px; opacity: .8; }
+}

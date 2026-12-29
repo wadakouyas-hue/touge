@@ -25,7 +25,7 @@ let bad = 0; const is = (name, a, w) => { const ok = JSON.stringify(a) === JSON.
 const mode = () => p.evaluate(() => { const m = __game.mode; return [m.started, m.paused, m.result]; });
 await shot('_title');
 is('開始画面の初め', await foc(), 'startBtn');
-await dir('down'); await dir('down'); is('下へ2つ', await foc(), 'tCourse');
+for (let i = 0; i < 3; i++) await dir('up'); is('上へ3つ', await foc(), 'tCourse');
 await btn(OK); is('コースの選択画面', await p.locator('#picker.open').count(), 1); await btn(BACK); is('もどる', await p.locator('#picker.open').count(), 0);
 if (kind === 'wheel') { await btn(4); is('右パドル = 次へ', await foc() !== 'startBtn', true); }
 await p.evaluate(() => document.querySelector('#tSet').click()); await frames(3); is('設定を開く', await mode(), [false, true, false]);
@@ -35,7 +35,7 @@ await shot('_menu');
 await dir('left'); is('メーターを横棒に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'bar');
 await dir('left'); is('新しい画面へ', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'lens');
 await btn(BACK); is('設定を閉じる', await mode(), [false, false, false]);
-await p.evaluate(() => document.querySelector('#startBtn').classList.contains('foc')); while (await foc() !== 'startBtn') await dir('up');
+await p.evaluate(() => document.querySelector('#startBtn').classList.contains('foc')); while (await foc() !== 'startBtn') await dir('down');
 await btn(OK); await frames(3); is('走行開始', await mode(), [true, false, false]);
 await btn(MENU); await frames(2); is('走行中にメニュー', await mode(), [true, true, false]); await btn(MENU); is('メニューを閉じる', await mode(), [true, false, false]);
 // 計測を始め、ベスト（5秒遅い仮の記録）を入れてゴール直前へ

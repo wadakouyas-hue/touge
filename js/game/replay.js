@@ -94,6 +94,18 @@ function open() {
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
+// リプレイの記録 → ゴーストの記録（0.1秒ごとの位置と向き、timeattack.js の best と同じ並び）。「直前の走り」と走る時に使う（v0.148）
+export function ghostOfReplay(rep) {
+  if (!rep || rep.n < 10) return null;
+  const D = rep.data, S = rep.stride, end = rep.end ?? rep.time, g = []; let a = 0;
+  for (let k = 0; ; k++) {
+    const t = k * 0.1; if (t > end) break; while (a < rep.n - 2 && D[(a + 1) * S] <= t) a++; if (D[(a + 1) * S] < t) break;
+    const o = a * S, p = o + S, u = Math.max(0, Math.min(1, (t - D[o]) / Math.max(1e-6, D[p] - D[o]))), dot = D[o + 4] * D[p + 4] + D[o + 5] * D[p + 5] + D[o + 6] * D[p + 6] + D[o + 7] * D[p + 7], sg = dot < 0 ? -1 : 1;
+    for (let j = 1; j <= 7; j++) g.push(D[o + j] + (D[p + j] * (j > 3 ? sg : 1) - D[o + j]) * u);
+  }
+  return { time: rep.time, splits: rep.splits || [], pens: rep.pens, ghost: g, h: rep.h, last: true };
+}
+
 export async function saveReplay(key, rep) {
   const db = await open();
   await new Promise((res, rej) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(rep, key); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });

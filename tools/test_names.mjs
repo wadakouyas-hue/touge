@@ -12,7 +12,7 @@ const st = (p) => p.evaluate(() => [__game.car.spec.id, __game.garage.d.used, __
 let p = await open('prelude_bf1', false), s = await st(p); ok(s[0] === 'ep3' && s[1] === 3 && s[2] === 'ep3' && !s[3].prelude_bf1 && s[3].ep3.length === 1, '外した車に乗っていたら初めの車へ、使ったチケット2枚が戻る ' + JSON.stringify(s));
 await p.reload(); await p.waitForFunction('window.__game?.garage', null, { timeout: 60000 }); s = await st(p); ok(s[1] === 3, '読み直しても二重には返らない');
 await p.waitForTimeout(600); await p.screenshot({ path: out + '_title.png' }); let t = await p.innerText('body'); ok(!REAL.test(bare(t)), '開始画面に実名が無い ' + (bare(t).match(REAL) || ''));
-const h = await p.evaluate(() => { const e = document.querySelector('#tRival h3'); return [e.scrollWidth, e.clientWidth, e.getBoundingClientRect().right, innerWidth]; }); ok(h[0] <= h[1] + 1, '案内の見出しが欄に収まる ' + h);
+ok(await p.evaluate(() => document.getElementById('tCar').getBoundingClientRect().right < innerWidth * 0.6), '開始画面の車名が欄に収まる');
 await p.click('#tCar'); await p.waitForSelector('.pkCard'); ok(await p.locator('.pkCard').count() === 77, '一覧は77台');
 const over = await p.evaluate(() => [...document.querySelectorAll('.pkCard .pkName')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.parentElement.clientHeight + 1).map((e) => e.innerText.split('\n')[1])); ok(!over.length, '字がはみ出さない ' + over);
 await p.screenshot({ path: out + '_a.png' }); let bad = [];

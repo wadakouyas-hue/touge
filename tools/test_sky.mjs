@@ -13,7 +13,7 @@ await p.addInitScript((c) => { if (!localStorage.getItem('touge.settings')) loca
 await p.goto('http://localhost:8123/index.html');
 await p.waitForFunction(() => window.__game?.course?.group, null, { timeout: 40000 });
 await p.waitForTimeout(500); await p.screenshot({ path: out + '_title.png' });
-ok('開始画面の空', /:\d\d .+・/.test(await p.textContent('#tSky')), await p.textContent('#tSky'));
+ok('開始画面の空', /・.+・/.test(await p.textContent('#tSky')), await p.textContent('#tSky'));
 const st = await p.evaluate(() => {
   const g = window.__game, W = {}, N = {}, X = {}; let same = 0, prev = '', night = 0; const n = 4000;
   for (let i = 0; i < n; i++) {
@@ -26,10 +26,9 @@ console.log(JSON.stringify(st));
 ok('4つの季節がほぼ同じ割合', Object.values(st.N).length === 4 && Object.values(st.N).every((v) => Math.abs(v - 25) < 3)); ok('雨と雪がどちらも約6%', Math.abs(st.W.rain - 6) < 1.6 && Math.abs(st.W.snow - 6) < 1.6);
 ok('雪は冬だけ・雨は冬以外', !st.X.includes('winterrain') && !['spring', 'summer', 'autumn'].some((k) => st.X.includes(k + 'snow'))); ok('夜も出る', st.night > 8 && st.night < 22, st.night.toFixed(1) + '%'); ok('時間の流れ 24倍', st.flow === 24);
 ok('路面は晴れのまま・気温22', st.weather === 'clear' && st.amb === 22 && !st.wet);
-await p.click('#tSky'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_menu.png' });
+await p.click('#tSet'); await p.click('[data-tab="road"]'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_menu.png' });
 ok('時刻と時間の流れの設定が無い', await p.evaluate(() => !document.querySelector('#mTimeMode, #mTime, #mFlow')));
-await p.selectOption('#mWeather', 'snow'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_menu2.png' });
-const f = await p.evaluate(() => ({ ...window.__game.skySt })); ok('雪を選ぶと冬', f.weather === 'snow' && f.season === 'winter');
+ok('天気を選ぶ欄が無い', await p.evaluate(() => !document.querySelector('#mWeather')));
 await p.click('#mClose'); await p.click('#startBtn');
 // 走り始めてからの時計とリプレイ
 const r = await p.evaluate(async () => {
@@ -41,7 +40,6 @@ const r = await p.evaluate(async () => {
 ok('計測が始まるまで時計は止まる', r.t0 === r.t1); ok('2分で約48分進む（5分で2時間）', r.d > 46 && r.d < 52, r.d.toFixed(1)); ok('雪でも路面は晴れと同じ', r.mu === 'clear');
 await p.waitForTimeout(500); await p.screenshot({ path: out + '_run.png' });
 // リプレイは、走った時の空になる
-await p.selectOption('#mWeather', 'auto', { force: true }).catch(() => {});
 const q = await p.evaluate(async () => {
   const g = window.__game, T = g.ta, C = T.course, w = (ms) => new Promise((r) => setTimeout(r, ms));
   g.newSky({ weather: 'rain', season: 'autumn', time: 9, flow: 24, auto: false, mist: null }); T.reset(); await w(200); T.state = 'running'; await w(1500);
