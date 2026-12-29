@@ -22,5 +22,5 @@ await p.reload(); await ready(); ok((await state()).tire === 'flagship', '読み
 await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await p.waitForTimeout(1500); await ready(); const d = await state(); ok(d.car !== 'ep3', '別の車に乗れる ' + d.car);
 await menu(); await p.click('#mDevBtn'); await p.waitForTimeout(1500); await ready(); const e = await state(), g0 = JSON.parse(a.garage), g1 = JSON.parse(e.garage);
 ok(e.dev === undefined && e.car === 'ep3' && e.tire !== 'flagship' && g1.used === 0 && JSON.stringify([g0.cars, g0.courses, g0.parts]) === JSON.stringify([g1.cars, g1.courses, g1.parts]), '終わると元の車・開放に戻る');
-ok(await locks('#mCourse') > 5, 'コースにも鍵が戻る');
+ok(await locks('#tCourse') > 5, 'コースにも鍵が戻る');
 console.log(bad ? `NG ${bad}` : '全部 OK'); await b.close(); process.exit(bad ? 1 : 0);

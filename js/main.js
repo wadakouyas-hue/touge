@@ -55,12 +55,14 @@ import { TrackCams } from './game/replaycam.js';
 import { Director, RIGS } from './game/director.js';
 import { Ridge, icon } from './ui/ridge.js';
 import { showTicket } from './ui/ticket.js';
+import { SettingsView, pic } from './ui/settings.js';
+import { ResultRidge } from './ui/result.js';
 import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
-import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay, deleteReplay } from './game/replay.js';
+import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/replay.js';
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.149.0';
+export const VERSION = '0.150.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -70,8 +72,9 @@ const settings = Object.assign({
   weather: 'auto', view: 'bonnet', autoShift: true, sMode: false, autoClutch: true, abs: true, tcs: true,
   engineSound: 'auto', map: 'both', meter: 'lens', autoReturn: true, stations: true, mapStations: false, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
-// v0.8 から：駆動方式は「車に合わせる」が初期値
-if (!settings.v8) { settings.drive = 'auto'; settings.v8 = true; }
+// v0.150（yas 2026-12-29）：駆動方式とエンジン音はいつも車に合わせる。道に戻す・道筋の表示は選べなくしたので、前に「しない」にしていた人も一度だけ「する」に戻す
+settings.drive = settings.engineSound = 'auto';
+if (!settings.v150) { settings.autoReturn = settings.guide = true; settings.v150 = true; }
 if (!settings.v147) { settings.meter = 'lens'; settings.v147 = true; } // 新しい走行画面に一度だけ切り替える（前の画面は設定で選べる）
 if (!settings.v1471) { settings.stations = true; settings.v1471 = true; } // v0.147.0 で消した道ばたの札を一度だけ戻す（yas 2026-12-29）
 // 走り方のレクチャー（?lesson=1、game/lesson.js）：黒い CR-X と群サイB を一時的に使う。この間は設定・開放・走行距離を何も保存しない
@@ -271,9 +274,10 @@ const autoRet = new AutoReturn(course);
 // 群サイ（サーキット扱いのコース）は、タイヤを温めてから走り出したことにして 50℃ で始める（yas 2026-12-22）
 if (course.circuit) { car.startTemp = 50; car.resetTireTemps(); }
 
-const runMet = new Map(); // この走行で出会った生きもの id → [回数, 初めてか]（v0.109、結果画面に出す）
+let metF = 0; // 今どこまで走ったか（0〜1）。出会った場所の記録に使う
+const runMet = new Map(); // この走行で出会った生きもの id → [回数, 初めてか, 初めに出会った所の割合]（v0.109、結果画面に出す）
 function placeAtStart() {
-  runMet.clear(); rareFx.hide();
+  runMet.clear(); rareFx.hide(); metF = 0;
   document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
@@ -407,14 +411,14 @@ function updateLens(roadInfo) { // 新しい走行画面。iPhone は1秒に約3
 
 // ---------- メニュー ----------
 const menu = $('menu');
-function openMenu(open, tab) { menu.classList.toggle('open', open); paused = open; if (open) { syncMenu(); saveMsg = backMsg; backMsg = ''; fileData = null; snapSure = false; syncSave(); if (tab) showTab(tab); $('mClose').textContent = started ? '走行に戻る' : 'もどる'; } else if (!started) syncTitle(); }
+function openMenu(open, tab) { menu.classList.toggle('open', open); paused = open; if (open) { syncMenu(); saveMsg = backMsg; backMsg = ''; fileData = null; snapSure = false; syncSave(); $('mClose').setAttribute('aria-label', started ? '走行に戻る' : 'もどる'); showTab(tab || tabNow); setView.start(); } else if (!started) syncTitle(); }
 const tabBtns = [...menu.querySelectorAll('[data-tab]')];
-let tabNow = ''; function showTab(k) { tabNow = k; for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; }
+let tabNow = 'car'; function showTab(k) { tabNow = k; for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; setView.tab(k); }
 for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
+for (const [id, k] of [['mClose', 'back'], ['mRestart', 'again'], ['mReplayLast', 'replay'], ['mReplayBest', 'replay'], ['mTitle', 'home']]) $(id).insertAdjacentHTML('afterbegin', pic(k));
 function syncMenu() {
   $('mView').value = view; syncS();
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
-  $('mDrive').value = settings.drive === 'auto' ? 'auto' : settings.drive;
   $('mWidth').value = fit.width; syncParts();
   $('mFfbStr').value = ffb.strength; $('mFfbRoad').value = ffb.road; $('mFfbSlip').value = ffb.slip; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
@@ -422,11 +426,10 @@ function syncMenu() {
   // トラクションコントロールは、実車に付いている車だけ切り替えられる
   $('mTcs').value = !spec.tcs ? 'none' : settings.tcs !== false ? 'on' : 'off'; $('mTcs').disabled = !spec.tcs;
   $('mAbs').value = spec.abs ? 'on' : 'off';
-  $('mSound').value = settings.engineSound; $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
+  $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
   $('mVol').value = sound.volume; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
-  $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
+  $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mMiniMap').value = settings.map;
   $('mRange').value = String(input.wheelRange);
-  $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
   soundNote(); $('mVersion').textContent = 'v' + VERSION;
 }
 // 天気の設定を変えたら、その場で反映する
@@ -434,22 +437,12 @@ $('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settin
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); layout?.apply(); saveSettings(); };
 $('mMapStations').onchange = (e) => { settings.mapStations = e.target.value === 'on'; showStations(); saveSettings(); };
 $('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
-$('mGuideRow').style.display = course.pads ? '' : 'none';
-$('mGuide').value = settings.guide === false ? 'off' : 'on';
-$('mGuide').onchange = (e) => { settings.guide = e.target.value === 'on'; showGuide(); saveSettings(); };
-$('mAutoRet').onchange = (e) => { settings.autoReturn = e.target.value === 'on'; autoRet.reset(null); saveSettings(); };
 $('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
 $('mShift').onchange = (e) => {
   if (spec.automatic && e.target.value === 'h' || (spec.cvt || spec.hybrid) && e.target.value !== 'at') { e.target.value = 'at'; return; } // CVT・ハイブリッドは段が無い
   car.autoShift = e.target.value === 'at'; settings.autoShift = car.autoShift;
   settings.hShifter = e.target.value === 'h'; saveSettings(); syncS();
   if (settings.hShifter && !input.wheelMap?.shifter) alert('シフターの位置がまだ覚えられていません。「ハンコンの割り当て」をやり直して、シフターの段で各ギアに入れてください。');
-};
-$('mDrive').onchange = (e) => {
-  settings.drive = e.target.value; saveSettings();
-  car.setLayout(driveOf());
-  ta = newTA();
-  placeAtStart(); syncMenu();
 };
 $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { lines.push(t); $('mFfbStatus').textContent = lines.join('\n'); }); };
 // パーツを付け替える
@@ -468,7 +461,7 @@ FIT.body = FIT.wheel = () => { car.setParts(fit); car.setTire(fit.tire, widthOf(
 FIT.wide = () => { car.setParts(fit); FIT.width(); showWidths(); };
 // 細かい調整（car/tuning.js）：つまみを動かすたびに、パーツ → タイヤ → 足回りの順に入れ直す
 FIT.tune = () => { car.setTune(fit.tune); car.setParts(fit); car.setTire(fit.tire, widthOf()); FIT.susp(); };
-const setPart = (k, v) => { garage.setFit(spec.id, k, v); fit = garage.fit(spec.id); FIT[k](); };
+const setPart = (k, v) => { garage.setFit(spec.id, k, v); fit = garage.fit(spec.id); FIT[k](); if (k === 'susp') FIT.tune(); }; // 調整は、純正の足では効かない（garage.fit）
 $('mWidth').onchange = (e) => setPart('width', e.target.value);
 // 開放が要るパーツ：選ぶと右に「チケット1枚で開放」のボタンが出て、押すまでは付かない
 const deg = (r) => Math.round(r * 180 / Math.PI);
@@ -494,20 +487,19 @@ const PART_UI = {
 };
 // この車に付けられない物は、選択肢か行ごと消す（ターボの無い車のブーストアップ、AT のクロスミッションなど）
 for (const [k, e] of Object.entries(PART_UI)) { e[1] = e[1].filter(([v]) => partFits(spec, k, v)); if (e[1].length < 2) $(e[0]).closest('.row').style.display = 'none'; }
-const ticketText = () => garage.dev ? '不要（デベロッパーモード）' : `${garage.tickets}枚（次の1枚まで あと ${garage.nextKm.toFixed(1)}km）`;
 function syncPart(k) {
   const el = $(PART_UI[k][0]), v = el.value, buy = el.parentNode.querySelector('.buy'), own = garage.hasPart(spec.id, k, v);
   buyButton(buy, own);
 }
 function buyButton(buy, own) {
   buy.style.display = own ? 'none' : ''; buy.disabled = garage.tickets < 1;
-  buy.textContent = garage.tickets < 1 ? `りんごチケット不足（あと ${garage.nextKm.toFixed(1)}km）` : `1枚で開放（残り ${garage.tickets}枚）`;
+  buy.textContent = garage.tickets < 1 ? `チケット不足（あと ${garage.nextKm.toFixed(1)}km）` : '1枚で開放';
 }
 function syncParts() {
   syncTune();
   for (const [k, [id, list]] of Object.entries(PART_UI)) { $(id).innerHTML = list.map(([v, t]) => `<option value="${v}">${t}${garage.hasPart(spec.id, k, v) ? '' : ' ※りんごチケット1枚'}</option>`).join(''); $(id).value = fit[k]; syncPart(k); }
   const p = enginePower(spec), q = spec.info; $('mPower').textContent = `${p.ps}PS / ${p.nm}Nm` + (p.ps !== q.ps || p.nm !== q.nm ? `（純正 ${q.ps}PS / ${q.nm}Nm）` : '');
-  $('mTicket').textContent = $('mTicket2').textContent = ticketText(); $('tTicket').innerHTML = `${icon('apple')}<span>${garage.dev ? '∞' : garage.tickets}</span>`;
+  $('mTicket').innerHTML = $('tTicket').innerHTML = `${icon('apple')}<span>${garage.dev ? '∞' : garage.tickets}</span>`;
 }
 for (const [k, [id]] of Object.entries(PART_UI)) {
   $(id).onchange = (e) => { if (garage.hasPart(spec.id, k, e.target.value)) { setPart(k, e.target.value); syncParts(); } else syncPart(k); };
@@ -517,16 +509,18 @@ for (const [k, [id]] of Object.entries(PART_UI)) {
 $('mTuneList').innerHTML = TUNE.map((t) => `${t.group ? `<h3 data-g="${t.g}">${t.group}<button class="buy"></button></h3>` : ''}<div class="row" data-t="${t.k}"><label>${t.name}</label><input type="range" min="${t.min}" max="${t.max}" step="${t.step}" data-step="${t.step}" aria-label="${t.name}"><output title="押すと標準に戻る"></output></div>`).join('');
 const tuneRows = Object.fromEntries([...$('mTuneList').querySelectorAll('.row')].map((r) => [r.dataset.t, { row: r, inp: r.querySelector('input'), out: r.querySelector('output') }]));
 const tuneBuy = [...$('mTuneList').querySelectorAll('h3')];
+const setView = new SettingsView(menu, { ticket: () => [garage.tickets, garage.nextKm], onPick: (e) => nav.focus(e, false, false) }); // 目次・項目・選択肢の並び（ui/settings.js）
 function syncTune() {
-  for (const h of tuneBuy) buyButton(h.querySelector('.buy'), garage.hasPart(spec.id, 'tune', h.dataset.g));
+  const std = fit.susp === 'stock'; // 調整は、サスペンションが純正以外の時だけ使える（yas 2026-12-29）
+  for (const h of tuneBuy) buyButton(h.querySelector('.buy'), std || garage.hasPart(spec.id, 'tune', h.dataset.g));
   { const d = downforceAt150(spec); $('mDown').textContent = `150km/h で ${Math.abs(d).toFixed(0)}kg ${d < 0 ? '浮き上がる' : '押しつける'}`; }
   let n = 0;
-  for (const t of TUNE) { const { row, inp, out } = tuneRows[t.k], v = car.tune[t.k] || 0, fits = tuneFits(car, t.k); row.style.display = fits ? '' : 'none'; if (fits && v) n++; const lock = !garage.hasPart(spec.id, 'tune', t.g); inp.disabled = lock; row.classList.toggle('lock', lock); inp.value = v; out.textContent = tuneText(car, t.k); row.classList.toggle('hot', !!v); }
+  for (const t of TUNE) { const { row, inp, out } = tuneRows[t.k], v = car.tune[t.k] || 0, fits = tuneFits(car, t.k); row.style.display = fits ? '' : 'none'; if (fits && v) n++; const lock = std || !garage.hasPart(spec.id, 'tune', t.g); inp.disabled = lock; row.classList.toggle('lock', lock); inp.value = v; out.textContent = tuneText(car, t.k); row.classList.toggle('hot', !!v); }
   let any = false; for (const e of [...$('mTuneList').children].reverse()) { if (e.tagName === 'H3') { e.style.display = any ? '' : 'none'; any = false; } else any ||= e.style.display !== 'none'; } // 中身の無い見出しは出さない
-  $('mTuneN').textContent = n ? `${n}か所を変更中` : 'すべて標準'; $('mTuneReset').disabled = !n;
+  $('mTuneN').textContent = std ? '純正のサスペンションでは使えません' : n ? `${n}か所を変更中` : 'すべて標準'; if (std !== tuneStd) { tuneStd = std; tuneHelp(); } $('mTuneReset').disabled = !n;
 }
-const TUNE_HELP = '調整は、まとまりごとにりんごチケット1枚で開放します（車ごと）。つまみを動かすと、この車だけに保存されます。右の数字を押すと、その項目が標準に戻ります。';
-const tuneHelp = (t) => { $('mTuneNote').innerHTML = t ? `<b>${t.name}</b>　← ${t.lo}<br>→ ${t.hi}` : TUNE_HELP; };
+let tuneStd = null; const TUNE_STD = '調整は、「パーツ」でサスペンションを純正以外にすると使えます。前に決めた値は消えずに残っていて、足を替えるとまた効きます。', TUNE_HELP = '調整は、まとまりごとにりんごチケット1枚で開放します（車ごと）。つまみを動かすと、この車だけに保存されます。数字を押すと、その項目が標準に戻ります。';
+const tuneHelp = (t) => { $('mTuneNote').innerHTML = t ? `<b>${t.name}</b>← ${t.lo}<br>→ ${t.hi}` : tuneStd ? TUNE_STD : TUNE_HELP; };
 const setTune = (d) => { const o = cleanTune({ ...garage.rawTune(spec.id), ...d }); garage.setFit(spec.id, 'tune', o); fit = garage.fit(spec.id); FIT.tune(); syncTune(); };
 for (const t of TUNE) {
   const { inp, out } = tuneRows[t.k];
@@ -598,7 +592,7 @@ const picker = new Picker($('picker')); let pickCam = false;
 const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || !HIDDEN.includes(c.id)).map((c) => ({ ...carCard(c), paint: paintById(garage.fit(c.id).paint) }))); picker.open({ kind: 'car', title: '車', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } }); };
 // ボディカラー（v0.143、yas）：選ぶと、その場で塗り替わる。レクチャーは黒い車の走りを見せる画面なので出さない
 const paintShop = new PaintShop(renderer, spec, TOUCH, () => renderer.render(scene, camera));
-const syncPaint = () => { $('mPaint').textContent = `${paintById(fit.paint)?.name || '純正の色'}（変える）`; $('mPaintRow').style.display = LESSON ? 'none' : ''; }; syncPaint();
+const syncPaint = () => { $('mPaint').textContent = paintById(fit.paint)?.name || '純正の色'; $('mPaintRow').style.display = LESSON ? 'none' : ''; }; syncPaint();
 $('mPaint').onclick = () => picker.open(paintShop.screen({ current: fit.paint || 'stock', kit: kitNow, onPick: (id) => { setPart('paint', id); syncPaint(); syncTitleCar(); },
   lock: { ...lockOf('paint'), has: (id) => garage.hasPart(spec.id, 'paint', id), open: (id) => { const ok = garage.openPart(spec.id, 'paint', id); syncParts(); return ok; } } }));
 let coursesInfo = null, aiTimes = [];
@@ -609,10 +603,7 @@ async function pickCourse(rank = false) {
   picker.open({ kind: rank ? 'rank' : 'course', title: rank ? 'ランキング' : 'コース', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
     onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); location.reload(); } });
 }
-$('mCar').textContent = carCard(spec).jp + '（変える）'; $('mCourse').textContent = curCourse.name + '（変える）';
-if (curCourse.dirs) [...$('mDir').options].forEach((o) => { o.textContent = curCourse.dirs[o.value === 'rev' ? 1 : 0]; });
-$('mDir').value = settings.reverse ? 'rev' : 'fwd';
-$('mDir').onchange = (e) => { settings.reverse = e.target.value === 'rev'; saveSettings(); location.reload(); };
+$('mCar').textContent = carCard(spec).jp;
 // ゴーストの相手を選ぶ（開始画面のボタンと、設定「画面」の「ゴースト」）
 async function setRival(v) {
   settings.rival = v; saveSettings();
@@ -627,11 +618,11 @@ const barHtml = (k, a, b) => `${icon(k)}<span>${a}</span><small>${b}</small>`;
 $('startBtn').innerHTML = icon('start');
 function syncTitleCar() { const p = paintById(fit.paint), c = p && fit.paint !== 'stock'; $('tCar').innerHTML = (c ? `<b style="background:#${p.hex.toString(16).padStart(6, '0')}"></b>` : `<i style="background-image:url(img/cars/${spec.id}.png)"></i>`) + `<span>${carCard(spec).jp}</span>`; }
 $('mCar').onclick = $('tCar').onclick = pickCar;
-$('mCourse').onclick = $('tCourse').onclick = () => pickCourse();
-$('tRank').innerHTML = barHtml('rank', 'ランキング', ''); $('mRank').onclick = $('tRank').onclick = () => pickCourse(true);
+$('tCourse').onclick = () => pickCourse();
+$('tRank').innerHTML = barHtml('rank', 'ランキング', ''); $('tRank').onclick = () => pickCourse(true);
 // 生きもの図鑑（v0.102）
-const syncZukan = () => { const t = `${zukan.count} / ${ALL.length}種類`; $('tZukan').innerHTML = `<i>${icon('zukan')}</i><span>信州図鑑<small>${zukan.count} / ${ALL.length}</small></span>`; $('mZukan').textContent = `${t}（見る）`; };
-$('mZukan').onclick = $('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
+const syncZukan = () => { $('tZukan').innerHTML = `<i>${icon('zukan')}</i><span>信州図鑑<small>${zukan.count} / ${ALL.length}</small></span>`; };
+$('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
 // 図鑑の知らせ。星3以上の知らせが出ている間に来た物は、消えてから順に出す（ふつうの花の知らせで上書きされないように）
 const getQ = []; let getLv = -1;
 const tellGet = (html, lv) => {
@@ -640,7 +631,7 @@ const tellGet = (html, lv) => {
   zukanT = setTimeout(() => { el.classList.remove('on'); getLv = -1; const n = getQ.shift(); if (n) zukanT = setTimeout(() => tellGet(...n), 500); }, lv ? 4600 : 3600);
 };
 const onMeet = (id, where) => {
-  const g = zukan.meet(id, curCourse.name), m = runMet.get(id); if (m) m[0]++; else runMet.set(id, [1, !!g]);
+  const g = zukan.meet(id, curCourse.name), m = runMet.get(id); if (m) m[0]++; else runMet.set(id, [1, !!g, metF]);
   const S = zukanById[id], lv = levelOf(S); if (lv) { rareFx.start(lv, where); sound.rare(lv); } if (!g && !lv) return; if (g) syncZukan();
   tellGet(`<span><small>${g ? `信州図鑑に登録（${zukan.count} / ${ALL.length}）` : `また出会いました（${zukan.d.seen[id][0]}回目）`}</small>${S.name}<i>${lv === 3 ? '超激レア' : lv === 2 ? '極まれ' : '★'.repeat(S.r)}</i></span>`, lv);
   if (g?.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
@@ -689,7 +680,6 @@ $('mSmode').onchange = (e) => setS(e.target.value === 'on');
 $('mTcs').onchange = (e) => { settings.tcs = car.tcsOn = e.target.value === 'on'; saveSettings(); };
 $('mClutch').onchange = (e) => { settings.autoClutch = e.target.value === 'auto'; saveSettings(); };
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
-$('mSound').onchange = (e) => { settings.engineSound = e.target.value; applyEngineSound(); saveSettings(); };
 for (const [id, k] of [['mEcho', 'echo'], ['mBubble', 'bubble']]) $(id).onchange = (e) => { settings[k] = e.target.value === 'on'; applyEngineSound(); saveSettings(); };
 $('mSqueal').onchange = (e) => { settings.squeal = Number(e.target.value); sound.setSqueal(settings.squeal, true); saveSettings(); };
 $('mEngVol').oninput = (e) => { settings.engVol = Number(e.target.value); sound.setEngVol(settings.engVol); saveSettings(); }; sound.setEngVol(settings.engVol || 1);
@@ -704,7 +694,6 @@ $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb
 $('mClose').onclick = () => openMenu(false);
 $('mFpsRow').style.display = TOUCH ? '' : 'none'; $('mFps').value = settings.fps30 ? '30' : '60'; $('mFps').onchange = (e) => { settings.fps30 = e.target.value === '30'; saveSettings(); };
 $('mRestart').onclick = () => { placeAtStart(); openMenu(false); };
-$('mClearBest').onclick = () => { if (confirm('このコースの、今の車の記録（ベスト・ゴースト・ランキング）を消します。よろしいですか？')) { ta.clearBest(); deleteReplay(rpKey('best')).catch(() => {}); syncMenu(); } };
 $('mMap').onclick = () => startMapping();
 const engineLayout = () => (settings.engineSound === 'auto' ? spec.engineLayout : settings.engineSound);
 
@@ -782,43 +771,39 @@ function pickerCamera() {
   camera.up.set(0, 1, 0); camera.lookAt(P.x - Math.sin(a), P.y + 0.05, P.z - Math.cos(a)); camera.fov = 48; camera.clearViewOffset(); camera.updateProjectionMatrix();
 }
 // ---------- ゴール後の結果画面 ----------
-const resultEl = $('result');
+const resultEl = $('result'), resultRidge = new ResultRidge(resultEl, course, ta);
+for (const [id, k, t] of [['rsAgain', 'again', 'もう一度'], ['rsReplay', 'replay', 'リプレイ'], ['rsClose', 'eye', '景色を見る'], ['rsMenu', 'set', '設定'], ['rsHome', 'home', '開始画面']]) $(id).innerHTML = `<i>${pic(k)}</i><span>${t}</span>`;
+$('rsHome').onclick = () => location.reload();
 function resultOpen() { return resultEl.classList.contains('open'); }
 function showResult() {
   const R = ta.result; if (!R) return;
   $('rsCourse').textContent = `${curCourse.name} ${runLabel()}　${carCard(spec).jp}`;
   $('rsTitle').textContent = R.isBest ? (R.prev ? 'ベスト更新' : '初めての記録') : 'ゴール';
   $('rsTime').textContent = fmt(R.time);
-  const cls = (d) => (d <= 0 ? 'fast' : 'slow');
-  const d = R.prev ? R.time - R.prev.time : null;
-  $('rsDiff').innerHTML = d === null ? '' : `${R.isBest ? '前のベスト' : 'ベスト'} ${fmt(R.prev.time)} <b class="${cls(d)}">${sign(d)}</b>`;
-  const notes = [`ランキング ${R.rank.place}位（${R.rank.of}件中・全車種）`];
+  const cls = (d) => (d <= 0 ? 'fast' : 'slow'), notes = [], vs = (name, t) => notes.push(`${name} ${fmt(t)} <b class="${cls(R.time - t)}">${sign(R.time - t)}</b>`);
+  if (R.ai) { vs(R.ai.last ? '直前の走り' : AIS[settings.rival]?.name || 'AI', R.ai.time); if (R.time < R.ai.time && R.ai.ai) $('rsTitle').textContent = 'AIより速くゴール'; }
+  if (R.prev) vs(R.isBest ? '前のベスト' : 'ベスト', R.prev.time);
+  notes.push(`ランキング ${R.rank.place}位（${R.rank.of}件中・全車種）`);
   if (R.cones) notes.push(`パイロン ${R.cones}本 +${R.cones * 5}秒`);
   if (R.miss) notes.push(`通り間違い ${R.miss}か所 +${R.miss * 10}秒`);
   if (drift && drift.max >= 10) notes.push(`横滑り角 最大${Math.round(drift.max)}°・10°以上 ${drift.time.toFixed(1)}秒`);
-  $('rsDiff').innerHTML += (notes.length && d !== null ? '<br>' : '') + notes.map((t, i) => `<small${i ? '' : ' class="rk"'}>${t}</small>`).join('<br>');
-  if (R.ai) { // AI との勝ち負け
-    const g = R.time - R.ai.time; if (g < 0 && R.ai.ai) $('rsTitle').textContent = 'AIより速くゴール';
-    $('rsDiff').innerHTML = `${R.ai.last ? '直前の走り' : AIS[settings.rival]?.name || 'AI'} ${fmt(R.ai.time)} <b class="${cls(g)}">${sign(g)}</b><br>` + $('rsDiff').innerHTML;
-  }
+  $('rsDiff').innerHTML = notes.map((t) => `<span>${t}</span>`).join(' ');
   // 区間ごと（周回は1周ごと）のタイムと、ベスト（または AI）の同じ区間との差
   const parts = (t, sp) => [...sp, t].map((v, i, a) => v - (i ? a[i - 1] : 0));
   const now = parts(R.time, R.splits), ref = R.ai || R.prev, was = ref && ref.splits.length === R.splits.length ? parts(ref.time, ref.splits) : null; // AI に挑戦している時は AI との差
-  $('rsTable').innerHTML = now.map((t, i) => `<tr><th>${ta.loop ? `${i + 1}周目` : course.data.splitNames ? course.data.splitNames[i] : `区間${i + 1}`}</th><td>${fmt(t)}</td><td class="${was ? cls(t - was[i]) : ''}">${was ? sign(t - was[i]) : ''}</td></tr>`).join('');
-  showRunMet(); resultEl.classList.add('open');
+  const segs = now.map((t, i) => ({ to: i < now.length - 1 && ta.splitS[i] !== undefined ? (ta.splitS[i] - ta.sStart) / (ta.sFinish - ta.sStart) : (i + 1) / now.length, name: ta.loop ? `${i + 1}周目` : course.data.splitNames ? course.data.splitNames[i] : '', time: fmt(t), diff: was ? sign(t - was[i]) : '', cls: was ? cls(t - was[i]) : '' }));
+  resultEl.classList.add('open'); showRunMet(segs);
 }
-// この走行で出会った生きもの：初めての種類、めずらしい順。押すと図鑑の説明が開く
-function showRunMet() {
-  const L = ALL.filter((s) => runMet.has(s.id)).sort((a, b) => runMet.get(b.id)[1] - runMet.get(a.id)[1] || b.r - a.r), fresh = L.filter((s) => runMet.get(s.id)[1]).length;
-  $('rsWild').style.display = LESSON ? 'none' : '';
-  $('rsWildHead').innerHTML = `<b>出会った生きもの・景色</b> ${L.length}種類${fresh ? `<em>初めて ${fresh}</em>` : ''}`;
-  $('rsWildList').innerHTML = L.length ? '' : '<p>今回は出会いませんでした。</p>'; $('rsWildBtn').style.display = L.length ? '' : 'none';
-  for (const s of L) {
-    const [n, first] = runMet.get(s.id), el = document.createElement('div'), cv = document.createElement('canvas'); cv.width = 156; cv.height = 96; el.className = 'rsCard' + (first ? ' new' : '');
-    el.append(cv); el.insertAdjacentHTML('beforeend', `<span>${s.name}${n > 1 ? `<i>×${n}</i>` : ''}</span>`); el.onclick = () => openRunMet(L, s.id);
-    $('rsWildList').append(el); paint(cv, s, true, skySt?.season === 'winter');
-  }
-  $('rsWildList').scrollTop = 0; $('rsWildBtn').onclick = () => openRunMet(L, L[0].id);
+// この走行で出会った生きもの：初めての種類、めずらしい順に場所を取り、出会った所に立てる。押すと図鑑の説明が開く
+function showRunMet(segs) {
+  const L = LESSON ? [] : ALL.filter((s) => runMet.has(s.id)).sort((a, b) => runMet.get(b.id)[1] - runMet.get(a.id)[1] || b.r - a.r), fresh = L.filter((s) => runMet.get(s.id)[1]).length;
+  const cards = L.map((s) => ({ f: runMet.get(s.id)[2], make: () => { // 絵は、線の上に立てる物だけ描く
+    const [n, first] = runMet.get(s.id), el = document.createElement('button'), cv = document.createElement('canvas'); cv.width = 208; cv.height = 128; el.className = 'rsCard' + (first ? ' new' : '');
+    el.append(cv); el.insertAdjacentHTML('beforeend', `<span>${s.name}${n > 1 ? `<i>×${n}</i>` : ''}</span>`); el.onclick = () => openRunMet(L, s.id); paint(cv, s, true, skySt?.season === 'winter');
+    return el; } }));
+  resultRidge.draw({ segs, cards });
+  const h = $('rsWildHead'); h.style.display = LESSON ? 'none' : ''; h.disabled = !L.length; h.onclick = () => openRunMet(L, L[0].id);
+  h.innerHTML = L.length ? `${pic('book')}<span>出会った生きもの・景色 ${L.length}種類</span>${fresh ? `<em>初めて ${fresh}</em>` : ''}` : '<span>今回は出会いませんでした。</span>';
 }
 const openRunMet = (L, id) => picker.open(zukanScreen(zukan, L.map((s) => s.id), id));
 function closeResult() { resultEl.classList.remove('open'); }
@@ -1047,6 +1032,7 @@ function frame(now) {
   }
   let roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y);
   if (car.startTemp && ta.state === 'ready' && car.speed < 1) car.resetTireTemps(); // スタート前に止まっている間は冷めない
+  if (started && !paused && !player && ta.state === 'running') metF = progOf(roadInfo);
   if (started && !paused && !player && !mapper && settings.autoReturn) {
     const back = autoRet.update(dt, car, roadInfo);
     if (back !== null) { autoReturn(back); roadInfo = course.nearestRoad(car.pos.x, car.pos.z, roadHint, car.pos.y); }
@@ -1144,4 +1130,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // 確認用
-window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, meetAt: (id, f) => { metF = f; onMeet(id); }, allIds: ALL.map((s) => s.id), get meter() { return meter; }, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

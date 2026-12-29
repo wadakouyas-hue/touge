@@ -56,6 +56,7 @@ export class Garage {
     // 細かい調整（car/tuning.js、v0.109）：まとまりごとに開放（'tune:ride' など、v0.110、yas）。開放していない所の値は、消さずに効かせないだけ
     o.tune = Object.fromEntries(Object.entries(f.tune || {}).filter(([k]) => this.hasPart(car, 'tune', TUNE.find((q) => q.k === k)?.g)));
     for (const k of Object.keys(PARTS)) o[k] = f[k] && this.hasPart(car, k, f[k]) ? f[k] : PARTS[k].free[0];
+    if (o.susp === 'stock') o.tune = {}; // 調整は、サスペンションが純正以外の時だけ効く（yas 2026-12-29）。値は残す
     return o;
   }
   rawTune(car) { return this.d.fit[car]?.tune || {}; } // 開放していない所も含めた、保存してある値

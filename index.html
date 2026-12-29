@@ -56,12 +56,12 @@
   <span id="titleVer"></span>
 </div>
 
-<div id="result" class="layer">
-  <div class="rsHead"><span id="rsCourse"></span><h2 id="rsTitle">ゴール</h2></div>
-  <div id="rsTime"></div><div id="rsDiff"></div>
-  <table id="rsTable"></table>
-  <div class="hz"><button id="rsAgain" class="bar" data-first>もう一度</button><button id="rsReplay" class="bar">リプレイ</button><button id="rsMenu" class="bar">メニュー</button><button id="rsClose" class="bar">閉じる</button></div>
-  <div id="rsWild"><div id="rsWildHead"></div><div id="rsWildList"></div><button id="rsWildBtn" class="bar">図鑑で見る</button></div>
+<div id="result" class="layer" data-spatial>
+  <svg id="rsRidge" aria-hidden="true"></svg>
+  <div class="rsHead"><p id="rsCourse"></p><div id="rsTime"></div><h2 id="rsTitle">ゴール</h2><div id="rsDiff"></div></div>
+  <div id="rsWild"><button id="rsWildHead"></button><div id="rsWildList"></div></div>
+  <div id="rsTable"></div>
+  <div id="rsActs"><button id="rsAgain" data-first></button><button id="rsReplay"></button><button id="rsClose"></button><button id="rsMenu"></button><button id="rsHome"></button></div>
 </div>
 
 <div id="lesson" class="layer">
@@ -86,28 +86,20 @@
   <div id="rpCams"></div>
 </div>
 <div id="menu" class="layer">
-  <div class="mnL"><h2>メニュー</h2>
-    <button id="mClose" class="bar" data-first>走行に戻る</button>
-    <button id="mRestart" class="bar">スタートからやり直す</button>
-    <button id="mReplayLast" class="bar">リプレイ（直前の走り）</button>
-    <button id="mReplayBest" class="bar">リプレイ（ベスト）</button>
-    <button id="mTitle" class="bar">タイトルに戻る</button>
-    <p class="ver" id="mVersion"></p></div>
-  <div class="mnR"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="tune">調整</button><button data-tab="road">道</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div>
+  <div class="mnH"><button id="mClose" data-first></button><h2>設定</h2><div class="mnA"><button id="mRestart">やり直す</button><button id="mReplayLast">直前のリプレイ</button><button id="mReplayBest">ベストのリプレイ</button><button id="mTitle">開始画面</button></div><span id="mTicket" aria-label="りんごチケット"></span></div>
+  <div class="mnL"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="tune">調整</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div><p class="ver" id="mVersion"></p></div>
+  <div class="mnR">
     <section data-sec="car" class=on>
-      <div class="row"><label>りんごチケット</label><span id="mTicket"></span></div>
       <div class="row"><label>車</label><button id="mCar"></button></div>
       <div class="row" id="mPaintRow"><label>ボディカラー</label><button id="mPaint"></button></div>
-      <div class="row"><label>変速</label><select id="mShift"><option value="at">自動（AT）</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>
+      <div class="row"><label>変速</label><select id="mShift"><option value="at">自動</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>
       <div class="row"><label>Sモード</label><select id="mSmode"><option value="off">オフ（アクセルの量に合わせて変速）</option><option value="on">オン（高い回転を保つ）</option><option value="none" hidden>自動変速の時だけ</option></select></div>
-      <div class="row"><label>駆動方式</label><select id="mDrive"><option value="auto">車に合わせる</option><option value="FF">FF（前輪駆動）</option><option value="FR">FR（後輪駆動）</option><option value="MR">MR（ミッドシップ）</option><option value="RR">RR（リアエンジン）</option><option value="AWD">AWD（4輪駆動）</option></select></div>
       <div class="row"><label>クラッチ</label><select id="mClutch"><option value="auto">自動</option><option value="pedal">ペダルを使う</option></select></div>
       <div class="row"><label>ABS</label><select id="mAbs"><option value="on">あり</option><option value="off">なし</option></select></div>
-      <div class="row"><label>トラコン</label><select id="mTcs"><option value="on">オン（空転を抑える）</option><option value="off">オフ</option><option value="none" hidden>この車には付いていない</option></select></div>
+      <div class="row"><label>トラクション制御</label><select id="mTcs"><option value="on">オン（空転を抑える）</option><option value="off">オフ</option><option value="none" hidden>この車には付いていない</option></select></div>
       <div class="row"><label>デベロッパーモード</label><input id="mDevPw" type="password" inputmode="numeric" autocomplete="off" placeholder="パスワード"><span id="mDevMsg"></span><button id="mDevBtn">入る</button></div>
     </section>
     <section data-sec="parts">
-      <div class="row"><label>りんごチケット</label><span id="mTicket2"></span></div>
       <div class="row"><label>エンジンの出力</label><span id="mPower"></span></div>
       <div class="row"><label>空気の力</label><span id="mDown"></span></div>
       <h3>エンジン</h3>
@@ -139,16 +131,6 @@
     <section data-sec="tune">
       <div class="row"><label>この車の調整</label><span id="mTuneN"></span><button id="mTuneReset">すべて標準に戻す</button></div>
       <div id="mTuneList"></div>
-      <p id="mTuneNote" class="note"></p>
-    </section>
-    <section data-sec="road">
-      <div class="row"><label>コース</label><button id="mCourse"></button></div>
-      <div class="row"><label>走る向き</label><select id="mDir"><option value="fwd">順走</option><option value="rev">逆走</option></select></div>
-      <div class="row" id="mGuideRow"><label>走る道筋（緑の線）</label><select id="mGuide"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
-      <div class="row"><label>コースを外れた時</label><select id="mAutoRet"><option value="on">自動で道に戻す</option><option value="off">戻さない</option></select></div>
-      <div class="row"><label>ランキング</label><button id="mRank">コースごとの走行記録を見る</button></div>
-      <div class="row"><label>信州図鑑</label><button id="mZukan"></button></div>
-      <div class="row"><label>ベスト</label><span id="mBest"></span><button id="mClearBest">記録を消す</button></div>
     </section>
     <section data-sec="view">
       <div class="row"><label>視点</label><select id="mView"><option value="bonnet">ボンネット</option><option value="chase">後ろから</option></select></div>
@@ -157,11 +139,10 @@
       <div class="row"><label>道ばたの測点の札</label><select id="mStations"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>マップの中の測点</label><select id="mMapStations"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
       <div class="row" id="mFpsRow"><label>画面のなめらかさ</label><select id="mFps"><option value="60">ふつう（1秒に60回）</option><option value="30">発熱をおさえる（1秒に30回）</option></select></div>
-      <div class="row"><label>全画面</label><button id="mFull">全画面にする／戻す</button></div>
+      <div class="row"><label>全画面</label><button id="mFull">切り替える</button></div>
     </section>
     <section data-sec="snd">
       <div class="row"><label>音量</label><input id="mVol" type="range" min="0" max="1.5" step="0.05"></div>
-      <div class="row"><label>エンジン音</label><select id="mSound"><option value="auto">車に合わせる</option><option value="i3">直列3気筒</option><option value="r2">ロータリー（2ローター）</option><option value="r3">ロータリー（3ローター）</option><option value="i4">直列4気筒</option><option value="i5">直列5気筒</option><option value="i6">直列6気筒</option><option value="v6">V型6気筒</option><option value="b4">水平対向4気筒</option><option value="b6">水平対向6気筒</option><option value="v8">V型8気筒</option><option value="v12">V型12気筒</option></select></div>
       <div class="row"><label>排気音の大きさ</label><input id="mEngVol" type="range" min="0.4" max="1.6" step="0.1"></div>
       <div class="row"><label>音の反響</label><select id="mEcho"><option value="on">あり（トンネル・壁・建物など）</option><option value="off">なし</option></select></div>
       <div class="row"><label>グリップの知らせ</label><select id="mGrip"><option value="on">あり（限界の手前から鳴く）</option><option value="off">なし（滑った時だけ鳴く）</option></select></div>
@@ -171,7 +152,7 @@
     </section>
     <section data-sec="save">
       <div class="row"><label>消えにくくする設定</label><span id="mSafe"></span></div>
-      <div class="row"><label>ファイルに保存</label><button id="mFileSave">今のデータを保存する</button></div>
+      <div class="row"><label>ファイルに保存</label><button id="mFileSave">保存する</button></div>
       <div class="row"><label>ファイルから戻す</label><input id="mFile" type="file" accept=".json,application/json" hidden><button id="mFilePick">ファイルを選ぶ</button><button id="mFileGo" class="hot">この内容に戻す</button></div>
       <div class="row" id="mAutoRow"><label>自動でファイルに保存</label><span id="mAutoMsg"></span><button id="mAuto"></button></div>
       <div class="row"><label>端末の中の控え</label><select id="mSnap"></select><button id="mSnapGo"></button></div>
@@ -182,15 +163,15 @@
       <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指で左右になぞる</option><option value="wheel">ハンドル：指で絵を回す</option></select></div>
       <div class="row" id="mTurnRow"><label>ハンドルを回す量</label><select id="mTurn"><option value="90">少し（90°で目いっぱい）</option><option value="120">標準（120°で目いっぱい）</option><option value="180">多め（180°で目いっぱい、細かく動かせる）</option></select></div>
       <div class="row" id="mTiltRow"><label>傾きで回る量</label><select id="mTilt"><option value="0.7">少なめ（45°傾けて約300°、細かく動かせる）</option><option value="1">標準（45°傾けて約430°）</option><option value="1.4">多め（45°傾けて約600°）</option></select></div>
-      <div class="row" id="mLayRow"><label>画面の配置</label><button id="mLay">位置・大きさ・透過を変える</button></div>
-      <div class="row"><label>ハンコンの割り当て</label><button id="mMap">割り当てをやり直す</button></div>
+      <div class="row" id="mLayRow"><label>画面の配置</label><button id="mLay">変える</button></div>
+      <div class="row"><label>ハンコンの割り当て</label><button id="mMap">やり直す</button></div>
       <div class="row"><label>ハンコンの回転角</label><select id="mRange"><option value="900">900°（G29の標準）</option><option value="540">540°</option><option value="360">360°</option></select></div>
       <div class="row"><label>ハンドルの手ごたえ</label><select id="mFfbOn"><option value="on">あり</option><option value="off">なし</option></select><button id="mFfbConnect">ハンコンにつなぐ</button></div>
       <div class="row"><label>手ごたえの強さ</label><input id="mFfbStr" type="range" min="0" max="1" step="0.05"></div>
       <div class="row"><label>路面の振動の強さ</label><input id="mFfbRoad" type="range" min="0" max="1" step="0.05"></div>
       <div class="row"><label>滑りの手ごたえ</label><input id="mFfbSlip" type="range" min="0" max="1" step="0.05"></div>
       <div class="row"><label>手ごたえの向き</label><select id="mFfbInv"><option value="off">標準</option><option value="on">逆にする（ハンドルが外へ逃げる時）</option></select></div>
-      <div class="row"><label></label><button id="mFfbTest">手ごたえのテスト（ハンドルが左右に動きます）</button></div>
+      <div class="row"><label>手ごたえのテスト</label><button id="mFfbTest">始める</button></div>
       <div class="row"><label>手ごたえの状態</label><span id="mFfbStatus"></span></div>
       <div class="row"><label>いま届いている入力</label><span id="mInput"></span></div>
       <table class="keys">
@@ -205,9 +186,10 @@
     <tr><td>サイドブレーキ（押している間）</td><td>割り当て</td><td>×</td><td>スペース</td></tr>
     <tr><td>メニュー</td><td>割り当て</td><td>OPTIONS</td><td>Esc</td></tr>
   </table>
-      <p class="note">メニューは、PS4 では十字キーと ×（決定）・○（もどる）、G29 では左右のパドルと ×・○、キーボードでは矢印と Enter でも選べます。G29 は Mac の Chrome で使えます。</p>
+      <p class="note">設定は、PS4 では十字キーと ×（決定）・○（もどる）、G29 では左右のパドルと ×・○、キーボードでは矢印と Enter でも選べます。G29 は Mac の Chrome で使えます。</p>
     </section>
   </div>
+  <aside class="mnP"><div id="mPane"></div><p id="mTuneNote"></p></aside>
 </div>
 
 <div id="picker"></div>

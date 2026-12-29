@@ -25,7 +25,7 @@ if (!phone) { await fast(); // メニューから矢印キーと Enter でも選
   await Promise.all([p.waitForNavigation(), p.keyboard.press('Enter')]); await ready(); console.log('キー', await saved()); await fast();
 }
 // 向きだけを変えても切り替わるか
-if (phone) { await p.click('#tCourse'); } else { await p.click('#startBtn'); await p.click('#menuBtn'); await p.click('[data-tab="road"]'); await p.click('#mCourse'); }
+await p.click('#tCourse');
 await p.click('.pkDir [data-rev="1"]'); await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready(); console.log('逆走に', await saved());
 await p.screenshot({ path: out + '_title_rev.png' });
 }

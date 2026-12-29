@@ -22,7 +22,7 @@ ok((await body()) === stock && (await G()).used === 0, '見るだけでは、車
 await p.click('.pkClose'); ok((await body()) === stock, '閉じても元の色のまま');
 await shop(); await pick('湖の青'); await p.click('.pkOk'); ok((await G()).used === 0, '1回目では使わない'); await p.click('.pkOk');
 let g = await G(); ok(g.used === 1 && g.parts.ep3.includes('paint:lake') && g.fit.ep3.paint === 'lake', 'もう一度押すと1枚使って開放'); ok((await body()) === '1f74a8', '車がその場で塗り替わる ' + await body());
-ok((await p.innerText('#mPaint')).includes('湖の青') && (await p.innerText('#mTicket')).startsWith('0枚'), '設定の表示'); await p.screenshot({ path: out + '_menu.png' });
+ok((await p.innerText('#mPaint')).includes('湖の青') && (await p.innerText('#mTicket')).trim() === '0', '設定の表示'); await p.screenshot({ path: out + '_menu.png' });
 await shop(); await pick('さくらピンク'); ok((await p.innerText('.pkOk')).includes('不足'), 'チケットが無い時の案内'); await p.click('.pkOk'); ok((await G()).used === 1 && (await body()) === '1f74a8', '足りない時は変わらない'); await p.click('.pkClose');
 await go(); ok((await body()) === '1f74a8', '読み直しても残る'); await p.waitForTimeout(1500); await p.screenshot({ path: out + '_title.png' });
 await p.evaluate(() => document.querySelector('#tCar').click()); await p.waitForSelector('.pkCard'); ok(await p.locator('.pkDot').count() === 1, '車の一覧に色の印（塗った車だけ）'); await p.screenshot({ path: out + '_cars.png' }); await p.click('.pkClose');

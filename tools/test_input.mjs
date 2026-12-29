@@ -15,7 +15,7 @@ let bad = 0; const is = (n, a, w) => { const ok = JSON.stringify(a) === JSON.str
 for (const [name, pads, map] of CASES) {
   const c = await b.newContext({ viewport: { width: 640, height: 360 } }), p = await c.newPage(); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message); });
   await p.addInitScript(([pads, map]) => {
-    localStorage.setItem('touge.settings', JSON.stringify({ course: 'gunsai_b', autoReturn: false }));
+    localStorage.setItem('touge.settings', JSON.stringify({ course: 'gunsai_b', autoReturn: false, v150: true }));
     if (map) localStorage.setItem('touge.wheelMap.v1', JSON.stringify(map));
     for (const g of pads) g.buttons = Array.from({ length: 25 }, () => ({ pressed: false, value: 0 }));
     window.__pads = pads; navigator.getGamepads = () => pads;

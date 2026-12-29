@@ -26,7 +26,7 @@ console.log(JSON.stringify(st));
 ok('4つの季節がほぼ同じ割合', Object.values(st.N).length === 4 && Object.values(st.N).every((v) => Math.abs(v - 25) < 3)); ok('雨と雪がどちらも約6%', Math.abs(st.W.rain - 6) < 1.6 && Math.abs(st.W.snow - 6) < 1.6);
 ok('雪は冬だけ・雨は冬以外', !st.X.includes('winterrain') && !['spring', 'summer', 'autumn'].some((k) => st.X.includes(k + 'snow'))); ok('夜も出る', st.night > 8 && st.night < 22, st.night.toFixed(1) + '%'); ok('時間の流れ 24倍', st.flow === 24);
 ok('路面は晴れのまま・気温22', st.weather === 'clear' && st.amb === 22 && !st.wet);
-await p.click('#tSet'); await p.click('[data-tab="road"]'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_menu.png' });
+await p.click('#tSet'); await p.click('[data-tab="view"]'); await p.waitForTimeout(300); await p.screenshot({ path: out + '_menu.png' });
 ok('時刻と時間の流れの設定が無い', await p.evaluate(() => !document.querySelector('#mTimeMode, #mTime, #mFlow')));
 ok('天気を選ぶ欄が無い', await p.evaluate(() => !document.querySelector('#mWeather')));
 await p.click('#mClose'); await p.click('#startBtn');

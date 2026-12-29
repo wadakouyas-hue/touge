@@ -6,7 +6,7 @@ const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swift
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('response', (r) => { if (r.status() >= 400) console.log(r.status(), r.url()); });
 await p.addInitScript(([kind, course]) => {
-  if (!localStorage.getItem('touge.settings')) localStorage.setItem('touge.settings', JSON.stringify({ course, car: 'er34', view: 'chase', time: 15, autoReturn: false }));
+  if (!localStorage.getItem('touge.settings')) localStorage.setItem('touge.settings', JSON.stringify({ course, car: 'er34', view: 'chase', time: 15, autoReturn: false, v150: true }));
   if (kind === 'wheel') localStorage.setItem('touge.wheelMap.v1', JSON.stringify({ steer: { axis: 0, sign: 1 }, throttle: { axis: 2, rest: 1, full: -1 }, brake: { axis: 5, rest: 1, full: -1 }, buttons: { up: 4, down: 5, menu: 9, camera: 3 } }));
   const g = window.__pad = { id: kind === 'wheel' ? 'G29 Driving Force Racing Wheel' : 'DUALSHOCK 4', mapping: kind === 'wheel' ? '' : 'standard', connected: true, timestamp: 1, axes: kind === 'wheel' ? [0, 0, 1, 0, 0, 1, 0, 0, 0, 3.28] : [0, 0, 0, 0], buttons: Array.from({ length: 25 }, () => ({ pressed: false, value: 0 })) };
   navigator.getGamepads = () => [g];
@@ -29,8 +29,8 @@ for (let i = 0; i < 3; i++) await dir('up'); is('上へ3つ', await foc(), 'tCou
 await btn(OK); is('コースの選択画面', await p.locator('#picker.open').count(), 1); await btn(BACK); is('もどる', await p.locator('#picker.open').count(), 0);
 if (kind === 'wheel') { await btn(4); is('右パドル = 次へ', await foc() !== 'startBtn', true); }
 await p.evaluate(() => document.querySelector('#tSet').click()); await frames(3); is('設定を開く', await mode(), [false, true, false]);
-await dir('down'); is('タブ', await foc(), 'car'); await dir('right'); await dir('right'); await dir('right'); await dir('right'); is('タブを画面へ', await foc(), 'view');
-await dir('down'); await dir('down'); await dir('right'); is('前の画面に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'bar'); await dir('right'); is('メーターを丸に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'dial');
+await dir('down'); is('目次', await foc(), 'car'); await dir('down'); await dir('down'); await dir('down'); is('目次を画面へ', await foc(), 'view');
+await dir('right'); is('項目へ', await foc(), 'mView'); await dir('up'); is('目次へもどる', await foc(), 'view'); await dir('right'); await dir('down'); await dir('right'); is('前の画面に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'bar'); await dir('right'); is('メーターを丸に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'dial');
 await shot('_menu');
 await dir('left'); is('メーターを横棒に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'bar');
 await dir('left'); is('新しい画面へ', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'lens');

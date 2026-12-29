@@ -14,7 +14,7 @@ export class UiNav {
       if (a) { e.preventDefault(); this.act(l, a); }
       else if (e.key === 'Enter' && this.el && document.activeElement !== this.el) { e.preventDefault(); this.act(l, 'ok'); }
     });
-    addEventListener('pointerover', (e) => { const l = this.getLayer(); if (!l || l.picker || e.pointerType === 'touch') return; const t = this.items(l).find((x) => x.contains(e.target)); if (t) this.focus(t, false); });
+    addEventListener('pointerover', (e) => { const l = this.getLayer(); if (!l || l.picker || l.el.id === 'menu' || e.pointerType === 'touch') return; const t = this.items(l).find((x) => x.contains(e.target)); if (t) this.focus(t, false); });
   }
   read() {
     const o = {};
@@ -57,10 +57,10 @@ export class UiNav {
   }
   leave() { if (this.el) { this.el.classList.remove('foc'); this.el.blur(); } this.el = null; this.cur = null; }
   // 選べるもの（見えているものだけ。タブは今のタブだけ）
-  items(l) { return [...l.el.querySelectorAll('button, select, input')].filter((e) => !e.disabled && e.offsetParent !== null && !(e.dataset.tab && !e.classList.contains('on'))); }
-  focus(e, scroll = true) {
+  items(l) { return [...l.el.querySelectorAll('button, select, input')].filter((e) => !e.disabled && e.offsetParent !== null && !e.closest('.mnP') && !(e.dataset.tab && !e.classList.contains('on'))); }
+  focus(e, scroll = true, dom = true) { // dom = false は、印だけ動かす（iPhone で select の一覧が開かないように）
     if (!e || e === this.el) return;
-    this.el?.classList.remove('foc'); this.el = e; e.classList.add('foc'); e.focus({ preventScroll: true });
+    this.el?.classList.remove('foc'); this.el = e; e.classList.add('foc'); if (dom) e.focus({ preventScroll: true });
     if (scroll) e.scrollIntoView({ block: 'nearest' });
   }
   act(l, a) {
@@ -73,6 +73,7 @@ export class UiNav {
     const it = this.items(l), i = it.indexOf(this.el), e = it[i];
     const go = (d) => this.focus(it[(Math.max(i, 0) + d + it.length) % it.length]);
     if (a === 'back') l.back?.();
+    else if (l.el.id === 'menu') this.menu(l, a, it, e);
     else if ('spatial' in l.el.dataset && ['up', 'down', 'left', 'right'].includes(a)) this.near(it, e, a); // 開始画面：見えている場所の通りに動く
     else if (a === 'up' || a === 'prev') go(-1);
     else if (a === 'down' || a === 'next') go(1);
@@ -84,8 +85,23 @@ export class UiNav {
       if (e.dataset.tab) this.tab(l, d);
       else if (e.tagName !== 'BUTTON') this.change(e, d);
       else if (e.closest('.hz')) go(d);
-      else { const side = l.el.querySelector(d > 0 ? '.tabs .on' : '.mnL .bar'); if (side && side.offsetParent && !!e.closest('.mnR') !== d > 0) this.focus(side); }
     }
+  }
+  // 設定画面（目次）：左の見出しは上下で切り替え、→ か決定で項目へ。項目は上下で動き、左右で値を変える。いちばん上の項目から ↑、ボタンの項目から ← で見出しへ戻る
+  menu(l, a, it, e) {
+    const zone = (x) => (x.dataset.tab ? 0 : x.closest('.mnH') ? 1 : 2), rows = it.filter((x) => zone(x) === 2), head = it.filter((x) => zone(x) === 1), tabs = [...l.el.querySelectorAll('[data-tab]')], k = tabs.findIndex((x) => x.classList.contains('on')), on = tabs[k], z = e ? zone(e) : 1;
+    const list = z === 1 ? head : rows, i = list.indexOf(e), same = (n) => n && n.closest('.row, h3') === e.closest('.row, h3');
+    const up = a === 'up' || a === 'prev', down = a === 'down' || a === 'next';
+    if (a === 'tabPrev' || a === 'tabNext') this.tab(l, a === 'tabNext' ? 1 : -1);
+    else if (z === 0) {
+      if (up) { if (k) this.tab(l, -1); else this.focus(head[a === 'up' ? 0 : head.length - 1]); } else if (down) { if (k < tabs.length - 1) this.tab(l, 1); else if (a === 'next') this.focus(rows[0]); }
+      else this.focus(a === 'left' ? head[0] : rows[0]);
+    } else if (z === 1) {
+      if (a === 'ok') e?.click(); else if (a === 'down' || (a === 'next' && i === head.length - 1)) this.focus(on); else if (a !== 'up') this.focus(head[i + (a === 'right' || a === 'next' ? 1 : -1)]);
+    } else if (up) this.focus(rows[i - 1] || on); else if (down) this.focus(rows[i + 1]);
+    else if (a === 'ok') { if (e.tagName === 'SELECT') this.change(e, 1, true); else if (e.tagName === 'BUTTON') e.click(); }
+    else if (e.tagName === 'BUTTON') { const n = rows[i + (a === 'right' ? 1 : -1)]; if (same(n)) this.focus(n); else if (a === 'left') this.focus(on); }
+    else this.change(e, a === 'right' ? 1 : -1);
   }
   near(it, e, a) {
     if (!e) { this.focus(it[0]); return; }
