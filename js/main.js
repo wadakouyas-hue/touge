@@ -59,7 +59,7 @@ import { Recorder, Player, saveReplay, loadReplay, deleteReplay } from './game/r
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.147.0';
+export const VERSION = '0.147.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -67,11 +67,12 @@ const PHYS_HZ = 500;
 const savedBack = await initSave(); // 控えを作る・ゴーストを移す。保存が消えていたら控えから戻す（設定を読む前に）
 const settings = Object.assign({
   weather: 'auto', view: 'bonnet', autoShift: true, sMode: false, autoClutch: true, abs: true, tcs: true,
-  engineSound: 'auto', map: 'both', meter: 'lens', autoReturn: true, stations: false, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
+  engineSound: 'auto', map: 'both', meter: 'lens', autoReturn: true, stations: true, mapStations: false, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.8 から：駆動方式は「車に合わせる」が初期値
 if (!settings.v8) { settings.drive = 'auto'; settings.v8 = true; }
-if (!settings.v147) { settings.meter = 'lens'; settings.stations = false; settings.v147 = true; } // 新しい走行画面に一度だけ切り替える（前の画面は設定で選べる）
+if (!settings.v147) { settings.meter = 'lens'; settings.v147 = true; } // 新しい走行画面に一度だけ切り替える（前の画面は設定で選べる）
+if (!settings.v1471) { settings.stations = true; settings.v1471 = true; } // v0.147.0 で消した道ばたの札を一度だけ戻す（yas 2026-12-29）
 // 走り方のレクチャー（?lesson=1、game/lesson.js）：黒い CR-X と群サイB を一時的に使う。この間は設定・開放・走行距離を何も保存しない
 const LESSON = /[?&]lesson=1/.test(location.search), lessonRep = LESSON ? await loadLesson().catch((e) => { console.warn(e); return null; }) : null;
 const lessonUrl = (on) => { const q = new URLSearchParams(location.search); if (on) q.set('lesson', '1'); else q.delete('lesson'); return location.pathname + (q.size ? '?' + q : ''); };
@@ -351,7 +352,7 @@ const lens = new LensHud($('lens'), $('lensT'), spec, course, meters.bar, TOUCH)
 // 新しい走行画面（lens）の時は、前の画面の物をすべて隠す（css の body.lens）
 function showMeter() { if (settings.meter !== 'lens' && !meters[settings.meter]) settings.meter = 'lens'; const on = settings.meter === 'lens'; meter = on ? lens : meters[settings.meter]; lens.show(on); document.body.classList.toggle('lens', on); $('bar').style.display = settings.meter === 'bar' ? '' : 'none'; $('meter').style.display = settings.meter === 'dial' ? '' : 'none'; $('mMiniMap').disabled = on; }
 showMeter();
-function showStations() { profile.stations = settings.stations; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = minimapNear.stations = lens.stations = settings.stations; }
+function showStations() { profile.stations = settings.stations; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = minimapNear.stations = settings.stations; lens.stations = settings.mapStations; }
 showStations();
 let meterT = performance.now();
 // 字は、変わった時だけ書きかえる（同じ字でも、書くと画面の作り直しが起きる）
@@ -420,7 +421,7 @@ function syncMenu() {
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mSound').value = settings.engineSound; $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
   $('mVol').value = sound.volume; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
-  $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
+  $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mMiniMap').value = settings.map; $('mAutoRet').value = settings.autoReturn ? 'on' : 'off';
   $('mGhost').value = settings.rival;
   $('mRange').value = String(input.wheelRange);
   $('mBest').textContent = ta.best ? `${fmt(ta.best.time)}（${new Date(ta.best.date).toLocaleDateString('ja-JP')}）` : 'まだありません';
@@ -432,6 +433,7 @@ function resetSky() { saveSettings(); newSky(); const sec = skySec(); if (sec) {
 $('mWeather').onchange = (e) => { settings.weather = e.target.value; resetSky(); };
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settings.map).forEach((m, i) => [minimap, minimapNear][i].setMode(m)); saveSettings(); };
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); layout?.apply(); saveSettings(); };
+$('mMapStations').onchange = (e) => { settings.mapStations = e.target.value === 'on'; showStations(); saveSettings(); };
 $('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
 $('mGuideRow').style.display = course.pads ? '' : 'none';
 $('mGuide').value = settings.guide === false ? 'off' : 'on';

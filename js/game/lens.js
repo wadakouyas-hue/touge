@@ -94,11 +94,11 @@ export class LensHud {
       const Q = this.pts, v = car.speed, mid = this.idx; let m = 0; // 点を並べる（配列は使い回す）
       const step = this.far > 220 ? 4 : 2; // 点は2mおき。広く見せる時は間を広げる
       for (let j = -Math.ceil(this.far * 0.4 / 2 / step) * step; j <= this.far * 0.6; j += step) { let i = mid + d * j; if (C.loop) i = ((i % n) + n) % n; else if (i < 0 || i >= n) continue; const o = Q[m] || (Q[m] = [0, 0, 0]); o[0] = X(C.px[i], C.pz[i]); o[1] = Y(C.px[i], C.pz[i]); o[2] = j < 0 ? -1 : roadCol(v / Math.min(60, Math.sqrt(GLAT / Math.max(1e-4, Math.abs(C.curv[i]))))); m++; }
-      c.lineWidth = 3.2; for (let i = 0; i + 1 < m;) { const g = Math.max(Q[i][2], Q[i + 1][2]); let e = i + 1; while (e + 1 < m && Math.max(Q[e][2], Q[e + 1][2]) === g) e++; c.strokeStyle = g < 0 ? rgba(WHITE, 0.24) : ROAD[g]; c.lineCap = g < 0 ? 'butt' : 'round'; c.beginPath(); c.moveTo(Q[i][0], Q[i][1]); for (let j = i + 1; j <= e; j++) c.lineTo(Q[j][0], Q[j][1]); c.stroke(); i = e; }
+      c.lineWidth = 5.5; for (let i = 0; i + 1 < m;) { const g = Math.max(Q[i][2], Q[i + 1][2]); let e = i + 1; while (e + 1 < m && Math.max(Q[e][2], Q[e + 1][2]) === g) e++; c.strokeStyle = g < 0 ? rgba(WHITE, 0.24) : ROAD[g]; c.lineCap = g < 0 ? 'butt' : 'round'; c.beginPath(); c.moveTo(Q[i][0], Q[i][1]); for (let j = i + 1; j <= e; j++) c.lineTo(Q[j][0], Q[j][1]); c.stroke(); i = e; }
       if (this.stations && !C.pads) for (let s = 0; s < (C.stationIdx?.length || 0); s += 5) {
         const i = C.stationIdx[s], a = X(C.px[i], C.pz[i]), b = Y(C.px[i], C.pz[i]); if (Math.hypot(a - x, b - y) > M - 5) continue;
         const i1 = Math.min(C.n - 1, i + 2), i0 = Math.max(0, i - 2), tx = X(C.px[i1], C.pz[i1]) - X(C.px[i0], C.pz[i0]), ty = Y(C.px[i1], C.pz[i1]) - Y(C.px[i0], C.pz[i0]), l = Math.hypot(tx, ty) || 1; let nx = -ty / l, ny = tx / l; if (nx * (x - a) + ny * (y - b) < 0) { nx = -nx; ny = -ny; }
-        c.strokeStyle = rgba(WHITE, 1); c.lineWidth = 1.2; c.beginPath(); c.moveTo(a - nx * 4.5, b - ny * 4.5); c.lineTo(a + nx * 4.5, b + ny * 4.5); c.stroke(); if (Math.hypot(a + nx * 16 - x, b + ny * 12 - y) < M - 9) text(c, (s / 10).toFixed(1), a + nx * 16, b + ny * 12, 8.6);
+        c.strokeStyle = rgba(WHITE, 1); c.lineWidth = 1.2; c.beginPath(); c.moveTo(a - nx * 6, b - ny * 6); c.lineTo(a + nx * 6, b + ny * 6); c.stroke(); if (Math.hypot(a + nx * 16 - x, b + ny * 12 - y) < M - 9) text(c, (s / 10).toFixed(1), a + nx * 16, b + ny * 12, 8.6);
       }
       if (C.pads) for (const [a, b, e] of C.data.cones) if (e === C.data.event) dot(a, b, 1.7, rgba(SLOW, 1));
       for (const [i, col] of [[C.lineFinish, CORAL], [C.lineStart, MINT]]) dot(C.px[i], C.pz[i], 3, rgba(col, 1));
