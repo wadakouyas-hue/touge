@@ -16,6 +16,8 @@ const ITEMS = [ // sel 対象、name 画面に出す名前、t 元の透過、ma
   { id: 'prof', sel: '#profile', name: '高低図', t: 0, max: 1 },
   { id: 'bar', sel: '#bar, #meter', name: 'メーター', t: 0, max: 1 },
   { id: 'tires', sel: '#gpanel', name: 'タイヤと G', t: 0.15, max: 1 },
+  { id: 'lens', sel: '#lens', name: 'メーターと地図', t: 0, max: 1 },
+  { id: 'lensT', sel: '#lensT', name: 'タイムと差', t: 0, max: 1 },
 ];
 const KMIN = 0.5, KMAX = 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, d) => (Number.isFinite(v) ? v : d);
 

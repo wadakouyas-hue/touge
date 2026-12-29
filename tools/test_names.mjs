@@ -16,8 +16,8 @@ const h = await p.evaluate(() => { const e = document.querySelector('#tRival h3'
 await p.click('#tCar'); await p.waitForSelector('.pkCard'); ok(await p.locator('.pkCard').count() === 77, '一覧は77台');
 const over = await p.evaluate(() => [...document.querySelectorAll('.pkCard .pkName')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.parentElement.clientHeight + 1).map((e) => e.innerText.split('\n')[1])); ok(!over.length, '字がはみ出さない ' + over);
 await p.screenshot({ path: out + '_a.png' }); let bad = [];
-const PART = process.env.PART; // PART=0 と 1 を同時に走らせると半分の時間で済む
-for (let i = PART === '1' ? 24 : 0; i < (PART === '0' ? 24 : 77); i++) { await p.locator('.pkCard').nth(i).click(); const m = bare(await p.innerText('#picker')).match(REAL); if (m) bad.push(i + m[0]); if (i === 25) await p.screenshot({ path: out + '_b.png' }); if (i === 42) await p.screenshot({ path: out + '_c.png' }); }
+const PART = process.env.PART; // PART=0・1・2 を同時に走らせると約3分の1の時間で済む
+for (let i = PART ? +PART * 26 : 0; i < (PART ? Math.min(77, (+PART + 1) * 26) : 77); i++) { await p.locator('.pkCard').nth(i).click(); const m = bare(await p.innerText('#picker')).match(REAL); if (m) bad.push(i + m[0]); if (i === 25) await p.screenshot({ path: out + '_b.png' }); if (i === 42) await p.screenshot({ path: out + '_c.png' }); }
 ok(!bad.length, '全車の説明に実名が無い ' + bad);
 await p.close(); p = await open('prelude_bf1', true); s = await st(p); ok(s[0] === 'prelude_bf1', 'デベロッパーモードでは乗れる'); await p.click('#tCar'); await p.waitForSelector('.pkCard'); ok(await p.locator('.pkCard').count() === 79, 'デベロッパーモードの一覧は79台');
 await b.close(); console.log(ng ? `NG ${ng}` : '全部OK');

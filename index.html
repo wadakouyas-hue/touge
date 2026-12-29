@@ -26,6 +26,8 @@
   <canvas id="gpanel" title="G センサーとタイヤ（棒 = グリップの使い具合、枠の色 = 温度、太さ = 荷重）"></canvas>
   <canvas id="minimap"></canvas>
   <canvas id="minimapNear"></canvas>
+  <canvas id="lens"></canvas>
+  <canvas id="lensT"></canvas>
   <div id="msg"></div>
   <div id="ticketGet" class="getMsg"></div>
   <div id="rareFx"></div>
@@ -165,9 +167,9 @@
     </section>
     <section data-sec="view">
       <div class="row"><label>視点</label><select id="mView"><option value="bonnet">ボンネット</option><option value="chase">後ろから</option></select></div>
-      <div class="row"><label>メーター</label><select id="mMeter"><option value="bar">横棒</option><option value="dial">車ごとの丸いメーター</option></select></div>
-      <div class="row"><label>マップ</label><select id="mMiniMap"><option value="both">全体とまわり</option><option value="all">コース全体だけ</option><option value="near">車のまわりだけ</option><option value="off">表示しない</option></select></div>
-      <div class="row"><label>測点（スタートからの m）</label><select id="mStations"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
+      <div class="row"><label>走行画面</label><select id="mMeter"><option value="lens">新しい画面（下の中央にまとめる）</option><option value="bar">前の画面（横棒のメーター）</option><option value="dial">前の画面（車ごとの丸いメーター）</option></select></div>
+      <div class="row"><label>マップ（前の画面）</label><select id="mMiniMap"><option value="both">全体とまわり</option><option value="all">コース全体だけ</option><option value="near">車のまわりだけ</option><option value="off">表示しない</option></select></div>
+      <div class="row"><label>測点（マップと道ばたの札）</label><select id="mStations"><option value="on">表示する</option><option value="off">表示しない</option></select></div>
       <div class="row"><label>ゴースト</label><select id="mGhost"><option value="best">自分のベスト</option><option value="crx">AI（黒いCR-Y）</option><option value="off">表示しない</option></select></div>
       <div class="row" id="mFpsRow"><label>画面のなめらかさ</label><select id="mFps"><option value="60">ふつう（1秒に60回）</option><option value="30">発熱をおさえる（1秒に30回）</option></select></div>
       <div class="row"><label>全画面</label><button id="mFull">全画面にする／戻す</button></div>

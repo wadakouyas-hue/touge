@@ -6,6 +6,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 @font-face { font-family: NJ; font-weight: 500; src: url(../fonts/noto-jp-500.woff2); font-display: swap; }
 @font-face { font-family: NJ; font-weight: 700; src: url(../fonts/noto-jp-700.woff2); font-display: swap; }
 @font-face { font-family: NJ; font-weight: 900; src: url(../fonts/noto-jp-900.woff2); font-display: swap; }
+@font-face { font-family: MN; font-weight: 200; src: url(../fonts/montserrat-num-200.woff2); font-display: swap; }
+@font-face { font-family: MN; font-weight: 300; src: url(../fonts/montserrat-num-300.woff2); font-display: swap; }
 /* 色：アクセントは緑（yas 2026-12-22）。速い = 緑、遅い・レッドゾーン = 赤 */
 :root { --ac: #2fe07a; --ink: #07140c; --bg: rgba(13,15,18,0.86); --sub: #aeb4bb; --red: #ff6a50; }
 .fast { color: var(--ac); } .slow { color: var(--red); }
@@ -330,3 +332,14 @@ body.laying :is(#title, #msg, .getMsg, #ffbAsk, #fps, #info, #result) { display:
 .pkName, .pkInfo h3 { word-break: keep-all; overflow-wrap: anywhere; } /* 車の名前を言葉の途中で折り返さない（v0.129） */
 .pkPaint { width: 84px; height: 48px; flex: none; border: 1px solid #ffffff40; clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%); } .pkDot { position: absolute; right: 8px; bottom: 7px; width: 26px; height: 10px; border: 1px solid #ffffff66; } #picker canvas.pkBig { aspect-ratio: 1.8; } /* ボディカラー（v0.143） */
 .pkCard:has(.pkPaint) :is(.pkLock, .pkNow) { left: 105px; top: auto; bottom: 8px; } .pkCard:has(.pkPaint) .pkName { padding-bottom: 10px; }
+
+/* 新しい走行画面（v0.147、js/game/lens.js）。前の画面の物は隠す */
+#lens, #lensT { position: absolute; left: 50%; transform: translateX(-50%); display: none; pointer-events: none; }
+#lens { bottom: 0; } #lensT { top: 6px; }
+body.lens :is(#tl, #tl2, #profile, #bar, #meter, #gpanel, #minimap, #minimapNear, #info) { display: none !important; }
+body:has(#result.open) :is(#lens, #lensT) { visibility: hidden; }
+body.touchmode.lens #lensT { top: max(2px, env(safe-area-inset-top)); }
+body.replaying #lensT { display: none !important; }
+body:is(.replaying, .lesson) :is(#lens, #lensT) { translate: none !important; scale: none !important; }
+body.lens #touch .tbtns { left: max(14px, env(safe-area-inset-left)); transform: none; }
+body.lens:not(.titling) #credit { display: none; } /* 出典は開始画面に出る。走行中はメーターと重なるため */

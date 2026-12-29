@@ -18,16 +18,16 @@ ok(await p.evaluate(() => JSON.parse(localStorage['touge.settings']).view !== 'c
 // 開始画面の設定から
 const openCtl = async () => { await p.evaluate(() => { document.getElementById('tSet').click(); document.querySelector('[data-tab=ctl]').click(); }); };
 await openCtl(); await p.locator('#mLay').scrollIntoViewIfNeeded(); await shot('menu'); await p.tap('#mLay'); await p.waitForSelector('#layEd'); await p.waitForTimeout(700); await shot('edit');
-const b0 = await box('#tBrake'), n = await p.locator('.layBox:visible').count(); ok(n === 14, `動かせる物 ${n} 個（14）`);
+const b0 = await box('#tBrake'), n = await p.locator('.layBox:visible').count(); ok(n === 9, `動かせる物 ${n} 個（9）`);
 await drag([[b0.cx, b0.cy]], [[b0.cx - 60, b0.cy - 50]]); let q = await box('#tBrake'); ok(near(q.cx, b0.cx - 60) && near(q.cy, b0.cy - 50), 'ブレーキを指で動かせる');
 await drag([[q.cx - 15, q.cy], [q.cx + 15, q.cy]], [[q.cx - 21, q.cy], [q.cx + 21, q.cy]]); let r = await box('#tBrake'); ok(near(r.w / q.w, 1.4, 0.06) && near(r.cx, q.cx, 4), `2本の指で大きさ ${(r.w / q.w).toFixed(2)}倍（1.40）`);
 await p.evaluate(() => { const e = document.getElementById('layT'); e.value = 40; e.dispatchEvent(new Event('input')); }); r = await box('#tBrake'); ok(near(+r.o, 0.6, 0.01), '透過 40%');
 const a0 = await box('#tAccel'); await drag([[a0.cx, a0.cy]], [[a0.cx + 400, a0.cy + 300]]); const a1 = await box('#tAccel'); ok(a1.x + a1.w <= 751 && a1.y + a1.h <= 343, '画面の外へは出ない'); 
-const m0 = await box('#minimap'); await drag([[m0.cx, m0.cy + 20]], [[m0.cx, m0.cy + 60]]); const m1 = await box('#minimap'); ok(near(m1.cy, m0.cy + 40), 'マップを動かせる');
-await p.evaluate(() => { const e = document.getElementById('layK'); e.value = 150; e.dispatchEvent(new Event('input')); }); const m2 = await box('#minimap'); ok(near(m2.w / m0.w, 1.5, 0.02) && near(m2.cx, m1.cx, 25), 'マップの大きさ 150%');
+const m0 = await box('#lensT'); await drag([[m0.cx, m0.cy]], [[m0.cx, m0.cy + 40]]); const m1 = await box('#lensT'); ok(near(m1.cy, m0.cy + 40), 'タイムを動かせる');
+await p.evaluate(() => { const e = document.getElementById('layK'); e.value = 150; e.dispatchEvent(new Event('input')); }); const m2 = await box('#lensT'); ok(near(m2.w / m0.w, 1.5, 0.02) && near(m2.cx, m1.cx, 25), 'タイムの大きさ 150%');
 await shot('moved'); await p.tap('#layOk'); ok(await p.evaluate(() => document.getElementById('menu').classList.contains('open') && !document.getElementById('layEd') && document.body.classList.contains('titling')), '保存すると設定の画面へ戻る');
 await load(); await p.evaluate(() => document.getElementById('startBtn').click()); await p.waitForTimeout(800);
-let s1 = await box('#tBrake'), s2 = await box('#minimap'); ok(near(s1.cx, r.cx) && near(s1.w, r.w) && near(+s1.o, 0.6, 0.01) && near(s2.cx, m2.cx) && near(s2.w, m2.w), '読み直しても配置が残る'); await shot('drive');
+let s1 = await box('#tBrake'), s2 = await box('#lensT'); ok(near(s1.cx, r.cx) && near(s1.w, r.w) && near(+s1.o, 0.6, 0.01) && near(s2.cx, m2.cx) && near(s2.w, m2.w), '読み直しても配置が残る'); await shot('drive');
 // なぞる
 let w = await box('#tSteer'); await drag([[w.cx, w.cy]], [[w.cx + 105, w.cy]], 6, false); ok(await steer() > 0.97, 'なぞる：右いっぱい'); await shot('swipe'); await T('touchEnd', []); ok(await steer() === 0, 'なぞる：離すと中央');
 await T('touchStart', [[s1.cx, s1.cy + 20]]); await T('touchMove', [[s1.cx, s1.cy - 30]]); ok(await p.evaluate(() => __game.input.touch.brake > 0.2), '動かしたブレーキが効く'); await T('touchEnd', []);
@@ -46,9 +46,9 @@ await p.evaluate(() => { document.getElementById('menuBtn').click(); document.qu
 const x0 = await box('#tSteer'); await drag([[x0.cx, x0.cy]], [[x0.cx + 40, x0.cy - 20]]); ok(near((await box('#tSteer')).cx, x0.cx + 40), '走行中の設定からも動かせる');
 await p.evaluate(() => document.getElementById('layNo').click()); ok(near((await box('#tSteer')).cx, x0.cx, 1), '「やめる」で前の配置に戻る');
 await p.evaluate(() => { document.getElementById('mLay').click(); document.getElementById('layAll').click(); document.getElementById('layOk').click(); document.getElementById('mClose').click(); }); await p.waitForTimeout(300);
-const z = await box('#minimap'), z2 = await box('#tBrake'); ok(near(z.w, m0.w, 1) && near(z.cx, m0.cx, 1) && +z2.o < 0.3, '「全部元に戻す」で初めの配置');
+const z = await box('#lensT'), z2 = await box('#tBrake'); ok(near(z.w, m0.w, 1) && near(z.cx, m0.cx, 1) && +z2.o < 0.3, '「全部元に戻す」で初めの配置');
 // 視点は2つ
-const vs = []; for (let i = 0; i < 3; i++) { await p.evaluate(() => document.getElementById('tView').click()); await p.waitForTimeout(500); vs.push(await p.evaluate(() => document.getElementById('info').textContent.match(/ボンネット|後ろから|運転席/)?.[0])); } ok(new Set(vs).size === 2 && !vs.includes('運転席'), '視点の切り替え ' + vs.join('→'));
+const vs = []; for (let i = 0; i < 3; i++) { await p.evaluate(() => document.getElementById('tView').click()); await p.waitForTimeout(500); vs.push(await p.evaluate(() => ({ bonnet: 'ボンネット', chase: '後ろから' })[JSON.parse(localStorage['touge.settings']).view])); } ok(new Set(vs).size === 2 && !vs.includes('運転席'), '視点の切り替え ' + vs.join('→'));
 ok(!errs.length, 'エラーなし ' + errs.join(' / '));
 // PC では何も変わらない
 const pc = await b.newPage({ viewport: { width: 1200, height: 700 } }); await pc.goto('http://localhost:8123/'); await pc.waitForFunction(() => window.__game, null, { timeout: 60000 });
