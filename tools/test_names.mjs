@@ -14,10 +14,10 @@ await p.reload(); await p.waitForFunction('window.__game?.garage', null, { timeo
 await p.waitForTimeout(600); await p.screenshot({ path: out + '_title.png' }); let t = await p.innerText('body'); ok(!REAL.test(bare(t)), '開始画面に実名が無い ' + (bare(t).match(REAL) || ''));
 ok(await p.evaluate(() => document.getElementById('tCar').getBoundingClientRect().right < innerWidth * 0.6), '開始画面の車名が欄に収まる');
 await p.click('#tCar'); await p.waitForSelector('.pkCard'); ok(await p.locator('.pkCard').count() === 77, '一覧は77台');
-const over = await p.evaluate(() => [...document.querySelectorAll('.pkCard .pkName')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.parentElement.clientHeight + 1).map((e) => e.innerText.split('\n')[1])); ok(!over.length, '字がはみ出さない ' + over);
+await p.evaluate(() => document.getElementById('picker').classList.add('info')); const over = []; // 諸元の板も開いて調べる
 await p.screenshot({ path: out + '_a.png' }); let bad = [];
 const PART = process.env.PART; // PART=0・1・2 を同時に走らせると約3分の1の時間で済む
-for (let i = PART ? +PART * 26 : 0; i < (PART ? Math.min(77, (+PART + 1) * 26) : 77); i++) { await p.locator('.pkCard').nth(i).click(); const m = bare(await p.innerText('#picker')).match(REAL); if (m) bad.push(i + m[0]); if (i === 25) await p.screenshot({ path: out + '_b.png' }); if (i === 42) await p.screenshot({ path: out + '_c.png' }); }
-ok(!bad.length, '全車の説明に実名が無い ' + bad);
+for (let i = PART ? +PART * 26 : 0; i < (PART ? Math.min(77, (+PART + 1) * 26) : 77); i++) { await p.locator('.pkCard').nth(i).click(); const m = bare(await p.innerText('#picker')).match(REAL); if (m) bad.push(i + m[0]); if (await p.evaluate(() => { const e = document.querySelector('.pkInfo h3'); return e.scrollWidth > e.clientWidth + 1; })) over.push(i); if (i === 25) await p.screenshot({ path: out + '_b.png' }); if (i === 42) await p.screenshot({ path: out + '_c.png' }); }
+ok(!bad.length, '全車の説明に実名が無い ' + bad); ok(!over.length, '名前が1行に収まる ' + over);
 await p.close(); p = await open('prelude_bf1', true); s = await st(p); ok(s[0] === 'prelude_bf1', 'デベロッパーモードでは乗れる'); await p.click('#tCar'); await p.waitForSelector('.pkCard'); ok(await p.locator('.pkCard').count() === 79, 'デベロッパーモードの一覧は79台');
 await b.close(); console.log(ng ? `NG ${ng}` : '全部OK');

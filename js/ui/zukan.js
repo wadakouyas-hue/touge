@@ -17,7 +17,7 @@ export function paint(cv, sp, known, winter = false) {
   for (const [, p, q, r] of T) {
     const ux = X[q] - X[p], uy = Y[q] - Y[p], uz = Z[q] - Z[p], vx = X[r] - X[p], vy = Y[r] - Y[p], vz = Z[r] - Z[p]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.hypot(nx, ny, nz) || 1, f = nz < 0 ? -1 : 1;
     const l = 0.5 + 0.55 * Math.max(0, (nx * -0.35 + ny * 0.75 + nz * 0.55) * f / L), c = (j) => Math.round(255 * Math.min(1, Math.pow(Math.max(0, (S.c[p * 3 + j] + S.c[q * 3 + j] + S.c[r * 3 + j]) / 3) * l * 1.25, 1 / 2.2)));
-    g.fillStyle = g.strokeStyle = known ? `rgb(${c(0)},${c(1)},${c(2)})` : '#39443e'; g.beginPath(); g.moveTo(ox + X[p] * k, oy - Y[p] * k); g.lineTo(ox + X[q] * k, oy - Y[q] * k); g.lineTo(ox + X[r] * k, oy - Y[r] * k); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = g.strokeStyle = known ? `rgb(${c(0)},${c(1)},${c(2)})` : '#7d837f'; g.beginPath(); g.moveTo(ox + X[p] * k, oy - Y[p] * k); g.lineTo(ox + X[q] * k, oy - Y[q] * k); g.lineTo(ox + X[r] * k, oy - Y[r] * k); g.closePath(); g.fill(); g.stroke();
   }
 }
 // run / start = 結果画面から開く時：その走行で出会った種類だけを、選んだ物から見せる

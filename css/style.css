@@ -201,49 +201,6 @@ body.touchmode.replaying :is(#profile, #meter, #bar) { top: 40px; }
 body.touchmode.replaying #minimap { top: 40px; left: max(8px, env(safe-area-inset-left)); }
 
 /* ---------- 車とコースの選択画面 ---------- */
-#picker { display: none; position: fixed; inset: 0; z-index: 40; font-family: NJ, sans-serif; font-weight: 500; background: #0b0d10; color: #fff; flex-direction: column; padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
-#picker.open { display: flex; }
-.pkHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.pkHead h2 { margin: 0; }
-.pkBody { flex: 1; min-height: 0; display: flex; gap: 20px; }
-.pkLeft { flex: 1.5; min-width: 0; display: flex; flex-direction: column; }
-.pkTools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 0 2px 10px; font-size: 12px; }
-.pkTools[hidden] { display: none; }
-.pkTools select { padding: 5px 8px; font-size: 13px; max-width: 170px; }
-.pkTools select.on { border-color: var(--ac); }
-.pkMemo { font-size: 12px; opacity: .75; }
-.pkCard canvas { width: 104px; height: 64px; flex: none; }
-.pkCount { margin-left: auto; font-weight: 700; color: var(--ac); }
-.pkList { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; grid-auto-rows: max-content; align-content: start; padding: 2px; }
-.pkCard { height: auto; position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; min-height: 78px; }
-.pkCard.on { border-color: var(--ac); background: #2fe07a24; box-shadow: 0 0 0 1px var(--ac); }
-.pkCard img { width: 104px; flex: none; }
-.pkMini { width: 96px; flex: none; }
-.pkName { font-size: 14px; line-height: 1.4; }
-.pkName small, #picker h3 small { display: block; font-size: 11px; font-weight: 400; opacity: .65; }
-.pkNow { position: absolute; left: 10px; bottom: 6px; font-size: 10px; font-weight: 700; color: var(--ac); }
-.pkDetail { flex: 1; min-width: 270px; max-width: 460px; display: flex; flex-direction: column; background: #ffffff0c; border-left: 7px solid var(--ac); padding: 14px 18px; }
-.pkInfo { flex: 1; min-height: 0; overflow-y: auto; }
-.pkBig, .pkMap, .pkProf { display: block; width: 100%; }
-.pkBig { max-height: 32vh; object-fit: contain; }
-.pkMap { max-height: 34vh; }
-#picker h3 { margin: 6px 0 10px; font-size: 21px; font-weight: 900; }
-.pkInfo table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-.pkInfo th { text-align: left; font-weight: 400; opacity: .65; padding: 4px 8px 4px 0; white-space: nowrap; }
-.pkInfo td { text-align: right; padding: 4px 0; }
-.pkInfo tr { border-bottom: 1px solid #ffffff14; }
-.pkBar { display: flex; align-items: center; gap: 10px; font-size: 12px; margin: 5px 0; }
-.pkBar span { width: 48px; opacity: .7; }
-.pkBar i { flex: 1; height: 7px; background: #ffffff1c; overflow: hidden; }
-.pkBar b { display: block; height: 100%; background: var(--ac); }
-.pkNote { font-size: 12px; opacity: .65; margin: 10px 0 2px; }
-.pkText { font-size: 13px; line-height: 1.6; margin: 4px 0; }
-.pkOk { margin-top: 10px; padding: 12px; font-size: 16px; font-weight: 900; color: var(--ink); background: var(--ac); border-color: var(--ac); }
-.pkOk:hover { background: #57ec97; }
-@media (max-height: 480px) { .pkTools { gap: 4px 8px; padding-bottom: 6px; font-size: 10px; } .pkTools select { padding: 3px 4px; font-size: 11px; max-width: 82px; } .pkList { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } .pkCard { min-height: 60px; } .pkCard canvas { width: 78px; height: 48px; } .pkMemo { font-size: 10px; } .pkBig { max-height: 22vh; } .pkMap { max-height: 26vh; } #picker h3 { margin: 2px 0 4px; font-size: 16px; } .pkCard img, .pkMini { width: 78px; } .pkDetail { padding: 8px 12px; } .pkOk { padding: 8px; } }
-.pkDir { display: flex; gap: 8px; margin: 8px 0; }
-.pkDir button { flex: 1; padding: 8px; }
-.pkDir button.on { background: #2fe07a24; border-color: var(--ac); box-shadow: 0 0 0 1px var(--ac); }
 /* 走行中のマップ */
 #minimap { position: absolute; right: 16px; top: 62px; pointer-events: none; }
 @media (max-height: 620px) { #minimap { transform: scale(0.75); transform-origin: right top; } }
@@ -254,8 +211,6 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 
 #mInput { white-space: pre-wrap; font-size: 12px; line-height: 1.6; color: var(--sub); flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* チケットと開放 */
-.pkLock { position: absolute; left: 8px; top: 5px; font-size: 10px; font-weight: 700; color: #f0b030; }
-.pkOk.off { opacity: 0.55; }
 /* 設定の「調整」（v0.109） */
 [data-sec=tune] h3, [data-sec=parts] h3 { margin: 12px 14px 4px; font-size: 14px; color: var(--ac); } #mTuneN { flex: 1; } #mTuneReset { flex: none !important; }  #mTuneReset:disabled { opacity: .4; }
 #mTuneList .row { min-height: 40px; padding-top: 2px; padding-bottom: 2px; } #mTuneList output { width: 104px; flex: none; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; padding: 8px 0; } #mTuneList .hot output { color: var(--ac); font-weight: 700; } #mTuneList input { touch-action: pan-y; }
@@ -263,7 +218,6 @@ body.touchmode #minimapNear { bottom: 16px; left: calc(51.5vw + 50px); transform
 .row .buy, h3 .buy { flex: none; background: var(--ac); color: #08130c; font-weight: 700; }
 [data-sec=tune] h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; } #mTuneList .lock { opacity: .4; }
 .row .buy:disabled, h3 .buy:disabled { background: #2a2f34; color: #b8bec4; }
-.pkRank th { width: 2.2em; font: italic 700 18px BC, sans-serif; opacity: .8; } .pkRank td { text-align: left; } .pkRank td:nth-child(2) { font: italic 700 18px BC, sans-serif; white-space: nowrap; } .pkRank td:last-child { text-align: right; font-size: 11px; opacity: .65; white-space: nowrap; } .pkRank .top th, .pkRank .top td:nth-child(2) { color: var(--ac); opacity: 1; }
 #rsDiff small.rk { color: inherit; }
 
 #mDevPw { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font-size: 16px; color: inherit; background: #0006; border: 1px solid #ffffff30; } #mDevMsg { flex: none; font-size: 13px; } #mDevPw.foc { border-color: var(--ac); }
@@ -300,9 +254,6 @@ body.laying :is(#title, #msg, .getMsg, #ffbAsk, #fps, #info, #result) { display:
 .layBtns { display: flex; gap: 5px; margin-top: 5px; } .layBtns button { flex: auto; padding: 7px 4px; font-size: 11px; } .layBtns .hot { background: var(--ac); color: var(--ink); border-color: var(--ac); font-weight: 900; }
 
 #tZukan * { white-space: nowrap; }
-.pkName, .pkInfo h3 { word-break: keep-all; overflow-wrap: anywhere; } /* 車の名前を言葉の途中で折り返さない（v0.129） */
-.pkPaint { width: 84px; height: 48px; flex: none; border: 1px solid #ffffff40; clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%); } .pkDot { position: absolute; right: 8px; bottom: 7px; width: 26px; height: 10px; border: 1px solid #ffffff66; } #picker canvas.pkBig { aspect-ratio: 1.8; } /* ボディカラー（v0.143） */
-.pkCard:has(.pkPaint) :is(.pkLock, .pkNow) { left: 105px; top: auto; bottom: 8px; } .pkCard:has(.pkPaint) .pkName { padding-bottom: 10px; }
 
 /* 新しい走行画面（v0.147、js/game/lens.js）。前の画面の物は隠す */
 #lens, #lensT { position: absolute; left: 50%; transform: translateX(-50%); display: none; pointer-events: none; }
@@ -341,4 +292,83 @@ body.titling #hud { z-index: 31; } body.titling #credit { bottom: 8px; opacity: 
   #tItems { bottom: calc(var(--u) * 27); } #tItems button { min-height: calc(var(--u) * 48); font-size: calc(var(--u) * 11.5); gap: calc(var(--u) * 1); } #tItems svg { width: calc(var(--u) * 20); } #tItems small { font-size: calc(var(--u) * 10); }
   #tNote { bottom: calc(var(--u) * 13); font-size: calc(var(--u) * 9); } #titleVer { bottom: calc(var(--u) * 13); font-size: calc(var(--u) * 8); }
   body.titling #credit { bottom: 2px; font-size: 7.5px; opacity: .8; }
+}
+
+/* ---------- 選択画面（v0.149、yas 2026-12-29：車は「見渡す」、コースは「稜線に並ぶ」。見本は UI案/v0.8_選択画面）。大きさは picker.js の --u ---------- */
+body.picking :is(#title, #menu, #result, #hud, #lens, #touch) { visibility: hidden !important; } body.picking :is(#title, #menu, #result, #hud, #lens, #touch) * { visibility: hidden !important; }
+#picker { --mint: #96f0cd; --u: 1px; --L: 56px; --R: 56px; display: none; position: fixed; inset: 0; z-index: 40; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); overflow: hidden; background: rgba(20,20,20,.5); color: #fff; font: 300 calc(var(--u) * 14)/1.5 MN, LL, NL, NJ, sans-serif; text-shadow: 0 0 10px rgba(0,0,0,.55), 0 0 2px rgba(0,0,0,.5); }
+#picker.open { display: block; }
+#picker [hidden] { display: none !important; }
+#picker svg { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#picker button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
+#picker :is(button, select):focus-visible { outline: 1px solid var(--mint); outline-offset: 2px; }
+.pkHead { position: absolute; z-index: 3; left: calc(var(--L) - var(--u) * 8); right: var(--R); top: calc(var(--u) * 26); height: calc(var(--u) * 44); display: flex; align-items: center; gap: calc(var(--u) * 14); }
+.pkHead h2 { margin: 0; font: inherit; font-size: calc(var(--u) * 17); letter-spacing: .1em; white-space: nowrap; }
+.pkClose, .pkI { flex: none; width: calc(var(--u) * 44); height: calc(var(--u) * 44); display: flex; align-items: center; justify-content: center; } .pkClose svg { width: calc(var(--u) * 26); } .pkI svg { width: calc(var(--u) * 24); } #picker.info .pkI { color: var(--mint); }
+.pkI { margin-left: auto; } #picker:not(:has(.pkPanel)) .pkI { visibility: hidden; }
+.pkTk { display: flex; align-items: center; gap: calc(var(--u) * 8); font-size: calc(var(--u) * 17); } .pkTk svg { width: calc(var(--u) * 22); } .pkTk b { font-weight: 300; }
+.pkTools { display: flex; align-items: center; gap: calc(var(--u) * 18); margin-left: calc(var(--u) * 22); }
+.pkTools select { max-width: calc(var(--u) * 190); height: calc(var(--u) * 36); padding: 0 calc(var(--u) * 4); border: 0; border-bottom: 1px solid rgba(255,255,255,.35); background: none; color: #fff; font: inherit; text-shadow: inherit; } .pkTools select.on { color: var(--mint); border-color: var(--mint); } .pkTools option { background: #222; color: #fff; }
+.pkCount { white-space: nowrap; opacity: .85; }
+.pkMemo { margin: 0 0 calc(var(--u) * 8); font-size: calc(var(--u) * 13); opacity: .85; } .pkMemo:empty { display: none; }
+.pkBody { position: absolute; left: var(--L); right: var(--R); top: calc(var(--u) * 84); bottom: 0; display: flex; gap: calc(var(--u) * 36); }
+.pkLeft { flex: 1.7; min-width: 0; display: flex; flex-direction: column; }
+.pkList { position: relative; flex: 1; min-height: 0; overflow: hidden auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 128), 1fr)); gap: calc(var(--u) * 12) calc(var(--u) * 10); align-content: start; padding: calc(var(--u) * 6) 2px calc(var(--u) * 36); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.35) transparent; -webkit-mask-image: linear-gradient(transparent, #000 6px, #000 calc(100% - var(--u) * 40), transparent); mask-image: linear-gradient(transparent, #000 6px, #000 calc(100% - var(--u) * 40), transparent); }
+.pkCard { position: relative; display: block; min-width: 0; } .pkCard.on { color: var(--mint); }
+.pkCard.on::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: calc(var(--u) * -4); height: 2px; background: var(--mint); }
+.pkCard canvas { display: block; width: 100%; aspect-ratio: 208 / 128; border-radius: calc(var(--u) * 6); }
+.pkName { display: block; margin-top: calc(var(--u) * 4); font-size: calc(var(--u) * 13); line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; } .pkName small { display: block; font-size: calc(var(--u) * 11); opacity: .8; }
+.pkNow, .pkLock { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 2); font-size: 0; } .pkNow { width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: 50%; background: var(--mint); } .pkLock { width: 1px; height: 1px; }
+.pkDot { position: absolute; left: calc(var(--u) * 4); top: calc(var(--u) * 3); width: calc(var(--u) * 11); height: calc(var(--u) * 11); border-radius: 50%; border: 1px solid rgba(255,255,255,.7); }
+.pkDetail { position: relative; flex: 1; min-width: 0; }
+.pkInfo { position: absolute; inset: 0 0 calc(var(--u) * 180); overflow: hidden auto; scrollbar-width: none; }
+#picker .pkList { scroll-padding: calc(var(--u) * 6) 0 calc(var(--u) * 44); }
+#picker h3 { margin: 0; font: inherit; font-size: calc(var(--u) * 27); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; } #picker h3 small { display: block; font-size: calc(var(--u) * 14); opacity: .85; }
+canvas.pkBig { display: block; width: 100%; aspect-ratio: 760 / 440; border-radius: calc(var(--u) * 10); margin-bottom: calc(var(--u) * 12); } canvas.pkBig[data-paint] { aspect-ratio: 1.8; }
+.pkText { margin: calc(var(--u) * 8) 0; line-height: 1.7; } .pkNote { margin: calc(var(--u) * 10) 0 2px; font-size: calc(var(--u) * 13); opacity: .85; }
+.pkInfo table { width: 100%; border-collapse: collapse; } .pkInfo :is(th, td) { padding: calc(var(--u) * 5) 0; font-weight: 300; vertical-align: top; } .pkInfo th { padding-right: calc(var(--u) * 12); text-align: left; opacity: .8; white-space: nowrap; } .pkInfo td { text-align: right; } .pkInfo tr { border-bottom: 1px solid rgba(255,255,255,.14); }
+.pkRank th { width: 2.2em; } .pkRank td { text-align: left; } .pkRank td:nth-child(2) { font-size: 1.15em; white-space: nowrap; padding-right: calc(var(--u) * 12); } .pkRank td:last-child { text-align: right; font-size: .85em; opacity: .8; white-space: nowrap; } .pkRank .top :is(th, td:nth-child(2)) { color: var(--mint); opacity: 1; }
+.pkOk { position: absolute; z-index: 2; right: calc(var(--u) * 20); bottom: calc(var(--u) * 86); width: calc(var(--u) * 88); height: calc(var(--u) * 88); }
+.pkOk i { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); background: rgba(24,24,24,.4); } .pkOk svg { width: 45%; } .pkOk.go i { border-color: var(--mint); color: var(--mint); } .pkOk:hover i { background: rgba(24,24,24,.65); } .pkOk.off i { opacity: .55; }
+.pkOk span { position: absolute; left: 50%; top: calc(100% + var(--u) * 7); width: calc(var(--u) * 152); transform: translateX(-50%); font-size: calc(var(--u) * 13); line-height: 1.35; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.pkPanel { display: none; position: absolute; z-index: 2; background: rgba(24,24,24,.93); border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 14) calc(var(--u) * 22); overflow: hidden auto; } #picker.info .pkPanel { display: block; } #picker.info :is(.pkStage, .pkStat, .pkPlan, .pkInfo > .pkNote) { visibility: hidden; }
+.pkMap { display: block; width: 100%; max-height: calc(var(--u) * 210); } .pkMap text { font-size: 12px; stroke-linejoin: round; }
+/* 車 */
+[data-kind=car] .pkLeft { flex: none; width: calc(var(--u) * 728); } [data-kind=car] .pkList { grid-template-columns: repeat(7, calc(var(--u) * 102)); gap: 0 calc(var(--u) * 2); }
+.pkList h4 { grid-column: 1 / -1; margin: calc(var(--u) * 10) 0 calc(var(--u) * -4); font: inherit; font-size: calc(var(--u) * 13); opacity: .85; } .pkList h4:first-child { margin-top: 0; }
+[data-kind=car] .pkCard { height: calc(var(--u) * 64); } [data-kind=car] .pkCard img { position: absolute; left: -26%; width: 155%; bottom: calc(var(--u) * -9); pointer-events: none; } [data-kind=car] .pkCard.lk img { opacity: .55; } [data-kind=car] .pkCard:is(.on, :hover) img { opacity: 1; } [data-kind=car] .pkCard.on::after { bottom: calc(var(--u) * -1); }
+[data-kind=car] .pkCard .pkName { position: absolute; inset: 0; margin: 0; overflow: hidden; font-size: 1px; line-height: 1; opacity: 0; pointer-events: none; } [data-kind=car] .pkName small { font-size: 1px; }
+[data-kind=car] .pkInfo { top: calc(var(--u) * 14); bottom: 0; right: calc(var(--R) * -1); padding-right: var(--R); } [data-kind=car] h3 { white-space: nowrap; }
+.pkStage { position: relative; height: calc(var(--u) * 246); margin-top: calc(var(--u) * 6); border-bottom: 1px solid rgba(255,255,255,.5); margin-right: calc(var(--R) * -1); } .pkStage img { position: absolute; width: calc(var(--u) * 630); left: calc(50% - var(--R) / 2 - var(--u) * 276); bottom: calc(var(--u) * -66); max-width: none; }
+.pkStat { display: flex; gap: calc(var(--u) * 22); margin-top: calc(var(--u) * 36); } .pkDrv { flex: none; width: calc(var(--u) * 58); height: calc(var(--u) * 58); } .pkDrv .on { fill: var(--mint); stroke: var(--mint); }
+.pkStat > div { width: calc(var(--u) * 210); } .pkBar { display: flex; flex-wrap: wrap; justify-content: space-between; margin-bottom: calc(var(--u) * 17); } .pkBar em { font-style: normal; } .pkBar i { flex: 0 0 100%; height: 1px; margin-top: calc(var(--u) * 3); background: rgba(255,255,255,.3); } .pkBar b { display: block; height: 2px; background: var(--mint); }
+[data-kind=car] .pkInfo > .pkNote { width: calc(var(--u) * 290); margin: 0; } [data-kind=car] .pkPanel { left: 0; right: var(--R); top: calc(var(--u) * 70); max-height: calc(var(--u) * 368); }
+/* コース・ランキング */
+:is([data-kind=course], [data-kind=rank]) :is(.pkBody, .pkDetail, .pkInfo) { position: static; }
+:is([data-kind=course], [data-kind=rank]) .pkLeft { position: absolute; z-index: 2; left: var(--L); bottom: calc(var(--u) * 78); height: calc(var(--u) * 78); right: calc(var(--R) + var(--u) * 150); }
+:is([data-kind=course], [data-kind=rank]) .pkList { display: flex; gap: 0; align-items: center; padding: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+:is([data-kind=course], [data-kind=rank]) .pkCard { flex: 1 1 0; height: 100%; display: flex; align-items: center; justify-content: center; color: #fff; opacity: .95; } :is([data-kind=course], [data-kind=rank]) .pkCard .pkName { position: absolute; inset: 0; margin: 0; overflow: hidden; font-size: 1px; line-height: 1; opacity: 0; } :is([data-kind=course], [data-kind=rank]) .pkName small { font-size: 1px; }
+.pkMini { width: 76%; } .pkMini circle { display: none; } .pkMini polyline { vector-effect: non-scaling-stroke; stroke-width: 1.2; } .pkCard.lk .pkMini { opacity: .55; } .pkCard:is(.on, :hover) .pkMini { opacity: 1; } [data-kind] .pkCard.on .pkMini polyline { stroke-width: 1.8; }
+:is([data-kind=course], [data-kind=rank]) .pkCard.on::after { left: 22%; right: 22%; bottom: 0; } :is([data-kind=course], [data-kind=rank]) .pkNow { right: calc(50% - var(--u) * 3.5); top: 10%; }
+:is([data-kind=course], [data-kind=rank]) .pkOk { right: calc(var(--R) + var(--u) * 20); }
+.pkRidge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; } #picker .pkRidge .gnd { fill: rgba(24,24,24,.46); stroke: none; } #picker .pkRidge .ln { stroke-width: 2; } #picker .st { fill: var(--mint); stroke: none; } #picker .en { fill: #fff; stroke: none; }
+:is([data-kind=course], [data-kind=rank]) :is(h3, .pkFact, .pkDir) { position: absolute; left: calc(var(--L) + var(--u) * 10); margin: 0; } :is([data-kind=course], [data-kind=rank]) h3 { top: calc(var(--u) * 94); font-size: calc(var(--u) * 46); white-space: nowrap; } .pkFact { top: calc(var(--u) * 184); display: flex; gap: calc(var(--u) * 18); font-size: calc(var(--u) * 17); white-space: nowrap; }
+.pkDir { top: calc(var(--u) * 218); display: flex; gap: calc(var(--u) * 30); font-size: calc(var(--u) * 16); } .pkDir button { height: calc(var(--u) * 44); opacity: .75; } #picker .pkDir button.on { color: var(--mint); opacity: 1; }
+.pkPlan { position: absolute; right: calc(var(--R) + var(--u) * 10); top: calc(var(--u) * 84); width: calc(var(--u) * 420); height: calc(var(--u) * 235); pointer-events: none; }
+[data-kind=course] .pkPanel { right: var(--R); top: calc(var(--u) * 80); width: calc(var(--u) * 500); max-height: calc(100% - var(--u) * 270); }
+[data-kind=rank] .pkPlan { left: calc(var(--L) + var(--u) * 10); right: auto; top: calc(var(--u) * 290); } .pkRec { position: absolute; right: var(--R); top: calc(var(--u) * 90); bottom: calc(var(--u) * 190); width: calc(var(--u) * 560); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.35) transparent; }
+/* ボディカラー */
+.pkPaint { display: block; width: calc(var(--u) * 58); height: calc(var(--u) * 58); margin: 0 auto; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); } .pkCard:has(.pkPaint) .pkName { text-align: center; } .pkCard.lk .pkPaint { opacity: .7; } .pkCard:has(.pkPaint) .pkNow { right: calc(50% - var(--u) * 3.5); top: calc(var(--u) * -9); } .pkCard:has(.pkPaint) { margin-top: calc(var(--u) * 8); }
+@media (max-height: 480px) {
+  #picker { font-size: calc(var(--u) * 12); } .pkHead { top: calc(var(--u) * 9); height: calc(var(--u) * 44); gap: calc(var(--u) * 8); } .pkHead h2 { font-size: calc(var(--u) * 14); } .pkTk { font-size: calc(var(--u) * 14); gap: calc(var(--u) * 5); } .pkTk svg { width: calc(var(--u) * 18); } .pkClose svg { width: calc(var(--u) * 22); } .pkI svg { width: calc(var(--u) * 20); }
+  .pkTools { gap: calc(var(--u) * 10); margin-left: calc(var(--u) * 8); } .pkTools select { max-width: calc(var(--u) * 118); font-size: calc(var(--u) * 10.5); } .pkMemo { margin-bottom: calc(var(--u) * 3); font-size: calc(var(--u) * 10.5); }
+  .pkBody { top: calc(var(--u) * 54); gap: calc(var(--u) * 20); } .pkList { grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 88), 1fr)); gap: calc(var(--u) * 8); } .pkName { font-size: calc(var(--u) * 11); } .pkName small { font-size: calc(var(--u) * 9.5); }
+  #picker h3 { font-size: calc(var(--u) * 17); } #picker h3 small { font-size: calc(var(--u) * 11.5); } .pkNote { font-size: calc(var(--u) * 11); margin-top: calc(var(--u) * 5); } .pkInfo :is(th, td) { padding: calc(var(--u) * 2.5) 0; } .pkInfo { bottom: calc(var(--u) * 108); } canvas.pkBig { width: 82%; margin-bottom: calc(var(--u) * 5); } .pkText { margin: calc(var(--u) * 4) 0; line-height: 1.55; }
+  .pkOk { right: calc(var(--u) * 18); bottom: calc(var(--u) * 44); width: calc(var(--u) * 60); height: calc(var(--u) * 60); } .pkOk span { top: calc(100% + var(--u) * 5); width: calc(var(--u) * 152); font-size: calc(var(--u) * 10); } .pkPanel { padding: calc(var(--u) * 8) calc(var(--u) * 14); border-radius: calc(var(--u) * 10); }
+  [data-kind=car] .pkLeft { width: calc(var(--u) * 422); } [data-kind=car] .pkList { grid-template-columns: repeat(5, calc(var(--u) * 82)); gap: 0 calc(var(--u) * 2); } .pkList h4 { font-size: calc(var(--u) * 11); margin-top: calc(var(--u) * 6); } [data-kind=car] .pkCard { height: calc(var(--u) * 52); } [data-kind=car] .pkCard img { bottom: calc(var(--u) * -7); }
+  [data-kind=car] .pkInfo { top: 0; bottom: 0; } .pkStage { height: calc(var(--u) * 118); margin-top: 0; } .pkStage img { width: calc(var(--u) * 360); left: calc(50% - var(--R) / 2 - var(--u) * 160); bottom: calc(var(--u) * -37); } .pkStat { gap: calc(var(--u) * 14); margin-top: calc(var(--u) * 16); } .pkDrv { width: calc(var(--u) * 36); height: calc(var(--u) * 36); } .pkStat > div { width: calc(var(--u) * 150); } .pkBar { margin-bottom: calc(var(--u) * 9); } [data-kind=car] .pkInfo > .pkNote { width: calc(var(--u) * 230); font-size: calc(var(--u) * 10); } [data-kind=car] .pkPanel { top: calc(var(--u) * 44); max-height: calc(var(--u) * 184); padding-top: calc(var(--u) * 5); font-size: calc(var(--u) * 11); } [data-kind=car] .pkInfo :is(th, td) { padding: calc(var(--u) * 1.2) 0; }
+  :is([data-kind=course], [data-kind=rank]) .pkLeft { right: calc(var(--R) + var(--u) * 110); bottom: calc(var(--u) * 38); height: calc(var(--u) * 62); } :is([data-kind=course], [data-kind=rank]) .pkOk { right: calc(var(--R) + var(--u) * 18); }
+  :is([data-kind=course], [data-kind=rank]) :is(h3, .pkFact, .pkDir) { left: calc(var(--L) + var(--u) * 6); } :is([data-kind=course], [data-kind=rank]) h3 { top: calc(var(--u) * 54); font-size: calc(var(--u) * 26); } .pkFact { top: calc(var(--u) * 109); font-size: calc(var(--u) * 13); gap: calc(var(--u) * 12); } .pkDir { top: calc(var(--u) * 130); font-size: calc(var(--u) * 13); gap: calc(var(--u) * 26); }
+  .pkPlan { top: calc(var(--u) * 50); width: calc(var(--u) * 290); height: calc(var(--u) * 128); right: calc(var(--R) + var(--u) * 6); } [data-kind=course] .pkPanel { top: calc(var(--u) * 52); width: calc(var(--u) * 380); max-height: calc(var(--u) * 224); } .pkMap { max-height: calc(var(--u) * 150); }
+  [data-kind=rank] .pkPlan { left: calc(var(--L) + var(--u) * 6); top: calc(var(--u) * 172); height: calc(var(--u) * 104); } .pkRec { top: calc(var(--u) * 52); bottom: calc(var(--u) * 108); width: calc(var(--u) * 380); } .pkPaint { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
 }

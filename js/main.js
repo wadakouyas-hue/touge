@@ -60,7 +60,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay, deleteReplay }
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.148.0';
+export const VERSION = '0.149.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -594,8 +594,8 @@ addEventListener('pagehide', () => garage.save()); document.addEventListener('vi
 function showWidths() { for (const [k, t] of [['down', '1サイズ下'], ['auto', spec.wideTire ? '標準' : '純正'], ['up', '1サイズ上']]) $('mWidth').querySelector(`[value=${k}]`).textContent = `${t} ${spec.tireStagger ? `前${widthFor(spec, k)}・後${widthFor(spec, k) + spec.tireStagger}` : widthFor(spec, k)}mm`; }
 showWidths();
 // 車とコースの選択画面（選ぶとページを読み直す）
-const picker = new Picker($('picker'));
-const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || !HIDDEN.includes(c.id)).map((c) => ({ ...carCard(c), paint: paintById(garage.fit(c.id).paint) }))); picker.open({ title: '車を選ぶ', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } }); };
+const picker = new Picker($('picker')); let pickCam = false;
+const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || !HIDDEN.includes(c.id)).map((c) => ({ ...carCard(c), paint: paintById(garage.fit(c.id).paint) }))); picker.open({ kind: 'car', title: '車', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } }); };
 // ボディカラー（v0.143、yas）：選ぶと、その場で塗り替わる。レクチャーは黒い車の走りを見せる画面なので出さない
 const paintShop = new PaintShop(renderer, spec, TOUCH, () => renderer.render(scene, camera));
 const syncPaint = () => { $('mPaint').textContent = `${paintById(fit.paint)?.name || '純正の色'}（変える）`; $('mPaintRow').style.display = LESSON ? 'none' : ''; }; syncPaint();
@@ -606,7 +606,7 @@ async function pickCourse(rank = false) {
   const get = (f) => fetch(f, { cache: 'no-cache' }).then((r) => r.json());
   if (!coursesInfo) [coursesInfo, ...aiTimes] = await Promise.all([get('data/courses_info.json'), ...Object.values(AIS).map((a) => get(a.dir + '/index.json').then((times) => ({ name: a.name, times })).catch(() => ({ name: a.name, times: {} })))]);
   const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
-  picker.open({ title: rank ? '走行記録ランキング' : 'コースを選ぶ', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
+  picker.open({ kind: rank ? 'rank' : 'course', title: rank ? 'ランキング' : 'コース', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
     onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); location.reload(); } });
 }
 $('mCar').textContent = carCard(spec).jp + '（変える）'; $('mCourse').textContent = curCourse.name + '（変える）';
@@ -774,6 +774,12 @@ function updateTitleCamera(now) {
   camera.up.set(0, 1, 0); camera.lookAt(car.pos.x, car.pos.y + 0.45, car.pos.z); camera.fov = 42;
   camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, innerHeight * 0.11, innerWidth, innerHeight);
   for (const l of model.lamps) l.visible = true;
+}
+// 選択画面の後ろの景色：車の少し先の、建物や木より高い所から、道の斜め左の空と山を見る（一覧と重なる物を減らす）
+function pickerCamera() {
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(car.quat), a = Math.atan2(-f.x, -f.z) + 0.6, P = camera.position;
+  P.set(car.pos.x - Math.sin(a) * 9, 0, car.pos.z - Math.cos(a) * 9); P.y = Math.max(car.pos.y + 1.5, course.heightAt(P.x, P.z, null, car.pos.y).h + 1.5) + 24;
+  camera.up.set(0, 1, 0); camera.lookAt(P.x - Math.sin(a), P.y + 0.05, P.z - Math.cos(a)); camera.fov = 48; camera.clearViewOffset(); camera.updateProjectionMatrix();
 }
 // ---------- ゴール後の結果画面 ----------
 const resultEl = $('result');
@@ -1100,6 +1106,7 @@ function frame(now) {
   else if (lesson) { if (lesson.cam === 'side' || lesson.cam === 'above') { chaseInit = false; for (const l of model.lamps) l.visible = true; lessonCamera(camera, lesson.cam, car, course, roadInfo); } else { const v0 = view; view = lesson.cam; if (lesson.jumped) chaseInit = false; updateCamera(dt); view = v0; } }
   else if (player) updateReplayCamera(dt, roadInfo ? roadInfo.s : 0);
   else updateCamera(dt);
+  if (picker.opened) { if (!pickCam) { pickCam = true; drawnAt = 0; } pickerCamera(); } else if (pickCam) { pickCam = false; drawnAt = 0; } // 閉じたらすぐに元の景色へ
   if (window.__game.freeCam) { const f = window.__game.freeCam; camera.position.set(car.pos.x + f[0], car.pos.y + f[1], car.pos.z + f[2]); camera.up.set(0, 1, 0); camera.lookAt(car.pos); camera.fov = 60; camera.updateProjectionMatrix(); }
   if (!paused || player) sky.time = clockAt(sky, skySt, skySec());
   sky.update(paused ? 0 : dt, car.pos, course, camera.position, car.vel, roofed);

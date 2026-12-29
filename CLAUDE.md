@@ -460,7 +460,7 @@
   - ハンドルの方式 settings.touchSteer = swipe（左右の帯、既定のまま）／ wheel（絵のハンドルを指で回す。設定「ハンドルを回す量」touchTurn 90/120/180°、離すと約0.3秒で中央 [推]）／ tilt
   - 傾き（v0.86、yas「傾きで車の曲がる量を決めるのではなく、ステアリングの回転量を操作」）: 本体を回した角度 → ハンドルの回転量（度）。touch.js tiltToWheel（±1.5° は遊び、10°で33°・20°で105°・30°で209°・45°で433° [推]）× settings.tiltGain（設定「傾きで回る量」#mTilt 0.7/1/1.4）。**速さによる切れ角の制限は掛けない**（ハンコンと同じ）。角度は重力の2方向の比で測り、寝かせ気味でも同じ（画面がほぼ水平の時だけ左右の傾き、calibrate の flat）。#tSteer は今の回転量を見せるだけの絵（触っても動かない）。確認は `node tools/test_tilt_ui.mjs /tmp/x`。iPhone 実機は未確認
   - 確認は `node tools/test_layout_ui.mjs /tmp/x`
-- 新しい走行画面（v0.147、yas 2026-12-29「UIを完全に刷新したい」。見本と経緯は /mnt/project-files/レースゲーム/UI案/ の v0.4〜v0.6）: js/game/lens.js LensHud。settings.meter = lens（初め。v0.147 で一度だけ全員 lens に切り替え、印は settings.v147）/ bar / dial（前の画面、そのまま残した）。**開始画面は v0.148 で新しくした（下の項）。設定・選択・結果の画面はまだ前のデザイン。新しい案は yas に相談してから作る**
+- 新しい走行画面（v0.147、yas 2026-12-29「UIを完全に刷新したい」。見本と経緯は /mnt/project-files/レースゲーム/UI案/ の v0.4〜v0.6）: js/game/lens.js LensHud。settings.meter = lens（初め。v0.147 で一度だけ全員 lens に切り替え、印は settings.v147）/ bar / dial（前の画面、そのまま残した）。**開始画面は v0.148 で新しくした（下の項）。選択画面は v0.149 で新しくした。設定・結果の画面はまだ前のデザイン。新しい案は yas に相談してから作る**
   - 下中央 #lens: 左 = 回転計（ふちの弧 = ブレーキ、中 = タイヤ4本: 大きさ=荷重・中に満ちる量と色=グリップの使い具合・枠の細い線の色=温度・前輪の向き=切れ角）、中 = 車の周りマップ（進む向きが上、道の色 = 今の速さ ÷ カーブに合う速さ〔横0.5G [推]〕、ふちの輪 = ベストとの差、1秒で4分の1周）、右 = 速度計（ふちの弧 = アクセル、中 = G の点）。小さな円 = 段と変速の印（手動 = 変えたほうがよい時、自動 = 変わった時 0.7秒）・過給の量／ハイブリッドの電池。上の中央 #lensT = タイムと差、下の線 = コースの進み具合
   - yas の決定: 書体は Montserrat（MN、数字と A〜Z だけに減らした fonts/montserrat-num-*.woff2、OFL）。背景のグレーに青みを入れない。マップの線は太め（道と色の線は同じ太さ 5.5、v0.147.1 yas「太くしよう」）、見える先の距離は速さで変わる（60m＋5秒ぶん、80〜400m、パイロンのコースは60m [推]）。マップの中の測点は 0.5km ごとの数字だけ、初めはオフ（settings.mapStations）。道ばたの札は別の設定で、初めはオン（settings.stations、v0.147.1 yas。v0.147.0 で消えた人は一度だけ戻す = settings.v1471）。変速の時の輪や赤い塗りは無し
   - 軽さ: 動かない絵は別の canvas に描いておく、ぼかしは使わない、iPhone は1秒約30回。描く計算の時間は前の画面とほぼ同じ（1秒あたり約2ms、このクラウドの計算機で測った値）
@@ -471,6 +471,11 @@
   - ゴースト #tGhost = 押すたびに crx（黒いCR-Y）→ last（直前の走り）→ best。設定の #mGhost と「なし」は削除（'off' の保存は best に。レクチャーだけ 'off' を使う）。直前 = リプレイの「直前」から ghostOfReplay（replay.js）が作る lastGhost。車と駆動方式・コース・向きごと。ta.rival は AI なら .ai、直前なら .last の印が付く
   - 矢印キー・コントローラーは、見えている場所の通りに動く（nav.js near、data-spatial のある画面だけ）。細い字は NL = noto-jp-300（ゲームに出る字だけ）と LL = noto-latin-300。どちらも make_font.py が作る。字を足したら実行する
   - 確認は `node tools/test_title.mjs [phone]`、絵と重なりの検査は `node tools/shot_title.mjs <保存先> '[{"course":"venus","rev":1,"car":"ep3","time":17}]' [phone]`
+- 新しい選択画面（v0.149、yas 2026-12-29「車は B 見渡す、コースは A 稜線に並ぶ」。見本は UI案/v0.8_選択画面/。上の js/ui/picker.js の行の見た目の説明より優先）: Picker の kind = car・course・rank・無し（図鑑・ボディカラー）を el.dataset.kind に入れ、css の末尾の項で配置を分ける。大きさは開始画面と同じ --u（picker.js fit()）
+  - 車: 初めの並びは「メーカーごと」（台数の多い順、見出し h4。並べ替え '' = これ、'add' = 追加した順）。一覧では名前を見せない（読み上げ・検索・試験のために透明で残してある）。諸元の表と注意書きは「i」の板 .pkPanel（i キー、コントローラーは絞り込みの無い画面だけ）
+  - コース: 高低の線 ridgeSvg は画面の大きさから計算（大きさが変わると描き直す）。説明・数字入りの地図・走行記録・AI のタイムは「i」の板。上下キー = 順走・逆走
+  - 後ろは暗い板でなくゲームの景色: main.js pickerCamera（車の少し先、約25m の高さから見る）。開いている間 body.picking で、ほかの画面を隠す
+  - 確認は `node tools/shot_pick.mjs <保存先> '[{"open":"tCar","i":3}]' [phone]`（all:1 = 全部を選んで字の重なり・はみ出しを調べる）、test_picker（pc pick・pc lock）・test_picker_tools・test_names・test_paint_ui・test_ranking_ui・test_zukan_ui・test_result_wild
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す
