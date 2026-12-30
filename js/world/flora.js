@@ -343,7 +343,7 @@ export class Flora {
     const key = season + (plan ? plan.seed : ''); if (key === this.season) return; this.season = key; const miss = plan && new Set(plan.miss); this.last = null; if (!this.spots) this.scan();
     const end = [-1e9, -1e9]; this.plots = []; const cnt = {};
     for (const s of this.spots) {
-      const at = this.c.s[s.i]; if (at < end[s.sd]) continue; const R = rng(Math.floor(s.rot * 1e9) + season.length * 977 + season.charCodeAt(1) + (plan ? plan.seed : 0)), E = this.wild.env(s.i, false, { season, calm: true });
+      const at = this.c.s[s.i]; if (at < end[s.sd] || season === 'spring' && this.c.data.snowWall && this.c.inRange(this.c.data.snowWall, s.i)) continue; const R = rng(Math.floor(s.rot * 1e9) + season.length * 977 + season.charCodeAt(1) + (plan ? plan.seed : 0)), E = this.wild.env(s.i, false, { season, calm: true });
       // その側の植生だけを見る（反対側が畑でも、こちらが林なら林の花）
       if (E.wild) { const v = this.c.vegAt(...this.wild.at(s.i, s.sd ? 22 : -22)); E.meadow = E.meadow && v === 4; E.field = v === 3; E.forest = !E.meadow && v < 3; }
       // 田畑は少ないので、田畑にしか無い物（稲・リンゴなど）を選びやすくする。同じ物は続きにくい

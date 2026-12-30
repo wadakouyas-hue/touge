@@ -10,6 +10,7 @@ import { lighten, cullSmall } from './lighten.js';
 import { bundle, smallLeft } from './bundle.js'; import { Tubes } from './tube.js';
 import { Land } from './land.js';
 import * as THREE from 'three';
+import { coverOf, COVER } from './norikura.js';
 import { seasonal } from './season.js';
 import { buildTunnels, TUNNEL_SIDE } from './tunnels.js';
 import { planRoadside, buildRoadside, buildStations, asphaltTexture, gravelTexture, concreteTexture, ringTexture, snowRoofTexture, snowSignTexture } from './roadside.js';
@@ -129,6 +130,7 @@ export class Course {
       this.hw[i] = (P[i][3] || defW) / 2; this.flag[i] = P[i][4] || 0;
       if (i > 0) this.s[i] = this.s[i - 1] + Math.hypot(this.px[i] - this.px[i - 1], this.pz[i] - this.pz[i - 1]);
     }
+    this.cover = coverOf(data); // 乗鞍：森林限界より上の地面の種類（航空写真）
     this.hwy = data.highway || null; // 高速道路の本線（highway.js）
     this.circuit = !!data.circuit; // 施設の中のコース（群サイ）
     // 路面の荒れが強い区間（data.roughZones = [測点の始まり, 終わり, 荒れの倍率の上乗せ, うねりの強さ, 横ひびの多さ]）。始まりと終わりは 25m でなじませる
@@ -327,7 +329,7 @@ export class Course {
       if (hash(c * 31 + 7) > 0.55) continue;
       const sm = c * 90 + 10 + hash(c * 31 + 11) * 70;
       const i = this.idxAtS(sm);
-      if (this.kind[i] !== 0) continue;
+      if (this.kind[i] !== 0 || this.cover && this.py[i] > 1800) continue; // 乗鞍の山の上にはマンホールなし
       const side = hash(c * 31 + 13);
       const lat = side < 0.4 ? 0 : (side < 0.7 ? -1 : 1) * this.hw[i] * 0.5; // 中央線の上か、車線の中央
       this.manholes.set(c, { s: sm, lat, i });
@@ -900,7 +902,7 @@ export class Course {
     for (const v of T.h) { hmin = Math.min(hmin, v); hmax = Math.max(hmax, v); }
     // iPhone：道から離れた区画（192m角）は、24m・48m の粗い面にする（区画のふちは細かいままにして、すき間を作らない）
     const holes = this.holes = []; // 描かなかったマス（トンネルの入口のすき間。奥が見えるので unseen.js が使う）
-    const B = 16, level = levels(this, T, B, [[120, 2], [600, 4]]), land = this.lowDetail ? new Land(T) : null;
+    const B = 16, level = levels(this, T, B, this.cover ? [[100, 2], [300, 4]] : [[120, 2], [600, 4]]), land = this.lowDetail ? new Land(T) : null;
     const TB = new Map(), none = [], thinAt = (x, z) => TB.get(Math.floor(x / 100) * 100000 + Math.floor(z / 100)) || none; // 木を減らした所は数百か所あるので、100m のマスに分けて探す
     for (const q of this.data.thin || []) for (let i = Math.floor((q[0] - q[2]) / 100); i <= Math.floor((q[0] + q[2]) / 100); i++) for (let j = Math.floor((q[1] - q[2]) / 100); j <= Math.floor((q[1] + q[2]) / 100); j++) { const k = i * 100000 + j; if (TB.has(k)) TB.get(k).push(q); else TB.set(k, [q]); }
     for (let iz = 0; iz < T.nz - 1; iz++) for (let ix = 0; ix < T.nx - 1; ix++) {
@@ -929,9 +931,10 @@ export class Course {
           if (rt && rt.d < (this.data.look.tall ? 34 : 70) && (vg === 1 || vg === 2)) c.lerp(cLeaf, 0.5); else if (this.data.look.tall && vg < 3) c.lerp(cForest, 0.55); // 梓川：道から離れた山は、木におおわれた濃い緑
           for (const [sx, sz, sr] of this.data.look.grassy || []) if ((cxm - sx) ** 2 + (czm - sz) ** 2 < sr * sr) c.copy(cField).multiplyScalar(1.3);
         }
-        const tn = this.townAt(cxm, czm);
+        const tn = this.townAt(cxm, czm), kv = this.cover ? this.cover(cxm, czm) : 0;
         if (tn >= 12) c.lerp(cTown, Math.min(0.75, (tn - 12) / 30 + 0.4)); // 街の地面は灰色（舗装・砂利）
         if (ny < 0.8 && !(this.data.look?.tall && !(rt && rt.d < 34))) c.lerp(this.data.look ? cSlope : c3, clamp((0.8 - ny) * 3, 0, 1));
+        if (kv) c.setHex(COVER[kv]);
         if (this.town) { const q = groundColor(this, x0 + 1, z0 + 1); if (q !== null) c.setHex(q); } // 航空写真から読んだ色
         c.multiplyScalar(0.94 + hash((ix * 7919 + iz * 104729 + salt) | 0) * 0.1);
         if (land) return land.add(ix, iz, lv, p, c);
@@ -958,7 +961,7 @@ export class Course {
     const c = new THREE.Color(), cLow = new THREE.Color(0x6d8a52), cMid = new THREE.Color(0x4d6640), cRock = new THREE.Color(0x7d7668), cSnow = new THREE.Color(0xe8ecef);
     const H = (ix, iz) => F.h[iz * F.nx + ix] - 4;
     // iPhone：遠い山ほど大きな面にする（4km の120mは約9画素、9km の240mは約8画素）
-    const FB = 16, level = levels(this, F, FB, [[4000, 2], [9000, 4]]), land = this.lowDetail ? new Land(F) : null;
+    const FB = 16, level = levels(this, F, FB, this.cover ? [[2200, 2], [6000, 4]] : [[4000, 2], [9000, 4]]), land = this.lowDetail ? new Land(F) : null;
     for (let iz = 0; iz < F.nz - 1; iz++) for (let ix = 0; ix < F.nx - 1; ix++) {
       const lv = level(ix, iz), big = lv > 1; if (big && (ix % lv || iz % lv)) continue;
       const x0 = F.x0 + ix * F.cell, z0 = F.z0 + iz * F.cell, x1 = x0 + F.cell, z1 = z0 + F.cell;
@@ -968,6 +971,7 @@ export class Course {
       for (const p of big ? fan(ix, iz, FB, V, lv) : [[x0, a, z0, x0, cc, z1, x1, b, z0], [x1, d, z1, x1, b, z0, x0, cc, z1]]) {
         const hh = (p[1] + p[4] + p[7]) / 3;
         if (hh < 700) c.copy(cLow); else if (hh < 1500) c.copy(cLow).lerp(cMid, (hh - 700) / 800);
+        else if (this.cover && hh >= 2350) c.copy(cLow).lerp(cMid, 0.6).lerp(cRock, clamp((hh - 2560) / 260, 0, 1)); // 乗鞍：ハイマツの緑から、頂上の岩へ
         else if (this.data.alpine && hh < 2450) c.copy(cMid).lerp(cLow, clamp((hh - 1900) / 400, 0, 0.6)); // 渋峠のまわりは、2300m の頂上まで森とササ原
         else if (this.data.meadow && hh < 1950) c.copy(cMid).lerp(cLow, (hh - 1500) / 450 * 0.8); // 霧ヶ峰のまわりは高い所も草原
         else if (hh < 1900) c.copy(cMid).lerp(cRock, (hh - 1500) / 400); else c.copy(cRock).lerp(cSnow, Math.min(1, (hh - 1900) / 250));
@@ -1330,7 +1334,7 @@ export class Course {
     const hi = this.data.hi; // 渋峠：白の破線と、オレンジの実線（写真の場所の前後だけ。ほかの範囲は [推]）
     if (hi) {
       const om = retro(new THREE.MeshBasicMaterial({ color: 0xd99a52, side: THREE.DoubleSide })), or = (i) => this.inRange(hi.orange, i), chip = (i) => hash(i * 13 + 5) > 0.06;
-      g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => or(i) && chip(i)), om), new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => !or(i) && Math.floor(this.s[i] / 5) % 2 === 0 && chip(i)), cm));
+      g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => or(i) && chip(i)), om), new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => !or(i) && !this.inRange(hi.plain, i) && Math.floor(this.s[i] / 5) % 2 === 0 && chip(i)), cm));
       this.lineMats = [mat, cm, om]; return g;
     }
     if (!this.circuit) g.add(new THREE.Mesh(this.ribbon(() => -0.075, () => 0.075, 0.03, (i) => Math.floor(this.s[i] / 5) % 2 === 0 && this.hw[i] >= 2.75 && !bare(i) && !(this.town && this.town.D.noCenter.some(([a, b]) => this.town.mOf(i) >= a && this.town.mOf(i) < b))), cm));
@@ -1770,19 +1774,19 @@ export class Course {
       if (near && this.data.birch && k === 1 && rnd() < 0.4) { const r = this.nearestRoad(x, z, null); if (r && inR(this.data.birch, r.s)) k = 2; }
       const wood = look && r && r.d < r.hw + 30 && v < 3; if (wood) k = r.d < r.hw + 14 || rnd() < 0.9 ? 1 : 0; // 道のまわりは、ほとんどが広葉樹
       const H = wood && k === 1 ? 12 + rnd() * 6 : k === 0 ? 14 + rnd() * 12 : k === 2 ? 11 + rnd() * 6 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
-      const H1 = (alp ? clamp(1 - (ya - 1750) / 500, 0.5, 1) : 1) * (v === 4 ? (mead ? 0.35 : 0.5) : near ? 0.8 + rnd() * 0.25 : 1) * H, w = workAt(this, r), e = rnd();
+      const H1 = (alp ? clamp(1 - (ya - (this.data.treeBase || 1750)) / 500, 0.5, 1) : 1) * (v === 4 ? (mead ? 0.35 : 0.5) : near ? 0.8 + rnd() * 0.25 : 1) * H, w = workAt(this, r), e = rnd();
       if (!w) spots[k].push([x, this.terrainRaw(x, z), z, H1, e]); else if (w.ok) spots[k].push([x, w.y, z, H1, e]); // 擁壁の上の法面：吹付・法枠の中には植えない
     };
     // 1) 遠くの森（地形の上にばらまく）
     const W = (T.nx - 1) * T.cell, D = (T.nz - 1) * T.cell;
-    const tries = (this.pads ? 0.25 : 1) * Math.min(90000, Math.floor(W * D / 220)) * (this.lowDetail ? 0.3 : 1) | 0; // iPhone などは少なく
+    const tries = (this.pads ? 0.25 : 1) * Math.min(90000, Math.floor(W * D / 220)) * (this.lowDetail ? this.cover ? 0.16 : 0.3 : 1) | 0; // iPhone などは少なく
     const mead = !!this.data.meadow, keep = [0.75, 0.9, 0.8, 0.02, mead ? 0.012 : 0.15]; // 草原には、ぽつんと立つ低い木だけ
     const seen = (x, z) => this.town && groundColor(this, x, z) !== null; // 航空写真から木の場所を読んだ範囲。ばらまかない
     for (let k = 0; k < tries; k++) {
       const x = T.x0 + rnd() * W, z = T.z0 + rnd() * D; if (seen(x, z)) continue;
       const v = this.vegAt(x, z);
       const forest = noise2(x * 0.008, z * 0.008);
-      if (rnd() > (alp && v === 4 ? 0.02 + 0.5 * pineAt((this.nearestRoad(x, z, null) || { i: 0 }).i) : keep[v]) * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1) * (town(x, z) ? 0.04 : 1)) continue;
+      if (rnd() > (alp && v === 4 ? (this.cover ? 0 : 0.02) + 0.5 * pineAt((this.nearestRoad(x, z, null) || { i: 0 }).i) : keep[v]) * (v === 1 || v === 2 ? 1 : forest > -0.05 ? 1 : 0.1) * (town(x, z) ? 0.04 : 1)) continue;
       const r = this.nearestRoad(x, z, null);
       if (this.pads ? this.padOut(x, z) < 45 : r && r.d < r.hw + 9) continue;
       if (nearBld(x, z) || blocked(x, z, r)) continue;

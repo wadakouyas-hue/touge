@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildUsui } from './usui.js';
 import { buildAzusa } from './azusa.js';
+import { buildNorikura } from './norikura.js';
 import { buildShibu } from './shibu.js';
 
 // 動かない部品をたくさん使う物を、材質ごとに1つの形にまとめる（描く回数を減らす）
@@ -108,6 +109,7 @@ export function buildScenery(c) {
   buildUsui(c, g);
   buildAzusa(c, g);
   buildShibu(c, g);
+  buildNorikura(c, g);
   return g;
 }
 

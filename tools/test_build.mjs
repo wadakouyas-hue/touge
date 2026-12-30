@@ -4,7 +4,7 @@ import fs from 'fs';
 import * as THREE from 'three';
 const { Course } = await import('../js/world/course.js');
 globalThis.document = { createElement: () => ({ getContext: () => new Proxy({}, { get: (t, k) => (k === 'createImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : typeof k === 'string' ? (t[k] ?? (() => ({ addColorStop() {} }))) : undefined), set: (t, k, v) => ((t[k] = v), true) }), width: 0, height: 0 }) };
-for (const f of ['course', 'togakushi', 'kinasa', 'usui', 'azusa', 'shibu', 'obasute', 'zenkoji']) {
+for (const f of ['course', 'togakushi', 'kinasa', 'usui', 'azusa', 'shibu', 'norikura', 'obasute', 'zenkoji']) {
   const d = loadCourse(f); d.isReal = true;
   const c = new Course(d); const t0 = Date.now();
   try { c.buildMeshes(new THREE.Scene()); } catch (e) { console.log('err', e.message); }

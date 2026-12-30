@@ -43,11 +43,11 @@ await p.evaluate(() => {
   const g = __game, C = g.course, T = g.ta, L = T.sFinish - T.sStart, ghost = []; const n = 900, d = C.reverse ? -1 : 1, N = C.loop ? C.lapN : Math.abs(C.lineFinish - C.lineStart);
   for (let k = 0; k <= n; k++) { let i = C.lineStart + d * Math.round(k / n * N); if (C.loop) i = (i + N) % N; ghost.push(C.px[i], C.py[i] + 0.5, C.pz[i], 0, 0, 0, 1); }
   T.best = { time: 90, splits: T.splitS.map((_, k) => 90 * (k + 1) / (T.splitS.length + 1)), ghost, date: new Date().toISOString() };
-  window.__go = (f, t, splits) => { let i = C.lineStart + d * Math.round(f * N); const over = C.loop && (i >= N || i < 0) ? 1 : 0; if (C.loop) i = (i + N) % N; g.car.place(C.px[i], C.pz[i], C.runYawAt(i)); const h = 26; g.car.vel.set(-Math.sin(C.runYawAt(i)) * h, 0, -Math.cos(C.runYawAt(i)) * h); T.state = 'running'; T.time = t; T.splits = splits; T.lastS = null; T.rawS = null; T.wraps = C.loop && f > 0.9 ? T.laps - 1 + over : 0; };
+  window.C_LEN = () => Math.abs(C.s[C.finishIdx] - C.s[C.startIdx]) || 1e4; window.__go = (f, t, splits) => { let i = C.lineStart + d * Math.round(f * N); const over = C.loop && (i >= N || i < 0) ? 1 : 0; if (C.loop) i = (i + N) % N; g.car.place(C.px[i], C.pz[i], C.runYawAt(i)); const h = f > 0.99 && Math.abs(C.curv?.[i + d * 10] || 0) > 0.015 ? 11 : 26; g.car.vel.set(-Math.sin(C.runYawAt(i)) * h, 0, -Math.cos(C.runYawAt(i)) * h); T.state = 'running'; T.time = t; T.splits = splits; T.lastS = null; T.rawS = null; T.wraps = C.loop && f > 0.9 ? T.laps - 1 + over : 0; };
   __go(0.45, 39.5, [22]);
 });
 await p.waitForFunction(() => __game.ta.time > 40.6, null, { timeout: 15000 }); console.log('差の表示', await p.evaluate(() => __game.meter.tw)); await shot('_drive');
-await p.evaluate(() => { const T = __game.ta; T.messageT = 0; __go(0.992, 84, T.splitS.map((_, k) => 84 * (k + 1) / (T.splitS.length + 1) + (k % 2 ? 1 : -1.3))); });
+await p.evaluate(() => { const T = __game.ta; T.messageT = 0; __go(Math.max(0.992, 1 - 40 / C_LEN()), 84, T.splitS.map((_, k) => 84 * (k + 1) / (T.splitS.length + 1) + (k % 2 ? 1 : -1.3))); });
 await p.waitForFunction(() => __game.mode.result, null, { timeout: 30000 }).catch(() => {}); await frames(3);
 is('結果画面', [await mode(), await foc()], [[true, false, true], 'rsAgain']); await shot('_result');
 await dir('right'); await btn(OK); await p.waitForFunction(() => __game.player, null, { timeout: 8000 }).catch(() => {}); is('リプレイ', await p.evaluate(() => !!__game.player && !__game.mode.result), true);

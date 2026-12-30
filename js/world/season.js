@@ -5,15 +5,18 @@ export const SEASONS = { spring: { label: '春', n: 0, day: 115 }, summer: { lab
 const S = { seasonN: { value: 1 } }; // 全部の材質で同じ物を使う
 export const setSeason = (k) => { S.seasonN.value = (SEASONS[k] || SEASONS.summer).n; };
 
+const HS = { value: 1e5 }; // 春でも地面に雪が残る高さ（乗鞍だけ。ほかのコースは届かない値）
+export const setHighSnow = (on) => { HS.value = on ? 2330 : 1e5; };
+
 const vary = 'varying vec3 vSeaW; varying float vSeaH;\n';
-const noise = `uniform float seasonN;
+const noise = `uniform float seasonN; uniform float highSnow;
 float seaH(vec2 p){ p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float seaN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(seaH(i), seaH(i+vec2(1,0)), f.x), mix(seaH(i+vec2(0,1)), seaH(i+vec2(1,1)), f.x), f.y); }
 `;
 // 色の変え方。c = 面の色、L = 明るさ、g = 緑の強さ、up = 面の向き（1 = 真上）、cov = 雪の量（標高が高いほど多い）
 const BODY = {
   // 地面・遠くの山・法面の草
-  ground: `if (seasonN < 0.5) c *= mix(vec3(1.0), vec3(1.08, 1.10, 0.85), g);
+  ground: `if (seasonN < 0.5) { c *= mix(vec3(1.0), vec3(1.08, 1.10, 0.85), g); if (vSeaW.y > highSnow) c = mix(c, vec3(0.74, 0.79, 0.85), smoothstep(0.45, 0.72, up) * smoothstep(0.0, 170.0, vSeaW.y - highSnow - seaN(vSeaW.xz * 0.03) * 60.0)); }
     else if (seasonN < 2.5) c = mix(c, L * mix(vec3(1.75, 0.98, 0.34), vec3(1.42, 1.06, 0.40), seaN(vSeaW.xz * 0.02)), g * 0.72);
     else { c = mix(c, L * vec3(1.32, 1.02, 0.66), g * 0.85); c = mix(c, vec3(0.70, 0.75, 0.82), smoothstep(0.55, 0.78, up) * smoothstep(-0.12, 0.12, cov - seaN(vSeaW.xz * 0.045) * 0.75 - seaN(vSeaW.xz * 0.31) * 0.25)); }`,
   // 広葉樹（1本ごとに色を変える）：春は新緑と山桜、秋は紅葉、冬は葉の落ちた枝の色
@@ -30,7 +33,7 @@ const BODY = {
 // 材質に季節の色を付ける
 export function seasonal(mat, kind) {
   mat.onBeforeCompile = (s) => {
-    s.uniforms.seasonN = S.seasonN;
+    s.uniforms.seasonN = S.seasonN; s.uniforms.highSnow = HS;
     s.vertexShader = vary + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   { vec4 q = vec4( transformed, 1.0 ); vSeaH = 0.5;
   #ifdef USE_INSTANCING

@@ -39,6 +39,7 @@ import { Flora, PLANTS } from './world/flora.js';
 import { Moments } from './world/moments.js';
 import { Sights } from './world/sights.js';
 import { Steam } from './world/shibu.js';
+import { HighSnow } from './world/norikura.js';
 import { NightLights } from './world/highway.js';
 import { Roadwork } from './world/roadwork.js';
 import { TUNE, tuneFits, tuneText, cleanTune } from './car/tuning.js';
@@ -58,7 +59,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.154.0';
+export const VERSION = '0.155.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -107,6 +108,7 @@ const COURSES = [
   { id: 'usui', file: 'data/usui.json', area: '群馬県安中市〜長野県軽井沢町', name: '碓氷峠（国道18号 旧道）', text: '坂本の町から軽井沢の県境まで、番号の付いた184のカーブを上る。碓氷湖、レンガのアーチ橋「めがね橋」、熊ノ平の駅の跡を通る、林の中の旧道。' },
   { id: 'azusa', file: 'data/azusa.json', area: '松本市 安曇', name: '梓川のダム街道（国道158号）', text: '島々の先から梓川の谷を上る、上高地への道。稲核・水殿・奈川渡の3つのアーチダムと湖をたどり、せまい古いトンネルを抜けて、奈川渡ダムの堤の上でゴール。' },
   { id: 'shibu', file: 'data/shibu.json', area: '山ノ内町〜群馬県草津町', name: '志賀草津道路 渋峠（国道292号）', text: '硯川から雪よけの屋根を抜けて渋峠へ上り、標高2172mの国道最高地点を越える。山田峠、草津白根山のレストハウス、つづら折りの下りを経て、硫黄のガスで白く荒れた殺生河原まで約20km。' },
+  { id: 'norikura', file: 'data/norikura.json', area: '松本市 安曇', name: '乗鞍エコーライン（県道84号）', text: '乗鞍高原の観光センター前から、標高2715mの県境まで約20km。森を抜けると、ハイマツと岩の斜面を折り返しながら上る。三本滝から上は、実際には一般の車が通れない道。春は雪の壁の間を走る。' },
   { id: 'nagano_ex', file: 'data/obasute.json', revFile: 'data/obasute_up.json', dirs: ['下り線', '上り線'], area: '千曲市', name: '長野自動車道（姨捨SA〜更埴IC）', text: '片側2車線の高速道路。下り線は姨捨サービスエリアの建物の裏から駐車場の外側を回って本線へ合流し、善光寺平を見下ろす長い下り坂と5つのトンネルを抜けて更埴インターの料金所へ。上り線は、料金所から姨捨サービスエリアへ上る。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。石敷きの道と古い町並みを通る。曲がる所は矢印の看板とパイロンが目印。2周のタイムを計る。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
@@ -254,6 +256,7 @@ let ta = newTA();
 const roadHint = {}; let brakeHot = false;
 const cones = course.pads || course.town || course.hwy?.guide ? new Cones(course, scene) : null, drift = course.pads ? new DriftMeter() : null;
 const hwyNight = new NightLights(course, scene, renderer.getPixelRatio()); // 高速道路と町の夜の明かり
+const highSnow = new HighSnow(course, scene); // 乗鞍の残雪と、春の雪の壁
 const steam = new Steam(course, scene, renderer.getPixelRatio()); // 殺生河原の噴気
 const moments = LESSON ? null : new Moments(course, scene, renderer.getPixelRatio()); // 花火・ホタル・流れ星
 const sights = LESSON ? null : new Sights(course, scene, renderer.getPixelRatio()); // 虹・熱気球・桜吹雪など（v0.120）
@@ -1057,6 +1060,7 @@ function frame(now) {
   sky.update(paused ? 0 : dt, car.pos, course, camera.position, car.vel, roofed);
   roadwork?.update(paused && !player ? 0 : dt, camera.position, sky.darkness);
   hwyNight.update(sky.darkness);
+  highSnow.update(sky.season, camera.position);
   steam.update(paused && !player ? 0 : dt, camera.position, sky.darkness, renderer.domElement.height / 2, !!sky.mist);
   moments?.update(paused && !player ? 0 : dt, skySt?.show, sky.darkness, sky.weather === 'clear', sky.time, camera, roofed, started && !paused && !player ? (t, k) => sound.boom(t, k) : null);
   sights?.update({ dt: paused && !player ? 0 : dt, sec: skySec(), sky, cam: camera, car: car.pos, roofed, work: skySt?.show?.work && course.workSpots?.length ? skySt.show.work.n % course.workSpots.length : undefined, H: renderer.domElement.height / 2, boom: started && !paused && !player ? (t, k) => sound.boom(t, k) : null, ex: moments, meet: started && !paused && !player ? onMeet : null });

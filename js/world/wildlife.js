@@ -70,7 +70,7 @@ export class Wildlife {
   // その場所の様子（zoo.js の決まりが見る）
   env(i, night, sky) {
     const c = this.c, y = c.py[i], pads = !!c.pads, town = !pads && c.townAt(c.px[i], c.pz[i]) >= TOWN, wild = !town && !pads;
-    const V = wild ? [-22, 22].map((o) => c.vegAt(...this.at(i, o))) : [], meadow = wild && !!c.data.meadow && V.includes(4), season = sky.season || 'summer';
+    const V = wild ? [-22, 22].map((o) => c.vegAt(...this.at(i, o))) : [], meadow = wild && !!c.data.meadow && V.includes(4) && !(c.cover && y > 2300), season = sky.season || 'summer';
     return { night, town, pads, wild, y, high: y >= HIGH, season, warm: season !== 'winter', calm: sky.calm !== false, rain: !!sky.rain, meadow, field: V.includes(3), forest: wild && !c.circuit && !meadow && V.some((v) => v < 3) || wild && !!c.circuit, water: !!c.data.water || !!c.data.river };
   }
   place(road, night, sky) {

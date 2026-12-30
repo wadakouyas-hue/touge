@@ -3,7 +3,7 @@ import { loadCourse } from './load_course.mjs';
 const { Course } = await import('../js/world/course.js');
 const { AutoReturn } = await import('../js/game/autoreturn.js');
 let bad = 0;
-for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'venus', 'usui', 'azusa', 'shibu', 'obasute', 'obasute_up', 'zenkoji', 'gunsai_b']) {
+for (const f of ['course', 'togakushi', 'kinasa', 'nana', 'sanada', 'venus', 'usui', 'azusa', 'shibu', 'norikura', 'obasute', 'obasute_up', 'zenkoji', 'gunsai_b']) {
   if (process.argv[2] && !process.argv[2].split(',').includes(f)) continue;
   const d = loadCourse(f);
   const c = new Course(d);
