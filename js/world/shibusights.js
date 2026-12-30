@@ -102,6 +102,7 @@ function sasa(c, g, at) {
           if (P && P[0][1] < c.py[i] - 2.5) P = null;
         }
         if (P && prev) for (let k = 0; k + 1 < P.length; k++) { const f = 0.82 + H(i * 3 + k, sd) * 0.34, u0 = c.s[i - step] / 1.5, u1 = c.s[i] / 1.5, v0 = PR[k][0] / 1.5 + PR[k][1] * 0.5, v1 = PR[k + 1][0] / 1.5 + PR[k + 1][1] * 0.5; const v = [prev[k], P[k], P[k + 1], prev[k + 1]], t = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; if (sg > 0) B.quad(...v, [f, f, f], ...t); else B.quad(v[3], v[2], v[1], v[0], [f, f, f], t[3], t[2], t[1], t[0]); }
+        if (!P !== !prev) { const Q = P || prev, f = 0.8; for (let k = 1; k + 1 < Q.length; k++) B.tri(Q[0], Q[k], Q[k + 1], [f, f, f], [0, 0], [PR[k][0] / 1.5, PR[k][1]], [PR[k + 1][0] / 1.5, PR[k + 1][1]]); } // 端のふた（中が黒く見えないように）
         prev = P;
       }
     }

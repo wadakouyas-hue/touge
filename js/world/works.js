@@ -76,7 +76,7 @@ export function planWorks(c) {
         const q = h32(id * 53 + side * 17 + 5), type = mk > 3 ? SHOT : D.look || mk ? GRASS : cut > 2.6 ? (q < 0.5 ? FRAME : q < 0.8 ? SHOT : GRASS) : cut > 1.5 ? (q < 0.2 ? FRAME : q < 0.45 ? SHOT : GRASS) : GRASS;
         const inner = h32(id * 53 + side * 17 + 9) < 0.7 ? 0 : 1, foot = type === SHOT && !mk && h32(id * 53 + side * 17 + 13) < 0.55; // foot = 擁壁なしで足元から吹付
         const low = mk > 3 ? 9 : 1.5 + Math.floor(h32(id * 53 + side * 17 + 21) * 3) * 0.5;
-        for (let j = j0; j <= j1; j++) { const p = plan(j, type, low); p.inner = inner; p.foot = foot; if (D.look?.tall) p.old = [c.inRange(D.look.conc, a + j) || h32(id * 31 + side * 11 + 3) < 0.2, q < 0.72 ? 3 : 0]; /* 梓川：高い積みブロックか古いコンクリート、上はめっきの柵 */ else if (D.look) p.old = [h32(id * 31 + side * 11 + 3) < 0.35, q < 0.42 ? 1 : q < 0.72 ? 2 : 0]; /* 碓氷峠：[古いコンクリートの擁壁か, 上の柵 1=緑の金網 2=柱とワイヤー 0=なし] [推] */ if (mk) p.old = [0, (mk & 3) === 1 && mk < 4 ? 3 : 0]; p.anchor = type === FRAME && h32(id * 7 + 3) < 0.5; W[a + j] = p; p.nat = (o) => at(j, o); }
+        for (let j = j0; j <= j1; j++) { const p = plan(j, type, low); p.inner = inner; p.foot = foot; if (D.look?.tall) p.old = [c.inRange(D.look.conc, a + j) || h32(id * 31 + side * 11 + 3) < 0.2, q < 0.72 ? 3 : 0]; /* 梓川：高い積みブロックか古いコンクリート、上はめっきの柵 */ else if (D.look) p.old = [h32(id * 31 + side * 11 + 3) < 0.35, q < 0.42 ? 1 : q < 0.72 ? 2 : 0]; /* 碓氷峠：[古いコンクリートの擁壁か, 上の柵 1=緑の金網 2=柱とワイヤー 0=なし] [推] */ if (mk) p.old = [0, (mk & 3) === 1 && mk < 4 ? 3 : 0]; if (hi?.top && pick(hi.top, a + j, side)) p.old = [0, 2]; p.anchor = type === FRAME && h32(id * 7 + 3) < 0.5; W[a + j] = p; p.nat = (o) => at(j, o); }
         j0 = j1 + 1;
       }
       // 切土の終わりを前後でならし、両端は低くして地面へすりつける
@@ -240,7 +240,7 @@ export function buildWorks(c, g, anis) {
           const f = (j, w, y) => cap(j, w, 0.28, y), post = (j, w, r, h, col) => { const a = f(j, w, 0), [rx, rz] = frameOf(c, j); for (const [ux, uz] of [[rx, rz], [-rz, rx]]) plain.quad([a[0] - ux * r, a[1], a[2] - uz * r], [a[0] + ux * r, a[1], a[2] + uz * r], [a[0] + ux * r, a[1] + h, a[2] + uz * r], [a[0] - ux * r, a[1] + h, a[2] - uz * r], col); };
           if (p.old[1] === 1) { post(i, q, 0.035, 1.15, rgb(0x3f8468)); Q(net, f(i - 1, p, 0.03), f(i, q, 0.03), f(i, q, 1.08), f(i - 1, p, 1.08), null, [s0 / 0.45, 0], [s1 / 0.45, 0], [s1 / 0.45, 2.4], [s0 / 0.45, 2.4]); }
           else if (p.old[1] === 3) { if (i % 2) post(i, q, 0.05, 1.6, rgb(0xb4babb)); Q(net2, f(i - 1, p, 0.05), f(i, q, 0.05), f(i, q, 1.5), f(i - 1, p, 1.5), null, [s0 / 0.6, 0], [s1 / 0.6, 0], [s1 / 0.6, 2.5], [s0 / 0.6, 2.5]); for (const y of [0.05, 1.48]) Q(plain, f(i - 1, p, y), f(i, q, y), f(i, q, y + 0.05), f(i - 1, p, y + 0.05), rgb(0xa9b0b1)); }
-          else { if (i % 2) post(i, q, 0.06, 1.55, rgb(0x7f8a86)); for (const y of c.lowDetail ? [0.4, 0.8, 1.2] : [0.25, 0.5, 0.75, 1.0, 1.25, 1.5]) Q(plain, f(i - 1, p, y), f(i, q, y), f(i, q, y + 0.022), f(i - 1, p, y + 0.022), rgb(0x9aa09c)); }
+          else { if (i % 2) post(i, q, 0.06, 1.55, rgb(c.data.hi ? 0xd9dad6 : 0x7f8a86)); for (const y of c.lowDetail ? [0.4, 0.8, 1.2] : [0.25, 0.5, 0.75, 1.0, 1.25, 1.5]) Q(plain, f(i - 1, p, y), f(i, q, y), f(i, q, y + 0.022), f(i - 1, p, y + 0.022), rgb(0x9aa09c)); }
         }
         // 伸縮目地（10m ごと）
         if (!old && Math.floor(s0 / 10) !== Math.floor(s1 / 10)) { const f = (d) => { const lerp = (a, b) => a.map((v, k) => v + (b[k] - v) * d); return [lerp(A0, A1), lerp(T0, T1)]; }, [a, b] = f(0.5), [a2, b2] = f(0.513), out = at(i, -0.02, 0), ce = at(i, 0, 0), n = [out[0] - ce[0], 0.005, out[2] - ce[2]], sh = (v) => [v[0] + n[0], v[1], v[2] + n[2]]; Q(plain, sh(a), sh(a2), sh(b2), sh(b), JOINT); }
@@ -308,9 +308,10 @@ export function railBend(c, s, side, y) {
 }
 // ワイヤーの防護柵：太い白い支柱（4m ごと）と、さびた4本のワイヤー。雪で少し傾く（渋峠、yas の写真。高さと本数は [推]）
 function buildWire(c, g, wire) {
+  const S0 = c.s[c.startIdx], hide = (c.data.echo?.noWire || []), bare = (i, side) => hide.some(([a, b, sd]) => sd === side && c.s[i] - S0 >= a && c.s[i] - S0 < b); // 乗鞍：ロープの柵や車止めのある所
   const bag = new Bag(), L = [], Y = new THREE.Vector3(0, 1, 0), RU = [0.19, 0.13, 0.1], K = new THREE.Color(), ys = c.lowDetail ? [0.4, 0.7] : [0.32, 0.46, 0.6, 0.74];
   for (const side of [0, 1]) {
-    const sg = side ? 1 : -1, on = (i) => i >= 0 && i < c.n && c.rail[side][i] && wire(i);
+    const sg = side ? 1 : -1, on = (i) => i >= 0 && i < c.n && c.rail[side][i] && wire(i) && !bare(i, side);
     const top = (i) => { const [rx, rz] = frameOf(c, i), o = c.hw[i] + 0.72, y = c.py[i] + c.cross(sg * c.hw[i], i), b = railBend(c, c.s[i], side, y); return { f: [c.px[i] + rx * sg * o, y - 0.2, c.pz[i] + rz * sg * o], t: [c.px[i] + rx * sg * (o + b.out * 0.35), y + 0.84 + Math.min(0, b.sag) * 0.4, c.pz[i] + rz * sg * (o + b.out * 0.35)], y }; };
     let last = null;
     for (let i = 0; i < c.n; i++) {

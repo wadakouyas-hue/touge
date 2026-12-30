@@ -26,7 +26,7 @@ export function buildNorikura(c, g) {
   const boxes = (D.bld || []).filter((b) => c.terrainRaw(b[2], b[3]) > 2300).map((b) => { let x = 0, z = 0, n = 0; for (let k = 2; k < b.length; k += 2, n++) { x += b[k]; z += b[k + 1]; } return [x / n, z / n, 12]; }).concat((D.hi.house || []).map((h) => [h[0], h[1], Math.max(h[3], h[4]) / 2 + 3]), (D.open || []));
   const lift = new Map(), hAt = (u, v) => { // 格子の点の高さ（0 = ハイマツなし）
     const k = key(u, v); if (lift.has(k)) return lift.get(k); const x = ox + u * S, z = oz + v * S; let h = 0;
-    if (c.cover(x, z) === 1) { const r = c.nearestRoad(x, z, null), m = r ? r.d - r.hw - Math.max(0, c.apronAt ? c.apronAt(r.i, r.t, r.lat) : 0) : 99; if (m > 2.1 && !boxes.some((b) => (x - b[0]) ** 2 + (z - b[1]) ** 2 < b[2] ** 2)) h = (0.4 + wave(x / 7 + z / 11) * 0.55 + H(u, v) * 0.85) * Math.min(1, m / 5 + 0.2); }
+    { const r = c.nearestRoad(x, z, null), m = r ? r.d - r.hw - Math.max(0, c.apronAt ? c.apronAt(r.i, r.t, r.lat) : 0) : 99; const e = r && (D.echo?.pine || []).some(([a, b, sd]) => sd === (r.lat > 0 ? 1 : 0) && r.s - S0 >= a && r.s - S0 < b), ok = e && r.d < 16 || c.cover(x, z) === 1, q = e ? 0.75 : m / 5 + 0.2; if (ok && m > (e ? 1.1 : 2.1) && !boxes.some((b) => (x - b[0]) ** 2 + (z - b[1]) ** 2 < b[2] ** 2)) h = (0.4 + wave(x / 7 + z / 11) * 0.55 + H(u, v) * 0.85) * (e ? 1.35 : 1) * Math.min(1, q + (e ? m / 8 : 0)); }
     lift.set(k, h); return h;
   };
   const bags = new Map(), dark = new THREE.Color(0x46593a), lite = new THREE.Color(0x748a4c), k = new THREE.Color();

@@ -27,6 +27,10 @@ const BODY = {
   cedar: `if (seasonN < 0.5) c *= vec3(1.1, 1.1, 0.95);
     else if (seasonN < 2.5) c *= vec3(1.12, 0.96, 0.85);
     else { c *= vec3(0.95, 0.9, 0.95); c = mix(c, vec3(0.66, 0.71, 0.78), smoothstep(0.12, 0.42, up) * cov * (0.35 + vSeaH * 0.5)); }`,
+  // カラマツ：春は明るい若葉、秋は黄金色、冬は葉が落ちて枝の色
+  larch: `if (seasonN < 0.5) c *= vec3(1.35, 1.32, 0.8);
+    else if (seasonN < 2.5) c = L * mix(vec3(2.05, 1.16, 0.30), vec3(1.75, 1.18, 0.36), vSeaH);
+    else { c = (L * 1.2 + 0.05) * vec3(1.18, 0.95, 0.76) * (0.8 + vSeaH * 0.4); c = mix(c, vec3(0.64, 0.68, 0.74), smoothstep(0.15, 0.7, up) * cov * 0.4); }`,
   // 屋根など：冬の雪だけ
   roof: 'if (seasonN > 2.5) c = mix(c, vec3(0.70, 0.75, 0.82), smoothstep(0.6, 0.8, up) * smoothstep(0.1, 0.7, cov));',
 };

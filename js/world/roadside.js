@@ -59,6 +59,7 @@ export function planRoadside(c) {
     for (let i = 0; i < n; i++) if (c.shed[i]) { c.rail[side][i] = c.shed[i] === 3 ? 1 : 0; c.wallH[side][i] = 0; } // 洞門は自分の壁と柱がある
     for (const [a, b] of c.data.noWall || []) for (let i = 0; i < n; i++) if (c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b) c.wallH[side][i] = 0; // 草の斜面のままの区間（擁壁なし）
     for (const [a, b, sd] of c.data.hi?.addRail || []) if (sd === side) for (let i = 0; i < n; i++) if (c.kind[i] === 0 && !c.shed[i] && c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b) { c.wallH[side][i] = 0; c.rail[side][i] = 1; } // 写真で柵のある所（渋峠）
+    for (const [a, b, sd, h] of c.data.hi?.addWall || []) if (sd === side) for (let i = 0; i < n; i++) { const m = c.s[i] - c.s[c.startIdx]; if (m >= a && m < b && c.kind[i] === 0) { c.rail[side][i] = 0; c.wallH[side][i] = h; } } // 写真で擁壁のある所（乗鞍）
     for (const [a, b, sd] of c.data.noRail || []) if (sd === side) for (let i = 0; i < n; i++) if (c.s[i] - c.s[c.startIdx] >= a && c.s[i] - c.s[c.startIdx] < b) { c.wallH[side][i] = 0; c.rail[side][i] = 0; } // 交差点・待避所の出入口
     if (c.apron) for (let i = 0; i < n; i++) if (c.apron[side][i] > 0.3) { c.wallH[side][i] = 0; c.rail[side][i] = 0; } // 待避所・駐車場の出入口
     if (gate.length) for (let i = 0; i < n; i++) if (atGate(i)) { c.wallH[side][i] = 0; c.rail[side][i] = 0; }
@@ -234,6 +235,7 @@ export function buildRoadside(c, anis) {
   buildWorks(c, g, anis); // 擁壁・側溝・法枠・吹付（works.js）
 
   if (c.data.look) buildLeafBand(c, g, at, edgeY, anis, (s, sd) => c.leafLook(s, sd));
+  if (c.data.echo?.leaf) { const w = (i) => { const m = c.s[i] - c.s[c.startIdx]; return (c.data.echo.leaf.find(([a, b]) => m >= a && m < b) || [0, 0, 0])[2]; }; buildLeafBand(c, g, at, edgeY, anis, (s, sd) => c.leafLook(s, sd) * w(c.idxAtS(s)), (i, sg) => w(i) > 0 && !(c.apron?.[sg > 0 ? 1 : 0][i] > 0.2)); } // 乗鞍の森
   if (c.circuit) { buildFence(c, g, at, edgeY, inst, anis); buildLeafBand(c, g, at, edgeY, anis); buildLitter(c, g, at, edgeY); }
 
   // 標識：急なカーブの約 60m 手前（左側）に警戒標識、2km ごとに速度制限
@@ -369,7 +371,7 @@ function buildFence(c, g, at, edgeY, inst, anis) {
   c.fenceLen = len;
 }
 // 群サイ：路肩にたまった落ち葉の帯。幅は course.leafWidth（滑りやすさの判定と同じ）、内側ほどまばら
-function buildLeafBand(c, g, at, edgeY, anis, width = (s, sd) => c.leafWidth(s, sd)) {
+function buildLeafBand(c, g, at, edgeY, anis, width = (s, sd) => c.leafWidth(s, sd), on = null) {
   const tex = canvasTex(256, 128, (x, w, h) => {
     x.clearRect(0, 0, w, h);
     let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -390,7 +392,7 @@ function buildLeafBand(c, g, at, edgeY, anis, width = (s, sd) => c.leafWidth(s, 
       const a = at(i, sg * (hw + out)), b = at(i, sg * hw), d = at(i, sg * (hw - W)), ye = edgeY(i, sg);
       pos.push(a[0], ye + 0.012, a[1], b[0], ye + 0.02, b[1], d[0], c.py[i] + c.cross(sg * (hw - W), i) + 0.02, d[1]);
       const ve = out / (out + W) * 0.999; uv.push(u, 0, u, ve, u, 0.999);
-      if (i > 0 && (!c.data.look || c.s[i] - c.s[c.startIdx] > (c.data.look.leafFrom ?? 420) && !(c.s[i] - c.s[c.startIdx] > c.data.look.leafTo)) && c.kind[i] === 0 && c.kind[i - 1] === 0) for (const k of [0, 1]) { const p = i * 3 + k, q = p - 3; sg < 0 ? idx.push(q, q + 1, p, q + 1, p + 1, p) : idx.push(q, p, q + 1, q + 1, p, p + 1); /* 上から見て表になる向き（右側だけ夜に黒かった） */ }
+      if (i > 0 && (!on || on(i, sg)) && (!c.data.look || c.s[i] - c.s[c.startIdx] > (c.data.look.leafFrom ?? 420) && !(c.s[i] - c.s[c.startIdx] > c.data.look.leafTo)) && c.kind[i] === 0 && c.kind[i - 1] === 0) for (const k of [0, 1]) { const p = i * 3 + k, q = p - 3; sg < 0 ? idx.push(q, q + 1, p, q + 1, p + 1, p) : idx.push(q, p, q + 1, q + 1, p, p + 1); /* 上から見て表になる向き（右側だけ夜に黒かった） */ }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
