@@ -1,6 +1,7 @@
 // 新しい走行画面（v0.147、yas 2026-12-29）。下の中央に、回転計・車の周りマップ・速度計を1枚にまとめ、上の中央にタイムと差を出す。見本と決めた経緯は UI案/v0.6_決定/
 // 軽くするため：動かない物（ガラス・目盛り）は前もって1枚に描いておく。ぼかしは使わない。タイムの字は変わった時だけ書く
 import * as THREE from '../../vendor/three.module.js';
+import { paceNotes, nextNote, arrow } from './pacenotes.js';
 // 背景のグレーに青みを入れない（yas 2026-12-29）
 const P = Math.PI, TAU = P * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 const WHITE = [255, 255, 255], INK = [24, 24, 24], MINT = [150, 240, 205], AQUA = [168, 226, 250], GOLD = [255, 220, 140], CORAL = [255, 122, 108], LILAC = [196, 184, 255], SLOW = [255, 150, 136];
@@ -64,7 +65,7 @@ export class LensHud {
     this.needle(c, L, y, this.rpm / this.max, !car.range && this.rpm > this.red); this.needle(c, S, y, this.spd / this.vmax, false);
     text(c, String(Math.round(this.rpm / 50) * 50), L, y - 13, 17.5, 200); text(c, String(Math.round(this.spd)), S, y - 13, 20.5, 200);
     const br = clamp(inp.brake || 0, 0, 1), th = clamp(inp.throttle || 0, 0, 1); if (br > 0.01) arc(c, L, y, R + 6, P * 0.72, P * (0.72 + 0.78 * br), 3.6, rgba(CORAL, 1)); if (th > 0.01) arc(c, S, y, R + 6, P * 0.28, P * (0.28 - 0.78 * th), 3.6, rgba(MINT, 1));
-    this.tyres(c, L, y + 25, car); this.comet(c, S, y + 24); this.map(c, X, my, car, ghost, diff); this.gear(c, X - 54, my - 53, car, dt, br, th); if (this.extra) this.level(c, X + 54, my - 53, car);
+    this.tyres(c, L, y + 25, car); this.comet(c, S, y + 24); this[this.guide === 'pace' && !this.course.pads ? 'pace' : 'map'](c, X, my, car, ghost, diff); this.gear(c, X - 54, my - 53, car, dt, br, th); if (this.extra) this.level(c, X + 54, my - 53, car);
   }
   needle(c, x, y, v, hot) {
     const A = R0 + (R1 - R0) * clamp(v, 0, 1), X = Math.cos(A), Y = Math.sin(A), col = hot ? CORAL : WHITE; c.lineCap = 'butt'; arc(c, x, y, R - 5.5, R0, A, 6, rgba(hot ? CORAL : WHITE, 0.16)); c.lineCap = 'round';
@@ -105,7 +106,25 @@ export class LensHud {
     }
     if (ghost) dot(ghost.x, ghost.z, 3, rgba(LILAC, 1)); c.restore();
     c.fillStyle = rgba(WHITE, 1); c.strokeStyle = rgba(INK, 0.55); c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, oy - 8); c.lineTo(x + 5.5, oy + 6); c.lineTo(x, oy + 3); c.lineTo(x - 5.5, oy + 6); c.closePath(); c.stroke(); c.fill();
+    this.gap(c, x, y, diff);
+  }
+  // ふちの輪 = ベストとの差
+  gap(c, x, y, diff) {
     if (diff !== null) { const e = clamp(diff, -1.95, 1.95); arc(c, x, y, M + 4, -P / 2, -P / 2 - e * P / 2, 3, rgba(e <= 0 ? MINT : CORAL, 1)); c.strokeStyle = rgba(WHITE, 0.95); c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y - M - 1.5); c.lineTo(x, y - M - 7); c.stroke(); }
+  }
+  // ペースノート（v0.152）：次のカーブを大きな矢印と数字（1 きつい〜6 ゆるい）で、その先の2つを上に小さく。色 = 今の速さが、そこまでに落とせる速さを越えている度合い（カーブは横 0.5G、減速は 2.5m/s² で計算 [推]）
+  pace(c, x, y, car, ghost, diff) {
+    const C = this.course; if (this.paceRev !== C.reverse || !this.notes) { this.notes = paceNotes(C); this.paceRev = C.reverse; }
+    const N = this.notes, m = this.idx === undefined ? null : nextNote(N, C, C.loop ? ((N.d > 0 ? this.idx : N.n - 1 - this.idx) % N.n + N.n) % N.n : N.d > 0 ? this.idx : N.n - 1 - this.idx);
+    if (m) {
+      const [i, dist, prog] = m, q = N.list[i], near = q.fin ? 0 : roadCol(car.speed / Math.min(70, Math.sqrt(GLAT * q.r + 5 * dist))), col = q.fin ? rgba(CORAL, 1) : ROAD[near], far = dist > 300 ? 0.6 : 1;
+      c.globalAlpha = far; arrow(c, q.fin ? x : x - 13, y + 3, q.hair ? 1 : 0.95, q, 4.2, col); if (!q.fin) { text(c, String(q.n), x + 24, y + (q.long || q.tight ? -1 : 3), 32, 200, col); if (q.long) text(c, 'LONG', x + 24, y + 19, 7.5, 300, rgba(WHITE, 0.9)); if (q.tight) { const Y = y + (q.long ? 27 : 20), s = q.tight; c.strokeStyle = rgba(WHITE, 0.95); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x + 24 - 6 * s, Y - 4); c.lineTo(x + 24 + 6 * s, Y); c.lineTo(x + 24 - 6 * s, Y + 4); c.stroke(); } }
+      if (dist >= 5) text(c, String(dist >= 1000 ? (dist / 1000).toFixed(1) + 'km' : Math.round(dist / 10) * 10 || 10), x, y + 36, 11, 300, rgba(WHITE, 0.95)); c.globalAlpha = 1;
+      const v = dist > 0 ? Math.min(1, dist / 200) : 1 - prog, a = P * 0.32 * v; arc(c, x, y, M - 4, P / 2 - P * 0.32, P / 2 + P * 0.32, 2, rgba(WHITE, 0.16)); if (v > 0.01) arc(c, x, y, M - 4, P / 2 - a, P / 2 + a, 2, col); // 下の弧：200m からカーブの始まりまで縮み、カーブの中では出口まで縮む
+      const L = N.list, two = []; for (let j = 1; j <= 2; j++) { const t = C.loop ? (i + j) % L.length : i + j; if (t < L.length && t !== i) two.push(L[t]); }
+      two.forEach((t, j) => { const X = x + (two.length < 2 ? 0 : j ? 16 : -16), al = j ? 0.55 : 0.9; arrow(c, t.fin ? X : X - 5, y - 33, 0.33, t, 1.5, rgba(WHITE, al)); if (!t.fin) text(c, String(t.n), X + 7, y - 32.5, 10.5, 300, rgba(WHITE, al)); });
+    }
+    this.gap(c, x, y, diff);
   }
   // 段の数字と、上げる・下げる印。手動変速 = 変えたほうがよい時、自動変速 = 変わった時に短く出す
   gear(c, x, y, car, dt, br, th) {

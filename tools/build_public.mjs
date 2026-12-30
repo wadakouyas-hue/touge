@@ -30,5 +30,18 @@ for (const f of files) {
   } else if (f === 'index.html') fs.writeFileSync(to, fs.readFileSync(path.join(root, f), 'utf8').replace('<script type="module" src="js/moved.js"></script>\n', ''));   // 前のURLだけの案内
   else fs.copyFileSync(path.join(root, f), to);
 }
+// 前の版と新しい版のファイルが混ざらないように、読み込む名前に版の印 ?v= を付ける（v0.152、yas の iPhone で古い本体＋新しい css になり画面が崩れた）。
+// vendor は変わらないので付けない（付けると three.js が二重に読まれる）。字のファイルは中身の印。確かめは tools/test_mix.mjs
+const { createHash } = await import('crypto'), hash = (t) => createHash('sha256').update(t).digest('hex').slice(0, 10), rd = (f) => fs.readFileSync(path.join(out, f)), wr = (f, t) => fs.writeFileSync(path.join(out, f), t);
+const code = files.filter((f) => /^(js|css)\//.test(f)), v = hash(Buffer.concat([...code, 'index.html'].map(rd))); let links = 0;
+for (const f of code) {
+  let t = rd(f).toString();
+  if (f.endsWith('.js')) t = t.replace(/((?:from|import)\s*\(?\s*|[[,(]\s*)(["'])(\.\.?\/[^"']+\.js)\2/g, (all, h, q, p) => { const to = path.posix.join(path.posix.dirname(f), p); if (to.startsWith('vendor/') || !files.includes(to)) return all; links++; return `${h}${q}${p}?v=${v}${q}`; }).replace('__BUILD__', v);
+  else if (f.endsWith('.css')) t = t.replace(/url\((["']?)(\.\.\/fonts\/[^)"']+)\1\)/g, (all, q, p) => { links++; return `url(${p}?v=${hash(rd(path.posix.join('css', p)))})`; });
+  wr(f, t);
+}
+wr('index.html', rd('index.html').toString().replace('<html lang="ja">', `<html lang="ja" data-v="${v}">`).replace('css/style.css"', `css/style.css?v=${v}"`).replace('js/main.js"', `js/main.js?v=${v}"`));
+const left = code.filter((f) => f.endsWith('.js')).flatMap((f) => [...rd(f).toString().matchAll(/["'](\.\.?\/[^"'?]+\.js)["']/g)].filter((m) => !m[1].includes('vendor/')).map((m) => f + ' ' + m[1])); if (left.length || !rd('js/boot.js').includes(v) || (rd('index.html').toString().match(new RegExp(v, 'g')) || []).length !== 3) throw new Error('版の印の付け忘れ: ' + left.join(', '));
+console.log('版の印 ' + v + '（' + links + 'か所）');
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 console.log(files.length + ' ファイル → ' + out);

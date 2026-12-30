@@ -1,4 +1,5 @@
 // ゲームのまとめ役：画面・ループ・視点・メニュー
+import './boot.js'; // 必ず最初に読む
 import * as THREE from 'three';
 import { CARS, carById } from './car/cars.js';
 import { carCard, HIDDEN } from './car/info.js';
@@ -62,7 +63,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.151.0';
+export const VERSION = '0.152.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -70,7 +71,7 @@ const PHYS_HZ = 500;
 const savedBack = await initSave(); // 控えを作る・ゴーストを移す。保存が消えていたら控えから戻す（設定を読む前に）
 const settings = Object.assign({
   weather: 'auto', view: 'bonnet', autoShift: true, sMode: false, autoClutch: true, abs: true, tcs: true,
-  engineSound: 'auto', map: 'both', meter: 'lens', autoReturn: true, stations: true, mapStations: false, quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
+  engineSound: 'auto', map: 'both', meter: 'lens', autoReturn: true, stations: true, mapStations: false, lensGuide: 'map', quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.150（yas 2026-12-29）：駆動方式とエンジン音はいつも車に合わせる。道に戻す・道筋の表示は選べなくしたので、前に「しない」にしていた人も一度だけ「する」に戻す
 settings.drive = settings.engineSound = 'auto';
@@ -360,7 +361,7 @@ const lens = new LensHud($('lens'), $('lensT'), spec, course, meters.bar, TOUCH)
 // 新しい走行画面（lens）の時は、前の画面の物をすべて隠す（css の body.lens）
 function showMeter() { if (settings.meter !== 'lens' && !meters[settings.meter]) settings.meter = 'lens'; const on = settings.meter === 'lens'; meter = on ? lens : meters[settings.meter]; lens.show(on); document.body.classList.toggle('lens', on); $('bar').style.display = settings.meter === 'bar' ? '' : 'none'; $('meter').style.display = settings.meter === 'dial' ? '' : 'none'; $('mMiniMap').disabled = on; }
 showMeter();
-function showStations() { profile.stations = settings.stations; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = minimapNear.stations = settings.stations; lens.stations = settings.mapStations; }
+function showStations() { profile.stations = settings.stations; if (course.stationSigns) course.stationSigns.visible = settings.stations; minimap.stations = minimapNear.stations = settings.stations; lens.stations = settings.mapStations; lens.guide = settings.lensGuide; }
 showStations();
 let meterT = performance.now();
 // 字は、変わった時だけ書きかえる（同じ字でも、書くと画面の作り直しが起きる）
@@ -428,13 +429,14 @@ function syncMenu() {
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
   $('mVol').value = sound.volume; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
-  $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mMiniMap').value = settings.map;
+  $('mMeter').value = settings.meter; $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mLensGuide').value = settings.lensGuide; $('mMiniMap').value = settings.map;
   $('mRange').value = String(input.wheelRange);
   soundNote(); $('mVersion').textContent = 'v' + VERSION;
 }
 // 天気の設定を変えたら、その場で反映する
 $('mMiniMap').onchange = (e) => { settings.map = e.target.value; mapModes(settings.map).forEach((m, i) => [minimap, minimapNear][i].setMode(m)); saveSettings(); };
 $('mMeter').onchange = (e) => { settings.meter = e.target.value; showMeter(); layout?.apply(); saveSettings(); };
+$('mLensGuide').onchange = (e) => { settings.lensGuide = e.target.value; showStations(); saveSettings(); };
 $('mMapStations').onchange = (e) => { settings.mapStations = e.target.value === 'on'; showStations(); saveSettings(); };
 $('mStations').onchange = (e) => { settings.stations = e.target.value === 'on'; showStations(); saveSettings(); };
 $('mView').onchange = (e) => { view = e.target.value; settings.view = view; saveSettings(); };
