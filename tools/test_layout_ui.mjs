@@ -22,6 +22,7 @@ const b0 = await box('#tBrake'), n = await p.locator('.layBox:visible').count();
 await drag([[b0.cx, b0.cy]], [[b0.cx - 60, b0.cy - 50]]); let q = await box('#tBrake'); ok(near(q.cx, b0.cx - 60) && near(q.cy, b0.cy - 50), 'ブレーキを指で動かせる');
 await drag([[q.cx - 15, q.cy], [q.cx + 15, q.cy]], [[q.cx - 21, q.cy], [q.cx + 21, q.cy]]); let r = await box('#tBrake'); ok(near(r.w / q.w, 1.4, 0.06) && near(r.cx, q.cx, 4), `2本の指で大きさ ${(r.w / q.w).toFixed(2)}倍（1.40）`);
 await p.evaluate(() => { const e = document.getElementById('layT'); e.value = 40; e.dispatchEvent(new Event('input')); }); r = await box('#tBrake'); ok(near(+r.o, 0.6, 0.01), '透過 40%');
+{ const f = await box('#tBrake'), wid = (v) => p.evaluate((v) => { const e = document.getElementById('layW'); e.value = v; e.dispatchEvent(new Event('input')); }, v); await wid(60); const g = await box('#tBrake'); ok(near(g.w / f.w, 0.6, 0.02) && near(g.h, f.h, 1) && near(g.cx, f.cx), `幅だけ 60%（${(g.w / f.w).toFixed(2)}、高さは同じ）`); await wid(130); r = await box('#tBrake'); ok(near(r.w / f.w, 1.3, 0.02) && near(r.h, f.h, 1), '幅 130%'); await shot('width'); }
 const a0 = await box('#tAccel'); await drag([[a0.cx, a0.cy]], [[a0.cx + 400, a0.cy + 300]]); const a1 = await box('#tAccel'); ok(a1.x + a1.w <= 751 && a1.y + a1.h <= 343, '画面の外へは出ない'); 
 const m0 = await box('#lensT'); await drag([[m0.cx, m0.cy]], [[m0.cx, m0.cy + 40]]); const m1 = await box('#lensT'); ok(near(m1.cy, m0.cy + 40), 'タイムを動かせる');
 await p.evaluate(() => { const e = document.getElementById('layK'); e.value = 150; e.dispatchEvent(new Event('input')); }); const m2 = await box('#lensT'); ok(near(m2.w / m0.w, 1.5, 0.02) && near(m2.cx, m1.cx, 25), 'タイムの大きさ 150%');
@@ -46,7 +47,7 @@ await p.evaluate(() => { document.getElementById('menuBtn').click(); document.qu
 const x0 = await box('#tSteer'); await drag([[x0.cx, x0.cy]], [[x0.cx + 40, x0.cy - 20]]); ok(near((await box('#tSteer')).cx, x0.cx + 40), '走行中の設定からも動かせる');
 await p.evaluate(() => document.getElementById('layNo').click()); ok(near((await box('#tSteer')).cx, x0.cx, 1), '「やめる」で前の配置に戻る');
 await p.evaluate(() => { document.getElementById('mLay').click(); document.getElementById('layAll').click(); document.getElementById('layOk').click(); document.getElementById('mClose').click(); }); await p.waitForTimeout(300);
-const z = await box('#lensT'), z2 = await box('#tBrake'); ok(near(z.w, m0.w, 1) && near(z.cx, m0.cx, 1) && +z2.o < 0.3, '「全部元に戻す」で初めの配置');
+const z = await box('#lensT'), z2 = await box('#tBrake'); ok(near(z.w, m0.w, 1) && near(z.cx, m0.cx, 1) && near(z2.w, b0.w, 1) && +z2.o < 0.3, '「全部元に戻す」で初めの配置');
 // 視点は2つ
 const vs = []; for (let i = 0; i < 3; i++) { await p.evaluate(() => document.getElementById('tView').click()); await p.waitForTimeout(500); vs.push(await p.evaluate(() => ({ bonnet: 'ボンネット', chase: '後ろから' })[JSON.parse(localStorage['touge.settings']).view])); } ok(new Set(vs).size === 2 && !vs.includes('運転席'), '視点の切り替え ' + vs.join('→'));
 ok(!errs.length, 'エラーなし ' + errs.join(' / '));

@@ -70,11 +70,11 @@ export class LensHud {
     const A = R0 + (R1 - R0) * clamp(v, 0, 1), X = Math.cos(A), Y = Math.sin(A), col = hot ? CORAL : WHITE; c.lineCap = 'butt'; arc(c, x, y, R - 5.5, R0, A, 6, rgba(hot ? CORAL : WHITE, 0.16)); c.lineCap = 'round';
     c.lineWidth = 2; for (const [a, b, al] of [[0.52, 0.66, 0.35], [0.64, 0.975, 1]]) { c.strokeStyle = rgba(col, al); c.beginPath(); c.moveTo(x + X * R * a, y + Y * R * a); c.lineTo(x + X * R * b, y + Y * R * b); c.stroke(); }
   }
-  // 満ちるタイヤ：大きさ = 荷重、中 = グリップの使い具合、枠の色 = 温度、前輪の向き = 切れ角
+  // 満ちるタイヤ：太さ = 荷重（v0.151、yas「大小の幅は当初ぐらいに」＝ gpanel.js と同じ 0.66〜1.2倍、高さは同じ。グリップの量を読みやすく）、中 = グリップの使い具合、枠の色 = 温度、前輪の向き = 切れ角
   tyres(c, x, y, car) {
     const opt = this.spec.tire.tempOpt, f0 = (this.spec.stockMass ?? this.spec.mass) * 9.81 / 4;
     for (let n = 0; n < 4; n++) {
-      const w = car.wheels[n], k = Math.pow(clamp(w.contact ? w.load / f0 : 0, 0.12, 2), 0.72), a = 9.7 * k, h = 16.7 * k, use = w.contact ? w.sc : 0;
+      const w = car.wheels[n], a = 9.7 * (12 + 6.25 * clamp(w.contact ? w.load / f0 : 0, 0, 1.6)) / 18.25, h = 17.5, use = w.contact ? w.sc : 0;
       c.save(); c.translate(x + (n % 2 ? 13.2 : -13.2), y + (n > 1 ? 13.2 : -13.2)); if (n < 2) c.rotate(w.steer); c.beginPath(); c.roundRect(-a / 2, -h / 2, a, h, a * 0.36); c.fillStyle = rgba(INK, 0.42); c.fill();
       const f = h * Math.sqrt(clamp(use / 1.1, 0, 1)); if (f > 0.4) { c.save(); c.clip(); c.fillStyle = gripCol(use); c.fillRect(-a / 2, h / 2 - f, a, f); c.restore(); }
       c.lineWidth = 1.05; c.strokeStyle = warmCol(w.temp - opt); c.stroke(); c.restore();
@@ -116,7 +116,7 @@ export class LensHud {
   }
   // 右の小さな円：過給の強さ、ハイブリッドは電池の残り（稲妻 = モーターだけで走行中）
   level(c, x, y, car) {
-    const el = this.extra === 'soc', v = clamp((el ? car.soc : car.boost) || 0, 0, 1), col = el ? (v < 0.25 ? CORAL : MINT) : LILAC, Y = y + 11 - 22 * v;
+    const el = this.extra === 'soc', v = clamp((el ? car.soc : car.boost) || 0, 0, 1), col = el ? (v < 0.25 ? CORAL : MINT) : WHITE, Y = y + 11 - 22 * v;
     c.save(); c.beginPath(); c.arc(x, y, 11, 0, TAU); c.clip(); c.fillStyle = rgba(col, 0.55); c.fillRect(x - 12, Y, 24, y + 12 - Y); c.restore(); c.lineCap = 'round'; arc(c, x, y, 15.4, R0, R0 + (R1 - R0) * v, 2.4, rgba(col, 1));
     if (el) { if (!car.hevMode) { c.fillStyle = '#fff'; c.beginPath(); for (const [a, b] of [[1.5, -7], [-4, 1], [-0.5, 1], [-1.5, 7], [4, -1.5], [0.5, -1.5]]) c.lineTo(x + a, y + b); c.fill(); } }
     else { c.strokeStyle = '#fff'; c.lineWidth = 1.1; c.beginPath(); for (let i = 0; i < 3; i++) { const a = i * TAU / 3; c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5, x + Math.cos(a + 0.9) * 6.5, y + Math.sin(a + 0.9) * 6.5); } c.stroke(); } // 羽根車

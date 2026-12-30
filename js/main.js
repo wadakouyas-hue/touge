@@ -53,7 +53,7 @@ import { LensHud } from './game/lens.js';
 import { UiNav } from './ui/nav.js';
 import { TrackCams } from './game/replaycam.js';
 import { Director, RIGS } from './game/director.js';
-import { Ridge, icon } from './ui/ridge.js';
+import { Ridge, icon, planIcon } from './ui/ridge.js';
 import { showTicket } from './ui/ticket.js';
 import { SettingsView, pic } from './ui/settings.js';
 import { ResultRidge } from './ui/result.js';
@@ -62,7 +62,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.150.0';
+export const VERSION = '0.151.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -614,14 +614,19 @@ async function setRival(v) {
 }
 $('tGhost').onclick = () => setRival({ crx: 'last', last: 'best' }[settings.rival] || 'crx'); // 押すたびに AI → 直前 → ベスト（yas 2026-12-29）
 const barHtml = (k, a, b) => `${icon(k)}<span>${a}</span><small>${b}</small>`;
-{ const [, a, b] = curCourse.name.match(/^([^（]+)(?:（(.+)）)?$/) || [0, curCourse.name]; $('tCourse').innerHTML = `<span>${a}</span><small>${b ? b + '　' : ''}${runLabel()}</small>`; }
+// 開始画面の3つの大きなボタン（コース・車・信州図鑑）：絵、何をするボタンか、今の中身、先がある印
+const pickHtml = (art, what, name, more = '') => `<i>${art}</i><span><small>${what}</small><b>${name}</b>${more ? `<em>${more}</em>` : ''}</span>${icon('next')}`;
+{ const [, a, b] = curCourse.name.match(/^([^（]+)(?:（(.+)）)?$/) || [0, curCourse.name]; $('tCourse').innerHTML = pickHtml(planIcon(course, ta.loop), `コースを選ぶ<em>${runLabel()}</em>`, a, b); }
 $('startBtn').innerHTML = icon('start');
-function syncTitleCar() { const p = paintById(fit.paint), c = p && fit.paint !== 'stock'; $('tCar').innerHTML = (c ? `<b style="background:#${p.hex.toString(16).padStart(6, '0')}"></b>` : `<i style="background-image:url(img/cars/${spec.id}.png)"></i>`) + `<span>${carCard(spec).jp}</span>`; }
+// 長い車名は、ボタンの幅に収まるまで字を小さくする
+function fitCar() { const e = $('tCar').querySelector('span'), st = $('tCar').style; st.setProperty('--fit', 1); if (e.clientWidth && e.scrollWidth > e.clientWidth) st.setProperty('--fit', (e.clientWidth / e.scrollWidth * 0.985).toFixed(3)); }
+addEventListener('resize', fitCar); document.fonts?.ready.then(fitCar);
+function syncTitleCar() { const p = paintById(fit.paint), c = p && fit.paint !== 'stock'; $('tCar').innerHTML = pickHtml(c ? `<u style="background:#${p.hex.toString(16).padStart(6, '0')}"></u>` : `<img src="img/cars/${spec.id}.png" alt="">`, '車を選ぶ', carCard(spec).jp); fitCar(); }
 $('mCar').onclick = $('tCar').onclick = pickCar;
 $('tCourse').onclick = () => pickCourse();
 $('tRank').innerHTML = barHtml('rank', 'ランキング', ''); $('tRank').onclick = () => pickCourse(true);
 // 生きもの図鑑（v0.102）
-const syncZukan = () => { $('tZukan').innerHTML = `<i>${icon('zukan')}</i><span>信州図鑑<small>${zukan.count} / ${ALL.length}</small></span>`; };
+const syncZukan = () => { $('tZukan').innerHTML = pickHtml(icon('zukan'), '図鑑を見る', '信州図鑑', `${zukan.count} / ${ALL.length}`); };
 $('tZukan').onclick = () => picker.open(zukanScreen(zukan)); syncZukan();
 // 図鑑の知らせ。星3以上の知らせが出ている間に来た物は、消えてから順に出す（ふつうの花の知らせで上書きされないように）
 const getQ = []; let getLv = -1;
@@ -873,11 +878,12 @@ function endReplay() {
 }
 function syncReplayBar() {
   if (!player) return;
-  $('rpPlay').textContent = player.playing ? '⏸' : '▶';
+  $('rpPlay').innerHTML = icon(player.playing ? 'pause' : 'play'); $('rpPlay').ariaLabel = player.playing ? '止める' : '再生';
   $('rpSpeed').textContent = '×' + player.speed;
-  $('rpCam').textContent = 'カメラ：' + RP_NAMES[rpView];
+  $('rpCam').innerHTML = icon('cam') + RP_NAMES[rpView];
   for (const b of $('rpCams').children) b.classList.toggle('now', b.dataset.view === rpView);
 }
+$('rpBack').innerHTML = icon('back10') + '10秒'; $('rpExit').innerHTML = icon('close'); $('menuBtn').innerHTML = icon('menu');
 $('rpPlay').onclick = () => { if (player.t >= player.t1) player.seek(player.t0); player.playing = !player.playing; syncReplayBar(); };
 $('rpBack').onclick = () => { player.seek(player.t - 10); roadHint._ri = undefined; syncReplayBar(); };
 $('rpSpeed').onclick = () => { player.speed = RP_SPEEDS[(RP_SPEEDS.indexOf(player.speed) + 1) % RP_SPEEDS.length]; syncReplayBar(); };
@@ -1010,7 +1016,7 @@ function frame(now) {
     player.apply(car, Object.values(course.surfCache));
     $('rpSeek').value = String(Math.round((player.t - player.t0) / Math.max(1e-3, player.length) * 1000));
     $('rpTime').textContent = fmt(player.t);
-    if (!player.playing) $('rpPlay').textContent = '▶';
+    if (!player.playing) syncReplayBar();
   } else if (started && !paused && !mapper) {
     if (resultOpen()) { car.input.steer = inp.steer; car.input.throttle = 0; car.input.brake = 0.5; car.input.clutch = 0; car.input.handbrake = 0; } // 結果を見ている間は止まる
     else if (away) { car.input.steer = 0; car.input.throttle = 0; car.input.brake = 0.3; car.input.clutch = 0; car.input.handbrake = 0; }

@@ -1,10 +1,10 @@
 // iPhone の画面の配置（v0.73、yas 2026-12-25）：操作とマップなどの位置・大きさ・透け具合を自分で変える
 // 元の配置は css のまま。変えた分だけを、画面の幅・高さに対する割合のずれ（x, y = %）・倍率 k・透過 t で持ち、css の translate / scale / opacity で重ねる
 // → 画面の大きさが違う端末でも崩れにくい。リプレイ中とレクチャー中は元の配置（css の body.replaying）
-const ITEMS = [ // sel 対象、name 画面に出す名前、t 元の透過、max 透過の上限（操作する物は消せない）、ctl 操作する物（元から薄い）
+const ITEMS = [ // sel 対象、name 画面に出す名前、t 元の透過、max 透過の上限（操作する物は消せない）、ctl 操作する物（元から薄い）、wide 幅だけを変えられる物の元の幅 vw（v0.151、yas 2026-12-30。保存は w = 倍率）
   { id: 'steer', sel: '#tSteer', name: 'ハンドル', t: 0.75, max: 0.9, ctl: true },
-  { id: 'brake', sel: '#tBrake', name: 'ブレーキ', t: 0.75, max: 0.9, ctl: true },
-  { id: 'accel', sel: '#tAccel', name: 'アクセル', t: 0.75, max: 0.9, ctl: true },
+  { id: 'brake', sel: '#tBrake', name: 'ブレーキ', t: 0.75, max: 0.9, ctl: true, wide: 12 },
+  { id: 'accel', sel: '#tAccel', name: 'アクセル', t: 0.75, max: 0.9, ctl: true, wide: 12 },
   { id: 'hand', sel: '#tHand', name: 'サイドブレーキ', t: 0.6, max: 0.9, ctl: true },
   { id: 'btns', sel: '#touch .tbtns', name: 'ボタン', t: 0, max: 0.8 },
   { id: 'smode', sel: '#sBtn', name: 'Sモード', t: 0, max: 0.8 },
@@ -19,7 +19,7 @@ const ITEMS = [ // sel 対象、name 画面に出す名前、t 元の透過、ma
   { id: 'lens', sel: '#lens', name: 'メーターと地図', t: 0, max: 1 },
   { id: 'lensT', sel: '#lensT', name: 'タイムと差', t: 0, max: 1 },
 ];
-const KMIN = 0.5, KMAX = 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, d) => (Number.isFinite(v) ? v : d);
+const KMIN = 0.5, KMAX = 2, WMIN = 0.4, WMAX = 2.5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, d) => (Number.isFinite(v) ? v : d);
 
 export class TouchLayout {
   /** get() → 保存してある配置、put(配置) = 保存、touch = TouchControls、modes = { get(), set(v) } ハンドルの種類 */
@@ -51,14 +51,14 @@ export class TouchLayout {
   key(o) { const m = this.touch.mode; return !o.ctl ? o.id : o.id === 'steer' ? `${m}.steer` : m === 'tilt' ? `tilt.${o.id}` : o.id; } // 傾きだけはブレーキが左なので、ペダルを別に覚える
   val(o) {
     const d = this.data[this.key(o)] || {}, big = o.id === 'steer' && this.touch.mode !== 'swipe'; // 回るハンドルは、絵が分かるように少し濃く
-    return { x: num(d.x, 0), y: num(d.y, 0), k: clamp(num(d.k, 1), KMIN, KMAX), t: clamp(num(d.t, big ? 0.5 : o.t), 0, o.max) };
+    return { x: num(d.x, 0), y: num(d.y, 0), k: clamp(num(d.k, 1), KMIN, KMAX), w: clamp(num(d.w, 1), WMIN, WMAX), t: clamp(num(d.t, big ? 0.5 : o.t), 0, o.max) };
   }
   set(o, v) { this.data[this.key(o)] = { ...this.val(o), ...v }; this.applyOne(o); }
   el(o) { return o.els.find((e) => e.offsetParent !== null || e.getClientRects().length) || null; }
 
   applyOne(o) {
     const v = this.val(o), saved = !!this.data[this.key(o)];
-    const put = (x, y) => { for (const e of o.els) { e.style.translate = saved ? `${x.toFixed(2)}vw ${y.toFixed(2)}vh` : ''; e.style.scale = saved ? v.k : ''; e.style.opacity = saved || o.ctl ? (1 - v.t).toFixed(2) : ''; } };
+    const put = (x, y) => { for (const e of o.els) { e.style.translate = saved ? `${x.toFixed(2)}vw ${y.toFixed(2)}vh` : ''; e.style.scale = saved ? v.k : ''; if (o.wide) e.style.width = saved ? (o.wide * v.w).toFixed(2) + 'vw' : ''; e.style.opacity = saved || o.ctl ? (1 - v.t).toFixed(2) : ''; } };
     put(v.x, v.y);
     // 画面の外へ出ないように戻す（保存した時と違う大きさの画面でも、押せなくならないように）
     const e = (saved || o.ctl) && this.el(o); if (!e) return;
@@ -70,12 +70,12 @@ export class TouchLayout {
   apply() { for (const o of this.items) this.applyOne(o); if (this.editing) this.sync(); }
 
   // 大きさを変える時は、真ん中の位置を動かさない
-  zoom(o, k) {
+  zoom(o, k, w = this.val(o).w) {
     const e = this.el(o); if (!e) return; const c = (r) => [r.left + r.width / 2, r.top + r.height / 2];
-    const [x0, y0] = c(e.getBoundingClientRect()), v = this.val(o); k = clamp(k, KMIN, KMAX);
-    this.data[this.key(o)] = { ...v, k }; for (const q of o.els) { q.style.scale = k; q.style.translate = `${v.x}vw ${v.y}vh`; }
+    const [x0, y0] = c(e.getBoundingClientRect()), v = this.val(o); k = clamp(k, KMIN, KMAX); w = clamp(w, WMIN, WMAX);
+    this.data[this.key(o)] = { ...v, k, w }; for (const q of o.els) { q.style.scale = k; if (o.wide) q.style.width = o.wide * w + 'vw'; q.style.translate = `${v.x}vw ${v.y}vh`; }
     const [x1, y1] = c(e.getBoundingClientRect());
-    this.set(o, { x: v.x + (x0 - x1) / innerWidth * 100, y: v.y + (y0 - y1) / innerHeight * 100, k });
+    this.set(o, { x: v.x + (x0 - x1) / innerWidth * 100, y: v.y + (y0 - y1) / innerHeight * 100, k, w });
   }
 
   // ---------- 編集の画面 ----------
@@ -87,6 +87,7 @@ export class TouchLayout {
     const root = this.root = document.createElement('div'); root.id = 'layEd';
     root.innerHTML = `<div id="layPanel"><div class="layHead"><b id="layName"></b><small>枠を指で動かす。2本の指で大きさ。この板もここを持って動かせます</small></div>
       <label><span>大きさ</span><input id="layK" type="range" min="${KMIN * 100}" max="${KMAX * 100}" step="1"><i id="layKv"></i></label>
+      <label id="layWRow"><span>幅</span><input id="layW" type="range" min="${WMIN * 100}" max="${WMAX * 100}" step="1"><i id="layWv"></i></label>
       <label><span>透過</span><input id="layT" type="range" min="0" max="100" step="1"><i id="layTv"></i></label>
       <label><span>操作方法</span><select id="layMode"></select></label>
       <div class="layBtns"><button id="layOne">これを元に戻す</button><button id="layAll">全部元に戻す</button><button id="layNo">やめる</button><button id="layOk" class="hot">保存する</button></div></div>`;
@@ -115,6 +116,7 @@ export class TouchLayout {
     h.onpointermove = (e) => { if (!g) return; const r = P.getBoundingClientRect(); P.style.transform = 'none'; P.style.left = clamp(e.clientX - g[0], 0, innerWidth - r.width) + 'px'; P.style.top = clamp(e.clientY - g[1], 0, innerHeight - r.height) + 'px'; };
     h.onpointerup = h.onpointercancel = () => (g = null);
     $('layK').oninput = (e) => { this.zoom(this.sel, e.target.value / 100); this.sync(); };
+    $('layW').oninput = (e) => { this.zoom(this.sel, this.val(this.sel).k, e.target.value / 100); this.sync(); };
     $('layT').oninput = (e) => { this.set(this.sel, { t: Math.min(this.sel.max, e.target.value / 100) }); this.sync(); };
     $('layMode').innerHTML = this.modes.html; $('layMode').value = this.modes.get(); $('layMode').onchange = (e) => { this.modes.set(e.target.value); this.apply(); if (!this.el(this.sel)) this.select(this.items[2]); };
     $('layOne').onclick = () => { delete this.data[this.key(this.sel)]; this.applyOne(this.sel); this.sync(); };
@@ -146,6 +148,7 @@ export class TouchLayout {
     }
     const v = this.val(sel); $('layName').textContent = sel.name;
     $('layK').value = Math.round(v.k * 100); $('layKv').textContent = Math.round(v.k * 100) + '%';
+    $('layWRow').style.display = sel.wide ? '' : 'none'; $('layW').value = Math.round(v.w * 100); $('layWv').textContent = Math.round(v.w * 100) + '%';
     $('layT').max = sel.max * 100; $('layT').value = Math.round(v.t * 100); $('layTv').textContent = v.t >= 1 ? '見えない' : Math.round(v.t * 100) + '%';
   }
 }

@@ -2,7 +2,9 @@
 // アクセル・ブレーキ：縦に長いペダル。指が下の方なら弱く、上に滑らせるほど強い（0〜1）
 // ハンドル：「傾き」= 本体をハンドルのように左右に回す。回した角度でハンドルの回転量（度）が決まる（v0.86、速さでは変わらない。前は車の切れ角を決めていた） / 「なぞる」= 左下の場所を指で左右になぞる
 // 「回す」（v0.73）= 絵のハンドルを指で回す。中心のまわりに指が回った角度だけ絵が回り、離すと真ん中へ戻る
-const WHEEL_SVG = `<svg viewBox="-100 -100 200 200"><path class="warc"/><g class="wrot"><circle r="76" class="wo"/><circle r="76" class="wr"/><path class="ws" d="M-68 -7H68V9C40 10 26 20 17 34L12 70H-12L-17 34C-26 20 -40 10 -68 9Z"/><circle r="19" class="wh"/><path class="wm" d="M-7 -86H7V-66H-7Z"/></g></svg>`;
+import { icon } from './ui/ridge.js';
+const WHEEL_SVG = `<svg viewBox="-100 -100 200 200"><path class="warc"/><g class="wrot"><circle r="77" class="wo"/><circle r="87" class="wr"/><circle r="67" class="wr"/><path class="ws" d="M-65 -14C-40 -8 -28 -6 -18 -6M65 -14C40 -8 28 -6 18 -6M-65 14C-44 16 -26 24 -17 38L-14 65M65 14C44 16 26 24 17 38L14 65"/><circle r="17" class="wh"/><path class="wm" d="M-9 -86.500A87 87 0 0 1 9 -86.500L7 -66.600A67 67 0 0 0 -7 -66.600Z"/></g></svg>`;
+const PEDAL = (d) => `<svg viewBox="0 0 48 48" aria-hidden="true">${d}</svg>`, BRAKE_SVG = PEDAL('<rect x="5" y="13" width="38" height="22" rx="6"/><path d="M13 20h22M13 24h22M13 28h22"/>'), ACCEL_SVG = PEDAL('<rect x="14" y="4" width="20" height="40" rx="6"/><path d="M20 12h8M20 18h8M20 24h8M20 30h8M20 36h8"/>');
 export const TOUCH_NAMES = { tilt: '傾き', swipe: 'なぞる', wheel: '回す' };
 export const isTouchDevice = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
 
@@ -34,11 +36,11 @@ export class TouchControls {
     this.root = document.createElement('div');
     this.root.id = 'touch';
     this.root.innerHTML = `
-      <div class="tpad" id="tSteer"><div class="tsw"><i class="ttrk"></i><i class="tbar"></i><i class="tmid"></i><b class="tknob"></b></div>${WHEEL_SVG}<span>ハンドル</span></div>
-      <div class="tped" id="tBrake"><div class="tfill"></div><span>ブレーキ</span></div>
-      <div class="tped" id="tAccel"><div class="tfill"></div><span>アクセル</span></div>
-      <div class="thand" id="tHand"><b>P</b><span>サイドブレーキ</span></div>
-      <div class="tbtns"><button id="tView">視点</button><button id="tReset">道に戻す</button><button id="tCenter">傾きの中央</button><button id="tFull">全画面</button></div>`;
+      <div class="tpad" id="tSteer" aria-label="ハンドル"><div class="tsw"><i class="ttrk"></i><i class="tbar"></i><i class="tmid"></i><b class="tknob"></b></div>${WHEEL_SVG}</div>
+      <div class="tped" id="tBrake" aria-label="ブレーキ"><div class="tfill"></div>${BRAKE_SVG}</div>
+      <div class="tped" id="tAccel" aria-label="アクセル"><div class="tfill"></div>${ACCEL_SVG}</div>
+      <div class="thand" id="tHand" aria-label="サイドブレーキ"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.500"/><path d="M10.500 15.200V8.800h2.200a1.900 1.900 0 0 1 0 3.800h-2.200M4.800 5.500a9.500 9.500 0 0 0 0 13M19.200 5.500a9.500 9.500 0 0 1 0 13"/></svg></div>
+      <div class="tbtns">${[['tView', 'view', '視点'], ['tReset', 'road', '道に戻す'], ['tCenter', 'level', '傾きの中央'], ['tFull', 'full', '全画面']].map(([id, k, t]) => `<button id="${id}" title="${t}" aria-label="${t}">${icon(k)}</button>`).join('')}</div>`;
     document.body.appendChild(this.root);
     this.el = { steer: this.root.querySelector('#tSteer'), brake: this.root.querySelector('#tBrake'), accel: this.root.querySelector('#tAccel'), hand: this.root.querySelector('#tHand') };
     this.knob = this.root.querySelector('.tknob'); this.bar = this.root.querySelector('.tbar'); this.rot = this.root.querySelector('.wrot'); this.arc = this.root.querySelector('.warc');

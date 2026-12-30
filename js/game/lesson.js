@@ -131,7 +131,7 @@ export function lessonCamera(cam, name, car, course, roadInfo) {
 }
 
 // 説明の図：車とタイヤ4本（重さ・グリップ）、ペダル、速さとギア、ペダルの動きのグラフ
-const COL = { white: '#f2f4f2', y: '#f0b030', r: '#e8443a', ac: '#2fe07a', sub: 'rgba(255,255,255,0.62)' };
+const COL = { white: '#f2f4f2', y: '#ffdc8c', r: '#ff8a78', ac: '#96f0cd', sub: 'rgba(255,255,255,0.62)' };
 export class LessonPanel {
   constructor(cv, spec) {
     this.cv = cv; this.c = cv.getContext('2d'); this.W = 320; this.H = 330; this.spec = spec; const k = Math.min(2, devicePixelRatio || 1) * 1.25;
@@ -147,11 +147,11 @@ export class LessonPanel {
   draw(car, player, s, hl, slope) {
     const c = this.c, W = this.W, H = this.H, fw = this.spec.frontWeight, half = this.spec.mass * 9.81 / 2, sm = smooth(player.rep), at = player.idx(player.t);
     const v = s.still ? [half * fw, half * fw, half * (1 - fw), half * (1 - fw), 0, 0, 0, 0] : this.wheels(player, s.win ?? 0.16), brk = s.still ? 0 : sm.brk[at], thr = s.still ? 0 : sm.thr[at];
-    c.clearRect(0, 0, W, H); c.fillStyle = 'rgba(13,15,18,0.86)'; c.fillRect(0, 0, W, H);
-    const T = (t, x, y, f, col = '#fff', al = 'left') => { c.font = f; c.fillStyle = col; c.textAlign = al; c.fillText(t, x, y); }, J = (n) => `500 ${n}px NJ, sans-serif`, B = (n) => `italic 700 ${n}px BC, sans-serif`;
+    c.clearRect(0, 0, W, H); c.fillStyle = 'rgba(24,24,24,0.66)'; c.beginPath(); c.roundRect(0, 0, W, H, 16); c.fill();
+    const T = (t, x, y, f, col = '#fff', al = 'left') => { c.font = f; c.fillStyle = col; c.textAlign = al; c.fillText(t, x, y); }, J = (n) => `300 ${n}px MN, LL, NL, NJ, sans-serif`, B = (n) => `300 ${n * 0.86}px MN, LL, NL, sans-serif`;
     // 車とタイヤ
     const cx = 108, cy = 112, sum = v[0] + v[1] + v[2] + v[3], fz = this.spec.mass * 9.81 / 4;
-    c.fillStyle = '#2a3036'; c.beginPath(); c.roundRect(cx - 25, cy - 74, 50, 148, 14); c.fill(); c.fillStyle = '#4a525a'; c.fillRect(cx - 19, cy - 26, 38, 15); c.fillRect(cx - 17, cy + 42, 34, 10);
+    c.fillStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.roundRect(cx - 25, cy - 74, 50, 148, 14); c.fill(); c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(cx - 19, cy - 26, 38, 15); c.fillRect(cx - 17, cy + 42, 34, 10);
     for (let i = 0; i < 4; i++) {
       const x = cx + (i % 2 ? 40 : -40), y = cy + (i < 2 ? -44 : 44), r = 17 * Math.sqrt(Math.max(0, Math.min(3.2, v[i] / fz))), u = v[4 + i], col = u > 1.15 ? COL.r : u > 0.9 ? COL.y : COL.white;
       c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 17, 0, 7); c.stroke();

@@ -15,7 +15,7 @@
 </head>
 <body>
 <div id="game"></div>
-<div id="rotate">横向きにしてください</div>
+<div id="rotate"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7.500" y="3" width="9" height="18" rx="2"/><path d="M20 8a9 9 0 0 1 0 8M22 14.200L20 16l-1.800-1.800"/></svg>横向きにしてください</div>
 
 <div id="hud">
   <div id="tl"><div id="courseName"></div><div id="time">--:--.--</div></div>
@@ -35,8 +35,8 @@
   <div id="info"></div>
   <div id="fps"></div>
   <div id="credit"></div>
-  <button id="sBtn" title="Sモード（F）：オンの間は高い回転を保つ" hidden><b>S</b>MODE</button>
-  <button id="menuBtn" title="メニュー (Esc)">≡</button>
+  <button id="sBtn" title="Sモード（F）：オンの間は高い回転を保つ" hidden>S MODE</button>
+  <button id="menuBtn" title="メニュー (Esc)" aria-label="メニュー"></button>
 </div>
 
 <button id="ffbAsk">ハンドルの手ごたえが切れています<b>マウスでここを押してつなぐ</b></button>
@@ -45,9 +45,9 @@
   <svg id="ridge" aria-hidden="true"></svg>
   <h1>信州ドライブシミュレーター</h1>
   <p id="tTicket"></p>
-  <button id="tCourse" aria-label="コースを選ぶ"></button>
-  <button id="tCar" aria-label="車を選ぶ"></button>
-  <button id="tZukan" aria-label="信州図鑑"></button>
+  <button id="tCourse" class="tPick" aria-label="コースを選ぶ"></button>
+  <button id="tCar" class="tPick" aria-label="車を選ぶ"></button>
+  <button id="tZukan" class="tPick" aria-label="信州図鑑"></button>
   <button id="startBtn" data-first aria-label="スタート"></button>
   <div id="tItems">
     <button id="tSky"></button><button id="tGhost"></button><button id="tLesson"></button><button id="tReplay"></button><button id="tRank"></button><button id="tSet"></button><button id="tFullT"></button>
@@ -76,13 +76,13 @@
 
 <div id="replayBar">
   <span id="rpTitle">リプレイ</span>
-  <button id="rpBack" title="10秒もどる">⏪ 10秒</button>
-  <button id="rpPlay">⏸</button>
+  <button id="rpBack" title="10秒もどる"></button>
+  <button id="rpPlay"></button>
   <button id="rpSpeed">×1</button>
   <button id="rpCam">カメラ：道ばた</button>
   <input id="rpSeek" type="range" min="0" max="1000" value="0">
   <span id="rpTime">0:00.00</span>
-  <button id="rpExit">終わる</button>
+  <button id="rpExit" title="リプレイを終わる" aria-label="終わる"></button>
   <div id="rpCams"></div>
 </div>
 <div id="menu" class="layer">
