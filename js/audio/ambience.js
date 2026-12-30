@@ -3,48 +3,16 @@
 //   ・続く音 BEDS（空気・森・街・川・虫など）：約6秒の輪を1回だけ作り、くり返し流す。聞こえない物は再生を止める＝計算 0
 //   ・時々の音 CALLS（鳥・けもの・鐘・通る車など）：初めて鳴る時に作って覚えておく
 //   場所の様子 scene() は1秒に2回だけ調べる
-const SR = 24000, LOOP = 6, TAU = 2 * Math.PI, clamp01 = (x) => Math.max(0, Math.min(1, x)), smooth = (x, a, b) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const R = Math.random, rr = (a, b) => a + (b - a) * R();
-
-// ---- 計算の道具 ----
-// 帯域フィルター（音のもと x を書きかえずに返す）
-function band(x, hz, q, type = 'bp') {
-  const w = TAU * Math.min(hz, SR * 0.45) / SR, a = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + a, y = new Float32Array(x.length); let b0, b1, b2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  if (type === 'lp') { b0 = b2 = (1 - c) / 2; b1 = 1 - c; } else if (type === 'hp') { b0 = b2 = (1 + c) / 2; b1 = -1 - c; } else { b0 = a; b1 = 0; b2 = -a; }
-  for (let i = 0; i < x.length; i++) { const v = (b0 * x[i] + b1 * x1 + b2 * x2 + 2 * c * y1 - (1 - a) * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
-  return y;
-}
-const noise = (sec) => { const x = new Float32Array(Math.round(sec * SR)); for (let i = 0; i < x.length; i++) x[i] = R() * 2 - 1; return x; };
-const norm = (x, rms) => { let e = 0; for (const v of x) e += v * v; const k = rms / Math.sqrt(e / x.length + 1e-12); for (let i = 0; i < x.length; i++) x[i] *= k; return x; };
-const peak = (x, p = 0.8) => { let m = 1e-9; for (const v of x) m = Math.max(m, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= p / m; return x; };
-// 輪の継ぎ目が分からないよう、余分に作った終わりを始まりへ重ねる
-const loop = (x) => { const n = LOOP * SR, k = x.length - n, y = x.slice(0, n); for (let i = 0; i < k; i++) { const t = i / k; y[i] = x[i] * Math.sqrt(t) + x[n + i] * Math.sqrt(1 - t); } return y; };
-const LEN = LOOP + 0.5;
-// ゆっくりした強弱（0〜1、gap 秒ごとに新しい高さ）
-const swell = (n, gap, lo) => { const y = new Float32Array(n), g = gap * SR; let a = R(), b = R(), t = 0; for (let i = 0; i < n; i++) { if (++t > g) { t = 0; a = b; b = R(); } const u = t / g, k = u * u * (3 - 2 * u); y[i] = lo + (1 - lo) * (a + (b - a) * k); } return y; };
-const mul = (x, y) => { for (let i = 0; i < x.length; i++) x[i] *= y[i]; return x; }, add = (x, y, k = 1) => { for (let i = 0; i < x.length; i++) x[i] += y[i] * k; return x; };
-
-// 声の1音：t から d 秒、高さは f の表 [[時の割合, Hz], …] をつなぐ。h = 倍音の強さ、am = [1秒のふるえ, 深さ]、br = 息の音
-function note(out, t, d, f, a = 1, { h = [1], am = null, vib = null, br = 0, at = 0.012, rl = 0.03 } = {}) {
-  const i0 = Math.round(t * SR), n = Math.round(d * SR); let ph = R() * TAU, k = 0;
-  for (let i = 0; i < n; i++) {
-    const s = i / SR, u = i / n; while (k < f.length - 2 && u > f[k + 1][0]) k++;
-    const [ua, fa] = f[k], [ub, fb] = f[Math.min(k + 1, f.length - 1)], hz = (ub > ua ? fa + (fb - fa) * clamp01((u - ua) / (ub - ua)) : fa) * (vib ? 1 + vib[1] * Math.sin(TAU * vib[0] * s) : 1); ph += TAU * hz / SR;
-    let v = 0; for (let j = 0; j < h.length; j++) if (hz * (j + 1) < SR * 0.45) v += h[j] * Math.sin(ph * (j + 1)); if (br) v += br * (R() * 2 - 1);
-    const e = Math.min(1, s / at, (d - s) / rl); if (i0 + i < out.length && e > 0) out[i0 + i] += v * a * e * (am ? 1 - am[1] * (0.5 + 0.5 * Math.cos(TAU * am[0] * s)) : 1);
-  }
-}
-const make = (sec, fn) => { const x = new Float32Array(Math.round(sec * SR)); fn(x); return x; };
-// のどの響き（低い声の動物用）：倍音の多い音を、2つの山で通す
-const throat = (x, f1, f2, k = 0.6) => add(band(x, f1, 3), band(x, f2, 4), k);
-const RICH = [1, 0.8, 0.65, 0.5, 0.42, 0.35, 0.3, 0.25, 0.2, 0.16, 0.12, 0.1];
+import { SR, LOOP, TAU, clamp01, smooth, R, rr, band, noise, norm, peak, loop, LEN, swell, mul, add, note, make, throat, RICH } from './synth.js';
+import { BEDS2, LEVEL2, CALLS2, VOICE2 } from './ambmore.js';
 
 // ---- 続く音 ----
-const BEDS = {
+export const BEDS = {
   // 空気：低くやわらかい風。高い所ほど大きい
   air: () => loop(norm(add(mul(band(noise(LEN), 260, 0.6, 'lp'), swell(LEN * SR, 1.3, 0.55)), mul(band(noise(LEN), 620, 0.9), swell(LEN * SR, 0.9, 0.2)), 0.35), 0.1)),
-  // 森のざわめき：葉がこすれる細かい音の集まり
-  leaves: () => { const n = Math.round(LEN * SR), g = new Float32Array(n); for (let k = 0; k < 1500; k++) { const i = Math.floor(R() * n), a = R() ** 3; for (let j = 0, m = 200 + R() * 900; j < m && i + j < n; j++) g[i + j] += a * (1 - j / m); } const w = swell(n, 0.7, 0.35), x = band(band(noise(LEN), 1100, 0.7, 'hp'), 5200, 0.6, 'lp'); for (let i = 0; i < n; i++) x[i] *= (0.35 + Math.min(1.6, g[i])) * w[i]; return loop(norm(x, 0.1)); },
+  // 森のざわめき：やわらかい「サワサワ」。v0.157 は葉の音の粒がいきなり大きく始まり、走行中は割れた音のように聞こえた（yas 2026-12-31）
+  //   → 粒は必ずなめらかに大きく・小さくし（山なりの形）、強弱は控えめ、高い音を減らす
+  leaves: () => { const n = Math.round(LEN * SR), g = new Float32Array(n); for (let k = 0; k < 260; k++) { const m = Math.round(rr(0.09, 0.30) * SR), i = Math.floor(R() * (n - m)), a = rr(0.3, 1); for (let j = 0; j < m; j++) g[i + j] += a * Math.sin(Math.PI * j / m) ** 2; } let av = 0; for (const v of g) av += v / n; const w = swell(n, 1.4, 0.6), x = add(band(band(noise(LEN), 700, 0.6, 'hp'), 3000, 0.6, 'lp'), band(noise(LEN), 420, 0.7), 0.5); for (let i = 0; i < n; i++) x[i] *= (0.65 + 0.35 * Math.min(1.8, g[i] / av)) * w[i]; return loop(norm(x, 0.1)); },
   // 街のざわめき：遠くの道の車の音と、かすかなうなり
   town: () => loop(norm(add(add(mul(band(noise(LEN), 170, 0.7, 'lp'), swell(LEN * SR, 1.6, 0.5)), mul(band(noise(LEN), 480, 0.8), swell(LEN * SR, 1.1, 0.3)), 0.5), band(noise(LEN), 1300, 0.7), 0.1), 0.1)),
   // 川の流れ：水の音と、小さな泡のはじける音
@@ -54,17 +22,19 @@ const BEDS = {
   // 秋の夜の虫（コオロギの「コロコロ」とスズムシの「リーン」）
   crickets: () => make(LOOP, (x) => { const W = (t, ...a) => note(x, t % (LOOP - 0.8), ...a); for (let k = 0; k < 3; k++) for (let t = R(); t < LOOP - 0.8; t += rr(0.55, 0.8)) for (let j = 0; j < 4; j++) W(t + j * 0.058, 0.045, [[0, 3700 + k * 330], [1, 3560 + k * 330]], 0.4 / (k + 1), { at: 0.008, rl: 0.02 }); for (let t = 0.4; t < LOOP - 0.8; t += 1.25) W(t, 0.75, [[0, 4250], [1, 4250]], 0.35, { am: [24, 0.75], at: 0.12, rl: 0.3 }); norm(x, 0.07); }),
   // 春〜夏の夜・雨の田のカエル
+  ...BEDS2,
   frogs: () => make(LOOP, (x) => { for (let k = 0; k < 6; k++) { const f = rr(1500, 2600), gap = rr(0.28, 0.42), a = rr(0.25, 1); for (let t = R(); t < LOOP - 0.3; t += gap * rr(0.92, 1.08)) if (Math.sin(t * 1.1 + k) > -0.6) note(x, t, 0.13, [[0, f * 0.9], [1, f]], a, { h: [1, 0.5, 0.3], am: [62, 0.95], at: 0.015, rl: 0.04 }); } norm(x, 0.07); }),
 };
 // 続く音の大きさ（その場所の様子から。1 = 輪のままの大きさ。輪は RMS 0.07〜0.1）
-const LEVEL = {
-  air: (E) => 0.12 + 0.24 * E.high + 0.06 * E.wood - 0.06 * E.town, leaves: (E) => (E.season === 'winter' ? 0.35 : 1) * 0.20 * E.wood, town: (E) => 0.34 * E.town * (E.night ? 0.6 : 1), stream: (E) => 0.26 * E.water,
+export const LEVEL = {
+  ...LEVEL2,
+  air: (E) => 0.12 + 0.24 * E.high + 0.06 * E.wood - 0.06 * E.town, leaves: (E) => (E.season === 'winter' ? 0.3 : E.season === 'autumn' ? 0.8 : 1) * 0.17 * E.wood * (1 - 0.7 * E.pine), town: (E) => 0.34 * E.town * (E.night ? 0.6 : 1), stream: (E) => 0.26 * E.water,
   cicada: (E) => (E.season === 'summer' && !E.night && !E.wet ? 0.13 * E.wood * (1 - smooth(E.y, 900, 1400)) : 0),
   crickets: (E) => (E.season === 'autumn' && E.night && !E.wet ? 0.20 * (1 - 0.6 * E.town) * (1 - smooth(E.y, 1300, 1900)) : 0),
   frogs: (E) => ((E.season === 'spring' || E.season === 'summer') && (E.night || E.wet) ? 0.17 * Math.max(E.field, 0.7 * E.water) * (1 - smooth(E.y, 900, 1300)) : 0),
 };
 
-// ---- 時々の音 ---- [作り方, 出やすさ(E), 大きさ, 遠さ 0 近い〜1 遠い]
+// ---- 時々の音 ---- [作り方, 出やすさ(E), 大きさ, 遠さ 0 近い〜1 遠い, こもらせない Hz]。v0.162 で足した物は ambmore.js
 const warm = (E) => E.season === 'spring' || E.season === 'summer', wild = (E) => (1 - E.town) * (E.pads ? 0 : 1);
 export const CALLS = {
   sparrow: [() => make(1.1, (x) => { for (let k = 0, t = 0; k < 4; k++, t += rr(0.17, 0.32)) note(x, t, 0.075, [[0, 3300], [0.4, 5300], [1, 3500]], rr(0.6, 1), { h: [1, 0.25], at: 0.008 }); }), (E) => (E.night ? 0 : 3 * Math.max(E.town, 0.6 * E.field)), 0.10, 0.2],
@@ -86,10 +56,11 @@ export const CALLS = {
   cow: [() => make(2.2, (x) => { note(x, 0, 1.9, [[0, 125], [0.3, 175], [1, 130]], 1, { h: RICH, br: 0.12, at: 0.25, rl: 0.5 }); x.set(throat(x, 380, 820)); }), (E) => (E.night || E.season === 'winter' || E.y > 2200 ? 0 : 1.4 * E.meadow), 0.13, 0.6],
   dog: [() => make(1.9, (x) => { for (let k = 0, t = 0; k < 4; k++, t += rr(0.32, 0.55)) note(x, t, 0.17, [[0, 420], [0.25, 620], [1, 330]], rr(0.7, 1), { h: RICH, br: 0.5, at: 0.015, rl: 0.09 }); x.set(throat(x, 900, 1700)); }), (E) => 0.9 * E.town, 0.09, 0.9],
   carpass: [() => { const x = noise(5), y = band(x, 420, 0.6), z = band(x, 1500, 0.7); for (let i = 0; i < x.length; i++) { const t = i / SR - 2.3, e = 1 / (1 + (t / 0.55) ** 2) * Math.min(1, i / SR / 0.8, (x.length - i) / SR / 0.8); y[i] = (y[i] + 0.35 * z[i]) * e; } return y; }, (E) => (E.night ? 2 : 4) * smooth(E.town, 0.25, 0.8), 0.13, 0.75],
+  ...CALLS2,
   bell: [() => make(9, (x) => { for (const [f, a, d] of [[118, 1, 5], [119.1, 0.7, 5], [236, 0.55, 3.5], [311, 0.6, 2.4], [418, 0.3, 1.5], [640, 0.2, 0.7], [905, 0.12, 0.35]]) for (let i = 0; i < x.length; i++) { const t = i / SR; x[i] += a * Math.sin(TAU * f * t) * Math.exp(-t / d * 1.8) * Math.min(1, t / 0.006, 9 - t); } }), (E) => (E.temple && !E.night ? 1.3 : 0), 0.17, 0.5],
 };
 // 近くに出てきた動物の声（種類の id → 上の音）
-const VOICE = { sparrow: 'sparrow', hiyodori: 'hiyodori', crow: 'crow', tit: 'tit', warbler: 'warbler', cuckoo: 'cuckoo', lcuckoo: 'lcuckoo', kite: 'kite', turtledove: 'turtledove', pigeon: 'turtledove', skylark: 'skylark', ptarmigan: 'ptarmigan', raicho: 'ptarmigan', owl: 'owl', nightjar: 'nightjar', stag: 'stag', cow: 'cow', minmin: 'minmin', higurashi: 'higurashi' };
+const VOICE = { ...VOICE2, sparrow: 'sparrow', hiyodori: 'hiyodori', crow: 'crow', tit: 'tit', warbler: 'warbler', cuckoo: 'cuckoo', lcuckoo: 'lcuckoo', kite: 'kite', turtledove: 'turtledove', pigeon: 'turtledove', skylark: 'skylark', ptarmigan: 'ptarmigan', raicho: 'ptarmigan', owl: 'owl', nightjar: 'nightjar', stag: 'stag', cow: 'cow', minmin: 'minmin', higurashi: 'higurashi' };
 
 // 羽ばたき：1回の羽ばたき = 短い「バサッ」。hz = 1秒の回数、n = 羽数、big = 大きな鳥（低く重い）
 export function flapWave(hz, n, big, sec = 1.6) {
@@ -97,8 +68,9 @@ export function flapWave(hz, n, big, sec = 1.6) {
   return peak(add(band(x, big ? 420 : 1000, 0.7), band(x, big ? 1300 : 2900, 0.8), 0.5));
 }
 
+const WINDY = { air: 1, pines: 1, grass: 1, ridge: 1 }; // 風が渡ると大きくなる音
 export class Ambience {
-  constructor(ctx, course) { this.ctx = ctx; this.course = course; this.vol = 1; this.beds = {}; this.bufs = {}; this.E = null; this.wait = 1.5; this.gust = 0; this.gustT = 0; this.t = 0; this.look = 9; this.seen = new WeakMap(); this.log = [];
+  constructor(ctx, course) { this.ctx = ctx; this.course = course; this.vol = 1; this.beds = {}; this.bufs = {}; this.E = null; this.wait = 1.5; this.gust = 0; this.gustT = 0; this.t = 0; this.look = 9; this.last = []; this.seen = new WeakMap(); this.log = [];
     this.out = ctx.createGain(); this.out.gain.value = 0; this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 12000; this.lp.connect(this.out);
     // 川と池の場所：形の角の点（80m おき）
     const D = course.data, W = this.water = [], got = new Set(), put = (x, z) => { const k = `${Math.round(x / 80)},${Math.round(z / 80)}`; if (!got.has(k)) { got.add(k); W.push(x, z); } };
@@ -109,28 +81,35 @@ export class Ambience {
   buffer(key, fn) { if (this.bufs[key]) return this.bufs[key]; const x = fn(), b = this.ctx.createBuffer(1, x.length, SR); b.getChannelData(0).set(x); return this.bufs[key] = b; }
   // その場所の様子。sky = { season, night, dusk, wet, snow }
   scene(P, sky) {
-    const c = this.course, D = c.data, x = P.x, z = P.z, y = P.y, pads = !!c.pads, town = pads ? 0.35 : clamp01((c.townAt(x, z) - 5) / 18); let wood = 0, field = 0, open = 0;
-    for (const [a, b] of [[0, 0], [35, 0], [-35, 0], [0, 35], [0, -35]]) { const v = c.vegAt(x + a, z + b); if (v === 1 || v === 2) wood += 0.2; else if (v === 0) wood += 0.12; else if (v === 3) field += 0.2; else open += 0.2; }
+    const c = this.course, D = c.data, x = P.x, z = P.z, y = P.y, pads = !!c.pads, town = pads ? 0.35 : clamp01((c.townAt(x, z) - 5) / 18); let pine = 0, wood = 0, field = 0, open = 0;
+    for (const [a, b] of [[0, 0], [35, 0], [-35, 0], [0, 35], [0, -35]]) { const v = c.vegAt(x + a, z + b); if (v === 2) pine += 0.2; if (v === 1 || v === 2) wood += 0.2; else if (v === 0) wood += 0.12; else if (v === 3) field += 0.2; else open += 0.2; }
     if (pads) wood = field = open = 0; const line = D.cover ? 1 - smooth(y, 2350, 2500) : D.alpine ? 1 - 0.7 * smooth(y, 1900, 2150) : 1; wood *= line * (1 - 0.7 * town); field *= 1 - town;
     let w = 1e9; for (let i = 0; i < this.still * 1; i += 2) w = Math.min(w, (this.water[i] - x) ** 2 + (this.water[i + 1] - z) ** 2); w = Math.sqrt(w);
     let tp = 1e9; for (const [a, b] of this.temple) tp = Math.min(tp, Math.hypot(a - x, b - z));
-    return { ...sky, y, town, wood, field, meadow: D.meadow ? open : 0, pads, high: smooth(y, 1100, 2500), water: 1 - smooth(w, 40, 260), temple: tp < 700 };
+    return { ...sky, y, town, pine: smooth(y, 1500, 2000) * 0.5 + pine * 0.5, wood, field, meadow: D.meadow ? open : 0, pads, high: smooth(y, 1100, 2500), water: 1 - smooth(w, 40, 260), temple: tp < 700 };
   }
   // o = { pos 聞く場所, sky, roofed トンネル・洞門の中, speed 車の速さ m/s（メニューでは 0）, inside 車の中, menu }
   update(dt, o) {
     const ctx = this.ctx, t = ctx.currentTime; this.t += dt; if ((this.look += dt) > 0.5) { this.look = 0; this.E = this.scene(o.pos, o.sky); } const E = this.E;
-    // 走っている間は、風とタイヤの音にまぎれるので小さくする。車の中ではこもる
-    const near = 1 / (1 + (o.speed / 13) ** 2), g = this.vol * (o.roofed ? 0.05 : 1) * (o.inside ? 0.55 : 1) * (0.25 + 0.75 * near); this.out.gain.setTargetAtTime(g, t, 0.4);
+    // 走っている間は小さくする（yas 2026-12-31。止まっている時の、時速35km で約6割・80km で約3分の1）。車の中ではこもる
+    const near = 1 / (1 + (o.speed / 9.5) ** 2), g = this.vol * (o.roofed ? 0.05 : 1) * (o.inside ? 0.55 : 1) * (0.2 + 0.8 * near); this.out.gain.setTargetAtTime(g, t, 0.4);
     this.lp.frequency.setTargetAtTime(o.inside ? 2600 : 11500, t, 0.2);
     // 時々、風が渡って森がざわめく
     if ((this.gustT -= dt) < 0) { this.gustT = this.gustTo ? rr(6, 16) : rr(3, 7); this.gustTo = this.gustTo ? 0 : rr(0.5, 1); } this.gust += (this.gustTo - this.gust) * (1 - Math.exp(-dt / 1.8));
-    for (const k in BEDS) this.bed(k, Math.max(0, LEVEL[k](E)) * (k === 'leaves' ? 0.45 + 2.2 * this.gust : k === 'air' ? 0.8 + 0.7 * this.gust : 1), t);
-    if ((this.wait -= dt) < 0) { this.wait = rr(2.5, 9) * (E.night ? 1.5 : 1) * (E.wet || E.season === 'winter' ? 1.7 : 1); if (!o.roofed && near > 0.12) this.pick(E); }
+    for (const k in BEDS) this.bed(k, Math.max(0, LEVEL[k](E)) * (k === 'leaves' ? (0.5 + 1.3 * this.gust * near) * (0.7 + 0.3 * near) : WINDY[k] ? 0.6 + 0.9 * this.gust * (0.3 + 0.7 * near) : 1), t);
+    if ((this.wait -= dt) < 0) { this.wait = rr(2.2, 7.5) * (E.night ? 1.5 : 1) * (E.wet || E.season === 'winter' ? 1.7 : 1); if (!o.roofed && near > 0.10) this.pick(E); }
   }
   // メニューの間に、これから使う音を1つずつ作っておく（走り出してから作ると、その1コマが少し遅れる）
+  //   作るのは、このコースで今の季節・時刻に出る物だけ。使わない物は捨てる（種類が増えても、覚えておく量を増やさないため）
   prep() {
-    if (this.todo?.length === 0 || (this.prepT = (this.prepT || 0) + 1) % 6) return;
-    this.todo ||= [...Object.keys(BEDS).map((k) => [k, BEDS[k]]), ...Object.keys(CALLS).filter((k) => k !== 'bell' || this.temple.length).map((k) => ['c_' + k, () => peak(CALLS[k][0]())]), ...[0, 1].flatMap((g) => [0, 1].map((m) => [`f${g}${m}`, () => flapWave(g ? 5.5 : 13, m ? 4 : 1, g)]))];
+    const sky = this.E && `${this.E.season}${this.E.night}${this.E.dusk}${this.E.wet}`; if (!sky) return;
+    if (sky !== this.prepSky) {
+      this.prepSky = sky; const c = this.course, n = c.px.length, S = []; for (let j = 0; j < 14; j++) { const i = Math.floor((j + 0.5) / 14 * n); S.push(this.scene({ x: c.px[i], y: c.py[i], z: c.pz[i] }, { season: this.E.season, night: this.E.night, dusk: this.E.dusk, wet: this.E.wet })); }
+      const want = {}; for (const k in BEDS) if (S.some((E) => LEVEL[k](E) >= 0.004)) want[k] = BEDS[k]; for (const k in CALLS) if (S.some((E) => CALLS[k][1](E) > 0.05)) want['c_' + k] = () => peak(CALLS[k][0]());
+      for (const g of [0, 1]) for (const m of [0, 1]) want[`f${g}${m}`] = () => flapWave(g ? 5.5 : 13, m ? 4 : 1, g);
+      for (const k in this.bufs) if (!want[k] && !this.beds[k]) delete this.bufs[k]; this.todo = Object.entries(want);
+    }
+    if (!this.todo.length || (this.prepT = (this.prepT || 0) + 1) % 6) return;
     while (this.todo.length) { const [k, fn] = this.todo.shift(); if (!this.bufs[k]) { this.buffer(k, fn); return; } }
   }
   bed(k, v, t) {
@@ -141,9 +120,9 @@ export class Ambience {
     }
     b.off = undefined; b.g.gain.setTargetAtTime(v, t, 0.8);
   }
-  pick(E) { const L = Object.entries(CALLS).map(([k, c]) => [k, Math.max(0, c[1](E))]).filter((q) => q[1] > 0 && q[0] !== this.last); let s = L.reduce((a, q) => a + q[1], 0) * R(); if (s <= 0) return; for (const [k, w] of L) if ((s -= w) <= 0) { this.last = k; this.call(k, rr(0.55, 1), rr(-0.8, 0.8)); return; } }
+  pick(E) { const L = Object.entries(CALLS).map(([k, c]) => [k, Math.max(0, c[1](E))]).filter((q) => q[1] > 0 && !this.last.includes(q[0])); let s = L.reduce((a, q) => a + q[1], 0) * R(); if (s <= 0) return; for (const [k, w] of L) if ((s -= w) <= 0) { this.last = [k, ...this.last].slice(0, Math.min(3, L.length >> 1)); this.call(k, rr(0.55, 1), rr(-0.8, 0.8)); return; } }
   play(buf, v, pan, hz, rate = 1) { const ctx = this.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = buf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = hz; g.gain.value = v; p.pan.value = Math.max(-1, Math.min(1, pan)); s.connect(f).connect(g).connect(p).connect(this.lp); s.start(); s.onended = () => p.disconnect(); }
-  call(k, v, pan) { const c = CALLS[k]; this.log.push(k); if (this.log.length > 60) this.log.shift(); this.play(this.buffer('c_' + k, () => peak(c[0]())), c[2] * v, pan, 9500 - 6500 * c[3] + (k === 'minmin' || k === 'higurashi' ? 3000 : 0), rr(0.95, 1.05)); }
+  call(k, v, pan) { const c = CALLS[k]; this.log.push(k); if (this.log.length > 60) this.log.shift(); this.play(this.buffer('c_' + k, () => peak(c[0]())), c[2] * v, pan, 9500 - 6500 * c[3] + (c[4] || (k === 'minmin' || k === 'higurashi' ? 3000 : 0)), rr(0.95, 1.05)); }
   // 出ている動物：L = 記録、t = その時計。飛び立った時・頭の上を横切る時に羽ばたき、近くで1回だけ声
   animals(L, t, cam, right, info) {
     for (const e of L) {

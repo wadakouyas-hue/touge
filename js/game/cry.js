@@ -2,8 +2,8 @@
 //   設定は settings.cry = { on, lv }（main.js の cryOn・rv）。オンの間はゴーストの代わりに CR-Y が走る
 import { aiFile, AIS } from './rival.js';
 const KEY = 'touge.cry';
-// k = CR-Y の記録の時間を何倍にのばすか（yas 2026-12-31: ゆったり 25%・軽やか 15%）。1 = 記録のまま
-export const LEVELS = [{ name: 'ゆったり', k: 1.25 }, { name: '軽やか', k: 1.15 }, { name: '本来の走り', k: 1 }];
+// k = CR-Y の記録の時間を何倍にのばすか（yas 2026-12-31: ゆったり 22%・軽やか 13%）。1 = 記録のまま
+export const LEVELS = [{ name: 'ゆったり', k: 1.22 }, { name: '軽やか', k: 1.13 }, { name: '本来の走り', k: 1 }];
 
 // 記録の時間を k 倍にのばす（0.1秒ごとに並べ直す）。走る線は同じで、速さだけが 1/k になる
 export function pace(rec, k) {
