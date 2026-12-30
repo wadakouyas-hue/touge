@@ -58,7 +58,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.153.0';
+export const VERSION = '0.154.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -66,11 +66,12 @@ const PHYS_HZ = 500;
 const savedBack = await initSave(); // 控えを作る・ゴーストを移す。保存が消えていたら控えから戻す（設定を読む前に）
 const settings = Object.assign({
   weather: 'auto', view: 'bonnet', autoShift: true, sMode: false, autoClutch: true, abs: true, tcs: true,
-  engineSound: 'auto', autoReturn: true, stations: true, mapStations: false, lensGuide: 'map', quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
+  engineSound: 'auto', autoReturn: true, stations: true, mapStations: false, lensGuide: 'both', quality: 'normal', drive: 'auto', hShifter: false, car: 'ep3',
 }, JSON.parse(localStorage.getItem('touge.settings') || '{}'));
 // v0.150（yas 2026-12-29）：駆動方式とエンジン音はいつも車に合わせる。道に戻す・道筋の表示は選べなくしたので、前に「しない」にしていた人も一度だけ「する」に戻す
 settings.drive = settings.engineSound = 'auto';
 if (!settings.v150) { settings.autoReturn = settings.guide = true; settings.v150 = true; }
+if (!settings.v154) { if (settings.lensGuide === 'map') settings.lensGuide = 'both'; settings.v154 = true; } // ペースノート＋マップを標準に（yas 2026-12-30）。ペースノートだけを選んでいた人はそのまま
 if (!settings.v1471) { settings.stations = true; settings.v1471 = true; } // v0.147.0 で消した道ばたの札を一度だけ戻す（yas 2026-12-29）
 // 走り方のレクチャー（?lesson=1、game/lesson.js）：黒い CR-X と群サイB を一時的に使う。この間は設定・開放・走行距離を何も保存しない
 const LESSON = /[?&]lesson=1/.test(location.search), lessonRep = LESSON ? await loadLesson().catch((e) => { console.warn(e); return null; }) : null;
@@ -270,8 +271,9 @@ if (course.circuit) { car.startTemp = 50; car.resetTireTemps(); }
 
 let metF = 0; // 今どこまで走ったか（0〜1）。出会った場所の記録に使う
 const runMet = new Map(); // この走行で出会った生きもの id → [回数, 初めてか, 初めに出会った所の割合]（v0.109、結果画面に出す）
+const metNow = { id: null, list: [], paint: (cv, id) => { const S = zukanById[id]; cv.height = 208; cv.width = S.scene ? 347 : 208; paint(cv, S, true, skySt?.season === 'winter', 'rgba(176,182,179,.62)'); } }; // 中央の円に出す、いちばん新しい出会いと、種類ごとのめずらしさ
 function placeAtStart() {
-  runMet.clear(); rareFx.hide(); metF = 0;
+  runMet.clear(); metNow.id = null; metNow.list.length = 0; rareFx.hide(); metF = 0;
   document.getElementById('result').classList.remove('open');
   const i = course.spawnIdx;
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
@@ -341,9 +343,9 @@ const CLUTCH_MSG = 'クラッチをしっかり踏むとギアが入ります'; 
 function needClutch() { ta.message = CLUTCH_MSG; ta.messageT = 1.5; }
 const hud = { msg: $('msg') };
 const lens = new LensHud($('lens'), $('lensT'), spec, course, TOUCH), pace = new PaceHud($('pace'), course, TOUCH);
-// 中央の案内（settings.lensGuide）：map = 車の周りマップ、pace = ペースノート、both = 両方（v0.153）。エムウェーブはカーブの続く道ではないので、いつもマップ
-function showStations() { const g = course.pads ? 'map' : settings.lensGuide; if (course.stationSigns) course.stationSigns.visible = settings.stations; lens.stations = settings.mapStations; lens.setGuide(g === 'pace' ? 'gear' : 'map'); pace.show(g !== 'map'); }
-showStations();
+// 中央の案内（settings.lensGuide）：map = 車の周りマップ、pace = ペースノート、both = 両方（v0.154 から標準）。pace の時、中央の円は出会った生きもの。エムウェーブはカーブの続く道ではなく、レクチャーは生きものが出ないので、いつもマップ
+function showStations() { const g = course.pads || LESSON ? 'map' : settings.lensGuide; if (course.stationSigns) course.stationSigns.visible = settings.stations; lens.stations = settings.mapStations; lens.setGuide(g === 'pace' ? 'met' : 'map'); pace.show(g !== 'map'); }
+lens.met = metNow; showStations();
 let meterT = performance.now();
 // 字は、変わった時だけ書きかえる（同じ字でも、書くと画面の作り直しが起きる）
 const put = (e, t) => { if (e.shown !== t) { e.shown = t; e.textContent = t; } };
@@ -587,7 +589,7 @@ const tellGet = (html, lv) => {
 };
 const onMeet = (id, where) => {
   const g = zukan.meet(id, curCourse.name), m = runMet.get(id); if (m) m[0]++; else runMet.set(id, [1, !!g, metF]);
-  const S = zukanById[id], lv = levelOf(S); if (lv) { rareFx.start(lv, where); sound.rare(lv); } if (!g && !lv) return; if (g) syncZukan();
+  const S = zukanById[id]; if (S) { metNow.id = id; if (!m) metNow.list.push(S.r); } const lv = levelOf(S); if (lv) { rareFx.start(lv, where); sound.rare(lv); } if (!g && !lv) return; if (g) syncZukan();
   tellGet(`<span><small>${g ? `信州図鑑に登録（${zukan.count} / ${ALL.length}）` : `また出会いました（${zukan.d.seen[id][0]}回目）`}</small>${S.name}<i>${lv === 3 ? '超激レア' : lv === 2 ? '極まれ' : '★'.repeat(S.r)}</i></span>`, lv);
   if (g?.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
 };

@@ -6,12 +6,12 @@ import { ALL, STEP, FULL } from '../game/zukan.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const star = (r) => (r > 4 ? '超激レア' : r > 3 ? '極まれ' : '★'.repeat(r) + '☆'.repeat(3 - r)), day = (d) => { const t = new Date(d); return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; };
 // 形を斜め前から描く。奥の面から順に塗る。known = false は影だけ
-export function paint(cv, sp, known, winter = false) {
+export function paint(cv, sp, known, winter = false, back = '#7d8f84') {
   if (sp.scene) return drawSight(cv, sp.k, known);
   const S = sp.plant ? specimen(sp) : shapeOf(sp.k2 ?? sp.k, sp.v, winter), g = cv.getContext('2d'), W = cv.width, H = cv.height, fly = S.fly, a = S.front ? Math.PI - 0.45 : fly ? 0.7 : 1.0, b = S.gait === 'flit' ? 0.95 : fly && !S.big ? 0.75 : fly ? 0.62 : S.front ? 0.08 : S.wave ? 0.6 : S.plant ? 0.35 : 0.2, [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)];
   const n = S.n, X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (let i = 0; i < n; i++) { const y = S.p[i * 3 + 1], z = S.p[i * 3 + 2], x = S.p[i * 3] + (S.wave ? Math.sin(z * 11) * 0.09 : 0), u = x * ca + z * sa, w = -x * sa + z * ca; X[i] = u; Z[i] = w * cb + y * sb; Y[i] = y * cb - w * sb; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); }
-  const k = Math.min(W * 0.86 / (x1 - x0), H * 0.84 / (y1 - y0)), T = [], ox = W / 2 - (x0 + x1) / 2 * k, oy = H / 2 + (y0 + y1) / 2 * k; g.clearRect(0, 0, W, H); if (known) { g.fillStyle = '#7d8f84'; g.fillRect(0, 0, W, H); } // 黒い動物も見えるように、明るい地色
+  const k = Math.min(W * 0.86 / (x1 - x0), H * 0.84 / (y1 - y0)), T = [], ox = W / 2 - (x0 + x1) / 2 * k, oy = H / 2 + (y0 + y1) / 2 * k; g.clearRect(0, 0, W, H); if (known) { g.fillStyle = back; g.fillRect(0, 0, W, H); } // 黒い動物も見えるように、明るい地色
   for (let i = 0; i < S.idx.length; i += 3) { const [p, q, r] = [S.idx[i], S.idx[i + 1], S.idx[i + 2]]; T.push([Z[p] + Z[q] + Z[r], p, q, r]); }
   T.sort((p, q) => p[0] - q[0]); g.lineWidth = 0.7;
   for (const [, p, q, r] of T) {

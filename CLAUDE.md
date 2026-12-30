@@ -495,6 +495,9 @@
   - 負担: 両方にしても、描く計算は1回 0.046 → 0.072ms（クラウドの計算機での値）。ペースノートは見た目が変わった時だけ描き直す（時速60kmで1秒に約5回）
   - 画面の配置（layout.js）は Mac でも使える（NO_TOUCH = にせの操作部、保存は settings.layoutPc で iPhone の layout とは別、Esc でやめる）。#pace も動かせる
   - 削除: meter.js・barmeter.js・gpanel.js・minimap.js・profile.js と Barlow の書体。戻す時は git の履歴 v0.152.0。回転計の最大と赤い所の決まりは lens.js setRange へ移した
+- 案内の標準と中央の円（v0.154、yas 2026-12-30）: settings.lensGuide の初めは both（ペースノート＋マップ）。前の標準 map の人は一度だけ both に切り替え（印 settings.v154）、pace を選んでいた人はそのまま。上の項の「初めはマップ」「大きな段の数字」（setGuide 'gear'）は古い
+  - pace だけの時の中央の円 = この走行で出会った生きもの（lens.js wild、setGuide 'met'）。絵 = いちばん新しい出会い、下のふちの点 = 種類の数で、色 = めずらしさ（STAR）、まだの時は足あと。中身は main.js の metNow（onMeet で足し、placeAtStart で空にする）。絵は変わった時に1回だけ描く（最大約4ms）、毎回の計算はマップより少し軽い。段の小さな円はいつも出る。レクチャーは生きものが出ないのでいつもマップ
+  - 確認は `node tools/shot_lens.mjs <保存先> '[{"m":2500,"set":{"lensGuide":"pace"},"met":["bear","swan"]}]' [phone]`
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す

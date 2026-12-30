@@ -5,6 +5,7 @@ import { paceNotes, nextNote, arrow } from './pacenotes.js';
 // 背景のグレーに青みを入れない（yas 2026-12-29）
 const P = Math.PI, TAU = P * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k;
 const WHITE = [255, 255, 255], INK = [24, 24, 24], MINT = [150, 240, 205], AQUA = [168, 226, 250], GOLD = [255, 220, 140], CORAL = [255, 122, 108], LILAC = [196, 184, 255], SLOW = [255, 150, 136];
+const STAR = [WHITE, WHITE, AQUA, GOLD, CORAL, LILAC]; // めずらしさ ★〜★★★・極まれ・超激レア
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const ramp = (S, v) => { let i = 0; while (i < S.length - 2 && v > S[i + 1][0]) i++; const k = clamp((v - S[i][0]) / (S[i + 1][0] - S[i][0]), 0, 1); return S[i][1].map((q, j) => Math.round(mix(q, S[i + 1][1][j], k))); };
 const table = (S, a, b, n, al) => Array.from({ length: n + 1 }, (_, i) => rgba(ramp(S, a + (b - a) * i / n), al));
@@ -29,7 +30,7 @@ export function topScale(spec) {
 const unit = (touch) => Math.min(innerHeight / 400 * (touch ? 1 : 0.92), innerWidth / (touch ? 770 : 640));
 export class LensHud {
   constructor(canvas, timeCanvas, spec, course, touch) {
-    Object.assign(this, { cv: canvas, tv: timeCanvas, spec, course, touch }); this.guide = 'map'; this.g = canvas.getContext('2d'); this.t = timeCanvas.getContext('2d'); this.bg = document.createElement('canvas');
+    Object.assign(this, { cv: canvas, tv: timeCanvas, spec, course, touch }); this.guide = 'map'; this.met = { id: null, list: [], paint() {} }; this.g = canvas.getContext('2d'); this.t = timeCanvas.getContext('2d'); this.bg = document.createElement('canvas');
     this.rpm = this.spd = this.gx = this.gz = 0; this.head = 0; this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.pts = [];
     this.extra = spec.hybrid ? 'soc' : spec.turbo ? 'boost' : ''; this.vmax = course.hwy ? topScale(spec) : Math.min(180, topScale(spec)); // 山道では使う速さの所が細かく読めるように 180 まで
     addEventListener('resize', () => this.size()); this.size(); document.fonts?.load('300 12px MN', '0').then(() => document.fonts.load('200 12px MN', '0')).then(() => { this.setRange(); }).catch(() => {});
@@ -52,9 +53,9 @@ export class LensHud {
     };
     dial(X - OFF, this.max, 1000, 1000, this.red, P * 0.72, P * 1.5); dial(X + OFF, this.vmax, this.vmax > 200 ? 40 : 20, 1, 1e9, P * 0.28, -P * 0.5);
     glass(c, X, my, M); arc(c, X, my, M + 4, 0, TAU, 3, rgba(INK, 0.3)); arc(c, X + OFF, y + 24, 18, 0, TAU, 0.8, rgba(WHITE, 0.5)); arc(c, X + OFF, y + 24, 9, 0, TAU, 0.6, rgba(WHITE, 0.25));
-    if (this.guide === 'map') glass(c, X - 54, my - 53, 13); if (this.extra) glass(c, X + 54, my - 53, 13);
+    glass(c, X - 54, my - 53, 13); if (this.extra) glass(c, X + 54, my - 53, 13);
   }
-  // 真ん中の円：map = 車の周りマップ、gear = 段の数字を大きく（案内がペースノートだけの時）
+  // 真ん中の円：map = 車の周りマップ、met = この走行で出会った生きもの（案内がペースノートだけの時。v0.154、yas 2026-12-30）
   setGuide(g) { if (g === this.guide) return; this.guide = g; this.setRange(); }
   // inp = ペダル、idx = 道の番号、ghost = ゴーストの位置、diff = ベストとの差（無ければ null）
   draw(car, dt, inp, idx, ghost, diff) {
@@ -68,7 +69,7 @@ export class LensHud {
     this.needle(c, L, y, this.rpm / this.max, !car.range && this.rpm > this.red); this.needle(c, S, y, this.spd / this.vmax, false);
     text(c, String(Math.round(this.rpm / 50) * 50), L, y - 13, 17.5, 200); text(c, String(Math.round(this.spd)), S, y - 13, 20.5, 200);
     const br = clamp(inp.brake || 0, 0, 1), th = clamp(inp.throttle || 0, 0, 1); if (br > 0.01) arc(c, L, y, R + 6, P * 0.72, P * (0.72 + 0.78 * br), 3.6, rgba(CORAL, 1)); if (th > 0.01) arc(c, S, y, R + 6, P * 0.28, P * (0.28 - 0.78 * th), 3.6, rgba(MINT, 1));
-    this.tyres(c, L, y + 25, car); this.comet(c, S, y + 24); if (this.guide === 'map') { this.map(c, X, my, car, ghost, diff); this.gear(c, X - 54, my - 53, car, dt, br, th); } else { this.gear(c, X, my, car, dt, br, th, 2.9); this.gap(c, X, my, diff); } if (this.extra) this.level(c, X + 54, my - 53, car);
+    this.tyres(c, L, y + 25, car); this.comet(c, S, y + 24); if (this.guide === 'map') this.map(c, X, my, car, ghost, diff); else { this.wild(c, X, my, dt); this.gap(c, X, my, diff); } this.gear(c, X - 54, my - 53, car, dt, br, th); if (this.extra) this.level(c, X + 54, my - 53, car);
   }
   needle(c, x, y, v, hot) {
     const A = R0 + (R1 - R0) * clamp(v, 0, 1), X = Math.cos(A), Y = Math.sin(A), col = hot ? CORAL : WHITE; c.lineCap = 'butt'; arc(c, x, y, R - 5.5, R0, A, 6, rgba(hot ? CORAL : WHITE, 0.16)); c.lineCap = 'round';
@@ -111,16 +112,25 @@ export class LensHud {
     c.fillStyle = rgba(WHITE, 1); c.strokeStyle = rgba(INK, 0.55); c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, oy - 8); c.lineTo(x + 5.5, oy + 6); c.lineTo(x, oy + 3); c.lineTo(x - 5.5, oy + 6); c.closePath(); c.stroke(); c.fill();
     this.gap(c, x, y, diff);
   }
+  // 出会った生きもの：絵 = いちばん新しい出会い、下のふちの点 = 出会った種類（色 = めずらしさ）。絵は変わった時に1回だけ作る。met = { id, list（めずらしさの並び）, paint(cv, id) } は main.js が入れる
+  wild(c, x, y, dt) {
+    const S = this.met, r = M - 1.5;
+    if (S.id !== this.metId) { this.metId = S.id; this.metT = 0; if (S.id) { S.paint(this.metCv ||= document.createElement('canvas'), S.id); } }
+    if (!S.id) { c.fillStyle = rgba(WHITE, 0.3); for (const [a, b, p, q, t] of [[0, 5, 8.5, 7, 0], [-11.5, -4, 3.4, 4.8, -0.5], [-4.3, -10.5, 3.6, 5.2, -0.15], [4.3, -10.5, 3.6, 5.2, 0.15], [11.5, -4, 3.4, 4.8, 0.5]]) { c.beginPath(); c.ellipse(x + a, y + b, p, q, t, 0, TAU); c.fill(); } return; } // まだ出会っていない = 足あと
+    this.metT = Math.min(1, this.metT + dt / 0.6); const k = 1 - (1 - this.metT) ** 3, z = r * mix(0.8, 1, k);
+    c.save(); c.globalAlpha = k * 0.94; c.beginPath(); c.arc(x, y, z, 0, TAU); c.clip(); const e = this.metCv, h = e.height; c.drawImage(e, (e.width - h) / 2, 0, h, h, x - z, y - z, z * 2, z * 2); c.restore();
+    const n = S.list.length, st = Math.min(0.15, 2.6 / Math.max(1, n - 1)); for (let i = 0; i < n; i++) { const a = P / 2 + ((n - 1) / 2 - i) * st; c.fillStyle = rgba(STAR[S.list[i]] || WHITE, 1); c.beginPath(); c.arc(x + Math.cos(a) * (r - 5), y + Math.sin(a) * (r - 5), S.list[i] > 2 ? 2.3 : 1.7, 0, TAU); c.fill(); }
+  }
   // ふちの輪 = ベストとの差
   gap(c, x, y, diff) {
     if (diff !== null) { const e = clamp(diff, -1.95, 1.95); arc(c, x, y, M + 4, -P / 2, -P / 2 - e * P / 2, 3, rgba(e <= 0 ? MINT : CORAL, 1)); c.strokeStyle = rgba(WHITE, 0.95); c.lineWidth = 1.2; c.beginPath(); c.moveTo(x, y - M - 1.5); c.lineTo(x, y - M - 7); c.stroke(); }
   }
   // 段の数字と、上げる・下げる印。手動変速 = 変えたほうがよい時、自動変速 = 変わった時に短く出す
-  gear(c, x, y, car, dt, br, th, z = 1) {
+  gear(c, x, y, car, dt, br, th) {
     if (this.gearN !== undefined && car.gear !== this.gearN) { this.dir = car.gear > this.gearN ? 1 : -1; this.dirT = car.gear < 2 || this.gearN < 2 ? 0 : 0.7; } this.gearN = car.gear; this.dirT = Math.max(0, (this.dirT || 0) - dt);
     let s = 0; if (!car.range) { if (car.autoShift) s = this.dirT > 0 ? this.dir : 0; else if (car.gear > 1) s = this.rpm > this.red - 300 && car.gear < this.spec.gears.length - 1 ? 1 : car.gear > 2 && (th > 0.5 && this.rpm < this.red * 0.3 || br > 0.3 && this.rpm < this.red * 0.45) ? -1 : 0; }
-    text(c, car.gearLabel, x, y + 0.6 * z, 16.5 * z, z > 1 ? 200 : 300); this.sign = s; if (!s) return;
-    const Y = y - s * (z > 1 ? 34 : 19), e = z > 1 ? 1.7 : 1; c.strokeStyle = rgba(s > 0 ? CORAL : AQUA, 1); c.lineWidth = 1.8 * Math.sqrt(e); c.beginPath(); c.moveTo(x - 6 * e, Y + s * 2.5 * e); c.lineTo(x, Y - s * 3 * e); c.lineTo(x + 6 * e, Y + s * 2.5 * e); c.stroke();
+    text(c, car.gearLabel, x, y + 0.6, 16.5); this.sign = s; if (!s) return;
+    const Y = y - s * 19; c.strokeStyle = rgba(s > 0 ? CORAL : AQUA, 1); c.lineWidth = 1.8; c.beginPath(); c.moveTo(x - 6, Y + s * 2.5); c.lineTo(x, Y - s * 3); c.lineTo(x + 6, Y + s * 2.5); c.stroke();
   }
   // 右の小さな円：過給の強さ、ハイブリッドは電池の残り（稲妻 = モーターだけで走行中）
   level(c, x, y, car) {

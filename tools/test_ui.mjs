@@ -30,10 +30,10 @@ await btn(OK); is('コースの選択画面', await p.locator('#picker.open').co
 if (kind === 'wheel') { await btn(4); is('右パドル = 次へ', await foc() !== 'startBtn', true); }
 await p.evaluate(() => document.querySelector('#tSet').click()); await frames(3); is('設定を開く', await mode(), [false, true, false]);
 await dir('down'); is('目次', await foc(), 'car'); await dir('down'); await dir('down'); await dir('down'); is('目次を画面へ', await foc(), 'view');
-await dir('right'); is('項目へ', await foc(), 'mView'); await dir('up'); is('目次へもどる', await foc(), 'view'); await dir('right'); await dir('down'); await dir('right'); is('案内をペースノートに', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'pace'); await dir('right'); is('案内を両方に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'both');
+await dir('right'); is('項目へ', await foc(), 'mView'); await dir('up'); is('目次へもどる', await foc(), 'view'); await dir('right'); await dir('down'); await dir('right'); is('案内をマップに', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'map'); await dir('right'); is('案内をペースノートに', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'pace');
 await shot('_menu');
-await dir('left'); is('案内をペースノートに戻す', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'pace');
-await dir('left'); is('案内をマップへ', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'map');
+await dir('left'); is('案内をマップに戻す', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'map');
+await dir('left'); is('案内を両方へ', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'both');
 await btn(BACK); is('設定を閉じる', await mode(), [false, false, false]);
 await p.evaluate(() => document.querySelector('#startBtn').classList.contains('foc')); while (await foc() !== 'startBtn') await dir('down');
 await btn(OK); await frames(3); is('走行開始', await mode(), [true, false, false]);
