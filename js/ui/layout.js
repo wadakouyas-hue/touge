@@ -9,18 +9,14 @@ const ITEMS = [ // sel 対象、name 画面に出す名前、t 元の透過、ma
   { id: 'btns', sel: '#touch .tbtns', name: 'ボタン', t: 0, max: 0.8 },
   { id: 'smode', sel: '#sBtn', name: 'Sモード', t: 0, max: 0.8 },
   { id: 'menu', sel: '#menuBtn', name: '設定', t: 0, max: 0.7 },
-  { id: 'time', sel: '#tl', name: 'タイム', t: 0, max: 1 },
-  { id: 'diff', sel: '#tl2', name: 'ベストとの差', t: 0, max: 1 },
-  { id: 'map', sel: '#minimap', name: '全体のマップ', t: 0.1, max: 1 },
-  { id: 'near', sel: '#minimapNear', name: '車のまわりのマップ', t: 0.1, max: 1 },
-  { id: 'prof', sel: '#profile', name: '高低図', t: 0, max: 1 },
-  { id: 'bar', sel: '#bar, #meter', name: 'メーター', t: 0, max: 1 },
-  { id: 'tires', sel: '#gpanel', name: 'タイヤと G', t: 0.15, max: 1 },
   { id: 'lens', sel: '#lens', name: 'メーターと地図', t: 0, max: 1 },
   { id: 'lensT', sel: '#lensT', name: 'タイムと差', t: 0, max: 1 },
+  { id: 'pace', sel: '#pace', name: 'ペースノート', t: 0, max: 1 },
 ];
 const KMIN = 0.5, KMAX = 2, WMIN = 0.4, WMAX = 2.5, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, d) => (Number.isFinite(v) ? v : d);
 
+// 指の操作部が無い時（Mac）の代わり。位置・大きさ・透過だけを変える（v0.153）
+export const NO_TOUCH = { mode: 'pc', root: document.createElement('div'), release() {} };
 export class TouchLayout {
   /** get() → 保存してある配置、put(配置) = 保存、touch = TouchControls、modes = { get(), set(v) } ハンドルの種類 */
   constructor({ get, put, touch, modes }) {
@@ -85,11 +81,11 @@ export class TouchLayout {
     this.wasTitle = document.body.classList.contains('titling'); document.body.classList.remove('titling'); document.body.classList.add('laying');
     this.shown = this.touch.root.style.display; this.touch.root.style.display = 'block';
     const root = this.root = document.createElement('div'); root.id = 'layEd';
-    root.innerHTML = `<div id="layPanel"><div class="layHead"><b id="layName"></b><small>枠を指で動かす。2本の指で大きさ。この板もここを持って動かせます</small></div>
+    root.innerHTML = `<div id="layPanel"><div class="layHead"><b id="layName"></b><small>${this.modes ? '枠を指で動かす。2本の指で大きさ。この板もここを持って動かせます' : '枠をドラッグで移動。この板もここを持って動かせます'}</small></div>
       <label><span>大きさ</span><input id="layK" type="range" min="${KMIN * 100}" max="${KMAX * 100}" step="1"><i id="layKv"></i></label>
       <label id="layWRow"><span>幅</span><input id="layW" type="range" min="${WMIN * 100}" max="${WMAX * 100}" step="1"><i id="layWv"></i></label>
       <label><span>透過</span><input id="layT" type="range" min="0" max="100" step="1"><i id="layTv"></i></label>
-      <label><span>操作方法</span><select id="layMode"></select></label>
+      <label ${this.modes ? '' : 'hidden'}><span>操作方法</span><select id="layMode"></select></label>
       <div class="layBtns"><button id="layOne">これを元に戻す</button><button id="layAll">全部元に戻す</button><button id="layNo">やめる</button><button id="layOk" class="hot">保存する</button></div></div>`;
     document.body.appendChild(root);
     const $ = (id) => root.querySelector('#' + id); this.$ = $; this.boxes = new Map();
@@ -118,13 +114,15 @@ export class TouchLayout {
     $('layK').oninput = (e) => { this.zoom(this.sel, e.target.value / 100); this.sync(); };
     $('layW').oninput = (e) => { this.zoom(this.sel, this.val(this.sel).k, e.target.value / 100); this.sync(); };
     $('layT').oninput = (e) => { this.set(this.sel, { t: Math.min(this.sel.max, e.target.value / 100) }); this.sync(); };
-    $('layMode').innerHTML = this.modes.html; $('layMode').value = this.modes.get(); $('layMode').onchange = (e) => { this.modes.set(e.target.value); this.apply(); if (!this.el(this.sel)) this.select(this.items[2]); };
+    if (this.modes) { $('layMode').innerHTML = this.modes.html; $('layMode').value = this.modes.get(); $('layMode').onchange = (e) => { this.modes.set(e.target.value); this.apply(); if (!this.el(this.sel)) this.select(this.first()); }; }
     $('layOne').onclick = () => { delete this.data[this.key(this.sel)]; this.applyOne(this.sel); this.sync(); };
     $('layAll').onclick = () => { this.data = {}; this.apply(); };
-    $('layNo').onclick = () => { this.data = this.before; this.close(); };
+    $('layNo').onclick = () => this.cancel();
     $('layOk').onclick = () => { this.put(structuredClone(this.data)); this.close(); };
-    this.apply(); this.select(this.el(this.items[0]) ? this.items[0] : this.items[2]);
+    this.apply(); this.select(this.first());
   }
+  first() { return this.items.find((o) => o.id !== 'smode' && o.id !== 'menu' && this.el(o)) || this.items[0]; } // 始めに選ぶ、今出ている物
+  cancel() { this.data = this.before; this.close(); }
   close() {
     this.editing = false; this.root.remove(); document.body.classList.remove('laying');
     if (this.wasTitle) document.body.classList.add('titling');

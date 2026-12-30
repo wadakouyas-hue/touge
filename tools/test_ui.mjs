@@ -30,10 +30,10 @@ await btn(OK); is('コースの選択画面', await p.locator('#picker.open').co
 if (kind === 'wheel') { await btn(4); is('右パドル = 次へ', await foc() !== 'startBtn', true); }
 await p.evaluate(() => document.querySelector('#tSet').click()); await frames(3); is('設定を開く', await mode(), [false, true, false]);
 await dir('down'); is('目次', await foc(), 'car'); await dir('down'); await dir('down'); await dir('down'); is('目次を画面へ', await foc(), 'view');
-await dir('right'); is('項目へ', await foc(), 'mView'); await dir('up'); is('目次へもどる', await foc(), 'view'); await dir('right'); await dir('down'); await dir('right'); is('前の画面に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'bar'); await dir('right'); is('メーターを丸に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'dial');
+await dir('right'); is('項目へ', await foc(), 'mView'); await dir('up'); is('目次へもどる', await foc(), 'view'); await dir('right'); await dir('down'); await dir('right'); is('案内をペースノートに', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'pace'); await dir('right'); is('案内を両方に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'both');
 await shot('_menu');
-await dir('left'); is('メーターを横棒に', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'bar');
-await dir('left'); is('新しい画面へ', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).meter), 'lens');
+await dir('left'); is('案内をペースノートに戻す', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'pace');
+await dir('left'); is('案内をマップへ', await p.evaluate(() => JSON.parse(localStorage['touge.settings']).lensGuide), 'map');
 await btn(BACK); is('設定を閉じる', await mode(), [false, false, false]);
 await p.evaluate(() => document.querySelector('#startBtn').classList.contains('foc')); while (await foc() !== 'startBtn') await dir('down');
 await btn(OK); await frames(3); is('走行開始', await mode(), [true, false, false]);
@@ -46,7 +46,7 @@ await p.evaluate(() => {
   window.__go = (f, t, splits) => { let i = C.lineStart + d * Math.round(f * N); const over = C.loop && (i >= N || i < 0) ? 1 : 0; if (C.loop) i = (i + N) % N; g.car.place(C.px[i], C.pz[i], C.runYawAt(i)); const h = 26; g.car.vel.set(-Math.sin(C.runYawAt(i)) * h, 0, -Math.cos(C.runYawAt(i)) * h); T.state = 'running'; T.time = t; T.splits = splits; T.lastS = null; T.rawS = null; T.wraps = C.loop && f > 0.9 ? T.laps - 1 + over : 0; };
   __go(0.45, 39.5, [22]);
 });
-await p.waitForFunction(() => __game.ta.time > 40.6, null, { timeout: 15000 }); console.log('差の表示', await p.textContent('#diffL'), await p.textContent('#diff')); await shot('_drive');
+await p.waitForFunction(() => __game.ta.time > 40.6, null, { timeout: 15000 }); console.log('差の表示', await p.evaluate(() => __game.meter.tw)); await shot('_drive');
 await p.evaluate(() => { const T = __game.ta; T.messageT = 0; __go(0.992, 84, T.splitS.map((_, k) => 84 * (k + 1) / (T.splitS.length + 1) + (k % 2 ? 1 : -1.3))); });
 await p.waitForFunction(() => __game.mode.result, null, { timeout: 30000 }).catch(() => {}); await frames(3);
 is('結果画面', [await mode(), await foc()], [[true, false, true], 'rsAgain']); await shot('_result');

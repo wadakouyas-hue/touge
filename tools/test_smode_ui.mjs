@@ -13,7 +13,7 @@ if (phone) await p.tap('#startBtn'); else await p.click('#startBtn'); await p.wa
 let q = await st(); ok(q.vis && !q.s && !q.on, '走行画面に出て、初めはオフ'); await p.screenshot({ path: `${out}_off.png` });
 await press(); q = await st(); ok(q.s && q.on && q.save === true && q.sel === 'on', '押すとオン（設定と保存も）'); await p.screenshot({ path: `${out}_on.png` });
 // ほかの表示・ボタンと重なっていないか
-const hit = await p.evaluate(() => { const R = (e) => e.getBoundingClientRect(), a = R(document.getElementById('sBtn')), hits = []; for (const s of ['#menuBtn', '#bar', '#meter', '#minimap', '#minimapNear', '#gpanel', '#profile', '#tl', '#tl2', '#tSteer', '#tBrake', '#tAccel', '#touch .tbtns']) { const e = document.querySelector(s); if (!e || !e.getClientRects().length) continue; const r = R(e); if (r.width && a.left < r.right - 1 && a.right > r.left + 1 && a.top < r.bottom - 1 && a.bottom > r.top + 1) hits.push(s); } return hits; });
+const hit = await p.evaluate(() => { const R = (e) => e.getBoundingClientRect(), a = R(document.getElementById('sBtn')), hits = []; for (const s of ['#menuBtn', '#lens', '#lensT', '#pace', '#tSteer', '#tBrake', '#tAccel', '#touch .tbtns']) { const e = document.querySelector(s); if (!e || !e.getClientRects().length) continue; const r = R(e); if (r.width && a.left < r.right - 1 && a.right > r.left + 1 && a.top < r.bottom - 1 && a.bottom > r.top + 1) hits.push(s); } return hits; });
 ok(!hit.length, 'ほかの表示と重ならない ' + hit);
 await load(); q = await st(); ok(q.s, '読み直してもオンのまま'); if (phone) await p.tap('#startBtn'); else await p.click('#startBtn'); await p.waitForTimeout(1500);
 await press(); ok(!(await st()).s, 'もう一度押すとオフ');

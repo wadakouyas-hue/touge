@@ -51,7 +51,16 @@ const z = await box('#lensT'), z2 = await box('#tBrake'); ok(near(z.w, m0.w, 1) 
 // 視点は2つ
 const vs = []; for (let i = 0; i < 3; i++) { await p.evaluate(() => document.getElementById('tView').click()); await p.waitForTimeout(500); vs.push(await p.evaluate(() => ({ bonnet: 'ボンネット', chase: '後ろから' })[JSON.parse(localStorage['touge.settings']).view])); } ok(new Set(vs).size === 2 && !vs.includes('運転席'), '視点の切り替え ' + vs.join('→'));
 ok(!errs.length, 'エラーなし ' + errs.join(' / '));
-// PC では何も変わらない
-const pc = await b.newPage({ viewport: { width: 1200, height: 700 } }); await pc.goto('http://localhost:8123/'); await pc.waitForFunction(() => window.__game, null, { timeout: 60000 });
-ok(await pc.evaluate(() => getComputedStyle(document.getElementById('mLayRow')).display === 'none' && !document.getElementById('touch') && !document.getElementById('minimap').style.translate), 'Mac では配置の項目も操作部も出ない');
+// Mac でも配置を変えられる（v0.153）。ペースノートとマップの両方を出して、マウスで動かす
+const cx = await b.newContext({ viewport: { width: 1280, height: 720 } }), pc = await cx.newPage(); pc.on('pageerror', (e) => { bad++; console.log('NG ERR', e.message); }); await openAll(pc);
+await pc.addInitScript(() => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'asakawa', lensGuide: 'both', v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14, layout: { pace: { x: 30, y: 30, k: 1, t: 0 } } }); });
+const go = async () => { await pc.goto('http://localhost:8123/'); await pc.waitForFunction(() => window.__game && document.body.classList.contains('titling'), null, { timeout: 60000 }); await pc.evaluate(() => document.getElementById('startBtn').click()); await pc.waitForTimeout(600); }, B = (q) => pc.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; }, q);
+await go(); const e0 = await B('#pace'), eT = await B('#lensT'); ok(near(e0.cx, 640) && e0.y >= eT.y + eT.h * 0.8 && e0.y < 80, `Mac：ペースノートは中央上部（${Math.round(e0.y)}px、iPhone の配置とは別）`);
+await pc.evaluate(() => { document.getElementById('menuBtn').click(); document.querySelector('[data-tab=ctl]').click(); }); ok(await pc.locator('#mLayRow').isVisible(), 'Mac：配置の項目が出る'); await pc.locator('#mLay').click(); await pc.waitForSelector('#layEd'); await pc.waitForTimeout(700); await pc.screenshot({ path: `${out}_pc.png` });
+ok(await pc.locator('#layMode').isHidden(), 'Mac：操作方法は出ない'); const nb = await pc.locator('.layBox:visible').count(); ok(nb === 5, `Mac：動かせる物 ${nb} 個（5）`);
+await pc.mouse.move(e0.cx, e0.cy); await pc.mouse.down(); await pc.mouse.move(e0.cx - 100, e0.cy + 60, { steps: 5 }); await pc.mouse.up(); const e1 = await B('#pace'); ok(near(e1.cx, e0.cx - 100) && near(e1.cy, e0.cy + 60), 'Mac：ペースノートをマウスで動かせる');
+await pc.evaluate(() => { const e = document.getElementById('layK'); e.value = 130; e.dispatchEvent(new Event('input')); }); const e2 = await B('#pace'); ok(near(e2.w / e1.w, 1.3, 0.02), 'Mac：大きさ 130%');
+await pc.keyboard.press('Escape'); await pc.waitForTimeout(500); ok(near((await B('#pace')).cx, e0.cx) && !(await pc.locator('#layEd').count()), 'Mac：Esc でやめる');
+await pc.evaluate(() => document.getElementById('mLay').click()); await pc.waitForTimeout(400); await pc.mouse.move(e0.cx, e0.cy); await pc.mouse.down(); await pc.mouse.move(e0.cx + 80, e0.cy + 20, { steps: 5 }); await pc.mouse.up(); await pc.evaluate(() => document.getElementById('layOk').click()); await go(); const e3 = await B('#pace'); ok(near(e3.cx, e0.cx + 80) && near(e3.cy, e0.cy + 20), 'Mac：読み直しても配置が残る');
+ok(await pc.evaluate(() => JSON.parse(localStorage['touge.settings']).layout.pace.x === 30), 'iPhone 用の配置は変わらない');
 await b.close(); console.log(bad ? `NG ${bad} 件` : '全部OK'); process.exit(bad ? 1 : 0);

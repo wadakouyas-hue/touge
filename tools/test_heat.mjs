@@ -7,7 +7,7 @@ const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrows
 await p.addInitScript(() => { if (!localStorage['touge.settings']) localStorage['touge.settings'] = JSON.stringify({ course: 'gunsai_b', touchVer: 2, v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: 14, view: 'chase' }); });
 await p.goto('http://localhost:8123/index.html?touch=1'); await p.waitForFunction('window.__game&&window.__game.course.group', null, { timeout: 60000 });
 await p.evaluate(() => { const R = __game.renderer; window.__r = 0; R.render = () => { window.__r++; }; });
-const rate = async () => { await p.waitForTimeout(400); return p.evaluate(async () => { const a = __r, t = performance.now(), T0 = document.querySelector('#time').textContent; await new Promise((r) => setTimeout(r, 2000)); return (__r - a) / (performance.now() - t) * 1000; }); };
+const rate = async () => { await p.waitForTimeout(400); return p.evaluate(async () => { const a = __r, t = performance.now(); await new Promise((r) => setTimeout(r, 2000)); return (__r - a) / (performance.now() - t) * 1000; }); };
 let r = await rate(); ok(r > 10 && r < 25, `開始画面 ${r.toFixed(0)}回`);
 await p.evaluate(() => document.querySelector('#startBtn').click()); r = await rate(); ok(r > 50 && r < 64, `走行中 ${r.toFixed(0)}回`);
 await p.evaluate(() => document.querySelector('#menuBtn').click()); r = await rate(); ok(r < 4, `設定画面 ${r.toFixed(1)}回`);
