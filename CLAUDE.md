@@ -510,6 +510,13 @@
   - js/world/echo.js: data.spur = 枝道12本（舗装/砂利、口にパイロンの列、走れる。確認は `node tools/test_spurs.mjs norikura`）、data.echo = 写真の部品（rock 網をかけた岩肌・rib・rope・stop・wood・roof・white・leaf・board・deck・pine・noWire）。data.larch = カラマツの範囲（season.js の 'larch'）
   - AI の CR-X も作り直した（順走 951.32秒・逆走 954.65秒。前の use を 0.85倍・corr なし・mar 0.35 以上・CORR=0.25 で 900秒）。写真に無い所の色・高さ・位置は [推]
   - iPhone の描く量は1コマ平均 24万面（v0.155 は 22.7万、渋峠 約20万）
+- 環境音・メニューの音・順走だけのコース（v0.157、yas 2026-12-30）
+  - 環境音 js/audio/ambience.js Ambience（sound.amb）: 録音素材は使わず計算で作る。BEDS = 続く音7種（空気・森・街・川・セミ・秋の虫・カエル、約6秒の輪、聞こえない物は止める）、LEVEL = 場所・季節・時刻からの大きさ、CALLS = 時々の音（鳥・けもの・犬・通る車・善光寺の鐘。[作り方, 出やすさ, 大きさ, 遠さ]）。scene() が1秒に2回、町・林・田・標高・川を調べる。羽ばたき flapWave と、近くに出た動物の声 animals()（VOICE = 種類の id → 声、リプレイでも鳴る）。割合・音色はすべて [推]、Claude は耳で確かめられない
+  - 速く走るほど小さく、ボンネット視点ではこもる、トンネルではほぼ無し。設定「音」#mAmb（settings.ambVol、0 で消える）
+  - メニュー（開始・選択・設定）: main.js menuOn の間は sound.update でなく sound.idle() = 環境音＋カメラが車に近い時（15m から小さく、26m で無し）のアイドリング。ハイブリッドは実車と同じく無音。開始画面から sound.start() を呼び、**ブラウザの決まりで、画面に1回触れるまでは鳴らない**（revive が待つ）。v0.96 の「iPhone は設定画面の間、音を休む」はやめ、画面が隠れた時だけ休む
+  - 確認は `[MENU=1] node tools/test_ambience.mjs <コース> '[{"m":300,"season":"autumn","night":1}]' [phone]`（大きさ dB と、鳴る物の割合）
+  - 群サイとエムウェーブは順走だけ（COURSES の one、settings.reverse を false にする）。逆走の AI の記録6本は削除、前の逆走の走行記録は端末に残るが出さない
+  - data.wear（0〜1）= ひび・補修跡を描く割合（25m ごと、見た目だけで凹凸は同じ）。乗鞍 0.15。乗鞍の赤白の柱（snowPole・橋のたもと）は外した
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す

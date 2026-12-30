@@ -80,7 +80,7 @@ export class Picker {
   // まだ開放していないか。lock = { has(id), tickets(), nextKm(), open(id) }
   locked(id) { return !!this.lock && !this.lock.has(id); }
   okText() {
-    const it = this.items[this.i], lock = this.locked(it.id), n = lock ? this.lock.tickets() : 0, use = it.id === this.current && this.rev === this.rev0;
+    const it = this.items[this.i], lock = this.locked(it.id), n = lock ? this.lock.tickets() : 0, use = it.id === this.current && (it.one || this.rev === this.rev0);
     const b = this.q('.pkOk'); b.classList.toggle('off', lock && n < 1); b.classList.toggle('go', !lock);
     b.querySelector('i').innerHTML = svg(lock ? ICONS.apple : '<path d="M5 12.500l4.500 4.500L19 7.500"/>');
     b.querySelector('span').textContent = lock ? (n < 1 ? `りんごチケット不足（次の1枚まで あと ${this.lock.nextKm().toFixed(1)}km）` : this.sure === it.id ? 'もう一度押すと開放して使う' : `りんごチケット1枚で開放（残り ${n}枚）`) : use ? 'このまま使う' : this.okLabel;
@@ -99,7 +99,7 @@ export class Picker {
   move(dx, dy) {
     if (dx) { const j = this.i + dx; if (j >= 0 && j < this.items.length) this.select(j, true); return; }
     if (!dy) return;
-    if (this.kind === 'course' || this.kind === 'rank') { if (this.rev !== dy > 0) this.flipRev(); return; }
+    if (this.kind === 'course' || this.kind === 'rank') { if (!this.items[this.i].one && this.rev !== dy > 0) this.flipRev(); return; }
     const c = this.cards, a = c[this.i], y = a.offsetTop, L = c.map((e, k) => [e.offsetTop, Math.abs(e.offsetLeft - a.offsetLeft), k]).filter((e) => (e[0] - y) * dy > 4);
     if (!L.length) return;
     const row = dy > 0 ? Math.min(...L.map((e) => e[0])) : Math.max(...L.map((e) => e[0]));
@@ -107,13 +107,13 @@ export class Picker {
   }
   flipRev() { if (this.q('[data-rev]')) { this.rev = !this.rev; this.select(this.i); } else this.toggleInfo(); }
   ok() {
-    const id = this.items[this.i].id;
+    const { id, one } = this.items[this.i];
     if (this.locked(id)) { // 押し間違いで使わないよう、2回押して開放する
       if (this.lock.tickets() < 1) return;
       if (this.sure !== id) { this.sure = id; this.okText(); return; }
       if (!this.lock.open(id)) return;
     }
-    this.close(); if (id !== this.current || this.rev !== this.rev0) this.onPick(id, this.rev);
+    this.close(); if (id !== this.current || !one && this.rev !== this.rev0) this.onPick(id, !one && this.rev);
   }
   close() { this.el.classList.remove('open', 'info'); document.body.classList.remove('picking'); }
 }
@@ -197,12 +197,12 @@ export function courseItems(courses, info, carName, rank = false, ai = []) { // 
     const flip = (c) => ({ ...c, line: [...c.line].reverse(), prof: [...c.prof].reverse() });
     const c0 = m.flip ? flip(info[m.id]) : info[m.id], km0 = (c0.length / 1000).toFixed(1) + 'km', D = m.dirs || ['順走', '逆走'];
     return {
-      id: m.id,
+      id: m.id, one: !!m.one, // one = 順走だけ
       tip: m.name, card: `${mapSvg(c0)}<span class="pkName"><small>${esc(m.kind)}</small>${esc(m.name)}<small>${c0.pad ? `${c0.length}m・パイロン ${c0.cones}本` : `${c0.loop ? '1周 ' : ''}${km0}・標高差 ${c0.max - c0.min}m`}</small></span>`,
       detail(rev, box) {
-        const c = m.revFile && rev ? info[m.id].rev : c0, km = (c.length / 1000).toFixed(1) + 'km', back = m.revFile ? false : !!rev !== !!m.flip; // revFile = 反対側の車線は別の道のデータ
-        const d = rev && !m.revFile ? flip(c) : c, dir = `<div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">${D[0]}</button><button data-rev="1" class="${rev ? 'on' : ''}">${D[1]}</button></div>`;
-        const rec = `<div data-part="rec"><p class="pkNote">走行記録ランキング（${D[rev ? 1 : 0]}・全車種）</p>${rankHtml(rankings(c.dataId, back), carName, rank ? 50 : 5)}${ai.map((a) => aiHtml(a.name, a.times[`${(m.revFile && rev ? m.revFile : m.file).replace(/^data\/|\.json$/g, '')}-${back ? 'r' : 'f'}`])).join('')}</div>`;
+        if (m.one) rev = false; const c = m.revFile && rev ? info[m.id].rev : c0, km = (c.length / 1000).toFixed(1) + 'km', back = m.revFile ? false : !!rev !== !!m.flip; // revFile = 反対側の車線は別の道のデータ
+        const d = rev && !m.revFile ? flip(c) : c, dir = m.one ? '' : `<div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">${D[0]}</button><button data-rev="1" class="${rev ? 'on' : ''}">${D[1]}</button></div>`;
+        const rec = `<div data-part="rec"><p class="pkNote">走行記録ランキング（${m.one ? '' : D[rev ? 1 : 0] + '・'}全車種）</p>${rankHtml(rankings(c.dataId, back), carName, rank ? 50 : 5)}${ai.map((a) => aiHtml(a.name, a.times[`${(m.revFile && rev ? m.revFile : m.file).replace(/^data\/|\.json$/g, '')}-${back ? 'r' : 'f'}`])).join('')}</div>`;
         const [, nm, sub] = m.name.match(/^([^（]+)(?:（(.+)）)?$/) || [0, m.name], best = rankings(c.dataId, back)[0]?.list[0]; // 周回コースは決めた周回数のベスト
         const facts = [sub, c.pad ? `${c.length}m` : `${c.loop ? '1周 ' : ''}${km}`, c.pad ? '' : `標高 ${c.min}〜${c.max}m`, best && !rank ? `ベスト ${fmt(best.t)}` : ''].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('');
         const head = `<h3><small>${esc(m.area)}</small>${esc(nm)}</h3><p class="pkFact">${facts}</p>${dir}`, map = mapSvg(d, true, m.revFile ? true : !rev, false).replace('pkMap', 'pkPlan');

@@ -99,13 +99,10 @@ export function buildEcho(c, g) {
     const H = 5.2, w = (m) => c.hw[idx(m)] + 1.5; for (let m = a; m <= b; m += (b - a) / 3) { for (const s of [-1, 1]) post(at(m, s * w(m), -0.5), H + 0.5, 0.12, 0x6f5a48); bar(at(m, -w(m), H), at(m, w(m), H), 0.12, 0x6f5a48); }
     for (let k = 0; k < 9; k++) { const t = k / 8 * 2 - 1; bar(at(a - 0.6, t * w(a), H + 0.2), at(b + 0.6, t * w(b), H + 0.2), 0.3, k % 2 ? 0x8b7a68 : 0x7a6a5a, 0.05); }
   }
-  // ---- 橋の白いガードレール、たもとの赤白の柱（写真 09） ----
-  const poles = [];
+  // ---- 橋の白いガードレール（写真 09）。たもとの赤白の柱は v0.157 で外した（yas） ----
   for (const [a, b] of E.white || []) for (const s of [-1, 1]) {
     for (let m = a - 2; m < b + 2; m += 2) { const o = (q) => s * (c.hw[idx(q)] + 0.22); post(at(m, o(m), 0), 0.85, 0.06, 0xe4e4df); bar(at(m, o(m), 0.62), at(m + 2, o(m + 2), 0.62), 0.04, 0xecece8, 0.17); }
-    for (const m of [a - 3, b + 3]) poles.push(at(m, s * (c.hw[idx(m)] + 0.6), 0));
   }
-  for (const p of poles) for (let k = 0; k < 5; k++) bar([p[0], p[1] + k * 0.42, p[2]], [p[0], p[1] + (k + 1) * 0.42, p[2]], 0.055, k % 2 ? 0xf0efea : 0xc8372c);
   // ---- 観光センターの木のベランダ：建物の面 [x, z, 向き, 長さ, 奥行き, 高さ, …] を帯で囲む（写真 01） ----
   for (const [x, z, yaw, L, B, hs] of E.deck || []) { const cs = Math.cos(yaw), sn = Math.sin(yaw), P = (a, b, h) => [x + cs * a + sn * b, h, z - sn * a + cs * b], y = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const p = P(a * L / 2, b * B / 2, 0); return c.terrainRaw(p[0], p[2]); })); for (const h of hs) for (const [a, b, d, e] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) { const A = L / 2 + 1.1, W = B / 2 + 1.1; bar(P(a * A, b * W, y + h + 0.5), P(d * A, e * W, y + h + 0.5), 0.05, 0x7a4a32, 0.42); bar(P(a * (A - 0.5), b * (W - 0.5), y + h), P(d * (A - 0.5), e * (W - 0.5), y + h), 0.55, 0xd9d6cc, 0.08); } }
   // ---- 県境の青い標識（両側とも同じ形の柱2本） ----

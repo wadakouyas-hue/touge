@@ -19,6 +19,7 @@ const stopD = (v) => v * 0.9 + v * v / 12 + 12; // 飛び出しに気づいて�
 const BUG = 2.7;                 // 虫は形の大きさ（実物の約3倍）からさらに大きく描く。走りながらでは、実物に近い大きさだと見えないため
 const RARE = { flit: 40, flock: 80, ground: 80 }; // 星3以上は少し遠くから気づく（v0.146）
 const S2 = new Set(['pheasant', 'pheasantF', 'egret', 'heron', 'x_flamingo']); // 道の上には降りない鳥
+const QUIET = new Set(['owl', 'hawkowl', 'bat', 'shoryo', 'tonosama', 'inago', 'kirigirisu', 'suzumushi', 'koorogi']); // 羽音を鳴らさない物
 const MAXV = 6000, MAXI = 30000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), hash = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const turn = (a, b, k) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
@@ -177,6 +178,9 @@ export class Wildlife {
     for (let i = 0; i < e.n; i++) { const g = this.ground(e, i, this.t - e.t0), p = this.pv.set(g.x - car.pos.x, 0, g.z - car.pos.z).applyQuaternion(this.iq); if (Math.hypot(p.x - clamp(p.x, x0, x1), p.z - clamp(p.z, z0, z1)) < r) return true; }
     return false;
   }
+
+  // 音に使う様子（js/audio/ambience.js）：鳥かどうか・大きな鳥か・横切って飛ぶか。いない物（超激レア）と羽音を立てないフクロウは鳴らさない
+  hear(e) { const S = byId[e.sp]; if (!S || S.r === 5) return null; const F = shapeOf(e.k, e.v), pass = e.m === MODE.pass; return { id: e.sp, bird: !!F.fly && !F.bug && (pass || e.m === MODE.flock) && !QUIET.has(e.sp), big: !!F.big, pass }; }
 
   // ---- 姿 ----
   // 地上の動物：場所・向き・足の動き（tau = 出てからの秒）

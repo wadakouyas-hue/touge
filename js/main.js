@@ -59,7 +59,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.156.0';
+export const VERSION = '0.157.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -112,13 +112,14 @@ const COURSES = [
   { id: 'nagano_ex', file: 'data/obasute.json', revFile: 'data/obasute_up.json', dirs: ['下り線', '上り線'], area: '千曲市', name: '長野自動車道（姨捨SA〜更埴IC）', text: '片側2車線の高速道路。下り線は姨捨サービスエリアの建物の裏から駐車場の外側を回って本線へ合流し、善光寺平を見下ろす長い下り坂と5つのトンネルを抜けて更埴インターの料金所へ。上り線は、料金所から姨捨サービスエリアへ上る。' },
   { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺のまわりを回る街なかの周回コース。石敷きの道と古い町並みを通る。曲がる所は矢印の看板とパイロンが目印。2周のタイムを計る。' },
   { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
-  { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。順走は左回り、逆走は右回り。' },
-  { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: 'エムウェーブ練習場（架空）', name: '定常円 大', text: '半径25mの円を5周。小より速く、横滑りを保つ練習にも使える。順走は左回り、逆走は右回り。' },
+  { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。左回り。' },
+  { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: 'エムウェーブ練習場（架空）', name: '定常円 大', text: '半径25mの円を5周。小より速く、横滑りを保つ練習にも使える。左回り。' },
   { id: 'mw_slalom', file: 'data/mwave_slalom.json', area: 'エムウェーブ練習場（架空）', name: 'パイロンスラローム', text: '18mおきの12本を、左右交互にぬって走る。東側の細長い駐車場。' },
   { id: 'mw_gymkhana', file: 'data/mwave_gymkhana.json', area: 'エムウェーブ練習場（架空）', name: 'ジムカーナ', text: 'スラローム、180度ターン、360度ターン、8の字、折り返しをつないだコース。緑の線が走る道筋。' },
   { id: 'mw_drift', file: 'data/mwave_drift.json', area: 'エムウェーブ練習場（架空）', name: '車両コントロール練習', text: '長い直線から大きな左、切り返して右、もう一度左。白線の間を通り、内側の3本並んだパイロンに寄せる。' },
 ];
-for (const c of COURSES) c.kind = kindOf(c.id);
+for (const c of COURSES) { c.kind = kindOf(c.id); c.one = c.kind === '練習コース'; } // one = 順走だけ（群サイと練習コース、v0.157、yas 2026-12-30）
+if (COURSES.find((c) => c.id === settings.course)?.one) settings.reverse = false;
 // 高速道路は、逆走ではなく反対側の車線（別のデータ）を走る
 const fileOf = (c) => (c.revFile && settings.reverse ? c.revFile : c.file);
 async function loadCourseData() {
@@ -145,7 +146,7 @@ const curCourse = COURSES.find((c) => c.id === settings.course) || COURSES[0];
 course.setReverse(!curCourse.revFile && !!settings.reverse !== !!curCourse.flip);
 course.setStations(curCourse.flip); // 測点は順走のスタートが 0
 delete settings.sect; // v0.47 までの区間選択（v0.48 で削除）
-const runLabel = () => (curCourse.dirs || ['順走', '逆走'])[settings.reverse ? 1 : 0];
+const runLabel = () => (curCourse.one ? '' : (curCourse.dirs || ['順走', '逆走'])[settings.reverse ? 1 : 0]);
 course.lowDetail = TOUCH; // 木を減らす
 course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
@@ -238,7 +239,7 @@ if (TOUCH && settings.touchVer !== 2) { settings.touchSteer = 'swipe'; settings.
 const touch = TOUCH ? new TouchControls(settings.touchSteer || 'swipe') : null;
 if (touch) { input.touch = touch; touch.tiltFlip = !!settings.tiltFlip; touch.show(false); document.body.classList.add('touchmode'); }
 input.steerK = spec.maxSteer / spec.stockDrive.maxSteer; // 切れ角アップを付けた倍率（速い時の切れ角を純正と同じに保つ）
-const sound = new Sound(TOUCH);
+const sound = new Sound(TOUCH); sound.course = course;
 // 音が消えて自動で作り直した時の控え（設定「音」のいちばん下に出す。無ければ何も出さない）
 const soundNote = () => { let q = null; try { q = JSON.parse(localStorage.getItem('touge.sndfix')); } catch { /* 無し */ } $('mSndFix').textContent = q ? `音が止まったため、自動で戻しました（${q.when}・${q.why}・${q.id}・v${q.v}）` : ''; };
 sound.onFault = (f) => { localStorage.setItem('touge.sndfix', JSON.stringify({ ...f, v: VERSION, when: new Date().toLocaleString('ja-JP') })); soundNote(); };
@@ -383,7 +384,7 @@ function syncMenu() {
   $('mTcs').value = !spec.tcs ? 'none' : settings.tcs !== false ? 'on' : 'off'; $('mTcs').disabled = !spec.tcs;
   $('mAbs').value = spec.abs ? 'on' : 'off';
   $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
-  $('mVol').value = sound.volume; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
+  $('mVol').value = sound.volume; $('mAmb').value = settings.ambVol ?? 1; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
   $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mLensGuide').value = settings.lensGuide;
   $('mRange').value = String(input.wheelRange);
   soundNote(); $('mVersion').textContent = 'v' + VERSION;
@@ -539,7 +540,7 @@ AutoFile.init().catch(console.warn);
 const backup = () => { if (!LESSON) { garage.save(); snapshot().catch(console.warn); AutoFile.write(); } };
 // 車とコースの選択画面で使う鍵
 const lockOf = (kind) => ({ has: (id) => garage.has(kind, id), tickets: () => garage.tickets, nextKm: () => garage.nextKm, open: (id) => garage.open(kind, id) });
-addEventListener('pagehide', () => garage.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) garage.save(); });
+addEventListener('pagehide', () => garage.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) garage.save(); sound.rest(document.hidden); }); // 隠れている間は、音も休む
 function showWidths() { for (const [k, t] of [['down', '1サイズ下'], ['auto', spec.wideTire ? '標準' : '純正'], ['up', '1サイズ上']]) $('mWidth').querySelector(`[value=${k}]`).textContent = `${t} ${spec.tireStagger ? `前${widthFor(spec, k)}・後${widthFor(spec, k) + spec.tireStagger}` : widthFor(spec, k)}mm`; }
 showWidths();
 // 車とコースの選択画面（選ぶとページを読み直す）
@@ -644,6 +645,7 @@ $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs =
 for (const [id, k] of [['mEcho', 'echo'], ['mBubble', 'bubble']]) $(id).onchange = (e) => { settings[k] = e.target.value === 'on'; applyEngineSound(); saveSettings(); };
 $('mSqueal').onchange = (e) => { settings.squeal = Number(e.target.value); sound.setSqueal(settings.squeal, true); saveSettings(); };
 $('mEngVol').oninput = (e) => { settings.engVol = Number(e.target.value); sound.setEngVol(settings.engVol); saveSettings(); }; sound.setEngVol(settings.engVol || 1);
+$('mAmb').oninput = (e) => { settings.ambVol = Number(e.target.value); sound.setAmb(settings.ambVol); saveSettings(); }; sound.setAmb(settings.ambVol ?? 1);
 sound.setSqueal(settings.squeal || 1); sound.gripCue = settings.gripCue !== false;
 $('mGrip').onchange = (e) => { settings.gripCue = sound.gripCue = e.target.value === 'on'; saveSettings(); };
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
@@ -853,6 +855,14 @@ $('rpExit').onclick = () => endReplay();
 $('mReplayLast').onclick = () => startReplay('last');
 $('mReplayBest').onclick = () => startReplay('best');
 const rpCamPos = new THREE.Vector3();
+// 環境音：聞く場所はカメラの位置。リプレイの「道ばた」のカメラでは、車の速さに関係なく聞こえる
+const earR = new THREE.Vector3(), ambSky = {};
+function ambientStep(dt, menuOn, roofed) {
+  const A = sound.amb; if (!A || !sound.ready || sound.hold) return;
+  Object.assign(ambSky, { season: skySt?.season || 'summer', night: sky.sunElev < -1, dusk: Math.abs(sky.sunElev) < 8, wet: sky.weather === 'rain' });
+  A.update(dt, { pos: camera.position, sky: ambSky, roofed, speed: menuOn || ear ? 0 : car.speed, inside: !menuOn && !player && view === 'bonnet' });
+  if (wild && !menuOn && !lesson) A.animals(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position, earR.setFromMatrixColumn(camera.matrixWorld, 0), (e) => wild.hear(e));
+}
 let ear = null; // リプレイの「道ばた」で音を聞く場所（sound.listen）
 const farSight = () => !skySt || skySt.mist ? 0 : skySt.weather === 'clear' || skySt.weather === 'cloudy' ? 700 : 240; // 遠くから眺められる距離(m)。霧の日はしない
 function follow(v, dt) { const v0 = view; view = v; updateCamera(dt); view = v0; }
@@ -1069,10 +1079,11 @@ function frame(now) {
     around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
   }
   if (!player || lesson) ear = null;
-  // iPhone：設定の画面を開いている間は、音の計算ごと休む（「音」のタブは、つまみを動かして聞けるように鳴らしたまま）
-  sound.rest(TOUCH && paused && !player && tabNow !== 'snd');
-  if (!sound.resting) sound.listen(ear, dt);
-  if (!sound.resting) sound.update(car, lesson ? (lesson.cam === 'bonnet' ? 'bonnet' : 'chase') : player ? (rpView === 'bonnet' || (rpView === 'mix' && shotNow?.kind === 'bonnet') ? 'bonnet' : 'chase') : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
+  // メニュー（開始・選択・設定の画面）では、環境音と、カメラが車に近い時のアイドリングだけを鳴らす（v0.157、yas）
+  const menuOn = !player && !lesson && (!started || paused); sound.rest(document.hidden);
+  sound.listen(ear, dt); ambientStep(dt, menuOn, roofed);
+  if (menuOn) sound.idle(car, camera.position.distanceTo(car.pos), roofed ? 'clear' : sky.weather, around, dt);
+  else sound.update(car, lesson ? (lesson.cam === 'bonnet' ? 'bonnet' : 'chase') : player ? (rpView === 'bonnet' || (rpView === 'mix' && shotNow?.kind === 'bonnet') ? 'bonnet' : 'chase') : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
   if (lesson) drawLesson(roadInfo); else updateHud(roadInfo);
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く
     drawnAt = now;
@@ -1092,5 +1103,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+// 開始画面から音を用意しておく。Chrome も iPhone も、画面に1回触れるまでは鳴らさせないので、その時に鳴り始める
+if (!LESSON) sound.start(engineLayout()).then(() => { applyEngineSound(); if (sound.ctx.state !== 'running') sound.revive(); }).catch((e) => console.warn('音が出せません', e));
 // 確認用
 window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, meetAt: (id, f) => { metF = f; onMeet(id); }, allIds: ALL.map((s) => s.id), meter: lens, pace, layout, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

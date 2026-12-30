@@ -27,7 +27,7 @@ function run(name, rev, ofs = 0, cheat = null) {
   console.log(name, rev ? '逆走' : '順走', cheat || ofs ? '(わざと違う走り)' : '', ta.state, 'タイム', fmt(ta.total), 'パイロン', ta.cones, '通り間違い', ta.miss, '/', ta.gates.length, '途中', ta.splits.map((s) => s.toFixed(1)).join(' '), '復帰', back);
   return { ta, cones, car, c, dm };
 }
-for (const n of ['mwave_circle_s', 'mwave_circle_l', 'mwave_slalom', 'mwave_gymkhana', 'mwave_drift']) for (const rev of [false, true]) {
+for (const n of ['mwave_circle_s', 'mwave_circle_l', 'mwave_slalom', 'mwave_gymkhana', 'mwave_drift']) for (const rev of [false]) { // v0.157 から順走だけ
   const { ta, cones, c } = run(n, rev);
   ok(ta.state === 'finished' && ta.miss === 0 && ta.cones === 0, '完走・加算なしのはず'); ok(ta.best && Math.abs(ta.best.time - ta.total) < 1e-9, 'ベスト');
   ok(c.data.cones.every(([x, z]) => c.padOut(x, z) === 0), 'パイロンが舗装の外');

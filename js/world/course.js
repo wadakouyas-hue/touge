@@ -1168,8 +1168,10 @@ export class Course {
           idx.push(v, v + 1, v + nl + 1, v + 1, v + nl + 2, v + nl + 1);
         }
       };
+      // data.wear = 路面の傷みの見た目の量（0〜1、無いコースは全部描く）。25m ごとに、傷んだ所と、きれいな所に分ける。凹凸は変えない（乗鞍、yas 2026-12-30「写真を見ると少なめ」）
+      const wear = this.data.wear ?? 1, worn = (sm, k = 7) => wear >= 1 || hash(Math.floor(sm / 25) * 91 + k) < wear;
       for (const a of this.patches.values()) for (const p of a) {
-        const hc = hash(Math.floor(p.s0 * 10));
+        const hc = hash(Math.floor(p.s0 * 10)); if (!worn(p.s0, 3)) continue;
         // 群サイ：はがれた所にコンクリートを流して固めた跡（白っぽい）が混じる
         if (this.circuit && p.kind < 2 && hc < 0.45) col.setHex(0xb5b1a6);
         else if (this.isStone(p.s0)) continue; // 石敷きに補修跡は描かない
@@ -1182,7 +1184,7 @@ export class Course {
       col.setHex(0x5d5a53); for (const c of slabs) across(c, 0.05);
       // 道路の中心の舗装の打ち継ぎ目（片車線ずつ敷いた跡。yas 2026-12-26）：中央線のすぐ横を細く続き、ところどころ開き、一部はシール材（黒い帯）で埋めてある
       for (let i = 1, on = false; i < this.n && this.s[i] < L; i++) {
-        const s = this.s[i], skip = this.kind[i] !== 0 || this.kind[i - 1] !== 0 || this.isConc(s) || this.isStone(s); if (skip) { on = false; continue; }
+        const s = this.s[i], skip = this.kind[i] !== 0 || this.kind[i - 1] !== 0 || this.isConc(s) || this.isStone(s); if (skip || !worn(s, 5)) { on = false; continue; }
         if (this.hwy) break; // 高速道路は全幅を一度に敷く
         const lane = this.hw[i] >= 2.75 && !this.circuit, mid = (lane ? 0.115 : 0) + 0.035 * noise1(s / 7.3 + 4) + 0.02 * noise1(s / 1.9), open = noise1(s / 23 + 31) + 0.5, seal = noise1(s / 110 + 57) > 0.27, w = seal ? 0.032 + 0.012 * noise1(s / 1.3) : 0.007 + 0.02 * Math.max(0, open - 0.35);
         if (seal) col.setHex(0x26272a); else col.setHex(0x303235).lerp(new THREE.Color(0x4c4e50), 1 - Math.min(1, open * 1.4));
@@ -1191,7 +1193,7 @@ export class Course {
       }
       // 渋峠：車線の中を長く続く縦のひび（yas の写真）。敷きならしの継ぎ目と、わだちの外側が割れた物。場所は [推]
       if (this.data.hi) for (const [k, u] of [[1, -0.56], [2, 0.52], [3, -0.24], [4, 0.27]]) for (let i = 1, on = false; i < this.n && this.s[i] < L; i++) {
-        const s = this.s[i], w = 0.026 * (noise1(s / (k < 3 ? 70 : 38) + k * 19.3) + (k < 3 ? 0.12 : -0.08) + 0.15 * noise1(s / 3.1 + k * 7)); if (w < 0.004 || this.kind[i] !== 0 || this.kind[i - 1] !== 0) { on = false; continue; }
+        const s = this.s[i], w = 0.026 * (noise1(s / (k < 3 ? 70 : 38) + k * 19.3) + (k < 3 ? 0.12 : -0.08) + 0.15 * noise1(s / 3.1 + k * 7)); if (w < 0.004 || !worn(s, 11) || this.kind[i] !== 0 || this.kind[i - 1] !== 0) { on = false; continue; }
         const mid = u * this.hw[i] + 0.16 * noise1(s / 9 + k * 3) + 0.07 * noise1(s / 2.3 + k * 5); col.setHex(0x26272a);
         for (const e of [-w, w]) { const o = this.roadPoint(s, mid + e).pos; pos.push(o.x, o.y + 0.0185, o.z); cols.push(col.r, col.g, col.b); }
         const v = pos.length / 3; if (on) idx.push(v - 4, v - 3, v - 2, v - 3, v - 1, v - 2); on = true;
@@ -1222,7 +1224,7 @@ export class Course {
       const cracks = [];
       let seed = 1;
       const rnd = () => hash((seed = (seed * 1103515245 + 12345) >>> 0) >>> 8);
-      const seg = (sm, lat, len, ang) => { if (!this.isStone(Math.max(0, sm))) cracks.push([sm, lat, len, ang]); };
+      const seg = (sm, lat, len, ang) => { if (!this.isStone(Math.max(0, sm)) && worn(sm)) cracks.push([sm, lat, len, ang]); };
       // ひびの線：向き ang0 を中心に少しずつ曲がりながら n 本つなぐ
       const line = (sm, lat, n, ang0, step) => {
         let a = ang0;
