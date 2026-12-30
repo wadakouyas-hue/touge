@@ -222,7 +222,7 @@
   - 道のデータの幅・測点は変えていないので、記録のキーは同じ
 - 国道406号（鬼無里〜西長野）（v0.34、yas 2026-12-22、id は kinasa、data の id は r406_kinasa_v2＝道を直して長さが変わったので記録を分けた）: 作り直しは tools/course/kinasa/make.sh（route.json も同じ所）＋ tools/course/kinasa_town.py。data に kinds（[始まり, 終わり, 種類]：1 橋・2 トンネル・3 洞門。ある時は course.classify の自動判定を使わない）、river（水面、40m マスに切った多角形 x,y,z）、dams、arch（赤いアーチ橋＝裾花大橋）、facade（建物の番号・壁・屋根の色＝学校と自治会館）、gasStand、footbridge、field・track（グラウンド）。洞門は course.shed（1 山側が左、2 右）で、形は buildSheds、当たりは barrier。道の勾配は build_course.py の GMAX=8% で上限を付けた（崖の高さを拾うため）[推]。道幅は SHOULDER 既定・MINW=5.8。目印の場所は地理院の航空写真（seamlessphoto）で見て決めた：ガソリンスタンド 810m の右（鬼無里）と 17256m の右（西長野、yas 2026-12-22、場所は航空写真で判断・色は [推]）、裾花大橋 約11020m、裾花ダム 約11600m の左、湯の瀬ダム 約13100m の左、歩道橋 約17690m、加茂小 約17960m の左、自治会館とグラウンドはゴールの先の左。県の一覧では洞門は8か所（府成・足出・中峰・七ツ室・裾花・七階沢・小鍋・百瀬）、ゲームは地理院の「雪覆い」4か所＋地形から洞門と判断した3か所の計7か所 [推]。終点の先へは道を延ばさない。v0.34.1: 5100〜6900m 付近を旧道から新しい道（トンネル2本・橋2本）に直した（yas 指摘）。**道路中心線 experimental_rdcl は古く、新しい道が市区町村道扱いか欠けている。経路を作ったら、必ずベクトルタイル optimal_bvmap-v1 の RdCL（vt_rdctg・vt_code 2703 橋・2704 トンネル）と重ねて、ずれを調べる**。道具は tools/course/kinasa/splice.py。トンネルの中は data.concrete でコンクリート舗装（洞門はアスファルト、yas）。橋の手前では、当たりの線を欄干の位置までなめらかに寄せる（course.bridgeDist。段差で車がはね上がって転んだため、全コース共通）
   - たくさんの部品でできた動かない物は scenery.js の bake() で材質ごとに1つの形にまとめる（描く回数を減らす）
-- 浅川の 9300m から先の幅は最小 6.4m（data を直接直した。yas「現実は狭くなっていない」）。apply_edges.py をやり直すと戻るので注意
+- 浅川の道・高さ・幅は v0.159 から tools/course/asakawa/town.py が決める（下の v0.159 の項）。前の「9300m から先」「apply_edges をやり直すと戻る」の話は古い
 - 路面に貼る物（補修跡・目地・ひび・マンホール）は course.roadPoint(s, 横, true) で坂と横の傾きに合わせる。大きい面は buildRoadMesh の drape。路面の見た目は横4分割。確認は `node tools/test_patches.mjs togakushi`（すき間 mm、マイナスは埋まり）
 - 区間選択（区間アタック、v0.35〜v0.47）は v0.48 で削除（yas 2026-12-23）。作り直す時は git の履歴（course.setSection・picker.js・tools/test_section*.mjs）。localStorage に残る末尾 .sec始-終 の記録は消していないが、ランキングには出さない。ゴール後の「区間1〜4」（4等分のタイム）は残している
 - AIのゴースト（黒い CR-X、yas 2026-12-24「結構速めに」）: ゲームの中で AI が運転するのではなく、前もって同じ物理で走らせた記録 data/ai_crx/<データ名>-<f|r>.json（f = 道のデータの向き、r = 逆。群サイB の順走は r）を再生する。settings.rival = best／crx／off（開始画面 #tGhost、設定「画面」#mGhost）。js/game/rival.js の AIS、timeattack.js の ref（走行中に比べる相手）、main.js の ghostOf。周回コースは2周の記録。条件は晴れ・荒れ「ふつう」・22℃。線は道幅いっぱい（対向車線側も）を使う
@@ -520,6 +520,11 @@
 - 入口の画面（v0.158、yas 2026-12-30「疑似ロード画面作ってタップしたらタイトル画面」）: js/ui/gate.js Gate、index.html の #gate、css の末尾。初めて開いた時だけ、読み込み（稜線の線が伸びる。JS が止まっている間も動くよう transform と opacity だけ。伸びる速さは時間で決まり、実際の割合ではない）→「触れてはじめる」→ 音（sound.veil / fadeIn 2.6秒）と景色 → 約1秒遅れて開始画面
   - ゲームの中の読み直し（車・コースの変更、開始画面へ戻る、レクチャー）は、印 sessionStorage touge.in を残して触れずに開く。**読み直しは location.reload() でなく again()、ほかの URL へ移る時は先に stay() を呼ぶ**。この時、iPhone は次に触れるまで無音（ブラウザの決まり）
   - 試験の自動操作（navigator.webdriver）では入口を出さない。`?gate=1` で出る。確認は `node tools/test_gate.mjs <保存先> [phone]`
+- 浅川ループラインの作り直し（v0.159、yas 2026-12-30、写真12枚 = コース資料/浅川ループライン/v159_写真/、公開しない）: 終盤は県道506号を右折せず（9402m）直進し、県道404号に突き当たる T字路がゴール（測点 10440m、全長 10.45km、id は asakawa_loop2 = 前の記録とは別）。作り直しは `bash tools/course/asakawa/make.sh`（約20秒、前の版の控え old_v0.158.json が元、最後に asakawa_town.py でダム）→ course_info.py
+  - town.py: build = 道・高さ・幅・kinds（橋11・トンネル2）、deco = 目印。1つ目のループの坂は前の版で地面より2〜8m低かったので標高データで直した。登坂車線 5700〜6370m は幅11m
+  - js/world/asakawa.js（data.asa がある時だけ、見た目だけ）: 欄干3種・歩道（data.walk、外の柵は当たりあり）・草の島 asa.isle（data.island は渋峠の別の物）・門形の橋脚・街路灯（course.hwyGlow → highway.js NightLights、橋の上では明かりを道の中に収める）・跨道橋 5485・6380m・標識。色・寸法・灯の間隔・写真の間の範囲は [推]
+  - 八櫛トンネルの下の坑口は 2206m から（2192m だと口の上に空が見える穴が出る）。描く量（iPhone、24か所平均）130→163千面
+  - AI は両向き作り直し（349.51・339.73秒）
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す

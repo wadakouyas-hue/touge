@@ -168,7 +168,7 @@ export function buildTunnels(c, g, anis) {
 
   // 坑口のまわりで描かれていない地形のマス（course.holes）を 2m ごとに分け、トンネルにかかる所だけ空けて描き直す
   function fillHoles(i0, out, D0, T) {
-    const H = c.holes || [], X = c.T, near = c.hwy ? 48 : 34, K = new THREE.Color(), yaw = c.yawAt(i0) + (out > 0 ? 0 : Math.PI), cs = Math.cos(yaw), sn = Math.sin(yaw), wide = D0.R + (D0.cy > 1.5 ? 1.6 : 4.6);
+    const EARTH = c.data.asa ? 0x4b5a34 : 0x59583a, H = c.holes || [], X = c.T, near = c.hwy ? 48 : 34, K = new THREE.Color(), yaw = c.yawAt(i0) + (out > 0 ? 0 : Math.PI), cs = Math.cos(yaw), sn = Math.sin(yaw), wide = D0.R + (D0.cy > 1.5 ? 1.6 : 4.6);
     // 高速道路は、すぐ横に反対側のトンネルの口もある。両方の口の前をあける
     const mouths = []; if (c.hwy) for (const r of [c, c.mate || c.pair]) for (let i = 1; r && i < r.n; i++) if ((r.kind[i] === 2) !== (r.kind[i - 1] === 2)) { const o = r.kind[i] === 2 ? 1 : -1, k = o > 0 ? i : i - 1, w = r.yawAt(k) + (o > 0 ? 0 : Math.PI); if (Math.hypot(r.px[k] - c.px[i0], r.pz[k] - c.pz[i0]) < 90) mouths.push([r.px[k], r.pz[k], Math.cos(w), Math.sin(w)]); }
     const front = (p) => mouths.some(([x, z, cs, sn]) => { const dx = p[0] - x, dz = p[2] - z, d = dx * sn + dz * cs; return d > 0.4 && d < 34 && Math.abs(dx * cs - dz * sn) < wide; });
@@ -187,14 +187,14 @@ export function buildTunnels(c, g, anis) {
         for (const [ox, oz, f] of [[-1, 0, (k) => k * M], [1, 0, (k) => k * M + N], [0, -1, (k) => k], [0, 1, (k) => N * M + k]]) if (!hole(ix + ox, iz + oz)) for (let k = 0; k < N; k++) {
           const u = V[f(k)], w = V[f(k + 1)], yu = c.terrainRaw(u[0], u[2]), yw = c.terrainRaw(w[0], w[2]); if (Math.abs(yu - u[1]) < 0.1 && Math.abs(yw - w[1]) < 0.1) continue;
           if ([u, w].some((p) => { const r = c.data.isMate ? c.pair.roadAt(p[0], p[2]) : c.roadAt(p[0], p[2]); return r && r.d < (r.kind === 2 ? D0.R + 3 : r.hw + 1.5) && Math.max(yu, yw, p[1]) > r.y - 0.2; })) continue; // 道の上・トンネルの中には作らない
-          for (const [x, y, z] of [[u[0], u[1], u[2]], [w[0], w[1], w[2]], [w[0], yw, w[2]], [u[0], u[1], u[2]], [w[0], yw, w[2]], [u[0], yu, u[2]]]) { earth.p.push(x, y, z); K.setHex(0x59583a); earth.c.push(K.r, K.g, K.b); }
+          for (const [x, y, z] of [[u[0], u[1], u[2]], [w[0], w[1], w[2]], [w[0], yw, w[2]], [u[0], u[1], u[2]], [w[0], yw, w[2]], [u[0], yu, u[2]]]) { earth.p.push(x, y, z); K.setHex(EARTH); earth.c.push(K.r, K.g, K.b); }
         }
       }
       for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) for (const q of [[0, N + 1, 1], [1, N + 1, N + 2]]) {
         const P = q.map((k) => V[b * (N + 1) + a + k].slice()); const up = P.some((p) => p[3] === 1);
         if (up && P.some((p) => p[3] === 2 || p[4] > 0.4 && p[5] < wide)) for (const p of P) if (p[3] === 1) p[1] = p[6]; // 口をふさぐ面や、坑口の壁の前に出る急な面ができないよう、路面の下へ下げる
         const u = P[1].map((v, k) => v - P[0][k]), w = P[2].map((v, k) => v - P[0][k]), ny = Math.abs(u[2] * w[0] - u[0] * w[2]), L = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) || 1;
-        K.setHex(ny / L < 0.55 ? 0x59583a : 0x4c5f36).multiplyScalar(0.9 + h32(id * 13 + a * 5 + b * 31) * 0.2); for (const p of P) { earth.p.push(p[0], p[1], p[2]); earth.c.push(K.r, K.g, K.b); }
+        K.setHex(ny / L < 0.55 ? EARTH : 0x4c5f36).multiplyScalar(0.9 + h32(id * 13 + a * 5 + b * 31) * 0.2); for (const p of P) { earth.p.push(p[0], p[1], p[2]); earth.c.push(K.r, K.g, K.b); }
       }
     }
   }

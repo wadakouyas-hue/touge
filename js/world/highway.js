@@ -199,14 +199,14 @@ export function buildHighway(c) {
 // 夜の明かり：町の家、灯と、その下の路面の明るみ。点の集まり1つと面1つだけ。昼は描かない（main.js が毎コマ update）
 export class NightLights {
   constructor(course, scene, px = 1) {
-    const T = course.data.homes || [], G = course.hwyGlow || []; this.L = []; if (!course.hwy) return;
+    const T = course.data.homes || [], G = course.hwyGlow || []; this.L = []; if (!course.hwy && !G.length) return; /* 浅川の街路灯（asakawa.js）も使う */
     const pos = [], col = [], c = new THREE.Color(); const put = (x, y, z, h, k) => { pos.push(x, y, z); c.setHex(h).multiplyScalar(k); col.push(c.r, c.g, c.b); };
     for (let k = 0; k + 1 < T.length; k += 2) if (H1(k + 11) < 0.8) put(T[k] + H1(k) * 8 - 4, course.terrainRaw(T[k], T[k + 1]) + 3 + H1(k + 4) * 3, T[k + 1] + 4, [0xffc37a, 0xffe2b0, 0xfff4e0, 0xffa850, 0xdfeaff][Math.floor(H1(k + 9) * 5)], 0.45 + 0.55 * H1(k + 2)); // 5軒に1軒は暗い
     const pts = (p, q, size, att) => { const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); e.setAttribute('color', new THREE.Float32BufferAttribute(q, 3)); const m = new THREE.Points(e, new THREE.PointsMaterial({ vertexColors: true, size, sizeAttenuation: att, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); return m; };
     if (pos.length) this.add(scene, pts(pos, col, 2.2 * px, false), 1);
     const gp = [], gc = [], fp = [], fc = [], ix = []; for (const [x, y, z, gy] of G) {
       gp.push(x, y, z); gc.push(1, 0.86, 0.62); const o = fp.length / 3, N = 14, q = course.heightAt(x, z, null, gy).h, y0 = Math.abs(q - gy) < 1.5 ? q : gy; fp.push(x, y0 + 0.12, z); fc.push(0.36, 0.29, 0.19);
-      [[3.5, 0.62], [7, 0.22], [11, 0]].forEach(([R, b], j) => { for (let k = 0; k < N; k++) { const a = k / N * 6.2832, X = x + Math.cos(a) * R, Z = z + Math.sin(a) * R, h = course.heightAt(X, Z, null, gy).h, A = o + 1 + j * N + k, B = o + 1 + j * N + (k + 1) % N; fp.push(X, (Math.abs(h - y0) < 1.5 ? h : y0) + 0.12, Z); fc.push(0.36 * b, 0.29 * b, 0.19 * b); if (j) ix.push(A - N, B, A, A - N, B - N, B); else ix.push(o, B, A); } }); // 中心から外へ、だんだん暗く
+      [[3.5, 0.62], [7, 0.22], [11, 0]].forEach(([R, b], j) => { for (let k = 0; k < N; k++) { const a = k / N * 6.2832; let X = x + Math.cos(a) * R, Z = z + Math.sin(a) * R; if (course.data.asa) { const r = course.nearestRoad(X, Z, null, gy); if (r && r.kind === 1 && r.d > r.hw) { const w = course.yawAt(r.i), e = (r.d - r.hw) * Math.sign(r.lat); X -= Math.cos(w) * e; Z += Math.sin(w) * e; } } const h = course.heightAt(X, Z, null, gy).h, A = o + 1 + j * N + k, B = o + 1 + j * N + (k + 1) % N; fp.push(X, (Math.abs(h - y0) < 1.5 ? h : y0) + 0.12, Z); fc.push(0.36 * b, 0.29 * b, 0.19 * b); if (j) ix.push(A - N, B, A, A - N, B - N, B); else ix.push(o, B, A); } }); // 中心から外へ、だんだん暗く
     }
     if (gp.length) {
       this.add(scene, pts(gp, gc, 0.9, true), 1);
