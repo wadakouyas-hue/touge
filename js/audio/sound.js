@@ -51,7 +51,7 @@ export class Sound {
     // 音色のフィルター。高さをいつも少しずつ動かしているので、Safari は1秒に4万8千回計算し直す。iPhone では1秒に375回にする（耳では分からない）
     const slow = (f) => { if (this.light) try { for (const p of [f.frequency, f.Q, f.gain, f.detune]) p.automationRate = 'k-rate'; } catch { /* 古いブラウザはそのまま */ } return f; };
     const biquad = () => slow(ctx.createBiquadFilter());
-    this.master = ctx.createGain(); this.master.gain.value = this.volume;
+    this.master = ctx.createGain(); this.master.gain.value = this.veil ? 0 : this.volume;
     this.master.connect(ctx.destination);
     if (this.course) { this.amb ||= new Ambience(ctx, this.course); this.amb.vol = this.ambVol ?? 1; this.amb.connect(this.master); } // 環境音。作った音は覚えておき、作り直しの時はつなぎ直すだけ
 
@@ -234,7 +234,9 @@ export class Sound {
     n.parameters.get('fHz').value = 640 * p; n.parameters.get('fAmp').setValueAtTime(0.7, t); n.parameters.get('fAmp').setTargetAtTime(0, t + 0.7, 0.05);
     this.trialT = setTimeout(() => { n.disconnect(); g.disconnect(); if (this.trial === n) this.trial = null; }, 1300);
   }
-  setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master) this.master.gain.value = v; }
+  setVolume(v) { this.volume = v; localStorage.setItem('touge.volume', String(v)); if (this.master && !this.veil) { this.master.gain.cancelScheduledValues(0); this.master.gain.value = v; } }
+  // 入口の画面（veil = true の間は音を出さない）から開く時、sec 秒かけて大きくする
+  fadeIn(sec) { this.veil = false; if (!this.master) return; const g = this.master.gain, t = this.ctx.currentTime; g.cancelScheduledValues(0); g.setValueAtTime(0, t); g.linearRampToValueAtTime(this.volume, t + sec); }
 
   // リプレイの「道ばた」のカメラの位置で聞く（v0.60、yas「遠くても一定の音」。数値は [推]）。ear = null なら車について行く
   //   ear.key = カメラの番号、ear.d = 車までの距離 m、ear.back = 車の後ろ（マフラー側）がカメラを向く度合い -1〜1、ear.speed = 再生の速さ

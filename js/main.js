@@ -1,6 +1,7 @@
 // ゲームのまとめ役：画面・ループ・視点・メニュー
 import './boot.js'; // 必ず最初に読む
 import * as THREE from 'three';
+import { Gate, stay, again } from './ui/gate.js';
 import { CARS, carById } from './car/cars.js';
 import { carCard, HIDDEN } from './car/info.js';
 import { Picker, carItems, carTools, courseItems } from './ui/picker.js';
@@ -59,7 +60,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.157.0';
+export const VERSION = '0.158.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -77,7 +78,7 @@ if (!settings.v1471) { settings.stations = true; settings.v1471 = true; } // v0.
 // 走り方のレクチャー（?lesson=1、game/lesson.js）：黒い CR-X と群サイB を一時的に使う。この間は設定・開放・走行距離を何も保存しない
 const LESSON = /[?&]lesson=1/.test(location.search), lessonRep = LESSON ? await loadLesson().catch((e) => { console.warn(e); return null; }) : null;
 const lessonUrl = (on) => { const q = new URLSearchParams(location.search); if (on) q.set('lesson', '1'); else q.delete('lesson'); return location.pathname + (q.size ? '?' + q : ''); };
-if (LESSON && !lessonRep) location.replace(lessonUrl(false));
+if (LESSON && !lessonRep) { stay(); location.replace(lessonUrl(false)); }
 if (lessonRep) Object.assign(settings, { car: lessonRep.car, course: LESSON_COURSE, reverse: false, drive: 'auto', rival: 'off', weather: 'clear', timeMode: 'fixed', time: 12, flow: 0, autoReturn: false, hShifter: false });
 const saveSettings = () => { if (!LESSON) localStorage.setItem('touge.settings', JSON.stringify(settings)); };
 
@@ -492,7 +493,7 @@ const devGo = async () => {
     garage.setDev(false);
     if (!garage.has('cars', spec.id) || HIDDEN.includes(spec.id)) settings.car = FREE.car;
     if (!garage.has('courses', curCourse.id)) settings.course = FREE.course;
-    saveSettings(); location.reload(); return;
+    saveSettings(); again(); return;
   }
   if (!await checkDevPassword($('mDevPw').value)) { showDev('パスワードが違います'); return; }
   garage.setDev(true); fit = garage.fit(spec.id); input.steerK = 1; FIT.tune(); for (const k of [...Object.keys(PART_UI), 'paint']) FIT[k](); syncParts(); syncPaint(); showDev();
@@ -520,7 +521,7 @@ async function saveFile() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   saveMsg = 'ダウンロードのフォルダーに保存しました';
 }
-const doRestore = async (d) => { try { garage.save(); garage.frozen = zukan.frozen = true; await restore(d); location.reload(); } catch (e) { console.warn(e); garage.frozen = zukan.frozen = false; saveMsg = '戻せませんでした。今のデータはそのままです'; syncSave(); } };
+const doRestore = async (d) => { try { garage.save(); garage.frozen = zukan.frozen = true; await restore(d); again(); } catch (e) { console.warn(e); garage.frozen = zukan.frozen = false; saveMsg = '戻せませんでした。今のデータはそのままです'; syncSave(); } };
 $('mFileSave').onclick = () => saveFile().catch((e) => { console.warn(e); saveMsg = '保存できませんでした'; }).then(syncSave);
 $('mFilePick').onclick = () => $('mFile').click();
 $('mFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; fileData = readFile(await f.text()); saveMsg = fileData ? `${when(fileData.at)} のデータ：${sum(fileData.ls)}。今のデータと入れ替わります` : 'このファイルは、セーブデータとして読み取れません'; syncSave(); };
@@ -545,7 +546,7 @@ function showWidths() { for (const [k, t] of [['down', '1サイズ下'], ['auto'
 showWidths();
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker')); let pickCam = false;
-const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || !HIDDEN.includes(c.id)).map((c) => ({ ...carCard(c), paint: paintById(garage.fit(c.id).paint) }))); picker.open({ kind: 'car', title: '車', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); location.reload(); } }); };
+const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || !HIDDEN.includes(c.id)).map((c) => ({ ...carCard(c), paint: paintById(garage.fit(c.id).paint) }))); picker.open({ kind: 'car', title: '車', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); again(); } }); };
 // ボディカラー（v0.143、yas）：選ぶと、その場で塗り替わる。レクチャーは黒い車の走りを見せる画面なので出さない
 const paintShop = new PaintShop(renderer, spec, TOUCH, () => renderer.render(scene, camera));
 const syncPaint = () => { $('mPaint').textContent = paintById(fit.paint)?.name || '純正の色'; $('mPaintRow').style.display = LESSON ? 'none' : ''; }; syncPaint();
@@ -557,7 +558,7 @@ async function pickCourse(rank = false) {
   if (!coursesInfo) [coursesInfo, ...aiTimes] = await Promise.all([get('data/courses_info.json'), ...Object.values(AIS).map((a) => get(a.dir + '/index.json').then((times) => ({ name: a.name, times })).catch(() => ({ name: a.name, times: {} })))]);
   const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
   picker.open({ kind: rank ? 'rank' : 'course', title: rank ? 'ランキング' : 'コース', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
-    onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); location.reload(); } });
+    onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); again(); } });
 }
 $('mCar').textContent = carCard(spec).jp;
 // ゴーストの相手を選ぶ（開始画面のボタンと、設定「画面」の「ゴースト」）
@@ -599,7 +600,7 @@ const onMeet = (id, where) => {
 };
 if (wild) { wild.onMeet = onMeet; wild.has = (id) => !!zukan.d.seen[id]; }
 $('titleVer').textContent = 'v' + VERSION;
-$('mTitle').onclick = () => location.reload();
+$('mTitle').onclick = again;
 for (const id of ['mTouchRow', 'mTurnRow', 'mTiltRow']) $(id).style.display = touch ? '' : 'none';
 function touchVal() { return touch.mode + (touch.mode === 'tilt' && touch.tiltFlip ? '-flip' : ''); }
 function turnRows() { $('mTurnRow').style.display = touch.mode === 'wheel' ? '' : 'none'; $('mTiltRow').style.display = touch.mode === 'tilt' ? '' : 'none'; }
@@ -736,7 +737,7 @@ function pickerCamera() {
 // ---------- ゴール後の結果画面 ----------
 const resultEl = $('result'), resultRidge = new ResultRidge(resultEl, course, ta);
 for (const [id, k, t] of [['rsAgain', 'again', 'もう一度'], ['rsReplay', 'replay', 'リプレイ'], ['rsClose', 'eye', '景色を見る'], ['rsMenu', 'set', '設定'], ['rsHome', 'home', '開始画面']]) $(id).innerHTML = `<i>${pic(k)}</i><span>${t}</span>`;
-$('rsHome').onclick = () => location.reload();
+$('rsHome').onclick = again;
 function resultOpen() { return resultEl.classList.contains('open'); }
 function showResult() {
   const R = ta.result; if (!R) return;
@@ -894,9 +895,9 @@ function updateReplayCamera(dt, sCar) {
 
 // ---------- 走り方のレクチャー ----------
 let lesson = null, lsPanel = null;
-$('tLesson').onclick = () => { location.href = lessonUrl(true); };
+$('tLesson').onclick = () => { stay(); location.href = lessonUrl(true); };
 $('tLesson').innerHTML = barHtml('lesson', 'レクチャー', '');
-function exitLesson() { location.href = lessonUrl(false); }
+function exitLesson() { stay(); location.href = lessonUrl(false); }
 function startLesson() {
   $('title').style.display = 'none'; document.body.classList.remove('titling'); document.body.classList.add('lesson');
   started = true; chaseInit = false;
@@ -938,12 +939,14 @@ const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 const slideSteer = () => { const s = car.slideInfo(); return s.k * s.dir / spec.maxSteer; };
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
-const nav = new UiNav(input, () => (picker.opened ? { el: picker.el, picker } : mapper || layout?.editing ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
+// 入口の画面（v0.158）。閉じるまで音は出さず、触れた時に音をゆっくり大きくする
+const gate = new Gate($('gate'), () => { sound.ctx?.resume().catch(() => {}); sound.fadeIn(2.6); }); if (!gate.open) sound.veil = true;
+const nav = new UiNav(input, () => (!gate.open ? { el: gate.el } : picker.opened ? { el: picker.el, picker } : mapper || layout?.editing ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
 const ridge = new Ridge($('title'), course, ta); document.fonts?.ready.then(() => { ridge.key = ''; ridge.draw(); });
 syncTitle(); syncTitleReplay(); if (lessonRep) startLesson();
 // iPhone の発熱を減らす（v0.64）：走っていない画面は1秒に約20回、走行中は60回まで（設定「画面のなめらかさ」で30回）。車の計算はいつも同じ細かさ
 const EASY = 45, frameGap = () => (!started || paused && !player || resultOpen() && !player || player && !player.playing && !lesson ? EASY : settings.fps30 ? 30 : 12);
-let drawnAt = 0;
+let drawnAt = 0, drawnN = 0;
 function frame(now) {
   if (TOUCH && now - last < frameGap()) { requestAnimationFrame(frame); return; }
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
@@ -1098,6 +1101,7 @@ function frame(now) {
     renderer.render(scene, camera);
   }
 
+  if (!gate.set && ++drawnN > 4) gate.ready();
   fpsT += dt; fpsN++;
   if (fpsT > 1) { $('fps').textContent = `${fpsN} fps`; fpsT = 0; fpsN = 0; }
   requestAnimationFrame(frame);

@@ -344,3 +344,22 @@ body:has(#result.open) :is(#touch, #sBtn, #menuBtn, #fps, .getMsg) { visibility:
   #rsWildHead { top: calc(var(--u) * 8); font-size: calc(var(--u) * 11.5); } #rsWildHead svg { width: calc(var(--u) * 18); } #result .rsCard { font-size: calc(var(--u) * 10); } .rsCard canvas { border-radius: calc(var(--u) * 5); } .rsCard span { margin-top: calc(var(--u) * 2); }
   .rsSeg b { font-size: calc(var(--u) * 13); } .rsSeg span { font-size: calc(var(--u) * 10.5); } .rsSeg small { font-size: calc(var(--u) * 10); } #rsActs { bottom: calc(var(--u) * 9); right: calc(var(--R) - var(--u) * 14); } #result #rsActs button { width: calc(var(--u) * 74); font-size: calc(var(--u) * 10.5); gap: calc(var(--u) * 3); } #rsActs i { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
 }
+
+/* 入口の画面（v0.158、js/ui/gate.js）。読み込みの間は JS が止まるので、動きは transform と opacity だけで作る（止まらず動く） */
+#gate { position: fixed; inset: 0; z-index: 48; background: #181818; color: #fff; font: 300 14px MN, LL, NL, NJ, sans-serif; transition: opacity 1.8s ease; cursor: default; -webkit-tap-highlight-color: transparent; }
+#gate button { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; outline: none; }
+#gate.set button { cursor: pointer; } #gate.off { opacity: 0; pointer-events: none; }
+#gate h1 { position: absolute; left: 0; right: 0; top: 25%; margin: 0; font: inherit; font-size: clamp(17px, 2.4vw, 32px); letter-spacing: .3em; text-indent: .3em; animation: gIn 1.4s .15s ease both; }
+.gR { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; } .gR path { fill: none; stroke: currentColor; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+#gate button > .gR, .gW { position: absolute; left: 12%; top: 42%; width: 76%; height: 18vh; } #gate button > .gR { opacity: .2; transition: opacity 1.2s ease; } #gate.set button > .gR { opacity: 1; }
+.gW { overflow: hidden; color: #96f0cd; transition: opacity 1.6s ease; } .gW > i { position: absolute; inset: 0; } .gW { animation: gA 9s cubic-bezier(.15,.6,.3,1) both; } .gW > i { animation: gB 9s cubic-bezier(.15,.6,.3,1) both; }
+#gate.set .gW { opacity: 0; }
+#gate b { position: absolute; left: 50%; top: 73%; width: 54px; height: 54px; margin: -27px; border: 1px solid rgba(255,255,255,.75); border-radius: 50%; opacity: 0; transition: opacity 1s .5s ease; } #gate b::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #96f0cd; }
+#gate u { position: absolute; inset: -1px; border: 1px solid #96f0cd; border-radius: 50%; animation: gP 2.6s ease-out infinite; }
+#gate p { position: absolute; left: 0; right: 0; top: calc(73% + 40px); margin: 0; font-size: 12px; letter-spacing: .2em; text-indent: .2em; opacity: 0; transition: opacity 1s .5s ease; } #gate p::after { content: 'クリックではじめる'; } @media (pointer: coarse) { #gate p::after { content: '触れてはじめる'; } }
+#gate.set b { opacity: 1; } #gate.set p { opacity: .85; }
+html.again #gate { transition-duration: .7s; } html.again #gate :is(h1, b, p) { display: none; }
+/* 先に景色と音、少し遅れて開始画面の字と絵 */
+#title, body.titling #credit { transition: opacity 1.4s 1.1s ease; } html.again :is(#title, body.titling #credit) { transition: none; } body.gating #title, body.gating.titling #credit { opacity: 0; }
+@keyframes gIn { from { opacity: 0; } } @keyframes gA { from { transform: translateX(-100%); } to { transform: translateX(-8%); } } @keyframes gB { from { transform: translateX(100%); } to { transform: translateX(8%); } }
+@keyframes gP { from { transform: none; opacity: .8; } to { transform: scale(1.9); opacity: 0; } }

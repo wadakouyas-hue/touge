@@ -517,6 +517,9 @@
   - 確認は `[MENU=1] node tools/test_ambience.mjs <コース> '[{"m":300,"season":"autumn","night":1}]' [phone]`（大きさ dB と、鳴る物の割合）
   - 群サイとエムウェーブは順走だけ（COURSES の one、settings.reverse を false にする）。逆走の AI の記録6本は削除、前の逆走の走行記録は端末に残るが出さない
   - data.wear（0〜1）= ひび・補修跡を描く割合（25m ごと、見た目だけで凹凸は同じ）。乗鞍 0.15。乗鞍の赤白の柱（snowPole・橋のたもと）は外した
+- 入口の画面（v0.158、yas 2026-12-30「疑似ロード画面作ってタップしたらタイトル画面」）: js/ui/gate.js Gate、index.html の #gate、css の末尾。初めて開いた時だけ、読み込み（稜線の線が伸びる。JS が止まっている間も動くよう transform と opacity だけ。伸びる速さは時間で決まり、実際の割合ではない）→「触れてはじめる」→ 音（sound.veil / fadeIn 2.6秒）と景色 → 約1秒遅れて開始画面
+  - ゲームの中の読み直し（車・コースの変更、開始画面へ戻る、レクチャー）は、印 sessionStorage touge.in を残して触れずに開く。**読み直しは location.reload() でなく again()、ほかの URL へ移る時は先に stay() を呼ぶ**。この時、iPhone は次に触れるまで無音（ブラウザの決まり）
+  - 試験の自動操作（navigator.webdriver）では入口を出さない。`?gate=1` で出る。確認は `node tools/test_gate.mjs <保存先> [phone]`
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す
