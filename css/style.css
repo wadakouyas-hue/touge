@@ -76,7 +76,7 @@ input[type=range] { accent-color: var(--ac); outline: none; }
 #touch.tilt #tAccel { right: max(3vw, env(safe-area-inset-right)); }
 #touch.tilt #tBrake { left: max(3vw, env(safe-area-inset-left)); }
 /* 傾き：今のハンドルの回転量を見せるだけの小さな絵（触っても動かない） */
-#touch.tilt #tSteer { left: calc(max(3vw, env(safe-area-inset-left)) + 12.6vw); width: 27vh; height: 27vh; border-radius: 50%; pointer-events: none; }
+#touch.tilt #tSteer { left: calc(max(3vw, env(safe-area-inset-left)) + 12.2vw); width: 27vh; height: 27vh; border-radius: 50%; pointer-events: none; }
 #touch.tilt .tsw { display: none; }
 #touch.pad #tAccel { right: max(3vw, env(safe-area-inset-right)); }
 #touch.pad #tBrake { right: calc(max(3vw, env(safe-area-inset-right)) + 14vw); }
