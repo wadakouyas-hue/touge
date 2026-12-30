@@ -41,15 +41,25 @@
   <p id="tTicket"></p>
   <button id="tCourse" class="tPick" aria-label="コースを選ぶ"></button>
   <button id="tCar" class="tPick" aria-label="車を選ぶ"></button>
-  <button id="tCry" class="tPick" aria-label="黒いCR-Yと走る"></button>
+  <button id="tCry" class="tPick" aria-label="黒いCR-Yに挑戦"></button>
   <button id="tZukan" class="tPick" aria-label="信州図鑑"></button>
-  <button id="tCryEnd" class="tPick" aria-label="モードを終わる"></button>
   <button id="startBtn" data-first aria-label="スタート"></button>
   <div id="tItems">
     <button id="tSky"></button><button id="tGhost"></button><button id="tLesson"></button><button id="tReplay"></button><button id="tRank"></button><button id="tSet"></button><button id="tFullT"></button>
   </div>
   <p id="tNote">架空の走行を楽しむドライブシミュレーターです。実際の道路では交通ルールを守り、安全運転をお願いします。</p>
   <span id="titleVer"></span>
+</div>
+
+<div id="cry" class="layer" data-spatial>
+  <div id="cryBox">
+    <div class="cyHead"><h2>黒いCR-Yに挑戦</h2><button id="cryClose" aria-label="閉じる"></button></div>
+    <button id="crySw" role="switch" data-first><span>いっしょに走る</span><small id="crySwT"></small><s class="sw"></s></button>
+    <div id="cryLv"></div>
+    <div id="cryCups"></div>
+    <p class="cyText">今選んでいるコースのスタートラインで、黒いCR-Yが待っています。先にゴールすると、コースと向きごとにトロフィーが残ります。</p>
+    <div id="cryCar"></div>
+  </div>
 </div>
 
 <div id="result" class="layer" data-spatial>

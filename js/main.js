@@ -55,13 +55,13 @@ import { Ridge, icon, planIcon } from './ui/ridge.js';
 import { showTicket } from './ui/ticket.js';
 import { SettingsView, pic } from './ui/settings.js';
 import { ResultRidge } from './ui/result.js';
-import { LEVELS, readMode, setMode, pace as paceOf, Trophies, runKey, allKeys, cupSvg, CAR_IMG } from './game/cry.js';
+import { LEVELS, pace as paceOf, Trophies, runKey, allKeys, cupSvg, CAR_IMG } from './game/cry.js';
 import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
 import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/replay.js';
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.160.0';
+export const VERSION = '0.161.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -81,11 +81,11 @@ const LESSON = /[?&]lesson=1/.test(location.search), lessonRep = LESSON ? await 
 const lessonUrl = (on) => { const q = new URLSearchParams(location.search); if (on) q.set('lesson', '1'); else q.delete('lesson'); return location.pathname + (q.size ? '?' + q : ''); };
 if (LESSON && !lessonRep) { stay(); location.replace(lessonUrl(false)); }
 if (lessonRep) Object.assign(settings, { car: lessonRep.car, course: LESSON_COURSE, reverse: false, drive: 'auto', rival: 'off', weather: 'clear', timeMode: 'fixed', time: 12, flow: 0, autoReturn: false, hShifter: false });
-if (settings.rival === 'crx' || settings.rival === 'ai') settings.rival = 'best'; // 黒いCR-Y はゴーストの切り替えから外し、専用のモードにした（v0.160）
-// 黒いCR-Y と走るモード（game/cry.js）：コース・向き・ゴーストだけを一時的に使う。いつもの物は home に置き、保存にはそちらを書く
-const CRY = LESSON ? null : readMode(), home = CRY && { course: settings.course, reverse: settings.reverse, rival: settings.rival };
-if (CRY) Object.assign(settings, { course: CRY.c, reverse: !!CRY.rev, rival: 'crx' });
-const saveSettings = () => { if (!LESSON) localStorage.setItem('touge.settings', JSON.stringify({ ...settings, ...home })); };
+if (settings.rival === 'crx' || settings.rival === 'ai') settings.rival = 'best'; // 黒いCR-Y はゴーストの切り替えから外した（v0.160）
+// 黒いCR-Y に挑戦（game/cry.js、v0.161）：オンの間は、ゴーストの代わりに CR-Y が走る。rv() = 今いっしょに走る相手
+if (!settings.cry || !LEVELS[settings.cry.lv]) settings.cry = { on: false, lv: 0 };
+const cryOn = () => !LESSON && settings.cry.on, rv = () => (cryOn() ? 'crx' : settings.rival);
+const saveSettings = () => { if (!LESSON) localStorage.setItem('touge.settings', JSON.stringify(settings)); };
 
 // ---------- 準備 ----------
 // iPhone など画面で操作する端末（試す用）：軽くして、画面の操作を出す。?touch=1 でも試せる
@@ -177,7 +177,7 @@ const car = new Vehicle(spec, course);
 const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? spec.drive : settings.drive);
 spec.stockTireWidth = spec.tireWidth; // 純正の幅（setTire が tireWidth を書き換えるので取っておく）
 // チケットと開放、車ごとに付けているパーツ（game/garage.js）
-const garage = new Garage({ car: spec.id, course: home?.course || curCourse.id }, LESSON ? { getItem: (k) => localStorage.getItem(k), setItem() {}, removeItem() {} } : undefined);
+const garage = new Garage({ car: spec.id, course: curCourse.id }, LESSON ? { getItem: (k) => localStorage.getItem(k), setItem() {}, removeItem() {} } : undefined);
 if (['down', 'up'].includes(settings.tireWidth)) garage.setFit(spec.id, 'width', settings.tireWidth); // v0.39 の幅の設定を引き継ぐ
 for (const k of ['tireType', 'tireWidth', 'susp', 'muffler', 'camberF', 'camberR', 'muffle', 'exPitch']) delete settings[k];
 saveSettings();
@@ -234,7 +234,7 @@ function ghostOf(who) { // who = AIS の名前、null = 自分のベスト
   if (!ai) m.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide });
   m.wheels.forEach((w, i) => { w.steerG.position.set((i % 2 ? 1 : -1) * (i < 2 ? sp.trackF : sp.trackR) / 2, 0, i < 2 ? -a : sp.wheelbase - a); m.root.add(w.steerG); });
   for (const w of m.wheelSet) m.root.add(w);
-  const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } o.castShadow = false; }); G.fade(G.op); };
+  const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } if (!ai) o.castShadow = false; }); G.fade(G.op); };
   G.op = 0.35; G.fade = (v) => { G.op = v; for (const q of G.mats) q.opacity = v; };
   style(); m.glbReady.then(style); m.root.visible = false; scene.add(m.root);
   return (ghosts[k] = G);
@@ -251,12 +251,12 @@ const soundNote = () => { let q = null; try { q = JSON.parse(localStorage.getIte
 sound.onFault = (f) => { localStorage.setItem('touge.sndfix', JSON.stringify({ ...f, v: VERSION, when: new Date().toLocaleString('ja-JP') })); soundNote(); };
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
-// ゴースト：settings.rival = best 自分のベスト／last 直前／crx 黒いCR-X（CRY のモードだけ）／off 無し（v0.47 までは settings.ghost のあり・なし）
+// ゴースト：settings.rival = best 自分のベスト／last 直前／off 無し（v0.47 までは settings.ghost のあり・なし）
 if (!settings.rival) settings.rival = settings.ghost === false ? 'off' : 'best';
 delete settings.ghost;
 if (settings.rival === 'off' && !LESSON) settings.rival = 'best'; // 「なし」は v0.148 で無くした（AI・直前・ベストの3つ、yas 2026-12-29）
 const lastGhost = {}; // 直前の走りのゴースト（車と駆動方式ごと。リプレイの「直前」の記録から作る）
-const aiData = {}, aiRec = (laps) => (settings.rival === 'last' ? lastGhost[taKey()] || null : CRY ? paceOf(aiRecord(aiData.crx, laps), LEVELS[CRY.lv].k) : null); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
+const aiData = {}, aiRec = (laps) => (cryOn() ? paceOf(aiRecord(aiData.crx, laps), LEVELS[settings.cry.lv].k) : settings.rival === 'last' ? lastGhost[taKey()] || null : null); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
 const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec(t.laps); attachGhost(t); return t; };
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
@@ -281,12 +281,17 @@ if (course.circuit) { car.startTemp = 50; car.resetTireTemps(); }
 let metF = 0; // 今どこまで走ったか（0〜1）。出会った場所の記録に使う
 const runMet = new Map(); // この走行で出会った生きもの id → [回数, 初めてか, 初めに出会った所の割合]（v0.109、結果画面に出す）
 const metNow = { id: null, list: [], paint: (cv, id) => { const S = zukanById[id]; cv.height = 208; cv.width = S.scene ? 347 : 208; paint(cv, S, true, skySt?.season === 'winter', 'rgba(176,182,179,.62)'); } }; // 中央の円に出す、いちばん新しい出会いと、種類ごとのめずらしさ
+let started = false, paused = false;
+// 車を置く場所。CR-Y に挑戦する時の開始画面だけは、待っている CR-Y が大きく見えるよう線の約14m 手前に寄せ、スタートを押すと元の場所から走る
+const startAt = () => { const a = course.spawnIdx, b = course.lineStart; return !started && cryOn() ? b + Math.sign(a - b) * Math.min(7, Math.abs(a - b)) : a; };
+const putCar = () => { const i = startAt(); car.place(course.px[i], course.pz[i], course.runYawAt(i)); roadHint._ri = i; autoRet.reset(i); settle(); };
+function settle() { car.input.brake = 1; for (let k = 0; k < 400; k++) car.step(1 / PHYS_HZ); car.input.brake = 0; }
 function placeAtStart() {
   runMet.clear(); metNow.id = null; metNow.list.length = 0; rareFx.hide(); metF = 0;
   document.getElementById('result').classList.remove('open');
-  const i = course.spawnIdx;
+  const i = startAt();
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
-  ta.reset(); if (settings.rival === 'last') ta.rival = aiRec(ta.laps); cones?.reset(); drift?.reset(); wild?.reset(); flora?.reset();
+  ta.reset(); if (rv() === 'last') ta.rival = aiRec(ta.laps); cones?.reset(); drift?.reset(); wild?.reset(); flora?.reset();
   roadHint._ri = i;
   autoRet.reset(i);
   newSky(); if (TOUCH) calmShadows(scene); // 影の材質の取り合いをなくす（world/bundle.js）
@@ -309,7 +314,7 @@ function autoReturn(idx) {
 }
 placeAtStart();
 // 開始画面で車が地面に立って見えるように、少しだけ物理を進めておく
-car.input.brake = 1; for (let k = 0; k < 400; k++) car.step(1 / PHYS_HZ); car.input.brake = 0;
+settle();
 
 // ---------- 視点 ----------
 const VIEWS = ['bonnet', 'chase'];
@@ -496,7 +501,7 @@ const devGo = async () => {
   if (garage.dev) {
     garage.setDev(false);
     if (!garage.has('cars', spec.id) || HIDDEN.includes(spec.id)) settings.car = FREE.car;
-    if (!garage.has('courses', home?.course || curCourse.id)) (home || settings).course = FREE.course;
+    if (!garage.has('courses', curCourse.id)) settings.course = FREE.course;
     saveSettings(); again(); return;
   }
   if (!await checkDevPassword($('mDevPw').value)) { showDev('パスワードが違います'); return; }
@@ -564,33 +569,39 @@ async function loadInfo() {
 const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
 async function pickCourse(rank = false) {
   if (!coursesInfo) await loadInfo();
-  picker.open({ kind: rank ? 'rank' : 'course', title: rank ? 'ランキング' : 'コース', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
-    onPick: (id, rev) => { if (CRY) { goCry(id, rev, CRY.lv); return; } settings.course = id; settings.reverse = rev; saveSettings(); again(); } });
+  picker.open({ kind: rank ? 'rank' : 'course', title: rank ? 'ランキング' : 'コース', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes, Object.keys(trophies.d).length ? trophies : null), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
+    onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); again(); } });
 }
-// 黒いCR-Y と走るモード：コースと速さを選ぶ画面。開放していないコースも、このモードの間は走れる
-const trophies = new Trophies(), goCry = (c, rev, lv) => { setMode({ c, rev, lv }); again(); };
-async function pickCry() {
-  if (!coursesInfo) await loadInfo();
-  picker.open({ kind: 'course', cry: { lv: CRY?.lv ?? 0, trophies }, title: '黒いCR-Yと走る', items: courseItems(COURSES, coursesInfo, carName, false, aiTimes, { trophies }), current: CRY ? curCourse.id : null, start: curCourse.id, rev: !!settings.reverse, okLabel: 'CR-Yと走る', onPick: goCry });
-}
+// 黒いCR-Y に挑戦：開始画面のボタンと、そこから開く画面（オン・オフ、速さ、トロフィー、説明）
+const trophies = new Trophies(), cryEl = $('cry'), cryOpen = () => cryEl.classList.contains('open');
+{ const A = AIS.crx, c = CARS.find((q) => q.id === A.car), s = { ...c }, m = c.stockMass || c.mass; applyEngineParts(s, A.parts);
+  $('cryCar').innerHTML = `<img src="${CAR_IMG}" alt=""><span><b>${carCard(c).jp}</b><small>${carCard(c).sub}・${enginePower(s).ps}PS・${m - weightCut(m)}kg・${c.drive}</small><small>${A.partsText}</small></span>`;
+  $('cryLv').innerHTML = LEVELS.map((l, i) => `<button data-lv="${i}">${cupSvg(i)}<b>${l.name}</b><small></small></button>`).join('');
+  $('cryClose').innerHTML = icon('close'); }
 function syncCry() {
-  const K = allKeys(COURSES), n = K.filter((k) => trophies.get(k) >= 0).length;
-  document.body.classList.toggle('crying', !!CRY);
-  $('tCry').innerHTML = CRY ? pickHtml(`<img src="${CAR_IMG}" alt="">`, 'CR-Yの速さを変える', LEVELS[CRY.lv].name, ta.rival ? fmt(ta.rival.time) : '') : pickHtml(`<img src="${CAR_IMG}" alt="">`, 'いっしょに走る', '黒いCR-Y', `${cupSvg(0)}${n} / ${K.length}`);
-  if (CRY) { $('titleName').textContent = '黒いCR-Yと走る'; $('tCryEnd').innerHTML = pickHtml(icon('home'), 'モードを終わる', 'いつもの画面へ'); }
+  const on = cryOn(), { lv } = settings.cry, K = allKeys(COURSES), got = K.map((k) => trophies.get(k)), n = got.filter((v) => v >= 0).length, rec = aiRecord(aiData.crx, ta.laps), now = trophies.get(runKey(curCourse, settings.reverse));
+  $('tCry').classList.toggle('on', on);
+  $('tCry').innerHTML = `<i><img src="${CAR_IMG}" alt=""></i><span><small>${on ? `オン<em>${LEVELS[lv].name}</em>` : 'オフ'}<em>${cupSvg(0)}${n} / ${K.length}</em></small><b>黒いCR-Yに挑戦</b></span><s class="sw"></s>`;
+  $('crySw').setAttribute('aria-checked', on); cryEl.classList.toggle('on', on); $('crySwT').textContent = on ? 'オン' : 'オフ';
+  [...$('cryLv').children].forEach((b, i) => { b.classList.toggle('on', i === lv); b.setAttribute('aria-pressed', i === lv); b.querySelector('small').textContent = rec ? fmt(rec.time * LEVELS[i].k) : '--'; });
+  $('cryCups').innerHTML = `<p><b>${n}</b> / ${K.length}</p>${LEVELS.map((l, i) => `<p>${cupSvg(i)}<b>${got.filter((v) => v === i).length}</b><small>${l.name}</small></p>`).join('')}<p class="here"><small>今のコース・${runLabel()}</small>${now < 0 ? '<small>まだなし</small>' : cupSvg(now) + `<small>${LEVELS[now].name}</small>`}</p>`;
 }
-$('tCry').onclick = () => { if (!CRY) { pickCry(); return; } CRY.lv = (CRY.lv + 1) % LEVELS.length; setMode(CRY); setRival('crx'); };
-$('tCryEnd').onclick = () => { setMode(null); again(); };
+const setCry = (o) => { const was = cryOn(); Object.assign(settings.cry, o); saveSettings(); syncCry(); if (cryOn() !== was) putCar(); setRival(); };
+async function openCry(on) { cryEl.classList.toggle('open', on); document.body.classList.toggle('cryopen', on); if (!on) return; aiData.crx ||= await loadAi('crx', fileOf(curCourse), course.reverse); syncCry(); }
+$('tCry').onclick = () => openCry(true); $('cryClose').onclick = () => openCry(false);
+$('crySw').onclick = () => setCry({ on: !settings.cry.on });
+$('cryLv').onclick = (e) => { const b = e.target.closest('[data-lv]'); if (b) setCry({ lv: +b.dataset.lv }); };
+cryEl.onclick = (e) => { if (e.target === cryEl) openCry(false); }; // 画面の外側（景色）を押しても閉じる
 $('mCar').textContent = carCard(spec).jp;
 // ゴーストの相手を選ぶ（開始画面のボタンと、設定「画面」の「ゴースト」）
-async function setRival(v) {
-  settings.rival = v; saveSettings();
-  if (v === 'last' && !lastGhost[taKey()]) { const k = taKey(), g = ghostOfReplay(await loadReplay(rpKey('last')).catch(() => null)); if (g && !lastGhost[k]) lastGhost[k] = g; if (settings.rival !== v) return; }
-  if (AIS[v]) { aiData[v] ||= await loadAi(v, fileOf(curCourse), course.reverse); if (settings.rival !== v) return; if (aiData[v]) ghostOf(v); }
-  ta.rival = aiRec(ta.laps);
-  $('tGhost').innerHTML = barHtml('ghost', 'ゴースト', v === 'last' ? (ta.rival ? '直前の走り' : '直前（まだなし）') : ta.best ? 'ベスト' : 'ベスト（まだなし）'); syncCry();
+async function setRival(v = settings.rival) {
+  settings.rival = v; saveSettings(); const w = rv();
+  if (w === 'last' && !lastGhost[taKey()]) { const k = taKey(), g = ghostOfReplay(await loadReplay(rpKey('last')).catch(() => null)); if (g && !lastGhost[k]) lastGhost[k] = g; if (rv() !== w) return; }
+  if (AIS[w]) { aiData[w] ||= await loadAi(w, fileOf(curCourse), course.reverse); if (rv() !== w) return; if (aiData[w]) ghostOf(w); }
+  ta.rival = aiRec(ta.laps); $('tGhost').disabled = w === 'crx';
+  $('tGhost').innerHTML = barHtml('ghost', 'ゴースト', w === 'crx' ? 'CR-Yに挑戦中' : v === 'last' ? (ta.rival ? '直前の走り' : '直前（まだなし）') : ta.best ? 'ベスト' : 'ベスト（まだなし）'); syncCry();
 }
-$('tGhost').onclick = () => setRival(settings.rival === 'last' ? 'best' : 'last'); // 押すたびに 直前 ⇔ ベスト（黒いCR-Y は専用のモードへ、yas 2026-12-30）
+$('tGhost').onclick = () => setRival(settings.rival === 'last' ? 'best' : 'last'); // 押すたびに 直前 ⇔ ベスト
 const barHtml = (k, a, b) => `${icon(k)}<span>${a}</span><small>${b}</small>`;
 // 開始画面の3つの大きなボタン（コース・車・信州図鑑）：絵、何をするボタンか、今の中身、先がある印
 const pickHtml = (art, what, name, more = '') => `<i>${art}</i><span><small>${what}</small><b>${name}</b>${more ? `<em>${more}</em>` : ''}</span>${icon('next')}`;
@@ -601,7 +612,7 @@ function fitCar() { const e = $('tCar').querySelector('span'), st = $('tCar').st
 addEventListener('resize', fitCar); document.fonts?.ready.then(fitCar);
 function syncTitleCar() { const p = paintById(fit.paint), c = p && fit.paint !== 'stock'; $('tCar').innerHTML = pickHtml(c ? `<u style="background:#${p.hex.toString(16).padStart(6, '0')}"></u>` : `<img src="img/cars/${spec.id}.png" alt="">`, '車を選ぶ', carCard(spec).jp); fitCar(); }
 $('mCar').onclick = $('tCar').onclick = pickCar;
-$('tCourse').onclick = () => (CRY ? pickCry() : pickCourse());
+$('tCourse').onclick = () => pickCourse();
 $('tRank').innerHTML = barHtml('rank', 'ランキング', ''); $('tRank').onclick = () => pickCourse(true);
 // 生きもの図鑑（v0.102）
 const syncZukan = () => { $('tZukan').innerHTML = pickHtml(icon('zukan'), '図鑑を見る', '信州図鑑', `${zukan.count} / ${ALL.length}`); };
@@ -707,10 +718,9 @@ $('mapSkip').onclick = () => { mapper.next(true); showMapperStep(); };
 $('mapCancel').onclick = () => { $('mapper').classList.remove('open'); mapper = null; };
 
 // ---------- 開始画面 ----------
-let started = false, paused = false;
 async function begin(drive = true) {
   $('title').style.display = 'none'; document.body.classList.remove('titling');
-  started = true; camera.clearViewOffset(); chaseInit = false;
+  started = true; camera.clearViewOffset(); chaseInit = false; if (cryOn()) putCar();
   if (touch) { touch.show(true); layout.apply(); if (touch.mode === 'tilt') touch.requestTilt(); }
   try { await sound.start(engineLayout()); applyEngineSound(); } catch (e) { console.warn('音が出せません', e); }
   if (!drive) return;
@@ -724,7 +734,7 @@ async function begin(drive = true) {
 $('startBtn').onclick = () => { AutoFile.ask(); begin(); };
 document.body.classList.add('titling');
 function syncTitle() {
-  setRival(settings.rival); syncTitleCar();
+  setRival(); syncTitleCar();
   syncParts();
   { const L = skyLabel(sky, skySt); $('tSky').innerHTML = barHtml('sky', '空模様', `${L.when}・${L.sky}`); }
 }
@@ -741,13 +751,24 @@ async function syncTitleReplay() {
 $('tReplay').onclick = async () => { await begin(false); startReplay(titleRep); };
 // 開始画面のカメラ：車を斜め前から（車は画面の右寄り）
 function updateTitleCamera(now) {
+  for (const l of model.lamps) l.visible = true;
+  if (cryOn() && ta.rival?.ai) { cryCamera(now); return; }
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(car.quat); f.y = 0; f.normalize();
   const a = 0.5 + Math.sin(now / 9000) * 0.16, d = 7.4, side = new THREE.Vector3(-f.z, 0, f.x);
   camera.position.copy(car.pos).addScaledVector(f, Math.cos(a) * d).addScaledVector(side, -Math.sin(a) * d);
   camera.position.y = Math.max(car.pos.y + 0.75, course.heightAt(camera.position.x, camera.position.z, null, car.pos.y).h + 0.5);
   camera.up.set(0, 1, 0); camera.lookAt(car.pos.x, car.pos.y + 0.45, car.pos.z); camera.fov = 42;
   camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, innerHeight * 0.11, innerWidth, innerHeight);
-  for (const l of model.lamps) l.visible = true;
+}
+// CR-Y に挑戦する時の開始画面：自分の車の右後ろから、スタートの線で待つ CR-Y を見る（自分の車は画面の真ん中、CR-Y は右）
+const cryAt = new THREE.Vector3(), cryQ = new THREE.Quaternion();
+function cryCamera(now) {
+  if (!ta.ghostAt(0, cryAt, cryQ)) return;
+  const f = cryAt.clone().sub(car.pos); f.y = 0; f.normalize(); const P = camera.position, o = Math.sin(now / 9000) * 0.25, len = spec.wheelbase / 2 + 6.6;
+  P.copy(car.pos).addScaledVector(f, -len); P.x += -f.z * (2.1 + o); P.z += f.x * (2.1 + o);
+  P.y = Math.max(car.pos.y + 1.15, course.heightAt(P.x, P.z, null, car.pos.y).h + 0.6);
+  camera.up.set(0, 1, 0); camera.lookAt(car.pos.x + (cryAt.x - car.pos.x) * 0.4, car.pos.y + (cryAt.y - car.pos.y) * 0.4 + 0.35, car.pos.z + (cryAt.z - car.pos.z) * 0.4); camera.fov = 31;
+  camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.27, innerHeight * 0.07, innerWidth, innerHeight);
 }
 // 選択画面の後ろの景色：車の少し先の、建物や木より高い所から、道の斜め左の空と山を見る（一覧と重なる物を減らす）
 function pickerCamera() {
@@ -766,7 +787,7 @@ function showResult() {
   $('rsTitle').textContent = R.isBest ? (R.prev ? 'ベスト更新' : '初めての記録') : 'ゴール';
   $('rsTime').textContent = fmt(R.time);
   const cls = (d) => (d <= 0 ? 'fast' : 'slow'), notes = [], vs = (name, t) => notes.push(`${name} ${fmt(t)} <b class="${cls(R.time - t)}">${sign(R.time - t)}</b>`);
-  if (R.ai) { vs(R.ai.last ? '直前の走り' : AIS.crx.name, R.ai.time); if (CRY && R.ai.ai) { const w = R.time < R.ai.time, up = w && trophies.win(runKey(curCourse, settings.reverse), CRY.lv); $('rsTitle').innerHTML = w ? `${cupSvg(CRY.lv)}CR-Yより先にゴール` : 'CR-Yが先にゴール'; notes.push(`CR-Yの速さ：${LEVELS[CRY.lv].name}${up ? '・トロフィーを受け取りました' : ''}`); if (up) { sound.rare(1); backup(); syncCry(); } } }
+  if (R.ai) { vs(R.ai.last ? '直前の走り' : AIS.crx.name, R.ai.time); if (R.ai.ai) { const w = R.time < R.ai.time, up = w && trophies.win(runKey(curCourse, settings.reverse), settings.cry.lv); $('rsTitle').innerHTML = w ? `${cupSvg(settings.cry.lv)}CR-Yより先にゴール` : 'CR-Yが先にゴール'; notes.push(`CR-Yの速さ：${LEVELS[settings.cry.lv].name}${up ? '・トロフィーを受け取りました' : ''}`); if (up) { sound.rare(1); backup(); syncCry(); } } }
   if (R.prev) vs(R.isBest ? '前のベスト' : 'ベスト', R.prev.time);
   notes.push(`ランキング ${R.rank.place}位（${R.rank.of}件中・全車種）`);
   if (R.cones) notes.push(`パイロン ${R.cones}本 +${R.cones * 5}秒`);
@@ -819,7 +840,7 @@ function recordStep(dt, steerDeg) {
       recPost += dt; recorder.capture(ta.time + recPost, car, steerDeg);
       if (recPost > 3) {
         recorder.stop();
-        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, wild: wild?.log(), h: spec.cgHeight, sky: { ...skySt }, splits: ta.result ? [...ta.result.splits] : [], end: ta.time, pens: ta.penLog.length ? [...ta.penLog] : undefined, date: new Date().toISOString() });
+        const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, wild: wild?.log(), h: spec.cgHeight, cry: ta.rival?.ai ? LEVELS[settings.cry.lv].k : undefined, sky: { ...skySt }, splits: ta.result ? [...ta.result.splits] : [], end: ta.time, pens: ta.penLog.length ? [...ta.penLog] : undefined, date: new Date().toISOString() });
         backup();
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
         if (ta.result && ta.result.isBest) saveReplay(rpKey('best'), rep).catch(() => {});
@@ -829,6 +850,7 @@ function recordStep(dt, steerDeg) {
   }
   recPrev = ta.state;
 }
+let rpCry = null; // リプレイに映す CR-Y の記録（いっしょに走った時の速さ。挑戦していない走りでも、オンの間は今の速さで映す）
 let lastRep = null, lastPlayed = null, trackFx = null; // trackFx = リプレイのタイヤ痕
 // 火花・マフラーの火と煙（v0.130）。リプレイは再生の時刻の進み方に合わせる（とんだ時は消す）
 const carFx = new CarFx(scene, course, car, TOUCH ? 1 : renderer.getPixelRatio()); let fxT = null;
@@ -843,6 +865,7 @@ async function startReplay(kind) {
   if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
   openMenu(false); closeResult();
   if (!trackCams) trackCams = new TrackCams(course);
+  { const k = rep.cry || (cryOn() ? LEVELS[settings.cry.lv].k : 0); rpCry = null; if (k) { aiData.crx ||= await loadAi('crx', fileOf(curCourse), course.reverse); rpCry = paceOf(aiRecord(aiData.crx, ta.laps), k); if (rpCry) ghostOf('crx'); } }
   player = new Player(rep); lastPlayed = rep; directors = {}; roadHint._ri = undefined; trackFx ||= new TrackFx(scene, course);
   if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); } // 走った時の空にする
   document.body.classList.add('replaying');
@@ -851,7 +874,7 @@ async function startReplay(kind) {
   syncReplayBar();
 }
 function endReplay() {
-  player = null;
+  player = rpCry = null;
   document.body.classList.remove('replaying');
   $('replayBar').classList.remove('on'); $('rpCams').classList.remove('on'); directors = {};
   placeAtStart();
@@ -962,7 +985,7 @@ const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
 // 入口の画面（v0.158）。閉じるまで音は出さず、触れた時に音をゆっくり大きくする
 const gate = new Gate($('gate'), () => { sound.ctx?.resume().catch(() => {}); sound.fadeIn(2.6); }); if (!gate.open) sound.veil = true;
-const nav = new UiNav(input, () => (!gate.open ? { el: gate.el } : picker.opened ? { el: picker.el, picker } : mapper || layout?.editing ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? { el: $('title') } : null));
+const nav = new UiNav(input, () => (!gate.open ? { el: gate.el } : picker.opened ? { el: picker.el, picker } : mapper || layout?.editing ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? (cryOpen() ? { el: cryEl, back: () => openCry(false) } : { el: $('title') }) : null));
 const ridge = new Ridge($('title'), course, ta); document.fonts?.ready.then(() => { ridge.key = ''; ridge.draw(); });
 syncTitle(); syncTitleReplay(); if (lessonRep) startLesson();
 // iPhone の発熱を減らす（v0.64）：走っていない画面は1秒に約20回、走行中は60回まで（設定「画面のなめらかさ」で30回）。車の計算はいつも同じ細かさ
@@ -983,7 +1006,7 @@ function frame(now) {
   for (const ev of input.events) {
     if (lesson) { if (ev === 'menu') exitLesson(); continue; }
     if (layout.editing) { if (ev === 'menu') layout.cancel(); continue; }
-    if (ev === 'menu' && !picker.opened && !mapper) { if (resultOpen() && !paused) closeResult(); else openMenu(!paused); }
+    if (ev === 'menu' && !picker.opened && !mapper) { if (cryOpen()) openCry(false); else if (resultOpen() && !paused) closeResult(); else openMenu(!paused); }
     if (inUi || paused || mapper) continue;
     if (player) { if (ev === 'camera') setReplayView(RP_VIEWS[(RP_VIEWS.indexOf(rpView) + 1) % RP_VIEWS.length]); if (ev === 'reset' || ev === 'restart') endReplay(); continue; }
     if (ev === 'shiftUp' && !car.shiftUp()) needClutch();
@@ -1073,16 +1096,17 @@ function frame(now) {
   // ゴースト
   for (const g of Object.values(ghosts)) g.root.visible = false;
   ghostSeen = false;
-  const waiting = CRY && ta.state === 'ready', after = CRY && ta.state === 'finished' ? recPost : 0; // CR-Y のモード：スタートの線で待っていて、ゴールの後もそのまま走っていく
-  if (!player && started && settings.rival !== 'off' && ta.ref && (ta.state === 'running' || waiting && ta.rival || after) && ta.ghostAt(waiting ? 0 : ta.time + after, ghostPos, ghostQuat)) {
-    const ai = !!ta.rival?.ai, G = ghostOf(ai ? settings.rival : null), lift = ai ? 0 : recordLift(spec, ta.ref), ground = ai ? ta.rival.h : spec.cgHeight;
+  // CR-Y に挑戦：スタートの線で待っていて（開始画面でも見える）、リプレイにも映る
+  const inRep = !!player && !lesson && !!rpCry, waiting = !player && cryOn() && ta.state === 'ready' && !!ta.rival, ref = inRep ? rpCry : ta.ref, gt = inRep ? player.t : waiting ? 0 : ta.time;
+  if (ref && (inRep || rv() !== 'off') && (inRep || waiting || !player && started && ta.state === 'running') && ta.ghostAt(gt, ghostPos, ghostQuat, ref)) {
+    const ai = !!ref.ai, G = ghostOf(ai ? 'crx' : null), lift = ai ? 0 : recordLift(spec, ref), ground = ai ? ref.h : spec.cgHeight;
     ghostSeen = true; G.root.visible = true;
     const v = G.last ? Math.hypot(ghostPos.x - G.last.x, ghostPos.z - G.last.z) : 0; G.last = ghostPos.clone();
     G.wheels.forEach((w, i) => { const R = (i > 1 && G.spec.tireRadiusR) || G.spec.tireRadius; w.steerG.position.y = R - ground; if (v < 5) w.spinG.rotation.x -= v / R; });
     // ゴーストの灯：記録に踏み方は無いので、減速の強さから制動灯を決める
     const dv = G.v === undefined || dt <= 0 ? 0 : (G.v - v / dt) / dt; G.v = dt > 0 ? v / dt : G.v; G.dec = (G.dec || 0) + (dv - (G.dec || 0)) * Math.min(1, dt * 8); G.stop = G.dec > (G.stop ? 1 : 2) ? 1 : 0; if (waiting) { G.stop = 1; G.v = undefined; G.dec = 0; } lightMats(G.mats, lit.on, G.stop); if (G.model.lamp.pop) G.model.lamp.pop.visible = lit.on > 0.5;
     G.root.position.copy(ghostPos).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(ghostQuat), lift); G.root.quaternion.copy(ghostQuat);
-    if (ai) G.fade(Math.max(0.3, Math.min(1, (ghostPos.distanceTo(car.pos) - 5) / 9))); // 重なっている時は前が見えるように、うすくする
+    if (ai) { const d = ghostPos.distanceTo(car.pos), end = Math.min(1, (ref.time - gt) / 0.6); G.fade(Math.max(0.02, end) * (waiting && !started ? 1 : inRep ? Math.max(0.3, Math.min(1, (d - 1) / 3)) : Math.max(0.3, Math.min(1, (d - 5) / 9)))); } // 重なっている時は前が見えるように、うすくする。ゴールの線では、ふっと消える
   }
 
   if (!started) updateTitleCamera(now);
@@ -1132,4 +1156,4 @@ requestAnimationFrame(frame);
 // 開始画面から音を用意しておく。Chrome も iPhone も、画面に1回触れるまでは鳴らさせないので、その時に鳴り始める
 if (!LESSON) sound.start(engineLayout()).then(() => { applyEngineSound(); if (sound.ctx.state !== 'running') sound.revive(); }).catch((e) => console.warn('音が出せません', e));
 // 確認用
-window.__game = { get ghostSeen() { return ghostSeen; }, Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, meetAt: (id, f) => { metF = f; onMeet(id); }, allIds: ALL.map((s) => s.id), meter: lens, pace, layout, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { get ghostSeen() { return ghostSeen; }, ghostPos, Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, meetAt: (id, f) => { metF = f; onMeet(id); }, allIds: ALL.map((s) => s.id), meter: lens, pace, layout, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

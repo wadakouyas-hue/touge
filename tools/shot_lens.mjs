@@ -5,8 +5,8 @@ const { chromium, devices } = pw, [, , out = '/tmp/lens', list = '[{}]', dev] = 
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 for (const [n, o] of JSON.parse(list).entries()) {
   const ctx = await b.newContext(phone ? devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 760 } }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await openAll(p);
-  const st = { car: o.car || 'ep3', course: o.course || 'asakawa', view: 'chase', touchVer: 2, v53: true, v8: true, v93: true, weather: o.weather || 'clear', timeMode: 'fixed', time: 13, rival: 'crx', v147: true, v1471: true, meter: 'lens', ...o.set };
-  await p.addInitScript((v) => { localStorage['touge.settings'] = JSON.stringify(v); sessionStorage['touge.mode'] = JSON.stringify({ c: v.course, rev: !!v.reverse, lv: 2 }); }, st);
+  const st = { car: o.car || 'ep3', course: o.course || 'asakawa', view: 'chase', touchVer: 2, v53: true, v8: true, v93: true, weather: o.weather || 'clear', timeMode: 'fixed', time: 13, cry: { on: true, lv: 2 }, v147: true, v1471: true, meter: 'lens', ...o.set };
+  await p.addInitScript((v) => { localStorage['touge.settings'] = JSON.stringify(v); }, st);
   await p.goto('http://localhost:8123/' + (phone ? '?touch=1' : '')); await p.waitForFunction(() => window.__game && document.body.classList.contains('titling'), null, { timeout: 60000 });
   await p.evaluate(() => document.getElementById('startBtn').click()); await p.waitForTimeout(400);
   const r = await p.evaluate(async (o) => {

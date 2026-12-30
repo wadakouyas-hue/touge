@@ -46,7 +46,7 @@ export class Ridge {
     const W = innerWidth, H = innerHeight, cs = getComputedStyle(this.el), il = parseFloat(cs.paddingLeft) || 0, ir = parseFloat(cs.paddingRight) || 0, key = [W, H, il, ir].join(); if (key === this.key || !W || !H) return; this.key = key;
     const ph = H <= 480, u = Math.max(ph ? 0.8 : 0.72, ph ? Math.min(W / 844, H / 390) : Math.min(W / 1280, H / 720)), S = this.el.style;
     const L = Math.max((ph ? 34 : 60) * u, il + 8), R = Math.max((ph ? 34 : 60) * u, ir + 8);
-    S.setProperty('--u', u + 'px'); S.setProperty('--L', L + 'px'); S.setProperty('--R', R + 'px');
+    S.setProperty('--u', u + 'px'); S.setProperty('--L', L + 'px'); S.setProperty('--R', R + 'px'); { const c = document.getElementById('cry')?.style; c?.setProperty('--u', u + 'px'); c?.setProperty('--L', L + 'px'); }
     const r = (ph ? 32 : 46) * u, x0 = L + r, x1 = W - R - (ph ? 34 : 50) * u, down = this.Y[0] > this.Y[this.Y.length - 1], y0 = H - (ph ? (down ? 100 : 112) : (down ? 146 : 160)) * u, y1 = H - (ph ? 112 : 160) * u - H * (ph ? 0.145 : 0.13);
     const lo = Math.min(...this.Y), top = (ph ? 45 + 4 * 40 + 3 * 5 + 7 : 96 + 4 * 72 + 3 * 16 + 14) * u + r, k = Math.min((y0 - y1) / Math.max(25, Math.max(...this.Y) - lo), Math.max(0.01, y0 - top) / Math.max(0.1, this.Y[0] - lo)) /* top = スタートの丸が、上の4つのボタン（css の --py・--ph・--gap）に重ならない高さ */, P = this.Y.map((y, i) => [x0 + (x1 - x0) * i / (this.Y.length - 1), y0 - (y - lo) * k]), s = P[0], e = P[P.length - 1];
     const d = P.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');

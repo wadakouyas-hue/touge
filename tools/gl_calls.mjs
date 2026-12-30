@@ -4,7 +4,7 @@ import pw from './browser.mjs'; const { chromium, devices } = pw; import { openA
 const [,, cid = 'togakushi', port = '8123', secs = '12', time = '14'] = process.argv;
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await b.newContext({ ...devices['iPhone 13 landscape'], defaultBrowserType: undefined }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await openAll(p);
-await p.addInitScript(([c, t]) => { sessionStorage['touge.mode'] = JSON.stringify({ c: c, rev: false, lv: 2 }); localStorage.setItem('touge.settings', JSON.stringify({ course: c, touchVer: 2, touchSteer: 'swipe', v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: +t, view: 'chase', rival: 'crx' })); }, [cid, time]);
+await p.addInitScript(([c, t]) => { localStorage.setItem('touge.settings', JSON.stringify({ cry: { on: true, lv: 2 }, course: c, touchVer: 2, touchSteer: 'swipe', v53: true, weather: 'clear', v93: true, timeMode: 'fixed', time: +t, view: 'chase', rival: 'crx' })); }, [cid, time]);
 // 数える仕組みは、ページを読む前に入れる（束の描き方 js/world/bundle.js が、命令を包むため）。走っている間は絵を描かない
 await p.addInitScript(() => { const P = WebGL2RenderingContext.prototype, D = /^draw|^clear$/;
   for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k), f = d.value; if (typeof f !== 'function' || /^get|^is|^constructor/.test(k)) continue;

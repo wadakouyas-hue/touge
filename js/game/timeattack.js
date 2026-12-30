@@ -142,8 +142,8 @@ export class TimeAttack {
   say(m, t) { this.message = m; this.messageT = t; }
 
   // ゴーストの位置（time 秒時点）
-  ghostAt(t, outPos, outQuat) {
-    const g = this.ref && this.ref.ghost;
+  ghostAt(t, outPos, outQuat, ref = this.ref) {
+    const g = ref && ref.ghost;
     if (!g || g.length < 14) return false;
     const n = g.length / 7;
     const f = t / 0.1;

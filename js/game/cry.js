@@ -1,11 +1,9 @@
-// 黒いCR-Y と走るモード（v0.160、yas 2026-12-30）。全コースから選び、CR-Y の速さを3段階から選んで走る。先にゴールするとトロフィーの印が残る
-//   選んだコース・向き・速さは sessionStorage に置くので、いつものコースやゴーストの設定は変わらない（main.js の CRY・home）
+// 黒いCR-Y に挑戦（v0.161、yas 2026-12-31）。開始画面のボタンから小さな画面を開き、オン・オフと速さの3段階を選ぶ。コースは開始画面で選んでいる物のまま。先にゴールするとトロフィーの印が残る
+//   設定は settings.cry = { on, lv }（main.js の cryOn・rv）。オンの間はゴーストの代わりに CR-Y が走る
 import { aiFile, AIS } from './rival.js';
-const MODE = 'touge.mode', KEY = 'touge.cry';
-// k = CR-Y の記録の時間を何倍にのばすか [推]。1 = 記録のまま
-export const LEVELS = [{ name: 'ゆったり', k: 1.15 }, { name: '軽やか', k: 1.07 }, { name: '本来の走り', k: 1 }];
-export const readMode = () => { try { const m = JSON.parse(sessionStorage[MODE] || 'null'); return m && m.c && LEVELS[m.lv] ? m : null; } catch { return null; } };
-export const setMode = (m) => { try { if (m) sessionStorage[MODE] = JSON.stringify(m); else delete sessionStorage[MODE]; } catch { /* 使えない時はモードに入れない */ } };
+const KEY = 'touge.cry';
+// k = CR-Y の記録の時間を何倍にのばすか（yas 2026-12-31: ゆったり 25%・軽やか 15%）。1 = 記録のまま
+export const LEVELS = [{ name: 'ゆったり', k: 1.25 }, { name: '軽やか', k: 1.15 }, { name: '本来の走り', k: 1 }];
 
 // 記録の時間を k 倍にのばす（0.1秒ごとに並べ直す）。走る線は同じで、速さだけが 1/k になる
 export function pace(rec, k) {

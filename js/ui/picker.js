@@ -19,7 +19,7 @@ export class Picker {
     addEventListener('resize', () => { if (this.opened) { this.fit(); this.select(this.i); } });
     this.q('.pkTools').onchange = (e) => { const s = e.target.closest('select'); if (!s) return; this.pick[s.dataset.f] = s.value; this.applyTools(s.dataset.f); s.blur(); };
     // 順走・逆走の切り替え（コースの時だけ出る）
-    this.q('.pkInfo').onclick = (e) => { const b = e.target.closest('[data-rev]'); if (b) { this.rev = b.dataset.rev === '1'; this.select(this.i); } const l = e.target.closest('[data-lv]'); if (l) { this.cry.lv = +l.dataset.lv; this.select(this.i); } };
+    this.q('.pkInfo').onclick = (e) => { const b = e.target.closest('[data-rev]'); if (b) { this.rev = b.dataset.rev === '1'; this.select(this.i); } };
     // 開いている間のキーはゲームに渡さない
     addEventListener('keydown', (e) => {
       if (!this.opened) return;
@@ -41,7 +41,7 @@ export class Picker {
   get opened() { return this.el.classList.contains('open'); }
   // o: { title, items: [{ id, card, detail(rev) }], current, start = 始めに見せる物（無ければ current）, okLabel, onPick(id, rev), rev = 逆走か（コースだけ） }
   open(o) {
-    Object.assign(this, { rev: false, lock: null, tools: null, unit: '台', note: '', after: null, start: null, kind: '', cry: null }, o); this.sure = null; this.rev0 = this.rev; this.all = o.items;
+    Object.assign(this, { rev: false, lock: null, tools: null, unit: '台', note: '', after: null, start: null, kind: '' }, o); this.sure = null; this.rev0 = this.rev; this.all = o.items;
     this.q('h2').textContent = o.title;
     this.q('.pkTools').hidden = !this.tools; this.q('.pkMemo').textContent = this.note; this.el.dataset.kind = this.kind; this.el.classList.remove('info');
     this.q('.pkTk').hidden = !this.lock; if (this.lock) this.q('.pkTk b').textContent = this.lock.tickets();
@@ -81,7 +81,7 @@ export class Picker {
   // まだ開放していないか。lock = { has(id), tickets(), nextKm(), open(id) }
   locked(id) { return !!this.lock && !this.lock.has(id); }
   okText() {
-    const it = this.items[this.i], lock = this.locked(it.id), n = lock ? this.lock.tickets() : 0, use = !this.cry && it.id === this.current && (it.one || this.rev === this.rev0);
+    const it = this.items[this.i], lock = this.locked(it.id), n = lock ? this.lock.tickets() : 0, use = it.id === this.current && (it.one || this.rev === this.rev0);
     const b = this.q('.pkOk'); b.classList.toggle('off', lock && n < 1); b.classList.toggle('go', !lock);
     b.querySelector('i').innerHTML = svg(lock ? ICONS.apple : '<path d="M5 12.500l4.500 4.500L19 7.500"/>');
     b.querySelector('span').textContent = lock ? (n < 1 ? `りんごチケット不足（次の1枚まで あと ${this.lock.nextKm().toFixed(1)}km）` : this.sure === it.id ? 'もう一度押すと開放して使う' : `りんごチケット1枚で開放（残り ${n}枚）`) : use ? 'このまま使う' : this.okLabel;
@@ -92,7 +92,7 @@ export class Picker {
     const cards = this.cards;
     cards.forEach((b, k) => b.classList.toggle('on', k === i));
     if (scroll) { const h = cards[i].previousElementSibling; if (h?.tagName === 'H4') h.scrollIntoView({ block: 'nearest' }); cards[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    this.q('.pkInfo').innerHTML = this.items[i].detail(this.rev, this.box, this.cry?.lv);
+    this.q('.pkInfo').innerHTML = this.items[i].detail(this.rev, this.box);
     this.q('.pkInfo').scrollTop = 0;
     this.okText(); this.after?.(this.el);
   }
@@ -100,10 +100,6 @@ export class Picker {
   move(dx, dy) {
     if (dx) { const j = this.i + dx; if (j >= 0 && j < this.items.length) this.select(j, true); return; }
     if (!dy) return;
-    if (this.cry) { // 黒いCR-Y のモード：上下で、向きと速さを順に変える
-      const one = this.items[this.i].one, n = LEVELS.length, k = (one || !this.rev ? 0 : n) + this.cry.lv + dy; if (k < 0 || k >= (one ? n : 2 * n)) return;
-      this.rev = k >= n; this.cry.lv = k % n; this.select(this.i); return;
-    }
     if (this.kind === 'course' || this.kind === 'rank') { if (!this.items[this.i].one && this.rev !== dy > 0) this.flipRev(); return; }
     const c = this.cards, a = c[this.i], y = a.offsetTop, L = c.map((e, k) => [e.offsetTop, Math.abs(e.offsetLeft - a.offsetLeft), k]).filter((e) => (e[0] - y) * dy > 4);
     if (!L.length) return;
@@ -118,7 +114,7 @@ export class Picker {
       if (this.sure !== id) { this.sure = id; this.okText(); return; }
       if (!this.lock.open(id)) return;
     }
-    this.close(); if (this.cry) { this.onPick(id, !one && this.rev, this.cry.lv); return; } if (id !== this.current || !one && this.rev !== this.rev0) this.onPick(id, !one && this.rev);
+    this.close(); if (id !== this.current || !one && this.rev !== this.rev0) this.onPick(id, !one && this.rev);
   }
   close() { this.el.classList.remove('open', 'info'); document.body.classList.remove('picking'); }
 }
@@ -196,7 +192,7 @@ function rankHtml(all, carName, n) {
 // AIのゴースト（game/rival.js）のタイム。周回コースは決めた周回数の分
 const aiHtml = (name, t) => (!t ? '' : `<p class="pkNote">${name} ${Array.isArray(t) ? `${LAPS}周 ${fmt(t[LAPS - 1])}` : fmt(t)}</p>`);
 // rank = true はランキングの画面（記録だけを長く出す）
-export function courseItems(courses, info, carName, rank = false, ai = [], cry = null) { // cry = { trophies }：黒いCR-Y のモード
+export function courseItems(courses, info, carName, rank = false, ai = [], cups = null) { // cups = トロフィーの記録（1つでもある時だけ、カードに印を付ける）
   // ai = [{ name, times }]
   return courses.filter((c) => info[c.id]).map((m) => {
     // 道のデータの向き → 順走の向きにそろえる（flip のコースは逆にする）。逆走の時はさらに逆
@@ -204,14 +200,14 @@ export function courseItems(courses, info, carName, rank = false, ai = [], cry =
     const c0 = m.flip ? flip(info[m.id]) : info[m.id], km0 = (c0.length / 1000).toFixed(1) + 'km', D = m.dirs || ['順走', '逆走'];
     return {
       id: m.id, one: !!m.one, // one = 順走だけ
-      tip: m.name, card: `${mapSvg(c0)}<span class="pkName"><small>${esc(m.kind)}</small>${esc(m.name)}<small>${c0.pad ? `${c0.length}m・パイロン ${c0.cones}本` : `${c0.loop ? '1周 ' : ''}${km0}・標高差 ${c0.max - c0.min}m`}</small></span>${cry ? `<span class="cups">${(m.one ? [false] : [false, true]).map((r) => cry.trophies.get(runKey(m, r))).map((v) => (v < 0 ? '<i></i>' : cupSvg(v))).join('')}</span>` : ''}`,
-      detail(rev, box, lv = 0) {
+      tip: m.name, card: `${mapSvg(c0)}<span class="pkName"><small>${esc(m.kind)}</small>${esc(m.name)}<small>${c0.pad ? `${c0.length}m・パイロン ${c0.cones}本` : `${c0.loop ? '1周 ' : ''}${km0}・標高差 ${c0.max - c0.min}m`}</small></span>${cups ? `<span class="cups">${(m.one ? [false] : [false, true]).map((r) => cups.get(runKey(m, r))).map((v) => (v < 0 ? '<i></i>' : cupSvg(v))).join('')}</span>` : ''}`,
+      detail(rev, box) {
         if (m.one) rev = false; const c = m.revFile && rev ? info[m.id].rev : c0, km = (c.length / 1000).toFixed(1) + 'km', back = m.revFile ? false : !!rev !== !!m.flip; // revFile = 反対側の車線は別の道のデータ
-        const d = rev && !m.revFile ? flip(c) : c, dir = m.one && !cry ? '' : `<div class="pkDir">${m.one ? '' : `<button data-rev="0" class="${rev ? '' : 'on'}">${D[0]}</button><button data-rev="1" class="${rev ? 'on' : ''}">${D[1]}</button>`}${cry ? `<span class="pkLv">${LEVELS.map((l, i) => `<button data-lv="${i}" class="${i === lv ? 'on' : ''}">${l.name}</button>`).join('')}</span>` : ''}</div>`;
+        const d = rev && !m.revFile ? flip(c) : c, dir = m.one ? '' : `<div class="pkDir"><button data-rev="0" class="${rev ? '' : 'on'}">${D[0]}</button><button data-rev="1" class="${rev ? 'on' : ''}">${D[1]}</button></div>`;
         const rec = `<div data-part="rec"><p class="pkNote">走行記録ランキング（${m.one ? '' : D[rev ? 1 : 0] + '・'}全車種）</p>${rankHtml(rankings(c.dataId, back), carName, rank ? 50 : 5)}${ai.map((a) => aiHtml(a.name, a.times[`${(m.revFile && rev ? m.revFile : m.file).replace(/^data\/|\.json$/g, '')}-${back ? 'r' : 'f'}`])).join('')}</div>`;
         const [, nm, sub] = m.name.match(/^([^（]+)(?:（(.+)）)?$/) || [0, m.name], best = rankings(c.dataId, back)[0]?.list[0]; // 周回コースは決めた周回数のベスト
-        const t0 = cry && ai[0]?.times[runKey(m, rev)], cryT = Array.isArray(t0) ? t0[LAPS - 1] : t0, got = cry ? cry.trophies.get(runKey(m, rev)) : -1;
-        const facts = [sub, c.pad ? `${c.length}m` : `${c.loop ? '1周 ' : ''}${km}`, c.pad ? '' : `標高 ${c.min}〜${c.max}m`, best && !rank ? `ベスト ${fmt(best.t)}` : '', cry && cryT ? `CR-Y ${fmt(cryT * LEVELS[lv].k)}` : ''].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('') + (got >= 0 ? `<span>${cupSvg(got)}${LEVELS[got].name}</span>` : '');
+        const got = cups ? cups.get(runKey(m, rev)) : -1;
+        const facts = [sub, c.pad ? `${c.length}m` : `${c.loop ? '1周 ' : ''}${km}`, c.pad ? '' : `標高 ${c.min}〜${c.max}m`, best && !rank ? `ベスト ${fmt(best.t)}` : ''].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('') + (got >= 0 ? `<span>${cupSvg(got)}${LEVELS[got].name}</span>` : '');
         const head = `<h3><small>${esc(m.area)}</small>${esc(nm)}</h3><p class="pkFact">${facts}</p>${dir}`, map = mapSvg(d, true, m.revFile ? true : !rev, false).replace('pkMap', 'pkPlan');
         if (rank) return `${head}${map}<div class="pkRec">${rec}<p class="pkNote">この端末のブラウザに残っている自分の記録です。</p></div>`;
         return `${ridgeSvg(d, box)}${head}${map}<div class="pkPanel"><p class="pkText">${esc(m.text)}${rev && !m.revFile ? '（逆走は、この反対の向きに走る）' : ''}</p>${mapSvg(d, true, m.revFile ? true : !rev)}`
