@@ -55,12 +55,13 @@ import { Ridge, icon, planIcon } from './ui/ridge.js';
 import { showTicket } from './ui/ticket.js';
 import { SettingsView, pic } from './ui/settings.js';
 import { ResultRidge } from './ui/result.js';
+import { LEVELS, readMode, setMode, pace as paceOf, Trophies, runKey, allKeys, cupSvg, CAR_IMG } from './game/cry.js';
 import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
 import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/replay.js';
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.159.0';
+export const VERSION = '0.160.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -80,7 +81,11 @@ const LESSON = /[?&]lesson=1/.test(location.search), lessonRep = LESSON ? await 
 const lessonUrl = (on) => { const q = new URLSearchParams(location.search); if (on) q.set('lesson', '1'); else q.delete('lesson'); return location.pathname + (q.size ? '?' + q : ''); };
 if (LESSON && !lessonRep) { stay(); location.replace(lessonUrl(false)); }
 if (lessonRep) Object.assign(settings, { car: lessonRep.car, course: LESSON_COURSE, reverse: false, drive: 'auto', rival: 'off', weather: 'clear', timeMode: 'fixed', time: 12, flow: 0, autoReturn: false, hShifter: false });
-const saveSettings = () => { if (!LESSON) localStorage.setItem('touge.settings', JSON.stringify(settings)); };
+if (settings.rival === 'crx' || settings.rival === 'ai') settings.rival = 'best'; // 黒いCR-Y はゴーストの切り替えから外し、専用のモードにした（v0.160）
+// 黒いCR-Y と走るモード（game/cry.js）：コース・向き・ゴーストだけを一時的に使う。いつもの物は home に置き、保存にはそちらを書く
+const CRY = LESSON ? null : readMode(), home = CRY && { course: settings.course, reverse: settings.reverse, rival: settings.rival };
+if (CRY) Object.assign(settings, { course: CRY.c, reverse: !!CRY.rev, rival: 'crx' });
+const saveSettings = () => { if (!LESSON) localStorage.setItem('touge.settings', JSON.stringify({ ...settings, ...home })); };
 
 // ---------- 準備 ----------
 // iPhone など画面で操作する端末（試す用）：軽くして、画面の操作を出す。?touch=1 でも試せる
@@ -172,7 +177,7 @@ const car = new Vehicle(spec, course);
 const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? spec.drive : settings.drive);
 spec.stockTireWidth = spec.tireWidth; // 純正の幅（setTire が tireWidth を書き換えるので取っておく）
 // チケットと開放、車ごとに付けているパーツ（game/garage.js）
-const garage = new Garage({ car: spec.id, course: curCourse.id }, LESSON ? { getItem: (k) => localStorage.getItem(k), setItem() {}, removeItem() {} } : undefined);
+const garage = new Garage({ car: spec.id, course: home?.course || curCourse.id }, LESSON ? { getItem: (k) => localStorage.getItem(k), setItem() {}, removeItem() {} } : undefined);
 if (['down', 'up'].includes(settings.tireWidth)) garage.setFit(spec.id, 'width', settings.tireWidth); // v0.39 の幅の設定を引き継ぐ
 for (const k of ['tireType', 'tireWidth', 'susp', 'muffler', 'camberF', 'camberR', 'muffle', 'exPitch']) delete settings[k];
 saveSettings();
@@ -246,13 +251,12 @@ const soundNote = () => { let q = null; try { q = JSON.parse(localStorage.getIte
 sound.onFault = (f) => { localStorage.setItem('touge.sndfix', JSON.stringify({ ...f, v: VERSION, when: new Date().toLocaleString('ja-JP') })); soundNote(); };
 // ベスト記録とゴーストは駆動方式ごとに分ける（FF は元の記録をそのまま使う）
 const taKey = () => spec.id + (driveOf() === spec.drive ? '' : '-' + driveOf());
-// ゴースト：settings.rival = best 自分のベスト／crx 黒いCR-X／off 無し（v0.47 までは settings.ghost のあり・なし）
+// ゴースト：settings.rival = best 自分のベスト／last 直前／crx 黒いCR-X（CRY のモードだけ）／off 無し（v0.47 までは settings.ghost のあり・なし）
 if (!settings.rival) settings.rival = settings.ghost === false ? 'off' : 'best';
 delete settings.ghost;
 if (settings.rival === 'off' && !LESSON) settings.rival = 'best'; // 「なし」は v0.148 で無くした（AI・直前・ベストの3つ、yas 2026-12-29）
-if (settings.rival === 'ai') settings.rival = 'crx'; // v0.49 までの黒い NSX を選んでいた時は CR-X に
 const lastGhost = {}; // 直前の走りのゴースト（車と駆動方式ごと。リプレイの「直前」の記録から作る）
-const aiData = {}, aiRec = (laps) => (settings.rival === 'last' ? lastGhost[taKey()] || null : aiRecord(aiData[settings.rival], laps)); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
+const aiData = {}, aiRec = (laps) => (settings.rival === 'last' ? lastGhost[taKey()] || null : CRY ? paceOf(aiRecord(aiData.crx, laps), LEVELS[CRY.lv].k) : null); // 読み込んだ記録（AIS の名前ごと）と、いま挑戦している記録
 const newTA = () => { const t = new TimeAttack(course, taKey()); t.rival = aiRec(t.laps); attachGhost(t); return t; };
 let ta = newTA();
 const roadHint = {}; let brakeHot = false;
@@ -492,7 +496,7 @@ const devGo = async () => {
   if (garage.dev) {
     garage.setDev(false);
     if (!garage.has('cars', spec.id) || HIDDEN.includes(spec.id)) settings.car = FREE.car;
-    if (!garage.has('courses', curCourse.id)) settings.course = FREE.course;
+    if (!garage.has('courses', home?.course || curCourse.id)) (home || settings).course = FREE.course;
     saveSettings(); again(); return;
   }
   if (!await checkDevPassword($('mDevPw').value)) { showDev('パスワードが違います'); return; }
@@ -553,13 +557,30 @@ const syncPaint = () => { $('mPaint').textContent = paintById(fit.paint)?.name |
 $('mPaint').onclick = () => picker.open(paintShop.screen({ current: fit.paint || 'stock', kit: kitNow, onPick: (id) => { setPart('paint', id); syncPaint(); syncTitleCar(); },
   lock: { ...lockOf('paint'), has: (id) => garage.hasPart(spec.id, 'paint', id), open: (id) => { const ok = garage.openPart(spec.id, 'paint', id); syncParts(); return ok; } } }));
 let coursesInfo = null, aiTimes = [];
-async function pickCourse(rank = false) {
+async function loadInfo() {
   const get = (f) => fetch(f, { cache: 'no-cache' }).then((r) => r.json());
-  if (!coursesInfo) [coursesInfo, ...aiTimes] = await Promise.all([get('data/courses_info.json'), ...Object.values(AIS).map((a) => get(a.dir + '/index.json').then((times) => ({ name: a.name, times })).catch(() => ({ name: a.name, times: {} })))]);
-  const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
-  picker.open({ kind: rank ? 'rank' : 'course', title: rank ? 'ランキング' : 'コース', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
-    onPick: (id, rev) => { settings.course = id; settings.reverse = rev; saveSettings(); again(); } });
+  [coursesInfo, ...aiTimes] = await Promise.all([get('data/courses_info.json'), ...Object.values(AIS).map((a) => get(a.dir + '/index.json').then((times) => ({ name: a.name, times })).catch(() => ({ name: a.name, times: {} })))]);
 }
+const carName = (k) => { const c = CARS.find((c) => k === c.id || k.startsWith(c.id + '-')); return c ? carCard(c).jp + (k === c.id ? '' : `・${k.slice(c.id.length + 1)}`) : k; };
+async function pickCourse(rank = false) {
+  if (!coursesInfo) await loadInfo();
+  picker.open({ kind: rank ? 'rank' : 'course', title: rank ? 'ランキング' : 'コース', items: courseItems(COURSES, coursesInfo, carName, rank, aiTimes), current: curCourse.id, lock: lockOf('courses'), rev: !!settings.reverse, okLabel: 'このコースにする',
+    onPick: (id, rev) => { if (CRY) { goCry(id, rev, CRY.lv); return; } settings.course = id; settings.reverse = rev; saveSettings(); again(); } });
+}
+// 黒いCR-Y と走るモード：コースと速さを選ぶ画面。開放していないコースも、このモードの間は走れる
+const trophies = new Trophies(), goCry = (c, rev, lv) => { setMode({ c, rev, lv }); again(); };
+async function pickCry() {
+  if (!coursesInfo) await loadInfo();
+  picker.open({ kind: 'course', cry: { lv: CRY?.lv ?? 0, trophies }, title: '黒いCR-Yと走る', items: courseItems(COURSES, coursesInfo, carName, false, aiTimes, { trophies }), current: CRY ? curCourse.id : null, start: curCourse.id, rev: !!settings.reverse, okLabel: 'CR-Yと走る', onPick: goCry });
+}
+function syncCry() {
+  const K = allKeys(COURSES), n = K.filter((k) => trophies.get(k) >= 0).length;
+  document.body.classList.toggle('crying', !!CRY);
+  $('tCry').innerHTML = CRY ? pickHtml(`<img src="${CAR_IMG}" alt="">`, 'CR-Yの速さを変える', LEVELS[CRY.lv].name, ta.rival ? fmt(ta.rival.time) : '') : pickHtml(`<img src="${CAR_IMG}" alt="">`, 'いっしょに走る', '黒いCR-Y', `${cupSvg(0)}${n} / ${K.length}`);
+  if (CRY) { $('titleName').textContent = '黒いCR-Yと走る'; $('tCryEnd').innerHTML = pickHtml(icon('home'), 'モードを終わる', 'いつもの画面へ'); }
+}
+$('tCry').onclick = () => { if (!CRY) { pickCry(); return; } CRY.lv = (CRY.lv + 1) % LEVELS.length; setMode(CRY); setRival('crx'); };
+$('tCryEnd').onclick = () => { setMode(null); again(); };
 $('mCar').textContent = carCard(spec).jp;
 // ゴーストの相手を選ぶ（開始画面のボタンと、設定「画面」の「ゴースト」）
 async function setRival(v) {
@@ -567,9 +588,9 @@ async function setRival(v) {
   if (v === 'last' && !lastGhost[taKey()]) { const k = taKey(), g = ghostOfReplay(await loadReplay(rpKey('last')).catch(() => null)); if (g && !lastGhost[k]) lastGhost[k] = g; if (settings.rival !== v) return; }
   if (AIS[v]) { aiData[v] ||= await loadAi(v, fileOf(curCourse), course.reverse); if (settings.rival !== v) return; if (aiData[v]) ghostOf(v); }
   ta.rival = aiRec(ta.laps);
-  $('tGhost').innerHTML = barHtml('ghost', 'ゴースト', v === 'crx' ? '黒いCR-Y' : v === 'last' ? (ta.rival ? '直前の走り' : '直前（まだなし）') : ta.best ? 'ベスト' : 'ベスト（まだなし）');
+  $('tGhost').innerHTML = barHtml('ghost', 'ゴースト', v === 'last' ? (ta.rival ? '直前の走り' : '直前（まだなし）') : ta.best ? 'ベスト' : 'ベスト（まだなし）'); syncCry();
 }
-$('tGhost').onclick = () => setRival({ crx: 'last', last: 'best' }[settings.rival] || 'crx'); // 押すたびに AI → 直前 → ベスト（yas 2026-12-29）
+$('tGhost').onclick = () => setRival(settings.rival === 'last' ? 'best' : 'last'); // 押すたびに 直前 ⇔ ベスト（黒いCR-Y は専用のモードへ、yas 2026-12-30）
 const barHtml = (k, a, b) => `${icon(k)}<span>${a}</span><small>${b}</small>`;
 // 開始画面の3つの大きなボタン（コース・車・信州図鑑）：絵、何をするボタンか、今の中身、先がある印
 const pickHtml = (art, what, name, more = '') => `<i>${art}</i><span><small>${what}</small><b>${name}</b>${more ? `<em>${more}</em>` : ''}</span>${icon('next')}`;
@@ -580,7 +601,7 @@ function fitCar() { const e = $('tCar').querySelector('span'), st = $('tCar').st
 addEventListener('resize', fitCar); document.fonts?.ready.then(fitCar);
 function syncTitleCar() { const p = paintById(fit.paint), c = p && fit.paint !== 'stock'; $('tCar').innerHTML = pickHtml(c ? `<u style="background:#${p.hex.toString(16).padStart(6, '0')}"></u>` : `<img src="img/cars/${spec.id}.png" alt="">`, '車を選ぶ', carCard(spec).jp); fitCar(); }
 $('mCar').onclick = $('tCar').onclick = pickCar;
-$('tCourse').onclick = () => pickCourse();
+$('tCourse').onclick = () => (CRY ? pickCry() : pickCourse());
 $('tRank').innerHTML = barHtml('rank', 'ランキング', ''); $('tRank').onclick = () => pickCourse(true);
 // 生きもの図鑑（v0.102）
 const syncZukan = () => { $('tZukan').innerHTML = pickHtml(icon('zukan'), '図鑑を見る', '信州図鑑', `${zukan.count} / ${ALL.length}`); };
@@ -745,7 +766,7 @@ function showResult() {
   $('rsTitle').textContent = R.isBest ? (R.prev ? 'ベスト更新' : '初めての記録') : 'ゴール';
   $('rsTime').textContent = fmt(R.time);
   const cls = (d) => (d <= 0 ? 'fast' : 'slow'), notes = [], vs = (name, t) => notes.push(`${name} ${fmt(t)} <b class="${cls(R.time - t)}">${sign(R.time - t)}</b>`);
-  if (R.ai) { vs(R.ai.last ? '直前の走り' : AIS[settings.rival]?.name || 'AI', R.ai.time); if (R.time < R.ai.time && R.ai.ai) $('rsTitle').textContent = 'AIより速くゴール'; }
+  if (R.ai) { vs(R.ai.last ? '直前の走り' : AIS.crx.name, R.ai.time); if (CRY && R.ai.ai) { const w = R.time < R.ai.time, up = w && trophies.win(runKey(curCourse, settings.reverse), CRY.lv); $('rsTitle').innerHTML = w ? `${cupSvg(CRY.lv)}CR-Yより先にゴール` : 'CR-Yが先にゴール'; notes.push(`CR-Yの速さ：${LEVELS[CRY.lv].name}${up ? '・トロフィーを受け取りました' : ''}`); if (up) { sound.rare(1); backup(); syncCry(); } } }
   if (R.prev) vs(R.isBest ? '前のベスト' : 'ベスト', R.prev.time);
   notes.push(`ランキング ${R.rank.place}位（${R.rank.of}件中・全車種）`);
   if (R.cones) notes.push(`パイロン ${R.cones}本 +${R.cones * 5}秒`);
@@ -1052,13 +1073,14 @@ function frame(now) {
   // ゴースト
   for (const g of Object.values(ghosts)) g.root.visible = false;
   ghostSeen = false;
-  if (!player && settings.rival !== 'off' && ta.ref && ta.state === 'running' && ta.ghostAt(ta.time, ghostPos, ghostQuat)) {
+  const waiting = CRY && ta.state === 'ready', after = CRY && ta.state === 'finished' ? recPost : 0; // CR-Y のモード：スタートの線で待っていて、ゴールの後もそのまま走っていく
+  if (!player && started && settings.rival !== 'off' && ta.ref && (ta.state === 'running' || waiting && ta.rival || after) && ta.ghostAt(waiting ? 0 : ta.time + after, ghostPos, ghostQuat)) {
     const ai = !!ta.rival?.ai, G = ghostOf(ai ? settings.rival : null), lift = ai ? 0 : recordLift(spec, ta.ref), ground = ai ? ta.rival.h : spec.cgHeight;
     ghostSeen = true; G.root.visible = true;
     const v = G.last ? Math.hypot(ghostPos.x - G.last.x, ghostPos.z - G.last.z) : 0; G.last = ghostPos.clone();
     G.wheels.forEach((w, i) => { const R = (i > 1 && G.spec.tireRadiusR) || G.spec.tireRadius; w.steerG.position.y = R - ground; if (v < 5) w.spinG.rotation.x -= v / R; });
     // ゴーストの灯：記録に踏み方は無いので、減速の強さから制動灯を決める
-    const dv = G.v === undefined || dt <= 0 ? 0 : (G.v - v / dt) / dt; G.v = dt > 0 ? v / dt : G.v; G.dec = (G.dec || 0) + (dv - (G.dec || 0)) * Math.min(1, dt * 8); G.stop = G.dec > (G.stop ? 1 : 2) ? 1 : 0; lightMats(G.mats, lit.on, G.stop); if (G.model.lamp.pop) G.model.lamp.pop.visible = lit.on > 0.5;
+    const dv = G.v === undefined || dt <= 0 ? 0 : (G.v - v / dt) / dt; G.v = dt > 0 ? v / dt : G.v; G.dec = (G.dec || 0) + (dv - (G.dec || 0)) * Math.min(1, dt * 8); G.stop = G.dec > (G.stop ? 1 : 2) ? 1 : 0; if (waiting) { G.stop = 1; G.v = undefined; G.dec = 0; } lightMats(G.mats, lit.on, G.stop); if (G.model.lamp.pop) G.model.lamp.pop.visible = lit.on > 0.5;
     G.root.position.copy(ghostPos).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(ghostQuat), lift); G.root.quaternion.copy(ghostQuat);
     if (ai) G.fade(Math.max(0.3, Math.min(1, (ghostPos.distanceTo(car.pos) - 5) / 9))); // 重なっている時は前が見えるように、うすくする
   }
@@ -1110,4 +1132,4 @@ requestAnimationFrame(frame);
 // 開始画面から音を用意しておく。Chrome も iPhone も、画面に1回触れるまでは鳴らさせないので、その時に鳴り始める
 if (!LESSON) sound.start(engineLayout()).then(() => { applyEngineSound(); if (sound.ctx.state !== 'running') sound.revive(); }).catch((e) => console.warn('音が出せません', e));
 // 確認用
-window.__game = { Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, meetAt: (id, f) => { metF = f; onMeet(id); }, allIds: ALL.map((s) => s.id), meter: lens, pace, layout, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { get ghostSeen() { return ghostSeen; }, Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, meetAt: (id, f) => { metF = f; onMeet(id); }, allIds: ALL.map((s) => s.id), meter: lens, pace, layout, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

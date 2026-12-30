@@ -181,6 +181,11 @@ body:is(.replaying, .lesson) :is(#lens, #lensT) { translate: none !important; sc
 body #touch .tbtns { left: max(14px, env(safe-area-inset-left)); transform: none; }
 body:not(.titling) #credit { display: none; } /* 出典は開始画面に出る。走行中はメーターと重なるため */
 
+/* 黒いCR-Y のモードの選択画面：速さの3つと、コースごとのトロフィー（左 = 順走、右 = 逆走） */
+.pkLv { display: flex; gap: calc(var(--u) * 22); padding-left: calc(var(--u) * 26); border-left: 1px solid rgba(255,255,255,.35); } .pkLv:first-child { padding-left: 0; border-left: 0; }
+.cups { position: absolute; left: 0; right: 0; top: calc(var(--u) * -16); display: flex; justify-content: center; gap: calc(var(--u) * 3); } #picker .cups svg { width: calc(var(--u) * 17); height: calc(var(--u) * 17); } #picker .cup { stroke: #96f0cd; fill: none; } #picker .cup.c1 { fill: rgba(150,240,205,.35); } #picker .cup.c2 { fill: #96f0cd; } .cups i { width: calc(var(--u) * 17); height: calc(var(--u) * 17); display: flex; align-items: center; justify-content: center; } .cups i::after { content: ''; width: calc(var(--u) * 4); height: calc(var(--u) * 4); border-radius: 50%; background: rgba(255,255,255,.4); }
+#picker .pkFact .cup { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -.28em; margin-right: .25em; } #title #tCry img { width: calc(var(--u) * 84); margin: 0 0 0 calc(var(--u) * 6); } #rsTitle { white-space: nowrap; } #rsTitle .cup { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.2em; margin-right: .3em; }
+
 /* ---------- 開始画面「稜線」（v0.148、js/ui/ridge.js が --u・--L・--R と、線・スタート・図鑑の位置を決める） ---------- */
 #title { --mint: #96f0cd; --u: 1px; --L: 60px; --R: 60px; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); overflow: hidden; color: #fff; font-family: MN, LL, NL, NJ, sans-serif; font-weight: 300; text-shadow: 0 0 10px rgba(0,0,0,.6), 0 0 3px rgba(0,0,0,.6); background: linear-gradient(100deg, rgba(20,20,20,.4), rgba(20,20,20,.22) 28%, rgba(20,20,20,0) 50%); }
 #title > * { position: absolute; margin: 0; }
@@ -193,8 +198,11 @@ body:not(.titling) #credit { display: none; } /* 出典は開始画面に出る�
 #startBtn { border-radius: 50%; border: 1px solid rgba(255,255,255,.6) !important; background: rgba(24,24,24,.62) !important; justify-content: center; } #startBtn svg { width: 56%; margin-left: 4%; }
 #startBtn.foc, #title .tPick.foc { border-color: var(--mint) !important; box-shadow: 0 0 0 1px var(--mint); }
 /* コース・車・信州図鑑：同じ大きさのボタンを等しい間隔で。絵の真ん中とスタートの丸の真ん中がそろう（v0.151、yas 2026-12-30） */
-#title { --ph: 74; --py: 98; --gap: 18; }
-#title .tPick { left: var(--L); top: calc(var(--u) * (var(--py) + var(--n) * (var(--ph) + var(--gap)))); width: calc(var(--u) * 500); height: calc(var(--u) * var(--ph)); border: 1px solid rgba(255,255,255,.42); border-radius: calc(var(--u) * 40); background: rgba(24,24,24,.5); } #tCourse { --n: 0; } #tCar { --n: 1; } #tZukan { --n: 2; }
+#title { --ph: 72; --py: 96; --gap: 16; }
+#title .tPick { left: var(--L); top: calc(var(--u) * (var(--py) + var(--n) * (var(--ph) + var(--gap)))); width: calc(var(--u) * 500); height: calc(var(--u) * var(--ph)); border: 1px solid rgba(255,255,255,.42); border-radius: calc(var(--u) * 40); background: rgba(24,24,24,.5); } #tCourse { --n: 0; } #tCar { --n: 1; } #tCry { --n: 2; } :is(#tZukan, #tCryEnd) { --n: 3; }
+#tCryEnd, .crying #tZukan, .crying #tGhost { display: none !important; } .crying #tCryEnd { display: flex !important; } .crying #tItems { grid-template-columns: repeat(6, 1fr); }
+/* トロフィー：線だけ = ゆったり、うすく塗る = 軽やか、塗る = 本来の走り */
+.cup { fill: none; stroke: #96f0cd; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } #title .cup { display: inline-block; width: 1.35em; vertical-align: -.3em; margin-right: .25em; stroke: #96f0cd; } .cup.c1 { fill: rgba(150,240,205,.35); } .cup.c2 { fill: #96f0cd; }
 #title .tPick:hover { background: rgba(24,24,24,.68); }
 .tPick i { flex: none; width: calc(var(--u) * 92); height: 100%; display: flex; align-items: center; justify-content: center; } .tPick i svg { width: calc(var(--u) * 38); } .tPick img { width: calc(var(--u) * 138); margin: 0 calc(var(--u) * -23); pointer-events: none; } .tPick u { width: calc(var(--u) * 32); aspect-ratio: 1; border-radius: 50%; border: 1px solid #fffc; }
 .tPick > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tPick small { display: block; font-size: calc(var(--u) * 14); opacity: .85; } .tPick small em { margin-left: 1em; } .tPick b { font-weight: 300; font-size: calc(var(--u) * 23 * var(--fit, 1)); line-height: calc(var(--u) * 29); letter-spacing: .03em; } .tPick em { font-style: normal; } .tPick b + em { margin-left: calc(var(--u) * 10); font-size: calc(var(--u) * 14); opacity: .9; }
@@ -205,7 +213,8 @@ body:not(.titling) #credit { display: none; } /* 出典は開始画面に出る�
 body.titling #hud { z-index: 31; } body.titling #credit { bottom: 8px; opacity: .85; font: 300 10px MN, LL, NL, NJ, sans-serif; } #titleVer { right: var(--R); bottom: calc(var(--u) * 24); font-size: calc(var(--u) * 11); opacity: .7; }
 @media (max-height: 480px) {
   #title h1 { top: calc(var(--u) * 20); font-size: calc(var(--u) * 16); } #tTicket { top: calc(var(--u) * 21); font-size: calc(var(--u) * 13); } #tTicket svg { width: calc(var(--u) * 17); }
-  #title { --ph: 41; --py: 48; --gap: 6; } #title .tPick { width: calc(var(--u) * 330); border-radius: calc(var(--u) * 22); } .tPick i { width: calc(var(--u) * 64); } .tPick i svg { width: calc(var(--u) * 25); } .tPick img { width: calc(var(--u) * 80); margin: 0 calc(var(--u) * -8); } .tPick u { width: calc(var(--u) * 20); }
+  #title { --ph: 40; --py: 45; --gap: 5; } #title .tPick { width: calc(var(--u) * 330); border-radius: calc(var(--u) * 22); } .tPick i { width: calc(var(--u) * 64); } .tPick i svg { width: calc(var(--u) * 25); } .tPick img { width: calc(var(--u) * 80); margin: 0 calc(var(--u) * -8); } .tPick u { width: calc(var(--u) * 20); }
+  #title #tCry img { width: calc(var(--u) * 54); margin: 0 0 0 calc(var(--u) * 4); }
   .tPick small { font-size: calc(var(--u) * 10); line-height: 1.2; } .tPick b { line-height: calc(var(--u) * 20); font-size: calc(var(--u) * 15.5 * var(--fit, 1)); } .tPick b + em { margin-left: calc(var(--u) * 7); font-size: calc(var(--u) * 10.5); } .tPick > svg { width: calc(var(--u) * 17); margin: 0 calc(var(--u) * 11) 0 calc(var(--u) * 4); }
   #tItems { bottom: calc(var(--u) * 27); } #tItems button { min-height: calc(var(--u) * 48); font-size: calc(var(--u) * 11.5); gap: calc(var(--u) * 1); } #tItems svg { width: calc(var(--u) * 20); } #tItems small { font-size: calc(var(--u) * 10); }
   #tNote { bottom: calc(var(--u) * 13); font-size: calc(var(--u) * 9); } #titleVer { bottom: calc(var(--u) * 13); font-size: calc(var(--u) * 8); }

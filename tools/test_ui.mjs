@@ -25,7 +25,7 @@ let bad = 0; const is = (name, a, w) => { const ok = JSON.stringify(a) === JSON.
 const mode = () => p.evaluate(() => { const m = __game.mode; return [m.started, m.paused, m.result]; });
 await shot('_title');
 is('開始画面の初め', await foc(), 'startBtn');
-for (let i = 0; i < 3; i++) await dir('up'); is('上へ3つ', await foc(), 'tCourse');
+for (let i = 0; i < 4; i++) await dir('up'); is('上へ4つ', await foc(), 'tCourse');
 await btn(OK); is('コースの選択画面', await p.locator('#picker.open').count(), 1); await btn(BACK); is('もどる', await p.locator('#picker.open').count(), 0);
 if (kind === 'wheel') { await btn(4); is('右パドル = 次へ', await foc() !== 'startBtn', true); }
 await p.evaluate(() => document.querySelector('#tSet').click()); await frames(3); is('設定を開く', await mode(), [false, true, false]);

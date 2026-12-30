@@ -525,6 +525,12 @@
   - js/world/asakawa.js（data.asa がある時だけ、見た目だけ）: 欄干3種・歩道（data.walk、外の柵は当たりあり）・草の島 asa.isle（data.island は渋峠の別の物）・門形の橋脚・街路灯（course.hwyGlow → highway.js NightLights、橋の上では明かりを道の中に収める）・跨道橋 5485・6380m・標識。色・寸法・灯の間隔・写真の間の範囲は [推]
   - 八櫛トンネルの下の坑口は 2206m から（2192m だと口の上に空が見える穴が出る）。描く量（iPhone、24か所平均）130→163千面
   - AI は両向き作り直し（349.51・339.73秒）
+- 黒いCR-Y と走るモード（v0.160、yas 2026-12-30「ゴースト切り替えでなく、タイトル画面にメニューを増やしてしっかりモードに」→ カード「コースを選んで走る」、「勝ったらトロフィーの印」）。上の項の「ゴースト crx → last → best」「settings.rival = crx を選べる」は古い（ゴーストは直前とベストだけ、保存の crx は best に読み替え）
+  - js/game/cry.js: 入口 #tCry → コース選択（picker.js の o.cry、開放していないコースも走れる）→ again() → モードの開始画面（body.crying、#tCry = 速さを変える、#tCryEnd = 終わる）。選んだ { c, rev, lv } は sessionStorage touge.mode。main.js の CRY・home: モードの間だけ settings の course・reverse・rival を差し替え、saveSettings は home の値を書くので、いつもの設定は変わらない
+  - 速さ LEVELS = ゆったり 1.15・軽やか 1.07・本来の走り 1（AI の記録の時間を何倍にのばすか、[推]）。pace() が記録を並べ直すだけなので、AI の作り直し不要
+  - CR-Y はスタートの線で待ち、ゴールの後も走っていく。先にゴールするとトロフィー（localStorage touge.cry = { コースのデータ名-向き: 段階 }、線だけ・うすい・塗りの3種類、全30）。走行記録とランキングはふだんと同じ所に残る
+  - 開始画面の大きなボタンは4つになった。スタートが高い所にあるコースでも丸が重ならないよう、ridge.js の top で線の高さを抑える（css の --py・--ph・--gap を変えたら top も直す）
+  - 確認は `node tools/test_cry.mjs <保存先> [phone]`。道具で CR-Y を出す時は sessionStorage touge.mode を入れる
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す

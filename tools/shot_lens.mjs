@@ -6,7 +6,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 for (const [n, o] of JSON.parse(list).entries()) {
   const ctx = await b.newContext(phone ? devices['iPhone 13 landscape'] : { viewport: { width: 1280, height: 760 } }), p = await ctx.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await openAll(p);
   const st = { car: o.car || 'ep3', course: o.course || 'asakawa', view: 'chase', touchVer: 2, v53: true, v8: true, v93: true, weather: o.weather || 'clear', timeMode: 'fixed', time: 13, rival: 'crx', v147: true, v1471: true, meter: 'lens', ...o.set };
-  await p.addInitScript((v) => (localStorage['touge.settings'] = JSON.stringify(v)), st);
+  await p.addInitScript((v) => { localStorage['touge.settings'] = JSON.stringify(v); sessionStorage['touge.mode'] = JSON.stringify({ c: v.course, rev: !!v.reverse, lv: 2 }); }, st);
   await p.goto('http://localhost:8123/' + (phone ? '?touch=1' : '')); await p.waitForFunction(() => window.__game && document.body.classList.contains('titling'), null, { timeout: 60000 });
   await p.evaluate(() => document.getElementById('startBtn').click()); await p.waitForTimeout(400);
   const r = await p.evaluate(async (o) => {

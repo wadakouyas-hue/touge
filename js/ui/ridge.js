@@ -9,6 +9,7 @@ export const ICONS = {
   zukan: '<path d="M12 20c-7-3-7-11 0-16 7 5 7 13 0 16zM12 20V10M12 14l3-2.500M12 12l-2.500-2"/>',
   set: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="17" r="2"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  home: '<path d="M4 11.500L12 5l8 6.500M6.500 10v9h11v-9"/>',
   start: '<path d="M8.500 6L18 12l-9.500 6z" fill="currentColor"/>',
   view: '<path d="M3 12c4-7.500 14-7.500 18 0-4 7.500-14 7.500-18 0z"/><circle cx="12" cy="12" r="2.800"/>',
   road: '<path d="M8 20L10.500 9M20 20L15.500 9M12.800 12v1.500M13.500 16.500v2"/><path d="M4 13V7a3 3 0 0 1 3-3h6M10.500 1.800L13 4l-2.500 2.200"/>',
@@ -46,8 +47,8 @@ export class Ridge {
     const ph = H <= 480, u = Math.max(ph ? 0.8 : 0.72, ph ? Math.min(W / 844, H / 390) : Math.min(W / 1280, H / 720)), S = this.el.style;
     const L = Math.max((ph ? 34 : 60) * u, il + 8), R = Math.max((ph ? 34 : 60) * u, ir + 8);
     S.setProperty('--u', u + 'px'); S.setProperty('--L', L + 'px'); S.setProperty('--R', R + 'px');
-    const r = (ph ? 32 : 46) * u, x0 = L + r, x1 = W - R - (ph ? 34 : 50) * u, y0 = H - (ph ? 112 : 160) * u, y1 = y0 - H * (ph ? 0.145 : 0.13);
-    const lo = Math.min(...this.Y), k = (y0 - y1) / Math.max(25, Math.max(...this.Y) - lo), P = this.Y.map((y, i) => [x0 + (x1 - x0) * i / (this.Y.length - 1), y0 - (y - lo) * k]), s = P[0], e = P[P.length - 1];
+    const r = (ph ? 32 : 46) * u, x0 = L + r, x1 = W - R - (ph ? 34 : 50) * u, down = this.Y[0] > this.Y[this.Y.length - 1], y0 = H - (ph ? (down ? 100 : 112) : (down ? 146 : 160)) * u, y1 = H - (ph ? 112 : 160) * u - H * (ph ? 0.145 : 0.13);
+    const lo = Math.min(...this.Y), top = (ph ? 45 + 4 * 40 + 3 * 5 + 7 : 96 + 4 * 72 + 3 * 16 + 14) * u + r, k = Math.min((y0 - y1) / Math.max(25, Math.max(...this.Y) - lo), Math.max(0.01, y0 - top) / Math.max(0.1, this.Y[0] - lo)) /* top = スタートの丸が、上の4つのボタン（css の --py・--ph・--gap）に重ならない高さ */, P = this.Y.map((y, i) => [x0 + (x1 - x0) * i / (this.Y.length - 1), y0 - (y - lo) * k]), s = P[0], e = P[P.length - 1];
     const d = P.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
     // ゴールの長さの字：線が左から上がって来る時は下、下がって来る時は上に置く
     const up = P[P.length - 12][1] > e[1] - 2 ? 1 : 0, below = up && !ph || (ph && e[1] < y0 - 20 * u), ty = below ? e[1] + (ph ? 20 : 30) * u : e[1] - (ph ? 11 : 18) * u;
