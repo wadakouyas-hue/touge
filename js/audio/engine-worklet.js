@@ -112,18 +112,19 @@ class EngineProcessor extends AudioWorkletProcessor {
   // 車ごとの声：排気管を4つの区間の管として計算する（v0.170）。寸法は voice.js
   setVoice(v) {
     this.V = v; this.pulses = []; if (!v) return;
+    this.VO = v.open ? { ...v, ...v.open } : v; // マフラーを替えた時だけ使う声の値（v0.173）
     this.VB ||= Array.from({ length: 6 }, () => new Biquad()); // 吸気2・機械2・車内の膨らみ・上限
     this.F ||= [0, 1, 2, 3].map(() => new Float32Array(2048)); this.B ||= [0, 1, 2, 3].map(() => new Float32Array(2048)); // 出口へ進む波・戻る波
     this.vi = 0; this.z = new Float64Array(12); this.tick = 0;
     for (const a of [...this.F, ...this.B]) a.fill(0);
   }
   voiced(outputs, rpmT, loadT, vtec, cut) {
-    const out = outputs[0], ch0 = out[0], ch1 = out[1] || out[0], bay = outputs[1] && outputs[1][0], sr = sampleRate, L = this.L, V = this.V, z = this.z, n = ch0.length;
-    if (!Number.isFinite(this.smRpm + z[0] + z[1] + z[2] + z[3] + z[4] + z[5])) { this.heal(); this.setVoice(V); }
+    const out = outputs[0], ch0 = out[0], ch1 = out[1] || out[0], bay = outputs[1] && outputs[1][0], sr = sampleRate, L = this.L, V = (this.tune.muffler || 'stock') === 'stock' ? this.V : this.VO, z = this.z, n = ch0.length;
+    if (!Number.isFinite(this.smRpm + z[0] + z[1] + z[2] + z[3] + z[4] + z[5])) { this.heal(); this.setVoice(this.V); }
     const rpm = this.smRpm += (rpmT - this.smRpm) * 0.25, load = this.smLoad += (loadT - this.smLoad) * 0.2, pos = Math.max(0, load), rev = rpm / 8000;
     const kit = this.tune.muffler || 'stock', S = kit === 'stock', D0 = kit === 'straight';
     // 純正マフラーは静かに（v0.172、yas「もう少し静か、穏やかな音量感に」）。踏んだ時ほど多く下げ、機械・吸気の音も少し下げる [推]。flat = 道具が車ごとの大きさをそろえる時だけ、下げる前で測る
-    const soft = S && !this.tune.flat, calm = soft ? 0.64 - 0.1 * pos : 1, calmB = soft ? 0.78 : 1;
+    const soft = S && !this.tune.flat, calm = soft ? (0.64 - 0.1 * pos) * (V.hush || 1) : 1, calmB = soft ? 0.78 : 1;
     // 管の寸法：マフラーを替えると、主管と尾管が太くなり、タイコの部屋が小さくなる（直管は部屋なし）
     const dia = V.dia * (S ? 1 : D0 ? 1.2 : 1.1), canD = D0 ? dia : S ? V.can[1] : Math.max(dia * 1.35, V.can[1] * 0.5), cat = V.cat * (S ? 1 : D0 ? 0.15 : 0.7);
     const area = [V.runner[1] * 1.25, dia, canD, dia * (S ? 0.9 : 1)].map((d) => d * d), hot = 1 + 0.1 * pos; // 排気が熱いほど音が速く伝わり、響きが少し高くなる
@@ -134,7 +135,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const aEnd = pole(420 / (2 * Math.PI * dia / 2000) * 0.9);
     // 通り抜ける間の減り：細くて長い管・触媒・タイコの中の吸音材が高い音を吸う
     const aMain = pole(9000 / (1 + V.main * 0.6 * (55 / dia) + 5 * cat)), aCan = pole(D0 ? 12000 : S ? V.canHz : Math.max(4200, V.canHz * 1.3)), gMain = 0.97 - 0.12 * cat, gCan = D0 ? 0.98 : S ? 0.82 : 0.9;
-    const aLeak = pole(85 * 55 / dia), engR = 0.78 - 0.2 * pos;
+    const aLeak = pole((V.leak || 85) * 55 / dia), engR = 0.78 - 0.2 * pos;
     // 排気の一吹き：開き始めの勢い。続く時間はクランクの角度で決まるので、回転が高いほど短く鋭い
     const sharp = V.sharp * (1 + 0.45 * vtec), tau = Math.max(0.00042, 15 / (6 * Math.max(500, rpm))) * (V.turbo ? 1.5 : 1) / sharp, e1 = Math.exp(-1 / (sr * tau)), e2 = Math.exp(-1 / (sr * tau * 0.16)), e3 = Math.exp(-1 / (sr * tau * 0.8)), life = tau * 9;
     const aTurb = V.turbo ? pole((V.turbHz || 1500) * (1 + pos)) : 1; // タービンが脈をならす
@@ -142,7 +143,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const [in1, in2, me1, me2, boom, top] = this.VB, fin = 343 / (4 * V.inLen);
     in1.bandpass(fin * (1 + 0.25 * rev), 1.7, sr); in2.bandpass(fin * 3 * (1 + 0.15 * rev), 2.4, sr);
     me1.bandpass(V.tick, 2.2, sr); me2.bandpass(V.tick * 1.9, 3, sr);
-    boom.peak(V.cab.boom, 1.6, V.cab.db, sr); top.lowpass(!this.inside ? (S ? V.topHz * (soft ? 0.85 : 1) : D0 ? 14000 : Math.max(9000, V.topHz * 1.25)) : V.at === 'mid' ? 3000 : (S ? (soft ? 1350 : 1500) : D0 ? 3000 : 2100), 0.7, sr); // 車内：前にエンジンがある車は、排気の音が床と後ろから低くこもって届く
+    boom.peak(V.cab.boom, 1.6, V.cab.db, sr); top.lowpass(!this.inside ? (S ? V.topHz * (soft ? 0.85 : 1) : D0 ? 14000 : Math.max(9000, V.topHz * 1.25)) : V.at === 'mid' ? 3000 : (S ? Math.min(soft ? 1350 : 1500, V.topHz) : V.inHz || (D0 ? 3000 : 2100)), 0.7, sr); // 車内：前にエンジンがある車は、排気の音が床と後ろから低くこもって届く
     this.M = 0.86; const inK = V.intake * (this.tune.intake === 'sport' ? 1.7 : 1) * (V.turbo ? 0.5 : 1) * (0.05 + 1.6 * pos * Math.min(1, rpm / 7200) ** 1.5 * (1 + 0.5 * vtec)), mechK = V.mech * (0.1 + 0.5 * Math.min(1, rpm / 7000) ** 1.4);
     const pop = this.tune.pop || 0;
     if (load > 0.3 && rpm > 2800) this.hot += (1 - this.hot) * (1 - Math.exp(-n / sr / 0.35)); else this.hot *= Math.exp(-n / sr / (load < -0.05 ? 0.8 : 2.5));
@@ -159,7 +160,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         const f = L.fire[k];
         if (prev <= a ? (prev < f && f <= a) : (prev < f || f <= a)) {
           const s = cut > 0.5 ? 0.12 : (0.2 + 0.8 * pos) * (load < 0 ? 0.5 : 1);
-          this.pulses.push({ t: Math.round(-L.delay[k] * spread * sr / 1000), a: s * L.amp[k] * (1 + this.rnd() * V.uneven * (1.6 - pos)), bank: L.bank ? L.bank[k] : 0, e1: 1, e2: 1, e3: 1 });
+          this.pulses.push({ t: Math.round(-L.delay[k] * spread * sr / 1000), a: s * L.amp[k] * (V.pair && L.bank ? (L.bank[k] ? V.pair[0] : 1) * ((k >> 1) % 2 ? V.pair[1] : 1) : 1) * (1 + this.rnd() * V.uneven * (1.6 - pos)), bank: L.bank ? L.bank[k] : 0, e1: 1, e2: 1, e3: 1 });
           if (D) { const w = knockAmp * (0.55 + 0.45 * Math.abs(this.rnd()) + 0.35 * ((k * 7) % 4) / 3); this.pilot.push([1, w * 0.4], [Math.round(sr * 0.0022 * (1 + 0.25 * this.rnd())), w]); }
           this.tick += 0.7 + 0.3 * this.rnd();
         }
@@ -196,7 +197,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       if (bay) { this.tick *= tickE; const h = this.tick * noise; const b = Math.tanh((in1.run(raw + 0.25 * noise * ne) * 1.5 + in2.run(raw + 0.5 * noise * ne) * 0.9) * inK + (me1.run(h) + 0.6 * me2.run(h)) * mechK * 0.5) * 0.6 * calmB; bay[i] = b; sum += b; }
     }
     this.vi = vi;
-    if (!Number.isFinite(sum)) { ch0.fill(0); ch1.fill(0); if (bay) bay.fill(0); this.heal(); this.setVoice(V); }
+    if (!Number.isFinite(sum)) { ch0.fill(0); ch1.fill(0); if (bay) bay.fill(0); this.heal(); this.setVoice(this.V); }
     return true;
   }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647 * 2 - 1; }

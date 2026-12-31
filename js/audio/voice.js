@@ -68,7 +68,11 @@ const CARS_V = {
   brera_939: ['gt', { quiet: 0.4, intake: 1.05 }], legend_ka7: ['lux', {}], elysion_rr5: ['van', { quiet: 0.7 }], fj_cruiser: ['suv', { quiet: 0.5, uneven: 0.07 }],
   // 8・12気筒
   alfa_8c: ['exotic', { sharp: 1.2, cat: 0.2, topHz: 11000, canHz: 5200, can: [0.5, 160] }], ferrari_roma: ['exotic', { sharp: 1.15, cat: 0.3, topHz: 9500, canHz: 4400, can: [0.5, 165], quiet: 0.1 }],
-  celsior_ucf31: ['lux', {}], sequoia_xk60: ['suv', { quiet: 0.55, uneven: 0.08, can: [0.75, 240] }], century_gzg50: ['lux', { quiet: 1.1, mech: 0.2, intake: 0.25, cab: { hz: 1300, boom: 58, db: 1.5 } }],
+  celsior_ucf31: ['lux', {}], sequoia_xk60: ['suv', { quiet: 0.55, uneven: 0.08, can: [0.75, 240] }], century_gzg50: ['lux', { quiet: 1.1, mech: 0.2, intake: 0.25, cab: { hz: 1300, boom: 58, db: 1.5 },
+    // v0.173（yas「実際はV12だけど低いV8っぽい」「マフラーを替えたら甲高い音に」、値は [推]）: 純正は5つの消音器で高い音が消え、低い音だけが残る。
+    // pair = [左の列の聞こえ方, 列の中の1つおきの強さ]。左右の管の音がきれいに重ならず、1回転6回の細かい音より、3回の低い音が目立つ
+    pair: [0.35, 0.8], runner: [0.66, 40], canHz: 650, topHz: 480, hush: 0.8,
+    open: { pair: null, canHz: 6000, topHz: 11000, sharp: 1.8, cat: 0.2, runner: [0.49, 37], can: [0.6, 123], tail: 0.15, leak: 415, inHz: 4200, intake: 0.9, mech: 0.45, uneven: 0.03, gain: 10.2 } }],
   // ロータリー：吸気・排気の弁が無く、出口がいきなり開くので鋭い
   rx7_fd3s: ['coupe', { sharp: 1.45, uneven: 0.12, mech: 0.6, tick: 5200, runner: [0.35, 50], cat: 0.3, canHz: 4200, topHz: 9500, turbHz: 3000 }], cosmo_jcese: ['gt', { sharp: 1.15, uneven: 0.08, mech: 0.45, tick: 5000, runner: [0.38, 50], quiet: 0.55, turbHz: 2300 }],
   // 軽
