@@ -23,7 +23,7 @@ for (const id of ['course', 'togakushi', 'zenkoji', 'gunsai_b', 'kinasa', 'nana'
   console.log('  ', id.padEnd(10), p(a), p(b), p(l), p(r), `  1回 ${(us / n * 1000).toFixed(0)}µs`); if (bad || tun || sw) ok(false, `${id} 値の誤り ${bad}・トンネルで響かない ${tun}・逆向きの左右 ${sw}`);
 }
 globalThis.sampleRate = 48000; let Proc;
-globalThis.AudioWorkletProcessor = class { constructor() { this.port = {}; } };
+globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage() {} }; } };
 globalThis.registerProcessor = (n, c) => { Proc = c; };
 await import('../js/audio/engine-worklet.js'); const New = Proc;
 let Old = null; if (process.argv[2]) { fs.copyFileSync(process.argv[2], '/tmp/_old_worklet.mjs'); await import('/tmp/_old_worklet.mjs'); Old = Proc; }

@@ -62,6 +62,7 @@ class Biquad {
   constructor() { this.b0 = 1; this.b1 = 0; this.b2 = 0; this.a1 = 0; this.a2 = 0; this.x1 = 0; this.x2 = 0; this.y1 = 0; this.y2 = 0; }
   bandpass(f, q, sr) { const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al; this.b0 = al / a0; this.b1 = 0; this.b2 = -al / a0; this.a1 = -2 * Math.cos(w) / a0; this.a2 = (1 - al) / a0; }
   lowpass(f, q, sr) { const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, al = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + al; this.b0 = (1 - c) / 2 / a0; this.b1 = (1 - c) / a0; this.b2 = this.b0; this.a1 = -2 * c / a0; this.a2 = (1 - al) / a0; }
+  peak(f, q, db, sr) { const A = 10 ** (db / 40), w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al / A; this.b0 = (1 + al * A) / a0; this.b1 = -2 * Math.cos(w) / a0; this.b2 = (1 - al * A) / a0; this.a1 = this.b1; this.a2 = (1 - al / A) / a0; }
   highpass(f, q, sr) { const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + al; this.b0 = (1 + c) / 2 / a0; this.b1 = -(1 + c) / a0; this.b2 = this.b0; this.a1 = -2 * c / a0; this.a2 = (1 - al) / a0; }
   run(x) { const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; }
 }
@@ -85,6 +86,8 @@ class EngineProcessor extends AudioWorkletProcessor {
       if (e.data.layout) this.setLayout(e.data.layout);
       if (e.data.exhaust !== undefined) this.ex = e.data.exhaust;
       if (e.data.tune) this.tune = e.data.tune;
+      if (e.data.voice !== undefined) this.setVoice(e.data.voice); // 車ごとの声（v0.170）。null = 今までの音
+      if (e.data.inside !== undefined) this.inside = e.data.inside;
       // 全開で上の段へ入れた時の「ボッ」（バブリングの鳴るマフラーだけ）
       if (e.data.burst && (this.tune.pop || 0) >= 0.3) for (let k = 0; k < e.data.burst; k++) this.pops.push({ wait: 1 + Math.round((0.03 + 0.05 * k + 0.02 * Math.random()) * sampleRate), a: 1.1 - 0.3 * k });
     };
@@ -104,7 +107,86 @@ class EngineProcessor extends AudioWorkletProcessor {
   }
   heal() {
     this.smRpm = 900; this.smLoad = 0; this.angle = 0; this.popEnv = 0; this.hot = 0; this.knock = 0; this.pulses = []; this.pops = []; this.pilot = []; this.comb.fill(0);
-    for (const b of [this.bpMid, this.diffLP, this.mufLP, this.bp1, this.bp2, this.lp, this.hp, this.ind, this.roar, this.lowBody, this.popBP, ...this.knockBP]) b.x1 = b.x2 = b.y1 = b.y2 = 0;
+    for (const b of [this.bpMid, this.diffLP, this.mufLP, this.bp1, this.bp2, this.lp, this.hp, this.ind, this.roar, this.lowBody, this.popBP, ...this.knockBP, ...(this.VB || [])]) b.x1 = b.x2 = b.y1 = b.y2 = 0;
+  }
+  // 車ごとの声：排気管を4つの区間の管として計算する（v0.170）。寸法は voice.js
+  setVoice(v) {
+    this.V = v; this.pulses = []; if (!v) return;
+    this.VB ||= Array.from({ length: 6 }, () => new Biquad()); // 吸気2・機械2・車内の膨らみ・上限
+    this.F ||= [0, 1, 2, 3].map(() => new Float32Array(2048)); this.B ||= [0, 1, 2, 3].map(() => new Float32Array(2048)); // 出口へ進む波・戻る波
+    this.vi = 0; this.z = new Float64Array(12); this.tick = 0;
+    for (const a of [...this.F, ...this.B]) a.fill(0);
+  }
+  voiced(outputs, rpmT, loadT, vtec, cut) {
+    const out = outputs[0], ch0 = out[0], ch1 = out[1] || out[0], bay = outputs[1] && outputs[1][0], sr = sampleRate, L = this.L, V = this.V, z = this.z, n = ch0.length;
+    if (!Number.isFinite(this.smRpm + z[0] + z[1] + z[2] + z[3] + z[4] + z[5])) { this.heal(); this.setVoice(V); }
+    const rpm = this.smRpm += (rpmT - this.smRpm) * 0.25, load = this.smLoad += (loadT - this.smLoad) * 0.2, pos = Math.max(0, load), rev = rpm / 8000;
+    const kit = this.tune.muffler || 'stock', S = kit === 'stock', D0 = kit === 'straight';
+    // 管の寸法：マフラーを替えると、主管と尾管が太くなり、タイコの部屋が小さくなる（直管は部屋なし）
+    const dia = V.dia * (S ? 1 : D0 ? 1.2 : 1.1), canD = D0 ? dia : S ? V.can[1] : Math.max(dia * 1.35, V.can[1] * 0.5), cat = V.cat * (S ? 1 : D0 ? 0.15 : 0.7);
+    const area = [V.runner[1] * 1.25, dia, canD, dia * (S ? 0.9 : 1)].map((d) => d * d), hot = 1 + 0.1 * pos; // 排気が熱いほど音が速く伝わり、響きが少し高くなる
+    const T = [V.runner[0] / 560, V.main / 500, V.can[0] / 440, V.tail / 420].map((t) => Math.max(2, Math.min(2000, Math.round(t / hot * sr))));
+    const k0 = (area[0] - area[1]) / (area[0] + area[1]), k1 = (area[1] - area[2]) / (area[1] + area[2]), k2 = (area[2] - area[3]) / (area[2] + area[3]);
+    const pole = (f) => 1 - Math.exp(-2 * Math.PI * Math.min(f, sr * 0.45) / sr);
+    // 出口のはね返り：半径より波長が長い（低い）音ほど戻る。太い管ほど高い音がそのまま出る側へ回る
+    const aEnd = pole(420 / (2 * Math.PI * dia / 2000) * 0.9);
+    // 通り抜ける間の減り：細くて長い管・触媒・タイコの中の吸音材が高い音を吸う
+    const aMain = pole(9000 / (1 + V.main * 0.6 * (55 / dia) + 5 * cat)), aCan = pole(D0 ? 12000 : S ? 2600 : 4200), gMain = 0.97 - 0.12 * cat, gCan = D0 ? 0.98 : S ? 0.82 : 0.9;
+    const aLeak = pole(85 * 55 / dia), engR = 0.78 - 0.2 * pos;
+    // 排気の一吹き：開き始めの勢い。続く時間はクランクの角度で決まるので、回転が高いほど短く鋭い
+    const sharp = V.sharp * (1 + 0.45 * vtec), tau = Math.max(0.00042, 15 / (6 * Math.max(500, rpm))) * (V.turbo ? 1.5 : 1) / sharp, e1 = Math.exp(-1 / (sr * tau)), e2 = Math.exp(-1 / (sr * tau * 0.16)), e3 = Math.exp(-1 / (sr * tau * 0.8)), life = tau * 9;
+    const aTurb = V.turbo ? pole(1500 + 1500 * pos) : 1; // タービンが脈をならす
+    const drive = 1 + 1.6 * pos * sharp, amp = Math.sqrt(V.cc / 500);
+    const [in1, in2, me1, me2, boom, top] = this.VB, fin = 343 / (4 * V.inLen);
+    in1.bandpass(fin * (1 + 0.25 * rev), 1.7, sr); in2.bandpass(fin * 3 * (1 + 0.15 * rev), 2.4, sr);
+    me1.bandpass(V.tick, 2.2, sr); me2.bandpass(V.tick * 1.9, 3, sr);
+    boom.peak(V.cab.boom, 1.6, V.cab.db, sr); top.lowpass(!this.inside ? (S ? 6500 : D0 ? 14000 : 9000) : V.at === 'mid' ? 3000 : (S ? 1500 : D0 ? 3000 : 2100), 0.7, sr); // 車内：前にエンジンがある車は、排気の音が床と後ろから低くこもって届く
+    this.M = 0.86; const inK = V.intake * (this.tune.intake === 'sport' ? 1.7 : 1) * (V.turbo ? 0.5 : 1) * (0.05 + 1.6 * pos * Math.min(1, rpm / 7200) ** 1.5 * (1 + 0.5 * vtec)), mechK = V.mech * (0.1 + 0.5 * Math.min(1, rpm / 7000) ** 1.4);
+    const pop = this.tune.pop || 0;
+    if (load > 0.3 && rpm > 2800) this.hot += (1 - this.hot) * (1 - Math.exp(-n / sr / 0.35)); else this.hot *= Math.exp(-n / sr / (load < -0.05 ? 0.8 : 2.5));
+    const popRate = pop && load < -0.05 && this.hot > 0.05 ? 11 * pop * this.hot * Math.max(0, Math.min(1, (rpm - 2400) / 3000)) / sr : 0;
+    if (pop) this.popBP.bandpass(620 * 55 / dia, 0.7, sr);
+    this.diffLP.lowpass(600, 0.7, sr); const popDecay = Math.exp(-1 / (sr * 0.0055)), tickE = Math.exp(-1 / (sr * 0.0007)), dual = (this.ex || {}).merge === 'dual', spread = (this.ex || {}).spread ?? 1;
+    const step = rpm / 60 * 360 / sr, gap = 720 / L.fire.length, [F0, F1, F2, F3] = this.F, [B0, B1, B2, B3] = this.B; let sum = 0, vi = this.vi;
+    for (let i = 0; i < n; i++) {
+      const prev = this.angle; let a = prev + step; if (a >= 720) a -= 720; this.angle = a;
+      for (let k = 0; k < L.fire.length; k++) {
+        const f = L.fire[k];
+        if (prev <= a ? (prev < f && f <= a) : (prev < f || f <= a)) {
+          const s = cut > 0.5 ? 0.12 : (0.2 + 0.8 * pos) * (load < 0 ? 0.5 : 1);
+          this.pulses.push({ t: Math.round(-L.delay[k] * spread * sr / 1000), a: s * L.amp[k] * (1 + this.rnd() * V.uneven * (1.6 - pos)), bank: L.bank ? L.bank[k] : 0, e1: 1, e2: 1, e3: 1 });
+          this.tick += 0.7 + 0.3 * this.rnd();
+        }
+        const g = (f + gap * 0.47) % 720; if (prev <= a ? (prev < g && g <= a) : (prev < g || g <= a)) this.tick += 0.45 + 0.25 * this.rnd(); // 弁が閉じる音
+      }
+      if (popRate > 0 && Math.random() < popRate) for (let k = 1 + Math.floor(Math.random() * 4), at = 0; k > 0; k--, at += 0.014 + Math.random() * 0.04) this.pops.push({ wait: Math.round(at * sr), a: (0.35 + 0.65 * Math.random()) * (0.55 + 0.45 * Math.min(1, pop)) });
+      let x = 0, xd = 0, ne = 0;
+      for (let p = this.pulses.length - 1; p >= 0; p--) { const u = this.pulses[p]; if (++u.t < 0) continue; u.e1 *= e1; u.e2 *= e2; u.e3 *= e3; const y = u.a * (u.e1 - u.e2); x += y; xd += u.bank ? -y : y; ne += u.a * u.e3; if (u.t > life * sr) this.pulses.splice(p, 1); }
+      const noise = this.rnd(); let crack = 0;
+      if (this.pops.length || this.popEnv > 1e-4) {
+        for (let p = this.pops.length - 1; p >= 0; p--) if (--this.pops[p].wait <= 0) { if (this.pops[p].a > 0.6) this.port.postMessage({ pop: 1 }); this.popEnv += this.pops[p].a; x += this.pops[p].a; this.pops.splice(p, 1); }
+        this.popEnv *= popDecay; crack = this.popBP.run((0.35 + noise) * this.popEnv) * 1.5;
+      }
+      const raw = x; x = x * drive / (1 + 0.35 * drive * Math.abs(x)) * amp + noise * ne * (0.12 + 0.2 * pos); z[4] += (x - z[4]) * aTurb; x = z[4];
+      // 管の中を進む波と戻る波。つなぎ目では、太さの差のぶんだけはね返る
+      const r0 = F0[(vi - T[0]) & 2047], l0 = B0[(vi - T[0]) & 2047], r1q = F1[(vi - T[1]) & 2047], l1q = B1[(vi - T[1]) & 2047], r2q = F2[(vi - T[2]) & 2047], l2q = B2[(vi - T[2]) & 2047], r3 = F3[(vi - T[3]) & 2047], l3 = B3[(vi - T[3]) & 2047];
+      const r1 = (z[0] += (r1q * gMain - z[0]) * aMain), l1 = (z[1] += (l1q * gMain - z[1]) * aMain), r2 = (z[2] += (r2q * gCan - z[2]) * aCan), l2 = (z[3] += (l2q * gCan - z[3]) * aCan);
+      F0[vi] = x + engR * l0;
+      B0[vi] = k0 * r0 + (1 - k0) * l1; F1[vi] = (1 + k0) * r0 - k0 * l1;
+      B1[vi] = k1 * r1 + (1 - k1) * l2; F2[vi] = (1 + k1) * r1 - k1 * l2;
+      B2[vi] = k2 * r2 + (1 - k2) * l3; F3[vi] = (1 + k2) * r2 - k2 * l3;
+      const back = (z[5] += (r3 - z[5]) * aEnd); B3[vi] = -0.93 * back; vi = (vi + 1) & 2047;
+      const flow = r3 + 0.93 * back; z[6] += (flow - z[6]) * aLeak; // 出口の空気の動きの変化が、離れた所の音になる
+      let y = (flow - z[6]) * 0.55 * V.gain * (S ? 1 : D0 ? 1.7 : 1.15) + crack;
+      y = top.run(y); if (this.inside) y = boom.run(y);
+      y = Math.tanh(this.hp.run(y) * 1.05) * 0.74;
+      const d = dual ? Math.tanh(this.diffLP.run(xd) * 1.5) * 0.12 : 0;
+      ch0[i] = y + d; if (ch1 !== ch0) ch1[i] = y - d; sum += y;
+      if (bay) { this.tick *= tickE; const h = this.tick * noise; const b = Math.tanh((in1.run(raw + 0.25 * noise * ne) * 1.5 + in2.run(raw + 0.5 * noise * ne) * 0.9) * inK + (me1.run(h) + 0.6 * me2.run(h)) * mechK * 0.5) * 0.6; bay[i] = b; sum += b; }
+    }
+    this.vi = vi;
+    if (!Number.isFinite(sum)) { ch0.fill(0); ch1.fill(0); if (bay) bay.fill(0); this.heal(); this.setVoice(V); }
+    return true;
   }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647 * 2 - 1; }
   process(inputs, outputs, params) {
@@ -117,6 +199,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     // エンジンが止まっている間（ハイブリッドの EV 走行）は、余韻が消えたら計算しない（v0.124）。0 に限りなく近い数の計算は何倍も重く、音全体が途切れる元になる
     if (rpmT < 1) { if (this.off > sr) return true; if ((this.off = (this.off || 0) + ch0.length) > sr) { this.heal(); this.smRpm = 0; return true; } } else this.off = 0;
     if (!Number.isFinite(this.smRpm + this.smLoad + this.mufLP.y1 + this.hp.y1 + this.comb[(this.ci + 4095) % 4096])) this.heal(); // 数でない値が1つでも入ると、ずっと無音になるため
+    if (this.V) return this.voiced(outputs, rpmT, loadT, vtec, cut);
     const rpm = this.smRpm += (rpmT - this.smRpm) * 0.25;
     const load = this.smLoad += (loadT - this.smLoad) * 0.2;
     const pos = Math.max(0, load);

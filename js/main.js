@@ -29,6 +29,7 @@ import { Sound } from './audio/sound.js';
 import { TrackFx } from './game/trackfx.js';
 import { CarFx } from './game/carfx.js';
 import { surround } from './audio/surround.js';
+import { voiceOf } from './audio/voice.js';
 import { tireFeel } from './car/tirefeel.js';
 import { padRumble } from './padrumble.js';
 import { AIS, loadAi, aiRecord } from './game/rival.js';
@@ -62,7 +63,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.169.0';
+export const VERSION = '0.170.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -394,7 +395,7 @@ function syncMenu() {
   // トラクションコントロールは、実車に付いている車だけ切り替えられる
   $('mTcs').value = !spec.tcs ? 'none' : settings.tcs !== false ? 'on' : 'off'; $('mTcs').disabled = !spec.tcs;
   $('mAbs').value = spec.abs ? 'on' : 'off';
-  $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
+  $('mVoice').value = settings.voice === 'new' ? 'new' : 'old'; $('mEcho').value = settings.echo === false ? 'off' : 'on'; $('mBubble').value = settings.bubble === false ? 'off' : 'on';
   $('mVol').value = sound.volume; $('mAmb').value = settings.ambVol ?? 1; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
   $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mLensGuide').value = settings.lensGuide;
   $('mRange').value = String(input.wheelRange);
@@ -679,6 +680,7 @@ $('mTcs').onchange = (e) => { settings.tcs = car.tcsOn = e.target.value === 'on'
 $('mClutch').onchange = (e) => { settings.autoClutch = e.target.value === 'auto'; saveSettings(); };
 $('mAbs').onchange = (e) => { spec.abs = e.target.value === 'on'; settings.abs = spec.abs; saveSettings(); };
 for (const [id, k] of [['mEcho', 'echo'], ['mBubble', 'bubble']]) $(id).onchange = (e) => { settings[k] = e.target.value === 'on'; applyEngineSound(); saveSettings(); };
+$('mVoice').onchange = (e) => { settings.voice = e.target.value; aroundAt = 0; applyEngineSound(); saveSettings(); };
 $('mSqueal').onchange = (e) => { settings.squeal = Number(e.target.value); sound.setSqueal(settings.squeal, true); saveSettings(); };
 $('mEngVol').oninput = (e) => { settings.engVol = Number(e.target.value); sound.setEngVol(settings.engVol); saveSettings(); }; sound.setEngVol(settings.engVol || 1);
 $('mAmb').oninput = (e) => { settings.ambVol = Number(e.target.value); sound.setAmb(settings.ambVol); saveSettings(); }; sound.setAmb(settings.ambVol ?? 1);
@@ -687,7 +689,7 @@ $('mGrip').onchange = (e) => { settings.gripCue = sound.gripCue = e.target.value
 $('mVol').oninput = (e) => sound.setVolume(Number(e.target.value));
 const STILL = { F: { sq: 0, level: 0, grip: 0 }, R: { sq: 0, level: 0, grip: 0 }, abs: 0, absF: 0, absR: 0, grind: 0, warn: 0, under: 0, spin: 0, loose: 0, hum: 0, humHz: 0 };
 let around = null, aroundAt = 0; const aroundF = new THREE.Vector3();
-const applyEngineSound = () => { lens.setRange(); sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo && !spec.turbo.sc }); sound.setEcho(settings.echo !== false); };
+const applyEngineSound = () => { lens.setRange(); sound.setLayout(engineLayout(), settings.engineSound === 'auto' ? spec.exhaust : null); sound.setTune({ muffler: fit.muffler, intake: fit.intake, pop: settings.bubble === false ? 0 : popAmount(spec, fit), turbo: !!spec.turbo && !spec.turbo.sc }); sound.setEcho(settings.echo !== false); sound.setVoice(settings.voice === 'new' ? voiceOf(spec) : null); };
 
 $('mRange').onchange = (e) => { input.setWheelRange(Number(e.target.value)); ffb.setRange(input.wheelRange); };
 $('mClose').onclick = () => openMenu(false);
@@ -1148,7 +1150,7 @@ function frame(now) {
   sights?.update({ dt: paused && !player ? 0 : wdt, sec: skySec(), sky, cam: camera, car: car.pos, roofed, work: skySt?.show?.work && course.workSpots?.length ? skySt.show.work.n % course.workSpots.length : undefined, H: renderer.domElement.height / 2, boom: started && !paused && !player ? (t, k) => sound.boom(t, k) : null, ex: moments, meet: started && !paused && !player ? onMeet : null });
   if (settings.echo !== false && now - aroundAt > 100) { // 1秒に10回だけ調べる
     aroundAt = now; const f = aroundF.set(0, 0, -1).applyQuaternion(car.quat);
-    around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z);
+    around = surround(course, roadInfo, car.pos.x, car.pos.z, f.x, f.z, settings.voice === 'new');
   }
   if (!player || lesson) ear = null;
   // メニュー（開始・選択・設定の画面）では、環境音と、カメラが車に近い時のアイドリングだけを鳴らす（v0.157、yas）

@@ -67,13 +67,15 @@ export class Sound {
     this.outside = ctx.createGain(); this.outside.connect(this.cabin);
     this.echo = new Echo(ctx, this.outside, this.cabin, this.light ? slow : null); this.echo.enable(this.echoOn);
 
-    this.engine = new AudioWorkletNode(ctx, 'engine-processor', { outputChannelCount: [2] });
+    this.engine = new AudioWorkletNode(ctx, 'engine-processor', { numberOfOutputs: 2, outputChannelCount: [2, 1] });
     this.setLayout(layout);
     this.engGain = ctx.createGain(); this.engGain.gain.value = 0.35;
     // マフラーの位置：3人称では出口の側から少し聞こえる
     this.engPan = ctx.createStereoPanner(); this.engPan.pan.value = 0;
     this.engine.port.onmessage = (e) => { if (e.data.pop) this.popN = (this.popN || 0) + 1; }; // バブリングの粒が鳴った知らせ（マフラーの小さな火に使う）
     this.engine.connect(this.engGain).connect(this.engPan).connect(this.outside);
+    // エンジンルームの音（吸気と機械の音、v0.170 試作）。車ごとの声の時だけつなぐ
+    this.bayG = ctx.createGain(); this.bayG.gain.value = 0; this.bayG.connect(this.outside); this.setVoice(this.voice || null);
 
     // 雑音のもと
     const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -189,6 +191,13 @@ export class Sound {
   setLayout(layout, exhaust = null) { this.layout = layout; this.exhaust = exhaust; if (this.engine) this.engine.port.postMessage({ layout, exhaust }); }
   bang(v) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.bangBuf[Math.random() * 3 | 0]; s.playbackRate.value = 0.9 + 0.25 * Math.random(); g.gain.value = v; s.connect(g).connect(this.engPan); s.start(); this.bangN = (this.bangN || 0) + 1; }
   setEcho(on) { this.echoOn = on; if (this.echo) this.echo.enable(on); }
+  // 車ごとの声（voice.js）。null = 今までの音
+  setVoice(v) {
+    this.voice = v; if (!this.engine) return; this.engine.port.postMessage({ voice: v, inside: this.insideNow = false });
+    if (!!v !== !!this.bayOn || this.bayTo !== this.bayG) { if (this.bayOn && this.bayTo === this.bayG) this.engine.disconnect(this.bayG, 1); if (v) this.engine.connect(this.bayG, 1); this.bayOn = !!v; this.bayTo = this.bayG; }
+  }
+  // エンジンルームの音の大きさ：車内と、エンジンが真ん中にある車の後ろでは、近くに聞こえる [推]
+  bayK(inside) { const v = this.voice; return !v ? 0 : inside ? 0.9 : v.at === 'mid' ? 0.6 : 0.3; }
   setTune(tune) { this.tune = tune; this.pop = tune.pop || 0; if (this.efeel) this.efeel.pop = this.pop; if (this.engine) this.engine.port.postMessage({ tune }); }
   // パイロンに当たった音：短い「ポコン」
   knock(v) {
@@ -269,8 +278,9 @@ export class Sound {
     if ((this.lopeT = (this.lopeT || 0) - dt) <= 0) { this.lopeT = 0.12; this.lope = (Math.random() - 0.5) * 0.045; }
     P.get('rpm').setTargetAtTime(on ? (s.idleRpm + 100) * (1 + this.lope) : 0, t, on ? 0.15 : 0.02);
     P.get('load').setTargetAtTime(-0.5, t, 0.1); P.get('vtec').setTargetAtTime(0, t, 0.05); P.get('cut').setTargetAtTime(0, t, 0.02);
-    this.cabin.frequency.setTargetAtTime(16000, t, 0.1); this.engPan.pan.setTargetAtTime(0, t, 0.1);
+    this.cabin.frequency.setTargetAtTime(16000, t, 0.1); if (this.voice) this.voiceAt(false); this.engPan.pan.setTargetAtTime(0, t, 0.1);
     this.engGain.gain.setTargetAtTime(on ? 0.42 * 1.1 * near * hearAt(d).gain * (this.engVol ?? 0.7) * quiet : 0, t, 0.15);
+    this.bayG.gain.setTargetAtTime(on ? 0.42 * 1.1 * near * hearAt(d).gain * (this.engVol ?? 0.7) * quiet * this.bayK(false) : 0, t, 0.15);
     for (const k in this.voices) if (k !== 'rain') { this.voices[k].use(0); this[k + 'G'].gain.setTargetAtTime(0, t, 0.1); }
     const rain = weather === 'rain' ? 0.0057 * quiet : 0; if (this.voices.rain.use(rain)) this.rainG.gain.setTargetAtTime(rain, t, 0.5);
     for (const w of this.whine) w.g.gain.setTargetAtTime(0, t, 0.05); if (this.motor) this.motorSound(null, false, t);
@@ -278,6 +288,7 @@ export class Sound {
     if (around) this.echo.set(around, 1); this.amb?.prep();
   }
 
+  voiceAt(inside) { if (inside !== this.insideNow) this.engine.port.postMessage({ inside: this.insideNow = inside }); }
   // around: 車のまわりの様子（surround.js）
   update(car, view, weather, around, dt = 1 / 60, live = true) {
     if (!this.ready) return;
@@ -293,8 +304,9 @@ export class Sound {
     P.get('vtec').setTargetAtTime(car.spec.vtecRpm && car.rpm > car.spec.vtecRpm && thr > 0.5 ? 1 : 0, t, 0.05);
     P.get('cut').setTargetAtTime(car.limiterCut ? 1 : 0, t, 0.005);
     const inside = view !== 'chase', E = this.engVol ?? 0.7;
-    this.cabin.frequency.setTargetAtTime(inside ? 2600 : 16000, t, 0.05);
+    this.cabin.frequency.setTargetAtTime(inside ? this.voice?.cab.hz || 2600 : 16000, t, 0.05); if (this.voice) this.voiceAt(inside);
     this.engGain.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod * E, t, EF.mod === 1 ? 0.05 : 0.012);
+    this.bayG.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod * E * this.bayK(inside), t, 0.03);
     if (EF.bang) this.bang(E * EF.bang * (inside ? 0.72 : 0.6) * (0.75 + 0.25 * Math.min(1, this.pop)));
     V.clack.use(EF.clack);
     if (EF.clack) { this.clackG.gain.cancelScheduledValues(t); this.clackG.gain.setValueAtTime(E * EF.clack * (inside ? 0.5 : 0.2), t); this.clackG.gain.setTargetAtTime(0, t + 0.008, 0.016); }
