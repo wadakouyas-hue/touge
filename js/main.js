@@ -61,7 +61,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.166.0';
+export const VERSION = '0.166.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -607,8 +607,8 @@ const barHtml = (k, a, b) => `${icon(k)}<span>${a}</span><small>${b}</small>`;
 const pickHtml = (art, what, name, more = '') => `<i>${art}</i><span><small>${what}</small><b>${name}</b>${more ? `<em>${more}</em>` : ''}</span>${icon('next')}`;
 { const [, a, b] = curCourse.name.match(/^([^（]+)(?:（(.+)）)?$/) || [0, curCourse.name]; $('tCourse').innerHTML = pickHtml(planIcon(course, ta.loop), `コースを選ぶ<em>${runLabel()}</em>`, a, b); }
 $('startBtn').innerHTML = icon('start');
-// 長い車名は、ボタンの幅に収まるまで字を小さくする
-function fitCar() { const e = $('tCar').querySelector('span'), st = $('tCar').style; st.setProperty('--fit', 1); if (e.clientWidth && e.scrollWidth > e.clientWidth) st.setProperty('--fit', (e.clientWidth / e.scrollWidth * 0.985).toFixed(3)); }
+// 長い車名は、ボタンの幅に収まるまで字を小さくする。小さくなりすぎる時は2行にする（「車を選ぶ」の字は隠す）
+function fitCar() { const e = $('tCar').querySelector('span'), st = $('tCar').style, L = $('tCar').classList; L.remove('long'); st.setProperty('--fit', 1); if (!e.clientWidth || e.scrollWidth <= e.clientWidth) return; const k = e.clientWidth / e.scrollWidth * 0.985; L.toggle('long', k < 0.63); st.setProperty('--fit', k < 0.63 ? 0.78 : k.toFixed(3)); }
 addEventListener('resize', fitCar); document.fonts?.ready.then(fitCar);
 function syncTitleCar() { const p = paintById(fit.paint), c = p && fit.paint !== 'stock'; $('tCar').innerHTML = pickHtml(c ? `<u style="background:#${p.hex.toString(16).padStart(6, '0')}"></u>` : `<img src="img/cars/${spec.id}.png" alt="">`, '車を選ぶ', carCard(spec).jp); fitCar(); }
 // 車のボタンの右側：パーツと調整（設定画面）へ（v0.166、yas 2026-12-31）
