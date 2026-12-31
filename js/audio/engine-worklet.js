@@ -122,6 +122,8 @@ class EngineProcessor extends AudioWorkletProcessor {
     if (!Number.isFinite(this.smRpm + z[0] + z[1] + z[2] + z[3] + z[4] + z[5])) { this.heal(); this.setVoice(V); }
     const rpm = this.smRpm += (rpmT - this.smRpm) * 0.25, load = this.smLoad += (loadT - this.smLoad) * 0.2, pos = Math.max(0, load), rev = rpm / 8000;
     const kit = this.tune.muffler || 'stock', S = kit === 'stock', D0 = kit === 'straight';
+    // 純正マフラーは静かに（v0.172、yas「もう少し静か、穏やかな音量感に」）。踏んだ時ほど多く下げ、機械・吸気の音も少し下げる [推]。flat = 道具が車ごとの大きさをそろえる時だけ、下げる前で測る
+    const soft = S && !this.tune.flat, calm = soft ? 0.64 - 0.1 * pos : 1, calmB = soft ? 0.78 : 1;
     // 管の寸法：マフラーを替えると、主管と尾管が太くなり、タイコの部屋が小さくなる（直管は部屋なし）
     const dia = V.dia * (S ? 1 : D0 ? 1.2 : 1.1), canD = D0 ? dia : S ? V.can[1] : Math.max(dia * 1.35, V.can[1] * 0.5), cat = V.cat * (S ? 1 : D0 ? 0.15 : 0.7);
     const area = [V.runner[1] * 1.25, dia, canD, dia * (S ? 0.9 : 1)].map((d) => d * d), hot = 1 + 0.1 * pos; // 排気が熱いほど音が速く伝わり、響きが少し高くなる
@@ -140,7 +142,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const [in1, in2, me1, me2, boom, top] = this.VB, fin = 343 / (4 * V.inLen);
     in1.bandpass(fin * (1 + 0.25 * rev), 1.7, sr); in2.bandpass(fin * 3 * (1 + 0.15 * rev), 2.4, sr);
     me1.bandpass(V.tick, 2.2, sr); me2.bandpass(V.tick * 1.9, 3, sr);
-    boom.peak(V.cab.boom, 1.6, V.cab.db, sr); top.lowpass(!this.inside ? (S ? V.topHz : D0 ? 14000 : Math.max(9000, V.topHz * 1.25)) : V.at === 'mid' ? 3000 : (S ? 1500 : D0 ? 3000 : 2100), 0.7, sr); // 車内：前にエンジンがある車は、排気の音が床と後ろから低くこもって届く
+    boom.peak(V.cab.boom, 1.6, V.cab.db, sr); top.lowpass(!this.inside ? (S ? V.topHz * (soft ? 0.85 : 1) : D0 ? 14000 : Math.max(9000, V.topHz * 1.25)) : V.at === 'mid' ? 3000 : (S ? (soft ? 1350 : 1500) : D0 ? 3000 : 2100), 0.7, sr); // 車内：前にエンジンがある車は、排気の音が床と後ろから低くこもって届く
     this.M = 0.86; const inK = V.intake * (this.tune.intake === 'sport' ? 1.7 : 1) * (V.turbo ? 0.5 : 1) * (0.05 + 1.6 * pos * Math.min(1, rpm / 7200) ** 1.5 * (1 + 0.5 * vtec)), mechK = V.mech * (0.1 + 0.5 * Math.min(1, rpm / 7000) ** 1.4);
     const pop = this.tune.pop || 0;
     if (load > 0.3 && rpm > 2800) this.hot += (1 - this.hot) * (1 - Math.exp(-n / sr / 0.35)); else this.hot *= Math.exp(-n / sr / (load < -0.05 ? 0.8 : 2.5));
@@ -183,15 +185,15 @@ class EngineProcessor extends AudioWorkletProcessor {
       const flow = r3 + 0.93 * back; z[6] += (flow - z[6]) * aLeak; // 出口の空気の動きの変化が、離れた所の音になる
       let y = (flow - z[6]) * 0.55 * V.gain * (S ? 1 : D0 ? 1.7 : 1.15) + crack;
       y = top.run(y); if (this.inside) y = boom.run(y);
-      y = Math.tanh(this.hp.run(y) * 1.05) * 0.74;
+      y = Math.tanh(this.hp.run(y) * 1.05) * 0.74 * calm;
       if (D) {
         for (let p = this.pilot.length - 1; p >= 0; p--) if (--this.pilot[p][0] <= 0) { this.knock += this.pilot[p][1]; this.pilot.splice(p, 1); }
         this.knock *= knE; const hit = this.knock * (0.5 + noise); let kn = 0; for (let k = 0; k < KNOCK.length; k++) kn += this.knockBP[k].run(hit) * KNOCK[k][2];
-        y += Math.tanh(kn * 11) * 0.4;
+        y += Math.tanh(kn * 11) * 0.4 * calmB;
       }
-      const d = dual ? Math.tanh(this.diffLP.run(xd) * 1.5) * 0.12 : 0;
+      const d = dual ? Math.tanh(this.diffLP.run(xd) * 1.5) * 0.12 * calm : 0;
       ch0[i] = y + d; if (ch1 !== ch0) ch1[i] = y - d; sum += y;
-      if (bay) { this.tick *= tickE; const h = this.tick * noise; const b = Math.tanh((in1.run(raw + 0.25 * noise * ne) * 1.5 + in2.run(raw + 0.5 * noise * ne) * 0.9) * inK + (me1.run(h) + 0.6 * me2.run(h)) * mechK * 0.5) * 0.6; bay[i] = b; sum += b; }
+      if (bay) { this.tick *= tickE; const h = this.tick * noise; const b = Math.tanh((in1.run(raw + 0.25 * noise * ne) * 1.5 + in2.run(raw + 0.5 * noise * ne) * 0.9) * inK + (me1.run(h) + 0.6 * me2.run(h)) * mechK * 0.5) * 0.6 * calmB; bay[i] = b; sum += b; }
     }
     this.vi = vi;
     if (!Number.isFinite(sum)) { ch0.fill(0); ch1.fill(0); if (bay) bay.fill(0); this.heal(); this.setVoice(V); }

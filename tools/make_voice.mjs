@@ -9,7 +9,7 @@ const F = new URL('../js/audio/voicegain.js', import.meta.url); if (!fs.existsSy
 const { CARS } = await import('../js/car/cars.js'), { voiceOf } = await import('../js/audio/voice.js'), { GAIN } = await import('../js/audio/voicegain.js');
 const P = [[0.13, -0.5], [0.33, 0.4], [0.55, 1], [0.78, 1], [0.97, 1], [0.6, -0.5]];
 const level = (c, v) => P.map(([k, load]) => {
-  const p = new Proc(); p.setLayout(c.engineLayout); p.ex = c.exhaust; p.tune = { muffler: 'stock', pop: 0, turbo: !!c.turbo }; if (v) p.setVoice(v);
+  const p = new Proc(); p.setLayout(c.engineLayout); p.ex = c.exhaust; p.tune = { muffler: 'stock', flat: true, pop: 0, turbo: !!c.turbo }; if (v) p.setVoice(v);
   const rpm = Math.max(c.idleRpm || 700, k * c.redline), K = !v ? 0 : v.at === 'mid' ? 0.6 : 0.3; let s = 0, n = 0;
   for (let o = 0; o < 38400; o += 128) { const B = [new Float32Array(128), new Float32Array(128)], G = new Float32Array(128); p.process([], [B, [G]], { rpm: [rpm], load: [load], vtec: [c.vtecRpm && rpm > c.vtecRpm && load > 0.5 ? 1 : 0], cut: [0] }); if (o > 12000) for (let i = 0; i < 128; i++) { s += (B[0][i] + K * G[i]) ** 2; n++; } }
   return 10 * Math.log10(s / n);
