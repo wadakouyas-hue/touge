@@ -398,3 +398,9 @@ html.again #gate { transition-duration: .7s; } html.again #gate :is(h1, b, p) { 
 /* リプレイ：操作する所以外に触れると、景色と車だけになる（v0.167） */
 body.replaying.rpClean :is(#hud, #replayBar, #lens, #lensT, #pace, #msg, #fps, #credit, #menuBtn, #ticketGet, #zukanGet, #rareFx) { display: none !important; }
 body.replaying.rpClean #game { cursor: none; }
+
+/* 景色を見る（v0.169）：結果の画面を隠し、コースの景色だけにする。戻る案内は数秒で消える */
+#scene { display: none; cursor: pointer; } #scene.open { display: block; background: none; } #scene i { position: absolute; inset: 0; background: #0b0c0c; opacity: 0; pointer-events: none; }
+#scene button { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 18px; border: 0; background: none; color: #fff; font: 300 14px MN, LL, NL, NJ, sans-serif; text-shadow: 0 0 8px rgba(0,0,0,.7); outline: none; animation: sceneHint 4.5s forwards; }
+@keyframes sceneHint { 0%, 75% { opacity: .9; } 100% { opacity: 0; } }
+body.scening :is(#result, #hud, #lens, #lensT, #pace, #msg, #touch, #sBtn, #menuBtn, #fps, #credit, .getMsg, #rareFx) { visibility: hidden !important; } body.scening :is(#result, #hud, #touch) * { visibility: hidden !important; }

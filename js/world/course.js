@@ -1945,7 +1945,7 @@ export class Course {
   // 毎コマ：カメラからの距離で、木の区画の細かい形と簡単な形を切り替える。霧で見えない区画は描かない
   // car = 影の範囲（140m角）の中心。リプレイの道ばたのカメラは車から離れているので、影を作る木は車からの距離で決める
   updateDetail(cam, fogFar, zoom = 1, car = cam) {
-    const out = (b, p) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[1]), Math.max(b[2] - p.z, 0, p.z - b[3])), NEAR = this.lowDetail ? this.treeNear * Math.min(2, zoom) : this.treeNear; // 望遠では、その分だけ遠くの木まで細かい形
+    const out = (b, p) => Math.hypot(Math.max(b[0] - p.x, 0, p.x - b[1]), Math.max(b[2] - p.z, 0, p.z - b[3])), NEAR = this.lowDetail ? this.treeNear * Math.min(2, zoom) * (this.wide || 1) : this.treeNear; // 望遠では、その分だけ遠くの木まで細かい形
     if (this.unseen) this.unseen.update(cam);
     // iPhone：カメラが 1.5m 動くまで（または山の陰の調べが進むまで）は、どの区画を描くかを決め直さない
     if (this.lowDetail && this.bundles) { const D = this.detailAt, u = this.unseen; if (D && D.u === u && D.at === u.at && D.zoom === zoom && D.fog === fogFar && Math.abs(D.x - cam.x) + Math.abs(D.z - cam.z) + Math.abs(D.cx - car.x) + Math.abs(D.cz - car.z) < 1.5) return; this.detailAt = { u, at: u.at, zoom, fog: fogFar, x: cam.x, z: cam.z, cx: car.x, cz: car.z }; }

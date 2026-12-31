@@ -243,7 +243,8 @@ export class Sound {
   listen(ear, dt) {
     if (!this.ready) return;
     const t = this.ctx.currentTime; this.ear = ear;
-    const a = ear ? hearAt(ear.d, ear.back) : { gain: 1, hz: 20000, delay: 0 }, want = ear ? Math.min(0.55, a.delay / Math.max(1, ear.speed || 1)) : 0; // 早送りでは音の高さが変わりすぎないようにする
+    const a = ear ? hearAt(ear.d, ear.back) : { gain: 1, hz: 20000, delay: 0 }, z = Math.max(0, 1 - (this.slow ?? 1)), want = ear ? Math.min(0.55, a.delay / Math.max(1, ear.speed || 1)) : 0; // 早送りでは音の高さが変わりすぎないようにする
+    if (z > 0) { a.gain *= 1 - 0.75 * z; a.hz = Math.min(a.hz, 900 * (20 ** (1 - z))); } // ゴール後のスローモーション：車の音を遠く、こもらせる（v0.169、[推]）
     const key = ear ? ear.key : null; let p = this.taps[this.tap];
     if (key !== this.earKey || Math.abs(want - p.v) > 0.3 * Math.max(dt, 0.004)) {
       // カメラが替わった・早送りや巻き戻しでとんだ時
