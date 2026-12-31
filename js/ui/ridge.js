@@ -8,6 +8,7 @@ export const ICONS = {
   rank: '<path d="M4 20v-6h5v6M9.500 20V8h5v12M15 20v-8.500h5V20"/>',
   zukan: '<path d="M12 20c-7-3-7-11 0-16 7 5 7 13 0 16zM12 20V10M12 14l3-2.500M12 12l-2.500-2"/>',
   set: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="13" cy="17" r="2"/>',
+  tune: '<path d="M14.5 6.200a4.300 4.300 0 0 1 5.200-1.700l-2.700 2.700.4 2 2 .4 2.700-2.700a4.300 4.300 0 0 1-5.900 5.200L9 19.300a2.100 2.100 0 0 1-3-3l7.200-7.200a4.300 4.300 0 0 1 1.300-2.900z" transform="translate(-1.200 .3)"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   home: '<path d="M4 11.500L12 5l8 6.500M6.500 10v9h11v-9"/>',
   start: '<path d="M8.500 6L18 12l-9.500 6z" fill="currentColor"/>',

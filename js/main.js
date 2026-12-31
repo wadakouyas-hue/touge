@@ -61,7 +61,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.165.0';
+export const VERSION = '0.166.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -611,6 +611,8 @@ $('startBtn').innerHTML = icon('start');
 function fitCar() { const e = $('tCar').querySelector('span'), st = $('tCar').style; st.setProperty('--fit', 1); if (e.clientWidth && e.scrollWidth > e.clientWidth) st.setProperty('--fit', (e.clientWidth / e.scrollWidth * 0.985).toFixed(3)); }
 addEventListener('resize', fitCar); document.fonts?.ready.then(fitCar);
 function syncTitleCar() { const p = paintById(fit.paint), c = p && fit.paint !== 'stock'; $('tCar').innerHTML = pickHtml(c ? `<u style="background:#${p.hex.toString(16).padStart(6, '0')}"></u>` : `<img src="img/cars/${spec.id}.png" alt="">`, '車を選ぶ', carCard(spec).jp); fitCar(); }
+// 車のボタンの右側：パーツと調整（設定画面）へ（v0.166、yas 2026-12-31）
+$('tTune').innerHTML = `${icon('tune')}<span>セッティング</span>`; $('tTune').onclick = () => openMenu(true, 'parts');
 $('mCar').onclick = $('tCar').onclick = pickCar;
 $('tCourse').onclick = () => pickCourse();
 $('tRank').innerHTML = barHtml('rank', 'ランキング', ''); $('tRank').onclick = () => pickCourse(true);
@@ -985,7 +987,7 @@ const slideSteer = () => { const s = car.slideInfo(); return s.k * s.dir / spec.
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
 // 入口の画面（v0.158）。閉じるまで音は出さず、触れた時に音をゆっくり大きくする
-const gate = new Gate($('gate'), () => { sound.ctx?.resume().catch(() => {}); sound.fadeIn(2.6); }); if (!gate.open) sound.veil = true;
+const gate = new Gate($('gate'), () => { sound.ctx?.resume().catch(() => {}); if (lesson) lessonSound(); sound.fadeIn(gate.quick ? 1.4 : 2.6); }); if (!gate.open) sound.veil = true;
 const nav = new UiNav(input, () => (!gate.open ? { el: gate.el } : picker.opened ? { el: picker.el, picker } : mapper || layout?.editing ? null : lesson ? { el: $('lesson'), back: exitLesson } : paused ? { el: menu, back: () => openMenu(false) } : resultOpen() ? { el: resultEl, back: closeResult } : !started ? (cryOpen() ? { el: cryEl, back: () => openCry(false) } : { el: $('title') }) : null));
 const ridge = new Ridge($('title'), course, ta); document.fonts?.ready.then(() => { ridge.key = ''; ridge.draw(); });
 syncTitle(); syncTitleReplay(); if (lessonRep) startLesson();
@@ -1025,7 +1027,7 @@ function frame(now) {
   const away = document.hidden || !document.hasFocus();
   wasAway = away;
   if (player) {
-    if (!paused) player.step(dt);
+    if (!paused && gate.open) player.step(dt); // 入口の画面の間は、レクチャーを始めない
     lesson?.update();
     player.apply(car, Object.values(course.surfCache));
     $('rpSeek').value = String(Math.round((player.t - player.t0) / Math.max(1e-3, player.length) * 1000));

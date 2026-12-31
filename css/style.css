@@ -216,6 +216,9 @@ body:not(.titling) #credit { display: none; } /* 出典は開始画面に出る�
 #cryCar { display: flex; align-items: center; gap: calc(var(--u) * 16); } #cryCar img { width: calc(var(--u) * 116); } #cryCar b { display: block; font-size: calc(var(--u) * 18); } #cryCar small { display: block; font-size: calc(var(--u) * 13); opacity: .9; }
 /* トロフィー：線だけ = ゆったり、うすく塗る = 軽やか、塗る = 本来の走り */
 .cup { fill: none; stroke: #96f0cd; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } #title .cup { display: inline-block; width: 1.35em; vertical-align: -.3em; margin-right: .25em; stroke: #96f0cd; } .cup.c1 { fill: rgba(150,240,205,.35); } .cup.c2 { fill: #96f0cd; }
+/* 車のボタンの右側に重ねる「セッティング」（v0.166）。車のボタンは、その分だけ名前の幅を空ける */
+#title { --tw: 150; } #title #tTune { left: calc(var(--L) + var(--u) * (500 - var(--tw))); top: calc(var(--u) * (var(--py) + var(--ph) + var(--gap))); width: calc(var(--u) * var(--tw)); height: calc(var(--u) * var(--ph)); flex-direction: column; justify-content: center; gap: calc(var(--u) * 3); font-size: calc(var(--u) * 14); border: 1px solid transparent; border-left-color: rgba(255,255,255,.3); border-radius: 0 calc(var(--u) * 40) calc(var(--u) * 40) 0; }
+#tTune svg { width: calc(var(--u) * 27); } #title #tTune:hover { background: rgba(255,255,255,.08); } #title #tTune.foc { border-color: var(--mint); box-shadow: 0 0 0 1px var(--mint); } #title #tCar { padding-right: calc(var(--u) * (var(--tw) + 8)); } #tCar > svg { display: none; }
 #title .tPick:hover { background: rgba(24,24,24,.68); }
 .tPick i { flex: none; width: calc(var(--u) * 92); height: 100%; display: flex; align-items: center; justify-content: center; } .tPick i svg { width: calc(var(--u) * 38); } .tPick img { width: calc(var(--u) * 138); margin: 0 calc(var(--u) * -23); pointer-events: none; } .tPick u { width: calc(var(--u) * 32); aspect-ratio: 1; border-radius: 50%; border: 1px solid #fffc; }
 .tPick > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .tPick small { display: block; font-size: calc(var(--u) * 14); opacity: .85; } .tPick small em { margin-left: 1em; } .tPick b { font-weight: 300; font-size: calc(var(--u) * 23 * var(--fit, 1)); line-height: calc(var(--u) * 29); letter-spacing: .03em; } .tPick em { font-style: normal; } .tPick b + em { margin-left: calc(var(--u) * 10); font-size: calc(var(--u) * 14); opacity: .9; }
@@ -227,6 +230,7 @@ body.titling #hud { z-index: 31; } body.titling #credit { bottom: 8px; opacity: 
 @media (max-height: 480px) {
   #title h1 { top: calc(var(--u) * 20); font-size: calc(var(--u) * 16); } #tTicket { top: calc(var(--u) * 21); font-size: calc(var(--u) * 13); } #tTicket svg { width: calc(var(--u) * 17); }
   #title { --ph: 40; --py: 45; --gap: 5; } #title .tPick { width: calc(var(--u) * 330); border-radius: calc(var(--u) * 22); } .tPick i { width: calc(var(--u) * 64); } .tPick i svg { width: calc(var(--u) * 25); } .tPick img { width: calc(var(--u) * 80); margin: 0 calc(var(--u) * -8); } .tPick u { width: calc(var(--u) * 20); }
+  #title { --tw: 104; } #title #tTune { left: calc(var(--L) + var(--u) * (330 - var(--tw))); font-size: calc(var(--u) * 11); gap: 0; border-radius: 0 calc(var(--u) * 22) calc(var(--u) * 22) 0; } #tTune svg { width: calc(var(--u) * 20); }
   #title #tCry img { width: calc(var(--u) * 54); margin: 0 0 0 calc(var(--u) * 4); }
   .tPick small { font-size: calc(var(--u) * 10); line-height: 1.2; } .tPick b { line-height: calc(var(--u) * 20); font-size: calc(var(--u) * 15.5 * var(--fit, 1)); } .tPick b + em { margin-left: calc(var(--u) * 7); font-size: calc(var(--u) * 10.5); } .tPick > svg { width: calc(var(--u) * 17); margin: 0 calc(var(--u) * 11) 0 calc(var(--u) * 4); }
   #tItems { bottom: calc(var(--u) * 27); } #tItems button { min-height: calc(var(--u) * 48); font-size: calc(var(--u) * 11.5); gap: calc(var(--u) * 1); } #tItems svg { width: calc(var(--u) * 20); } #tItems small { font-size: calc(var(--u) * 10); }
@@ -384,6 +388,7 @@ body:has(#result.open) :is(#touch, #sBtn, #menuBtn, #fps, .getMsg) { visibility:
 #gate u { position: absolute; inset: -1px; border: 1px solid #96f0cd; border-radius: 50%; animation: gP 2.6s ease-out infinite; }
 #gate p { position: absolute; left: 0; right: 0; top: calc(73% + 40px); margin: 0; font-size: 12px; letter-spacing: .2em; text-indent: .2em; opacity: 0; transition: opacity 1s .5s ease; } #gate p::after { content: 'クリックではじめる'; } @media (pointer: coarse) { #gate p::after { content: '触れてはじめる'; } }
 #gate.set b { opacity: 1; } #gate.set p { opacity: .85; }
+html.quick #gate { transition-duration: .9s; } html.quick :is(#title, body.titling #credit) { transition: opacity .8s .35s ease; }
 html.again #gate { transition-duration: .7s; } html.again #gate :is(h1, b, p) { display: none; }
 /* 先に景色と音、少し遅れて開始画面の字と絵 */
 #title, body.titling #credit { transition: opacity 1.4s 1.1s ease; } html.again :is(#title, body.titling #credit) { transition: none; } body.gating #title, body.gating.titling #credit { opacity: 0; }
