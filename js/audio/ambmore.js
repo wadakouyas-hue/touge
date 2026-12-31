@@ -10,9 +10,9 @@ const knock = (x, t, f, a, d = 0.03) => { const i0 = Math.round(t * SR); for (le
 // ---- 続く音 ----
 export const BEDS2 = {
   // 松風：針葉樹の林を抜ける、低めの「ゴォー」
-  pines: () => loop(norm(add(mul(band(noise(LEN), 560, 0.8), swell(LEN * SR, 1.7, 0.4)), mul(band(noise(LEN), 1150, 1.1), swell(LEN * SR, 1.2, 0.3)), 0.45), 0.1)),
+  pines: () => loop(norm(add(mul(band(noise(LEN), 560, 0.8), swell(LEN * SR, 1.7, 0.85)), mul(band(noise(LEN), 1150, 1.1), swell(LEN * SR, 1.2, 0.8)), 0.45), 0.1)),
   // 草原を渡る風：細くやわらかい「サー」
-  grass: () => loop(norm(mul(band(band(noise(LEN), 1500, 0.5, 'hp'), 3400, 0.6, 'lp'), swell(LEN * SR, 1.5, 0.35)), 0.1)),
+  grass: () => loop(norm(mul(band(band(noise(LEN), 1500, 0.5, 'hp'), 3400, 0.6, 'lp'), swell(LEN * SR, 1.5, 0.85)), 0.1)),
   // 稜線の風：岩に当たって鳴る「ヒュウ」。高さがゆっくり動く
   ridge: () => { const n = Math.round(LEN * SR), y = new Float32Array(n), src = noise(LEN), h = swell(n, 1.6, 0), w = swell(n, 1.2, 0.15); let a = 0, b = 0; for (let i = 0; i < n; i++) { const f = 2 * Math.sin(Math.PI * (330 + 380 * h[i]) / SR); a += f * b; b += f * (src[i] - a - 0.09 * b); y[i] = b * w[i]; } return loop(norm(add(y, band(noise(LEN), 300, 0.6, 'lp'), 2.5), 0.1)); },
   // 雨の林：葉からしずくが落ちる「ポツ、ポツ」

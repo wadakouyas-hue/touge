@@ -9,10 +9,10 @@ import { BEDS2, LEVEL2, CALLS2, VOICE2 } from './ambmore.js';
 // ---- 続く音 ----
 export const BEDS = {
   // 空気：低くやわらかい風。高い所ほど大きい
-  air: () => loop(norm(add(mul(band(noise(LEN), 260, 0.6, 'lp'), swell(LEN * SR, 1.3, 0.55)), mul(band(noise(LEN), 620, 0.9), swell(LEN * SR, 0.9, 0.2)), 0.35), 0.1)),
+  air: () => loop(norm(add(mul(band(noise(LEN), 260, 0.6, 'lp'), swell(LEN * SR, 1.3, 0.85)), mul(band(noise(LEN), 620, 0.9), swell(LEN * SR, 0.9, 0.75)), 0.35), 0.1)),
   // 森のざわめき：やわらかい「サワサワ」。v0.157 は葉の音の粒がいきなり大きく始まり、走行中は割れた音のように聞こえた（yas 2026-12-31）
   //   → 粒は必ずなめらかに大きく・小さくし（山なりの形）、強弱は控えめ、高い音を減らす
-  leaves: () => { const n = Math.round(LEN * SR), g = new Float32Array(n); for (let k = 0; k < 260; k++) { const m = Math.round(rr(0.09, 0.30) * SR), i = Math.floor(R() * (n - m)), a = rr(0.3, 1); for (let j = 0; j < m; j++) g[i + j] += a * Math.sin(Math.PI * j / m) ** 2; } let av = 0; for (const v of g) av += v / n; const w = swell(n, 1.4, 0.6), x = add(band(band(noise(LEN), 700, 0.6, 'hp'), 3000, 0.6, 'lp'), band(noise(LEN), 420, 0.7), 0.5); for (let i = 0; i < n; i++) x[i] *= (0.65 + 0.35 * Math.min(1.8, g[i] / av)) * w[i]; return loop(norm(x, 0.1)); },
+  leaves: () => { const n = Math.round(LEN * SR), g = new Float32Array(n); for (let k = 0; k < 260; k++) { const m = Math.round(rr(0.09, 0.30) * SR), i = Math.floor(R() * (n - m)), a = rr(0.3, 1); for (let j = 0; j < m; j++) g[i + j] += a * Math.sin(Math.PI * j / m) ** 2; } let av = 0; for (const v of g) av += v / n; const w = swell(n, 1.4, 0.88), x = add(band(band(noise(LEN), 700, 0.6, 'hp'), 3000, 0.6, 'lp'), band(noise(LEN), 420, 0.7), 0.5); for (let i = 0; i < n; i++) x[i] *= (0.65 + 0.35 * Math.min(1.8, g[i] / av)) * w[i]; return loop(norm(x, 0.1)); },
   // 街のざわめき：遠くの道の車の音と、かすかなうなり
   town: () => loop(norm(add(add(mul(band(noise(LEN), 170, 0.7, 'lp'), swell(LEN * SR, 1.6, 0.5)), mul(band(noise(LEN), 480, 0.8), swell(LEN * SR, 1.1, 0.3)), 0.5), band(noise(LEN), 1300, 0.7), 0.1), 0.1)),
   // 川の流れ：水の音と、小さな泡のはじける音
@@ -68,13 +68,16 @@ export function flapWave(hz, n, big, sec = 1.6) {
   return peak(add(band(x, big ? 420 : 1000, 0.7), band(x, big ? 1300 : 2900, 0.8), 0.5));
 }
 
-const WINDY = { air: 1, pines: 1, grass: 1, ridge: 1 }; // 風が渡ると大きくなる音
-const GUSTY = { creak: 1, dryleaves: 1, whistlewind: 1, windbell: 1 }; // 風のある日ほど出やすい、時々の音
+// 風で鳴る音（v0.168、yas 2026-12-31「その日の風の強さとざわめきが合うように」）。[風が無い時の大きさ, 風が強い時に足す分, 効き方の曲がり] [推]
+//   今この瞬間の風 u 1つだけから、全部の大きさを決める。輪の中には強弱を入れない（入れると、風の無い日も吹いているように聞こえる）
+const WINDY = { leaves: [0.006, 0.95, 1.6], air: [0.09, 0.85, 1.3], pines: [0.03, 0.85, 1.45], grass: [0.03, 0.85, 1.45], ridge: [0.03, 0.85, 1.45] };
+const blow = (k, u) => { const [a, b, c] = WINDY[k]; return a + b * u ** c; };
+const GUSTY = { gust: 1, creak: 1, dryleaves: 1, whistlewind: 1, windbell: 1 }; // 風のある日ほど出やすい、時々の音
 // 全体の大きさ（yas 2026-12-31「今の70%を標準に」。設定のつまみ 1 = これ）
 //   走り始めた後は、v0.166 までの 1.2倍（yas 同日「今より20%ぐらい大きく」）。止まっている時の 0.7 から、時速35km あたりまでになめらかに移る
 const BASE = 0.7, RUN = 1.2;
 // その日の風 w（0 = ほぼ無風〜1 = 強い。climate.js の rollWind）[推]
-const oft = (k, E) => Math.max(0, CALLS[k][1](E)) * (GUSTY[k] ? 0.15 + 1.6 * (E.wind ?? 0.4) : 1);
+const oft = (k, E) => Math.max(0, CALLS[k][1](E)) * (GUSTY[k] ? 0.03 + 1.85 * (E.wind ?? 0.4) : 1);
 export class Ambience {
   constructor(ctx, course) { this.ctx = ctx; this.course = course; this.vol = 1; this.beds = {}; this.bufs = {}; this.E = null; this.wait = 1.5; this.gust = 0; this.gustT = 0; this.t = 0; this.look = 9; this.last = []; this.seen = new WeakMap(); this.log = [];
     this.out = ctx.createGain(); this.out.gain.value = 0; this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 12000; this.lp.connect(this.out);
@@ -103,10 +106,11 @@ export class Ambience {
     const near = 1 / (1 + (o.speed / 9.5) ** 2), g = (BASE + (RUN - BASE) * Math.min(1, 1.6 * (1 - near))) * this.vol * (o.roofed ? 0.05 : 1) * (o.inside ? 0.55 : 1) * (0.2 + 0.8 * near) * (o.quiet ?? 1); this.out.gain.setTargetAtTime(g, t, 0.4);
     this.lp.frequency.setTargetAtTime(o.inside ? 2600 : 11500, t, 0.2);
     // 時々、風が渡って森がざわめく
-    //   風の穏やかな日は、弱く、たまにしか吹かない
+    //   u = 今の風。その日の強さ W ×（ゆっくりした強弱 ＋ 時々渡る風 gust）。穏やかな日は、弱く、たまにしか吹かない
     const W = E.wind ?? 0.4; if (this.fast > 0) this.fast -= dt;
-    if ((this.gustT -= dt) < 0) { this.gustT = this.gustTo ? rr(6, 16) + (1 - W) * rr(6, 22) : rr(3, 7); this.gustTo = this.gustTo ? 0 : rr(0.5, 1) * (0.15 + 0.85 * W); } this.gust += (this.gustTo - this.gust) * (1 - Math.exp(-dt / 1.8));
-    for (const k in BEDS) this.bed(k, Math.max(0, LEVEL[k](E)) * (k === 'leaves' ? (0.06 + 0.44 * W + 1.3 * this.gust * near) * (0.7 + 0.3 * near) : WINDY[k] ? 0.16 + 0.54 * W + 0.9 * this.gust * (0.3 + 0.7 * near) : 1), t);
+    if ((this.gustT -= dt) < 0) { this.gustT = this.gustTo ? rr(6, 16) + (1 - W) * rr(6, 22) : rr(3, 7); this.gustTo = this.gustTo ? 0 : rr(0.45, 1); } this.gust += (this.gustTo - this.gust) * (1 - Math.exp(-dt / 1.8));
+    const u = this.u = (0.04 + 0.96 * W) * (0.62 + 0.13 * Math.sin(this.t / 1.9) + 0.13 * Math.sin(this.t / 3.1 + 1) + 0.95 * this.gust * (0.4 + 0.6 * near));
+    for (const k in BEDS) this.bed(k, Math.max(0, LEVEL[k](E)) * (WINDY[k] ? blow(k, u) * (k === 'leaves' ? 0.7 + 0.3 * near : 1) : 1), t);
     if ((this.wait -= dt) < 0) { this.wait = rr(2.2, 7.5) * (E.night ? 1.5 : 1) * (E.wet || E.season === 'winter' ? 1.7 : 1); if (!o.roofed && near > 0.10) this.pick(E); }
   }
   // メニューの間に、これから使う音を1つずつ作っておく（走り出してから作ると、その1コマが少し遅れる）
@@ -129,6 +133,8 @@ export class Ambience {
       b = this.beds[k] = { g, s: [0, 1].map((c) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(m, 0, c); s.start(0, c * LOOP * 0.47); return s; }) };
     }
     b.off = undefined; b.g.gain.setTargetAtTime(v, t, this.fast > 0 ? 0.35 : 0.8);
+    // 弱い風は低くゆっくり、強い風は細かく速くざわめく（流す速さを変えるだけ＝計算は増えない）
+    if (WINDY[k]) { const r = 0.84 + 0.22 * Math.min(1.3, this.u); if (Math.abs(r - (b.r || 0)) > 0.02) { for (const s of b.s) s.playbackRate.setTargetAtTime(r, t, b.r ? 0.8 : 0.01); b.r = r; } }
   }
   pick(E) { const L = Object.keys(CALLS).map((k) => [k, oft(k, E)]).filter((q) => q[1] > 0 && !this.last.includes(q[0])); let s = L.reduce((a, q) => a + q[1], 0) * R(); if (s <= 0) return; for (const [k, w] of L) if ((s -= w) <= 0) { this.last = [k, ...this.last].slice(0, Math.min(3, L.length >> 1)); this.call(k, rr(0.55, 1), rr(-0.8, 0.8)); return; } }
   play(buf, v, pan, hz, rate = 1) { const ctx = this.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = buf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = hz; g.gain.value = v; p.pan.value = Math.max(-1, Math.min(1, pan)); s.connect(f).connect(g).connect(p).connect(this.voice ||= this.newVoice()); s.start(); s.onended = () => p.disconnect(); }
