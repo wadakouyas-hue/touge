@@ -1,7 +1,8 @@
-// 街なかのコースの作り込み（善光寺周回、v0.52）。data.town があるコースだけで使う。data は tools/course/zenkoji_town.py が作る
+// 街なかのコースの作り込み（善光寺周回、v0.52）。data.town があるコースだけで使う。data は tools/course/zenkoji/town.py が作る
 //   setupTown = 当たりと高さに使う形（分かれ道・歩道・塀・案内のパイロンと看板）、buildTown = 見た目
 //   航空写真で読んだ物以外（家の窓や格子、塀の種類、石の大きさなど）は [推]
 import * as THREE from 'three';
+import { buildZenkoji, ZK_WALLS } from './zenkoji.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const h32 = (i) => { i = (i ^ 61) ^ (i >>> 16); i = i + (i << 3); i = i ^ (i >>> 4); i = Math.imul(i, 0x27d4eb2d); i = i ^ (i >>> 15); return (i >>> 0) / 4294967296; };
 const CURB = 0.09, GUT = 0.3; // 縁石の高さと側溝の幅 m [推]
@@ -46,14 +47,16 @@ export function setupTown(c) {
   for (const l of T.lots) for (let i = 0; i < N; i++) for (const sd of [0, 1]) { const ya = c.yawAt(i), o = (sd ? 1 : -1) * (c.hw[i] + 5); if (inPoly(l.P, c.px[i] + Math.cos(ya) * o, c.pz[i] - Math.sin(ya) * o)) (l.side ??= []).push([i, sd]); }
   // 塀：当たるのは道の端から shoulder + 0.05 の所（course.barrier の fence）
   T.fence = [new Array(N).fill(null), new Array(N).fill(null)];
-  for (const [a, b, sd, k] of D.fence) for (const i of range(a, b)) T.fence[sd][i] = k;
+  c.foff = [new Float32Array(c.n).fill(c.shoulder), new Float32Array(c.n).fill(c.shoulder)]; const fix = [new Uint8Array(N), new Uint8Array(N)]; // foff = 塀までの距離（道の端から m）、fix = 場所を決めた塀
+  for (const [a, b, sd, k, o] of D.fence) for (const i of range(a, b)) { T.fence[sd][i] = k; fix[sd][i] = 1; if (o) c.foff[sd][i] = o; }
+  for (const sd of [0, 1]) { const q = c.foff[sd].slice(); for (let i = 0; i < N; i++) { let v = 0; for (let j = -4; j <= 4; j++) v += q[(i + j + N) % N]; c.foff[sd][i] = v / 9; } for (let i = N; i < c.n; i++) c.foff[sd][i] = c.foff[sd][i - N]; } // 急に変わると車がひっかかるので、なめらかに
   const bl = new Set(); for (const b of c.data.bld) for (let i = 2; i + 1 < b.length; i += 2) { const j = i + 3 < b.length ? i + 2 : 2, L = Math.hypot(b[j] - b[i], b[j + 1] - b[i + 1]), n = Math.ceil(L); for (let u = 0; u <= n; u++) bl.add(key(Math.floor(b[i] + (b[j] - b[i]) * u / n), Math.floor(b[i + 1] + (b[j + 1] - b[i + 1]) * u / n))); }
   T.nearWall = (x, z, r) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (bl.has(key(Math.floor(x) + a, Math.floor(z) + b))) return true; return false; };
   const at = (i, o) => { const y = c.yawAt(i); return [c.px[i] + Math.cos(y) * o, c.pz[i] - Math.sin(y) * o]; }; T.at = at;
-  for (const [a, b] of D.auto) for (const i of range(a, b)) for (const sd of [0, 1]) { const h = h32(Math.floor(T.mOf(i) / 14) * 7 + sd * 3 + 11); if (h < 0.62) T.fence[sd][i] = h < 0.22 ? 'block' : h < 0.42 ? 'hedge' : 'wood'; }
+  for (const [a, b, only] of D.auto) for (const i of range(a, b)) for (const sd of only === undefined ? [0, 1] : [only]) { if (fix[sd][i]) continue; const h = h32(Math.floor(T.mOf(i) / 14) * 7 + sd * 3 + 11); if (h < 0.62) T.fence[sd][i] = h < 0.22 ? 'block' : h < 0.42 ? 'hedge' : 'wood'; }
   for (const sd of [0, 1]) for (let i = 0; i < N; i++) {
-    const [x, z] = at(i, (sd ? 1 : -1) * (c.hw[i] + c.shoulder + 0.4)), lot = T.lots.some((l) => (l.side || []).some(([j, s]) => s === sd && Math.abs(j - i) < 3));
-    if (T.open[sd][i] || T.nearWall(x, z, 1) || (lot && T.fence[sd][i])) T.fence[sd][i] = null;
+    const [x, z] = at(i, (sd ? 1 : -1) * (c.hw[i] + c.foff[sd][i] + 0.4)), lot = T.lots.some((l) => (l.side || []).some(([j, s]) => s === sd && Math.abs(j - i) < 3));
+    if (T.open[sd][i] || T.nearWall(x, z, fix[sd][i] ? 0 : 1) || (lot && T.fence[sd][i] && !fix[sd][i])) T.fence[sd][i] = null;
   }
   for (const sd of [0, 1]) for (let i = 0; i < c.n; i++) { c.fence[sd][i] = T.fence[sd][i % N] ? 1 : 0; c.wallH[sd][i] = 0; c.rail[sd][i] = 0; }
 }
@@ -105,11 +108,11 @@ export function arrowTexture(kind) {
 }
 
 // ---------- 見た目 ----------
-// 石敷き：60×30cm の石を互いちがいに。3m でくり返す
+// 石敷き：100×50cm の石を互いちがいに（写真から [推]）。3m でくり返す
 export function stoneTexture(anis) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const k = cv.getContext('2d'), u = 512 / 10; // 1つ = 30cm
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const k = cv.getContext('2d'), u = 512 / 6; // 1つ = 50cm
   k.fillStyle = '#6f6a62'; k.fillRect(0, 0, 512, 512);
-  for (let r = 0; r < 10; r++) for (let q = -1; q < 5; q++) { const h = h32(r * 31 + ((q + 5) % 5) * 7 + 3), v = Math.round(178 + h * 52), x = (q * 2 + (r % 2)) * u; k.fillStyle = `rgb(${v},${Math.round(v * (0.985 + h32(r * 13 + q) * 0.012))},${Math.round(v * 0.955)})`; k.fillRect(x + 1.5, r * u + 1.5, 2 * u - 3, u - 3); }
+  for (let r = 0; r < 6; r++) for (let q = -1; q < 3; q++) { const h = h32(r * 31 + ((q + 3) % 3) * 7 + 3), v = Math.round(178 + h * 52), x = (q * 2 + (r % 2)) * u; k.fillStyle = `rgb(${v},${Math.round(v * (0.985 + h32(r * 13 + q) * 0.012))},${Math.round(v * 0.955)})`; k.fillRect(x + 1.5, r * u + 1.5, 2 * u - 3, u - 3); }
   let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 9000; i++) { k.fillStyle = rnd() < 0.5 ? 'rgba(40,38,34,.16)' : 'rgba(255,255,250,.16)'; k.fillRect(rnd() * 512, rnd() * 512, 1.6, 1.6); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anis; return t;
 }
@@ -130,8 +133,9 @@ export function buildTown(c) {
       const v = 0.94 + h32(i * 5 + sd) * 0.1;
       if (op) { strip(0, 0, W + 0.1, 0, 0x55575a, v); }
       else if (w) { strip(0, 0, GUT, 0, 0x9d9a92, v); strip(GUT, 0, GUT + 0.03, CURB, 0xc6c3ba); strip(GUT + 0.03, CURB, GUT + 0.18, CURB, 0xc9c6bd, v); strip(GUT + 0.18, CURB, W, CURB, h32(i * 3) < 0.5 ? 0x8f8a82 : 0x98928a, v); }
+      else if (stn) { const e = i % 3 ? 0xc9c4b8 : 0xbfbaae; strip(0, 0, 0.32, 0, 0xd3cec2, v); strip(0.32, 0, 0.36, 0, 0x8d887e); strip(0.36, 0, W, 0, e, v); } // 石畳の端の明るい帯と、段差のない石の歩道
       else { strip(0, 0, 0.1, 0, stn ? 0xaaa498 : 0x4c4e51, v); strip(0.1, 0.004, 0.5, 0.004, i % 5 === 0 ? 0x5c5f61 : 0xa5a299, v); strip(0.5, 0, W, 0, stn ? 0xada698 : 0x66686a, v); } // 側溝のふた（5枚に1枚は鉄の格子）
-      if (!op) { const up = w ? CURB : 0, Q = (n, k) => { const [x, z] = at(n, sg * (c.hw[n] + W + 2.4 * k)); return [x, (edge(n, sg) + up) * (1 - smooth(k)) + (c.terrainRaw(x, z) + 0.01) * smooth(k), z]; }; for (const [k0, k1] of [[0, 0.5], [0.5, 1]]) st.quad(Q(i, k0), Q(i, k1), Q(j, k1), Q(j, k0), D.g ? groundColor(c, ...at(i, sg * (c.hw[i] + W + 1))) : 0x8e8b84); }
+      if (!op) { const up = w ? CURB : 0, Q = (n, k) => { const [x, z] = at(n, sg * (c.hw[n] + W + 2.4 * k)); return [x, (edge(n, sg) + up) * (1 - smooth(k)) + (c.terrainRaw(x, z) + 0.01) * smooth(k), z]; }; for (const [k0, k1] of [[0, 0.5], [0.5, 1]]) st.quad(Q(i, k0), Q(i, k1), Q(j, k1), Q(j, k0), stn ? 0xb5b0a4 : D.g ? groundColor(c, ...at(i, sg * (c.hw[i] + W + 1))) : 0x8e8b84); }
     } }
   g.add(st.mesh());
   // 2) 分かれ道と駐車場の舗装。アスファルトの模様は本線と同じ
@@ -145,7 +149,7 @@ export function buildTown(c) {
     const [a, b] = [S.P[k], S.P[k + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = 0.25; strip(a[0] - (b[0] - a[0]) / L * e, a[1] - (b[1] - a[1]) / L * e, b[0] + (b[0] - a[0]) / L * e, b[1] + (b[1] - a[1]) / L * e, S.w, 0.012 + (T.side.indexOf(S) % 5) * 0.002);
     if (S.w >= 4) { const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, r = c.nearestRoad(mx, mz, null); if (r && r.d > r.hw + 2.5) for (const s of [-1, 1]) { const o = s * (S.w / 2 - 0.3), nx = -(b[1] - a[1]) / L * o, nz = (b[0] - a[0]) / L * o; strip(a[0] + nx, a[1] + nz, b[0] + nx, b[1] + nz, 0.13, 0.035, paint); } }
   }
-  for (const m of T.mouths) { // 止まれの線と、広い道の横断歩道
+  for (const m of T.mouths) { if (T.stone[m.i]) continue; // 止まれの線と、広い道の横断歩道
     const [mx, mz] = at(m.i, m.sg * c.hw[m.i]), [dx, dz] = m.dir, nx = -dz, nz = dx, P = (a, o) => [mx + dx * a + nx * o, mz + dz * a + nz * o], bar = (a, o0, o1, w) => strip(...P(a, o0), ...P(a, o1), w, 0.035, paint);
     if (m.w > 6) { for (let o = -m.w / 2 + 0.5; o < m.w / 2 - 0.2; o += 0.9) strip(...P(2.2, o), ...P(5.2, o), 0.45, 0.035, paint); bar(7, 0.2, m.w / 2 - 0.3, 0.45); } else if (m.w > 4) bar(2.2, 0.1, m.w / 2 - 0.25, 0.4);
   }
@@ -163,7 +167,7 @@ export function buildTown(c) {
   const flat = (p, mat, u) => { const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (u) G.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); const n = new Float32Array(p.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; G.setAttribute('normal', new THREE.BufferAttribute(n, 3)); const m = new THREE.Mesh(G, mat); m.receiveShadow = true; g.add(m); return m; };
   flat(pos, new THREE.MeshLambertMaterial({ color: 0x66696c, map: c.roadMat ? c.roadMat.map : null, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), uv).material.side = THREE.DoubleSide;
   // 斜線の帯
-  for (const [a, b, sd] of D.hatch) for (let m = a; m < b; m += 1.6) { const sg = sd ? 1 : -1, R = (s, o) => { const i = c.idxAtS((S0 + s) % c.lapLen), p = c.roadPoint((S0 + s) % c.lapLen, sg * (c.hw[i] - o)).pos; return [p.x, p.y + 0.03, p.z]; }; tri(R(m, 0.35), R(m + 1.1, 1.7), R(m + 1.55, 1.7), R(m + 0.45, 0.35), paint); }
+  for (const [a, b, sd] of D.hatch || []) for (let m = a; m < b; m += 1.6) { const sg = sd ? 1 : -1, R = (s, o) => { const i = c.idxAtS((S0 + s) % c.lapLen), p = c.roadPoint((S0 + s) % c.lapLen, sg * (c.hw[i] - o)).pos; return [p.x, p.y + 0.03, p.z]; }; tri(R(m, 0.35), R(m + 1.1, 1.7), R(m + 1.55, 1.7), R(m + 0.45, 0.35), paint); }
   flat(paint, new THREE.MeshLambertMaterial({ color: 0xe6e6e0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
   // 3) 止まっている車とバス
   const im = (geo, list, col, y = 0) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(1, list.length)), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), O = new THREE.Vector3(1, 1, 1), C = new THREE.Color(); list.forEach((e, i) => { m.setMatrixAt(i, M.compose(new THREE.Vector3(e[0], yAt(e[0], e[1]) + y, e[1]), Q.setFromAxisAngle(Y, e[2]), O)); m.setColorAt(i, C.setHex(col(e))); }); m.count = list.length; m.castShadow = m.receiveShadow = true; g.add(m); };
@@ -172,9 +176,10 @@ export function buildTown(c) {
   im(box(2.45, 2.7, 11, 1.75), buses, (e) => [0xf0efea, 0xe2b52c, 0xf0efea, 0x7f9fb8][e[3] % 4]); im(box(2.5, 0.85, 10.2, 2.35), buses, () => 0x28303a); im(box(2.3, 0.5, 9, 0.35), buses, () => 0x18191b);
   // 4) 塀
   const f = new Soup();
+  T.yAt = yAt; if (c.data.zk) buildZenkoji(c, g, c.anisotropy || 8);
   const KIND = { stone: [0.95, 0.5, 0x8d8a80, 0x9a978c], wall: [1.9, 0.35, 0xe6e0d2, 0x43474b], hedge: [1.35, 0.7, 0x3f5c33, 0x4a6a3a], block: [1.35, 0.14, 0xa7a49b, 0xb5b2a8], wood: [1.7, 0.1, 0x5a4635, 0x43352a] };
   for (const sd of [0, 1]) for (let i = 0; i < N; i++) {
-    const sg = sd ? 1 : -1, k = T.fence[sd][i], j = (i + 1) % N; if (!k || T.fence[sd][j] !== k) continue; const [h, t, side, cap] = KIND[k], o = W + 0.12;
+    const sg = sd ? 1 : -1, k = T.fence[sd][i], j = (i + 1) % N; if (!k || T.fence[sd][j] !== k || (c.data.zk && ZK_WALLS.has(k))) continue; const [h, t, side, cap] = KIND[k], o = W + 0.12;
     const P = (n, a, y) => { const [x, z] = at(n, sg * (c.hw[n] + o + a)); return [x, edge(n, sg) + y, z]; }, v = 0.86 + h32(i * 7 + sd) * 0.22, hh = k === 'hedge' ? h * (0.94 + h32(i) * 0.12) : h;
     if (k === 'wall') { f.quad(P(i, 0, -0.6), P(j, 0, -0.6), P(j, 0, 0.45), P(i, 0, 0.45), 0x8d8a80, v); f.quad(P(i, 0, 0.45), P(j, 0, 0.45), P(j, 0, h), P(i, 0, h), side); f.quad(P(i, t, 0), P(j, t, 0), P(j, t, h), P(i, t, h), side); f.quad(P(i, -0.18, h - 0.02), P(j, -0.18, h - 0.02), P(j, t / 2, h + 0.28), P(i, t / 2, h + 0.28), cap); f.quad(P(i, t + 0.18, h - 0.02), P(j, t + 0.18, h - 0.02), P(j, t / 2, h + 0.28), P(i, t / 2, h + 0.28), cap); continue; }
     if (k === 'stone') for (let r = 0; r < 3; r++) f.quad(P(i, r * 0.05, h * r / 3 - (r ? 0 : 0.6)), P(j, r * 0.05, h * r / 3 - (r ? 0 : 0.6)), P(j, r * 0.05 + 0.04, h * (r + 1) / 3 - 0.02), P(i, r * 0.05 + 0.04, h * (r + 1) / 3 - 0.02), side, 0.72 + h32(i * 7 + r * 5 + sd) * 0.45);

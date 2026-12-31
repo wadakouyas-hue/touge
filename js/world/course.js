@@ -414,10 +414,10 @@ export class Course {
       if (e < 0.025) d -= 0.004 * R;
       if (this.data.rings) d -= 0.0012 * (0.5 + 0.5 * Math.cos(2 * Math.PI * sAl / 0.25)); // 丸い滑り止めの溝の列（25cm おき）
     }
-    // 石敷き：石ごとの高さのばらつき（±1.5mm）と 30cm ごとの目地（深さ 3mm）[推]
+    // 石敷き：石ごとの高さのばらつき（±1.5mm）と 50cm ごとの目地（深さ 3mm）[推]
     if (this.town && this.isStone(sAl)) {
-      const r = Math.floor(sAl / 0.3), u = sAl - r * 0.3, q = Math.floor((lat + (r % 2) * 0.3) / 0.6);
-      d += (hash((r * 131 + q * 17 + 9000) | 0) - 0.5) * 0.003 * R - (Math.min(u, 0.3 - u) < 0.012 ? 0.003 * R : 0);
+      const r = Math.floor(sAl / 0.5), u = sAl - r * 0.5, q = Math.floor((lat + (r % 2) * 0.5) / 1.0);
+      d += (hash((r * 131 + q * 17 + 9000) | 0) - 0.5) * 0.003 * R - (Math.min(u, 0.5 - u) < 0.012 ? 0.003 * R : 0);
     }
     // 中央の縦の継ぎ目（舗装を半分ずつ敷いた跡、ところどころ 3mm の溝）
     if (noise1(sAl / 90 + 3.3) > 0.1) d -= 0.003 * R * Math.exp(-(lat * lat) / 0.004);
@@ -753,7 +753,7 @@ export class Course {
       if (this.shed[r.i] && this.shed[r.i] !== 3) { lim = r.hw + 0.95; top = 5; } // 洞門の壁と柱
       else if (this.rail[side][r.i]) { lim = r.hw + 0.5; top = 1.0; }
       else if (this.wallH[side][r.i] > 0) { lim = r.hw + this.shoulder; top = this.wallH[side][r.i]; }
-      else if (this.fence && this.fence[side][r.i]) { lim = r.hw + this.shoulder + 0.05; top = 1.5; }
+      else if (this.fence && this.fence[side][r.i]) { lim = r.hw + (this.foff ? this.foff[side][r.i] : this.shoulder) + 0.05; top = 1.5; }
       if (lim === null && this.data.walk) { const m = r.s - this.s[this.startIdx]; for (const [a, b, sd, w] of this.data.walk) if (sd === side && m >= a && m < b) { lim = r.hw + w + 0.1; top = 1; } } // 浅川：歩道の外の柵
       if (lim === null) return null;
       // 橋の手前15mで、橋の欄干の位置までなめらかに寄せる（急に0.35m内側へ変わると、こすっていた車がはね上げられて転ぶ）
@@ -1643,7 +1643,7 @@ export class Course {
         continue;
       }
       const rf = this.town ? this.town.D.roof[bi] : undefined; // 屋根の色（航空写真から）
-      const wall = c.setHex(this.town ? TWALL[Math.floor(hash(k * 7 + 1) * TWALL.length)] : code === 3111 ? 0x8a8478 : WALL[k % WALL.length]).toArray();
+      const wall = c.setHex(this.town?.D.wall?.[bi] ? this.town.D.wall[bi] : this.town ? TWALL[Math.floor(hash(k * 7 + 1) * TWALL.length)] : code === 3111 ? 0x8a8478 : WALL[k % WALL.length]).toArray();
       const o = obb(pts);
       const boxy = fArea / o.area > 0.72;
       if (code !== 3102 && fArea < 450 && boxy && o.B > 1.5) {

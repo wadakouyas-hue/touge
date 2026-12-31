@@ -61,10 +61,10 @@ for (let i = 0; i < 500 * 1500; i++) {
     }
     car.input.throttle = process.env.EASY ? Math.max(0, Math.min(0.6, (Math.min(target, 60 / 3.6) - car.speed) * 0.12 + 0.12)) : car.speed < target ? 0.8 : 0; car.input.brake = car.speed > target + (GL < 0.5 ? 0.5 : 2) ? 0.5 : 0;
     if (Math.abs(r.lat) > r.hw + 3 || car.pos.y < r.y - 3) { resets++; console.log("RESET s", r.s.toFixed(0), "lat", r.lat.toFixed(1), "hw", r.hw.toFixed(1), "y", (car.pos.y-r.y).toFixed(1), "v", (car.speed*3.6).toFixed(0), "kind", r.kind); const j = Math.max(2, Math.min(course.n - 3, r.i - 2 * D)); car.place(course.px[j], course.pz[j], course.runYawAt(j)); rh._ri = j; }
-    if (course.loop) { // 周回：2周したら終わり
+    if (course.loop) { // 周回：3周したら終わり
       const rs = course.runS(r.s); if (lastS !== null && rs - lastS < -course.lapLen / 2) { wraps++; console.log('lap', wraps, (t - lapT).toFixed(1), 's'); lapT = t; }
       lastS = rs;
-      if (wraps >= 2) { console.log('FINISHED 2 laps t', t.toFixed(1), 's'); break; }
+      if (wraps >= 3) { console.log('FINISHED 3 laps t', t.toFixed(1), 's'); break; }
     } else if (REV ? r.i <= course.lineFinish : r.i >= course.lineFinish) { console.log('FINISHED t', t.toFixed(1), 's'); break; }
   }
   car.step(dt); t += dt;
