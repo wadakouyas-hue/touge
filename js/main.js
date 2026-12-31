@@ -61,7 +61,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.162.0';
+export const VERSION = '0.163.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -902,10 +902,11 @@ $('mReplayBest').onclick = () => startReplay('best');
 const rpCamPos = new THREE.Vector3();
 // 環境音：聞く場所はカメラの位置。リプレイの「道ばた」のカメラでは、車の速さに関係なく聞こえる
 const earR = new THREE.Vector3(), ambSky = {};
+const pauseVol = () => tabNow === 'snd' ? 1 : 0.3; // 「音」のタブだけは、つまみを動かして聞けるように小さくしない。 走っている途中で止めた時（設定画面など）の、環境音・雨・アイドリングの大きさ。速さは止める前の値のままにする（0 にすると環境音が大きくなる）
 function ambientStep(dt, menuOn, roofed) {
   const A = sound.amb; if (!A || !sound.ready || sound.hold) return;
   Object.assign(ambSky, { season: skySt?.season || 'summer', night: sky.sunElev < -1, dusk: Math.abs(sky.sunElev) < 8, wet: sky.weather === 'rain' });
-  A.update(dt, { pos: camera.position, sky: ambSky, roofed, speed: menuOn || ear ? 0 : car.speed, inside: !menuOn && !player && view === 'bonnet' });
+  A.update(dt, { pos: camera.position, sky: ambSky, roofed, quiet: menuOn && started ? pauseVol() : 1, speed: menuOn && !started || ear ? 0 : car.speed, inside: !(menuOn && !started) && !player && view === 'bonnet' });
   if (wild && !menuOn && !lesson) A.animals(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position, earR.setFromMatrixColumn(camera.matrixWorld, 0), (e) => wild.hear(e));
 }
 let ear = null; // リプレイの「道ばた」で音を聞く場所（sound.listen）
@@ -1131,7 +1132,7 @@ function frame(now) {
   // メニュー（開始・選択・設定の画面）では、環境音と、カメラが車に近い時のアイドリングだけを鳴らす（v0.157、yas）
   const menuOn = !player && !lesson && (!started || paused); sound.rest(document.hidden);
   sound.listen(ear, dt); ambientStep(dt, menuOn, roofed);
-  if (menuOn) sound.idle(car, camera.position.distanceTo(car.pos), roofed ? 'clear' : sky.weather, around, dt);
+  if (menuOn) sound.idle(car, camera.position.distanceTo(car.pos), roofed ? 'clear' : sky.weather, around, dt, started ? pauseVol() : 1);
   else sound.update(car, lesson ? (lesson.cam === 'bonnet' ? 'bonnet' : 'chase') : player ? (rpView === 'bonnet' || (rpView === 'mix' && shotNow?.kind === 'bonnet') ? 'bonnet' : 'chase') : view, roofed ? 'clear' : sky.weather, around, paused && !player ? 0 : dt, !player);
   if (lesson) drawLesson(roadInfo); else updateHud(roadInfo);
   if (!TOUCH || !paused || player || now - drawnAt > 500) { // 設定の画面を開いている間、後ろの景色は1秒に2回だけ描く

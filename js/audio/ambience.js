@@ -92,7 +92,7 @@ export class Ambience {
   update(dt, o) {
     const ctx = this.ctx, t = ctx.currentTime; this.t += dt; if ((this.look += dt) > 0.5) { this.look = 0; this.E = this.scene(o.pos, o.sky); } const E = this.E;
     // 走っている間は小さくする（yas 2026-12-31。止まっている時の、時速35km で約6割・80km で約3分の1）。車の中ではこもる
-    const near = 1 / (1 + (o.speed / 9.5) ** 2), g = this.vol * (o.roofed ? 0.05 : 1) * (o.inside ? 0.55 : 1) * (0.2 + 0.8 * near); this.out.gain.setTargetAtTime(g, t, 0.4);
+    const near = 1 / (1 + (o.speed / 9.5) ** 2), g = this.vol * (o.roofed ? 0.05 : 1) * (o.inside ? 0.55 : 1) * (0.2 + 0.8 * near) * (o.quiet ?? 1); this.out.gain.setTargetAtTime(g, t, 0.4);
     this.lp.frequency.setTargetAtTime(o.inside ? 2600 : 11500, t, 0.2);
     // 時々、風が渡って森がざわめく
     if ((this.gustT -= dt) < 0) { this.gustT = this.gustTo ? rr(6, 16) : rr(3, 7); this.gustTo = this.gustTo ? 0 : rr(0.5, 1); } this.gust += (this.gustTo - this.gust) * (1 - Math.exp(-dt / 1.8));

@@ -262,16 +262,16 @@ export class Sound {
   setAmb(x) { this.ambVol = x; if (this.amb) this.amb.vol = x; }
   // メニュー（開始・選択・設定の画面）の音（v0.157、yas）：車の音は止まっている時のアイドリングだけ。d = カメラから車までの m。15m から小さくし、26m より遠いと鳴らさない（エンジンの計算も止まる）[推]
   //   ハイブリッドは、止まっている間は実車と同じくエンジンが止まっているので無音
-  idle(car, d, weather, around, dt) {
+  idle(car, d, weather, around, dt, quiet = 1) { // quiet = 走行中に止めた時は小さく
     if (!this.ready) return;
     const t = this.ctx.currentTime, P = this.engine.parameters, near = Math.max(0, Math.min(1, (26 - d) / 11)), s = car.spec, on = near > 0 && !s.hybrid;
     if ((this.lopeT = (this.lopeT || 0) - dt) <= 0) { this.lopeT = 0.12; this.lope = (Math.random() - 0.5) * 0.045; }
     P.get('rpm').setTargetAtTime(on ? (s.idleRpm + 100) * (1 + this.lope) : 0, t, on ? 0.15 : 0.02);
     P.get('load').setTargetAtTime(-0.5, t, 0.1); P.get('vtec').setTargetAtTime(0, t, 0.05); P.get('cut').setTargetAtTime(0, t, 0.02);
     this.cabin.frequency.setTargetAtTime(16000, t, 0.1); this.engPan.pan.setTargetAtTime(0, t, 0.1);
-    this.engGain.gain.setTargetAtTime(on ? 0.42 * 1.1 * near * hearAt(d).gain * (this.engVol ?? 0.7) : 0, t, 0.15);
+    this.engGain.gain.setTargetAtTime(on ? 0.42 * 1.1 * near * hearAt(d).gain * (this.engVol ?? 0.7) * quiet : 0, t, 0.15);
     for (const k in this.voices) if (k !== 'rain') { this.voices[k].use(0); this[k + 'G'].gain.setTargetAtTime(0, t, 0.1); }
-    const rain = weather === 'rain' ? 0.0082 : 0; if (this.voices.rain.use(rain)) this.rainG.gain.setTargetAtTime(rain, t, 0.5);
+    const rain = weather === 'rain' ? 0.0082 * quiet : 0; if (this.voices.rain.use(rain)) this.rainG.gain.setTargetAtTime(rain, t, 0.5);
     for (const w of this.whine) w.g.gain.setTargetAtTime(0, t, 0.05); if (this.motor) this.motorSound(null, false, t);
     const Q = this.tire.parameters; for (const k of ['fAmp', 'rAmp', 'grind', 'fAbs', 'rAbs', 'speed']) Q.get(k).setTargetAtTime(0, t, 0.05);
     if (around) this.echo.set(around, 1); this.amb?.prep();
