@@ -3,8 +3,8 @@
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // r = course.nearestRoad の結果、fx, fz = 車の前の向き（地面の上）
-// fine = 場所ごとに響きの質も変える（v0.170 試作、yas「反響を見直すのもあり」）。hz = 響きに残る高い音の上限、far = 谷の向こうの山からの、遅れたこだま
-export function surround(course, r, x, z, fx, fz, fine = false) {
+// quality() = 場所ごとに響きの質も変える（v0.171 から全車・全コース、yas「反響を見直すのもあり」）。hz = 響きに残る高い音の上限、far = 谷の向こうの山からの、遅れたこだま
+export function surround(course, r, x, z, fx, fz) {
   const E = { hall: 0, T: 0.6, L: { g: 0, d: 8 }, R: { g: 0, d: 8 } };
   if (!r || course.pads) return E; // 広い舗装面（エムウェーブ）は返る物が無い
   const i = r.i, j = Math.min(course.n - 1, i + 1);
@@ -37,7 +37,7 @@ export function surround(course, r, x, z, fx, fz, fine = false) {
     }
   }
   const same = fx * dx + fz * dz >= 0; // データと逆向きに走っている時は左右が入れかわる
-  if (fine) quality(E, course, i, S, dx, dz, shed);
+  quality(E, course, i, S, dx, dz, shed);
   E.L = S[same ? 0 : 1]; E.R = S[same ? 1 : 0];
   return E;
 }

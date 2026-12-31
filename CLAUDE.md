@@ -577,6 +577,12 @@
   - 反響: surround.js の quality()（fine の時だけ。トンネル=明るく長く・口に近いほど短い、森=柔らかく短い、町、擁壁の返り、谷のこだま far）。全車・全コースに効く
   - 確認は `node tools/test_voice.mjs [wavの保存先]`（大きさ・計算の量、画面なし）、`node tools/test_voice_ui.mjs <車> <画像> [phone]`、`VOICE=new node tools/test_mix_peak.mjs …`。計算は1台あたり約1.1〜1.25倍
   - yas が良いと言ったら全車へ広げ、切り替えの行を消す
+- 車の音と反響を全車へ（v0.171、yas 2026-12-31「全車にやってok」）。上の v0.170 の項の「聞き比べ用」「3台だけ」「#mVoice・settings.voice」は古い（切り替えは削除、いつも新しい音）。数値はすべて [推]
+  - js/audio/voice.js: KIND = 車の種類13（車内のこもり・静かさ・吸気と機械の音）、CARS_V = 1台ずつの個性（79台、書かない値は諸元から計算）。大きさをそろえる倍率は js/audio/voicegain.js（道具が作る、手で直さない）
+  - **車を足した時・voice.js の値を変えた時**: CARS_V に1行 → `node tools/make_voice.mjs [車id,…]` → `node tools/test_voice.mjs`（全車12秒。大きさ・割れ・計算の量・音色が近い組）→ `node tools/test_voice_ui.mjs <車id,…> [phone]`
+  - ディーゼルのガラガラは前の作りのまま足した。ロータリーは turbHz（タービンが音を丸める度合い）を高くして鋭い。計算は平均 約1.25倍
+  - 前の作りの音の計算（engine-worklet.js の process の後半）は、make_voice が大きさの基準に使うので残している
+  - surround.js の quality() はいつも効く。トンネルの口の近くは響きが弱い（0.3〜）のが正しい
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す

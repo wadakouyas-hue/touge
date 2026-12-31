@@ -131,21 +131,24 @@ class EngineProcessor extends AudioWorkletProcessor {
     // 出口のはね返り：半径より波長が長い（低い）音ほど戻る。太い管ほど高い音がそのまま出る側へ回る
     const aEnd = pole(420 / (2 * Math.PI * dia / 2000) * 0.9);
     // 通り抜ける間の減り：細くて長い管・触媒・タイコの中の吸音材が高い音を吸う
-    const aMain = pole(9000 / (1 + V.main * 0.6 * (55 / dia) + 5 * cat)), aCan = pole(D0 ? 12000 : S ? 2600 : 4200), gMain = 0.97 - 0.12 * cat, gCan = D0 ? 0.98 : S ? 0.82 : 0.9;
+    const aMain = pole(9000 / (1 + V.main * 0.6 * (55 / dia) + 5 * cat)), aCan = pole(D0 ? 12000 : S ? V.canHz : Math.max(4200, V.canHz * 1.3)), gMain = 0.97 - 0.12 * cat, gCan = D0 ? 0.98 : S ? 0.82 : 0.9;
     const aLeak = pole(85 * 55 / dia), engR = 0.78 - 0.2 * pos;
     // 排気の一吹き：開き始めの勢い。続く時間はクランクの角度で決まるので、回転が高いほど短く鋭い
     const sharp = V.sharp * (1 + 0.45 * vtec), tau = Math.max(0.00042, 15 / (6 * Math.max(500, rpm))) * (V.turbo ? 1.5 : 1) / sharp, e1 = Math.exp(-1 / (sr * tau)), e2 = Math.exp(-1 / (sr * tau * 0.16)), e3 = Math.exp(-1 / (sr * tau * 0.8)), life = tau * 9;
-    const aTurb = V.turbo ? pole(1500 + 1500 * pos) : 1; // タービンが脈をならす
+    const aTurb = V.turbo ? pole((V.turbHz || 1500) * (1 + pos)) : 1; // タービンが脈をならす
     const drive = 1 + 1.6 * pos * sharp, amp = Math.sqrt(V.cc / 500);
     const [in1, in2, me1, me2, boom, top] = this.VB, fin = 343 / (4 * V.inLen);
     in1.bandpass(fin * (1 + 0.25 * rev), 1.7, sr); in2.bandpass(fin * 3 * (1 + 0.15 * rev), 2.4, sr);
     me1.bandpass(V.tick, 2.2, sr); me2.bandpass(V.tick * 1.9, 3, sr);
-    boom.peak(V.cab.boom, 1.6, V.cab.db, sr); top.lowpass(!this.inside ? (S ? 6500 : D0 ? 14000 : 9000) : V.at === 'mid' ? 3000 : (S ? 1500 : D0 ? 3000 : 2100), 0.7, sr); // 車内：前にエンジンがある車は、排気の音が床と後ろから低くこもって届く
+    boom.peak(V.cab.boom, 1.6, V.cab.db, sr); top.lowpass(!this.inside ? (S ? V.topHz : D0 ? 14000 : Math.max(9000, V.topHz * 1.25)) : V.at === 'mid' ? 3000 : (S ? 1500 : D0 ? 3000 : 2100), 0.7, sr); // 車内：前にエンジンがある車は、排気の音が床と後ろから低くこもって届く
     this.M = 0.86; const inK = V.intake * (this.tune.intake === 'sport' ? 1.7 : 1) * (V.turbo ? 0.5 : 1) * (0.05 + 1.6 * pos * Math.min(1, rpm / 7200) ** 1.5 * (1 + 0.5 * vtec)), mechK = V.mech * (0.1 + 0.5 * Math.min(1, rpm / 7000) ** 1.4);
     const pop = this.tune.pop || 0;
     if (load > 0.3 && rpm > 2800) this.hot += (1 - this.hot) * (1 - Math.exp(-n / sr / 0.35)); else this.hot *= Math.exp(-n / sr / (load < -0.05 ? 0.8 : 2.5));
     const popRate = pop && load < -0.05 && this.hot > 0.05 ? 11 * pop * this.hot * Math.max(0, Math.min(1, (rpm - 2400) / 3000)) / sr : 0;
     if (pop) this.popBP.bandpass(620 * 55 / dia, 0.7, sr);
+    // ディーゼルの燃焼の衝撃（ガラガラ）：前の作りと同じ。排気管は通らない
+    const D = V.diesel || 0, knockAmp = D * (load < 0 && rpm > 1100 ? 0.12 : (0.6 + 0.4 * pos) * (0.45 + 0.55 * Math.max(0, Math.min(1, (3600 - rpm) / 2800)))), knE = Math.exp(-1 / (sr * 0.0009));
+    if (D) for (let k = 0; k < KNOCK.length; k++) this.knockBP[k].bandpass(KNOCK[k][0] * (1.12 - 0.12 * D), KNOCK[k][1], sr);
     this.diffLP.lowpass(600, 0.7, sr); const popDecay = Math.exp(-1 / (sr * 0.0055)), tickE = Math.exp(-1 / (sr * 0.0007)), dual = (this.ex || {}).merge === 'dual', spread = (this.ex || {}).spread ?? 1;
     const step = rpm / 60 * 360 / sr, gap = 720 / L.fire.length, [F0, F1, F2, F3] = this.F, [B0, B1, B2, B3] = this.B; let sum = 0, vi = this.vi;
     for (let i = 0; i < n; i++) {
@@ -155,6 +158,7 @@ class EngineProcessor extends AudioWorkletProcessor {
         if (prev <= a ? (prev < f && f <= a) : (prev < f || f <= a)) {
           const s = cut > 0.5 ? 0.12 : (0.2 + 0.8 * pos) * (load < 0 ? 0.5 : 1);
           this.pulses.push({ t: Math.round(-L.delay[k] * spread * sr / 1000), a: s * L.amp[k] * (1 + this.rnd() * V.uneven * (1.6 - pos)), bank: L.bank ? L.bank[k] : 0, e1: 1, e2: 1, e3: 1 });
+          if (D) { const w = knockAmp * (0.55 + 0.45 * Math.abs(this.rnd()) + 0.35 * ((k * 7) % 4) / 3); this.pilot.push([1, w * 0.4], [Math.round(sr * 0.0022 * (1 + 0.25 * this.rnd())), w]); }
           this.tick += 0.7 + 0.3 * this.rnd();
         }
         const g = (f + gap * 0.47) % 720; if (prev <= a ? (prev < g && g <= a) : (prev < g || g <= a)) this.tick += 0.45 + 0.25 * this.rnd(); // 弁が閉じる音
@@ -180,6 +184,11 @@ class EngineProcessor extends AudioWorkletProcessor {
       let y = (flow - z[6]) * 0.55 * V.gain * (S ? 1 : D0 ? 1.7 : 1.15) + crack;
       y = top.run(y); if (this.inside) y = boom.run(y);
       y = Math.tanh(this.hp.run(y) * 1.05) * 0.74;
+      if (D) {
+        for (let p = this.pilot.length - 1; p >= 0; p--) if (--this.pilot[p][0] <= 0) { this.knock += this.pilot[p][1]; this.pilot.splice(p, 1); }
+        this.knock *= knE; const hit = this.knock * (0.5 + noise); let kn = 0; for (let k = 0; k < KNOCK.length; k++) kn += this.knockBP[k].run(hit) * KNOCK[k][2];
+        y += Math.tanh(kn * 11) * 0.4;
+      }
       const d = dual ? Math.tanh(this.diffLP.run(xd) * 1.5) * 0.12 : 0;
       ch0[i] = y + d; if (ch1 !== ch0) ch1[i] = y - d; sum += y;
       if (bay) { this.tick *= tickE; const h = this.tick * noise; const b = Math.tanh((in1.run(raw + 0.25 * noise * ne) * 1.5 + in2.run(raw + 0.5 * noise * ne) * 0.9) * inK + (me1.run(h) + 0.6 * me2.run(h)) * mechK * 0.5) * 0.6; bay[i] = b; sum += b; }

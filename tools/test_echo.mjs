@@ -16,7 +16,7 @@ for (const id of ['course', 'togakushi', 'zenkoji', 'gunsai_b', 'kinasa', 'nana'
     const t0 = performance.now(), E = surround(c, R, c.px[i], c.pz[i], f[0], f[1]); us += performance.now() - t0;
     const B = surround(c, R, c.px[i], c.pz[i], -f[0], -f[1]);
     n++; if (E.hall > 0.2) a++; else if (E.hall > 0) b++; if (E.L.g > 0.02) l++; if (E.R.g > 0.02) r++;
-    if (c.kind[i] === 2 && E.hall < 0.4) tun++; if (Math.abs(E.L.g - B.R.g) > 1e-9) sw++;
+    if (c.kind[i] === 2 && E.hall < 0.29) tun++; /* v0.170 から、口の近くは弱く（0.3〜）、奥ほど強い */ if (Math.abs(E.L.g - B.R.g) > 1e-9) sw++;
     for (const v of [E.hall, E.T, E.L.g, E.L.d, E.R.g, E.R.d]) if (!Number.isFinite(v) || v < 0) bad++;
   }
   const p = (x) => (100 * x / n).toFixed(0).padStart(3);

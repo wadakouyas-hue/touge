@@ -1,10 +1,10 @@
-// 走行中の音全体の大きさと割れ（v0.162）。使い方: node tools/test_mix_peak.mjs <コースid> <車id> <測点m> [bonnet|chase] [NOAMB=1] [VOICE=new = 試作の音]
+// 走行中の音全体の大きさと割れ（v0.162）。使い方: node tools/test_mix_peak.mjs <コースid> <車id> <測点m> [bonnet|chase] [NOAMB=1]
 //   アクセル全開で走らせ、出口の手前（raw）と出口（out）で、いちばん大きい値と ±1 を越えた割合、環境音の大きさ（dB）を測る。森のざわめきはいちばん強い風に固定
 import pw from './browser.mjs';
 const [course = 'togakushi', car = 'ep3', m = '3000', view = 'chase'] = process.argv.slice(2);
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 480, height: 270 } }); let bad = 0; p.on('pageerror', (e) => { bad++; console.log('NG', e.message, (e.stack || '').split('\n')[1]); });
-await p.addInitScript(([c, k, v, vo]) => { localStorage.setItem('touge.settings', JSON.stringify({ course: c, car: k, view: v, autoShift: true, voice: vo })); localStorage.setItem('touge.dev', '1'); }, [course, car, view, process.env.VOICE || 'old']);
+await p.addInitScript(([c, k, v]) => { localStorage.setItem('touge.settings', JSON.stringify({ course: c, car: k, view: v, autoShift: true })); localStorage.setItem('touge.dev', '1'); }, [course, car, view]);
 await p.goto('http://localhost:8123/index.html'); await p.waitForFunction(() => window.__game?.course?.group && window.__game.sound?.ready, null, { timeout: 60000 }); await p.mouse.click(5, 200); await p.waitForTimeout(500);
 await p.evaluate(() => document.getElementById('startBtn').click()); await p.waitForTimeout(800);
 const r = await p.evaluate(async ([m, noamb]) => {
