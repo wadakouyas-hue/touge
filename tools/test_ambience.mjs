@@ -20,7 +20,7 @@ if (process.env.MENU) {
   await p.evaluate(() => document.getElementById('tSet').click()); await p.waitForTimeout(1200); await see('設定', (r) => r.car > -50);
 }
 for (const q of JSON.parse(list)) {
-  const r = await p.evaluate(async (q) => { const G = __game, c = G.course, i = c.idxAtS(c.ptOf ? c.sOfPt(q.m) : q.m), A = G.sound.amb, sky = { season: q.season || 'summer', night: !!q.night, dusk: !!q.dusk, wet: !!q.wet }, pos = { x: c.px[i], y: c.py[i] + 1, z: c.pz[i] };
+  const r = await p.evaluate(async (q) => { const G = __game, c = G.course, i = c.idxAtS(c.ptOf ? c.sOfPt(q.m) : q.m), A = G.sound.amb, sky = { season: q.season || 'summer', night: !!q.night, dusk: !!q.dusk, wet: !!q.wet, wind: q.wind }, pos = { x: c.px[i], y: c.py[i] + 1, z: c.pz[i] };
     const E = A.scene(pos, sky), up = A.update; A.update = function (dt, o) { up.call(this, dt, { ...o, pos, sky, roofed: false, speed: q.kmh ? q.kmh / 3.6 : 0 }); }; A.look = 9; A.log.length = 0; A.wait = 0.5; await new Promise((r) => setTimeout(r, 2500)); const d = await dB(q.sec || 7); A.update = up;
     const { CALLS } = await import('./js/audio/ambience.js'), L = Object.entries(CALLS).map(([k, f]) => [k, Math.max(0, f[1](E))]), s = L.reduce((a, x) => a + x[1], 0);
     return { E: Object.fromEntries(Object.entries(E).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, +v.toFixed(2)])), d, beds: Object.keys(A.beds).join(' '), calls: L.filter((x) => x[1] > 0.02 * s).sort((a, b) => b[1] - a[1]).map((x) => `${x[0]} ${Math.round(100 * x[1] / s)}%`).join(' '), log: A.log.join(' ') }; }, q);

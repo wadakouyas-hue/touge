@@ -7,7 +7,7 @@ const p = await b.newPage({ viewport: phone ? { width: 844, height: 390 } : { wi
 p.on('pageerror', (e) => ng(e.message));
 await p.addInitScript((c) => { localStorage.setItem('touge.settings', JSON.stringify({ course: c, timeMode: 'fixed', v93: true, time: 14, weather: 'rain', season: 'summer' })); localStorage.setItem('touge.dev', '1'); }, course);
 await p.goto(`http://localhost:${port}/index.html` + (phone ? '?touch=1' : '')); await p.waitForFunction(() => window.__game?.course?.group && window.__game.sound?.ready, null, { timeout: 40000 });
-await p.mouse.click(5, 200); await p.evaluate(() => { const S = __game.sound, mk = (n) => { const a = S.ctx.createAnalyser(); a.fftSize = 32768; n.connect(a); return a; }; window.A = { amb: mk(S.amb.out), rain: mk(S.rainG), all: mk(S.master) };
+await p.mouse.click(5, 200); await p.evaluate(() => { __game.sound.amb.pick = () => {}; const S = __game.sound, mk = (n) => { const a = S.ctx.createAnalyser(); a.fftSize = 32768; n.connect(a); return a; }; window.A = { amb: mk(S.amb.out), rain: mk(S.rainG), all: mk(S.master) };
   window.dB = () => { const o = {}, x = new Float32Array(32768); for (const k in A) { A[k].getFloatTimeDomainData(x); let e = 0; for (const v of x) e += v * v; o[k] = +(10 * Math.log10(e / x.length + 1e-12)).toFixed(1); } return o; }; });
 await p.evaluate(() => document.getElementById('startBtn').click()); await p.waitForTimeout(1000);
 await p.evaluate(() => Object.defineProperty(__game.sky, 'weather', { get: () => 'rain', set() {} })); const st = await p.evaluate(() => ({ w: __game.sky?.weather, sp: __game.car.speed })); console.log(JSON.stringify(st));

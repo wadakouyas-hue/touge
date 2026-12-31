@@ -271,7 +271,7 @@ export class Sound {
     this.cabin.frequency.setTargetAtTime(16000, t, 0.1); this.engPan.pan.setTargetAtTime(0, t, 0.1);
     this.engGain.gain.setTargetAtTime(on ? 0.42 * 1.1 * near * hearAt(d).gain * (this.engVol ?? 0.7) * quiet : 0, t, 0.15);
     for (const k in this.voices) if (k !== 'rain') { this.voices[k].use(0); this[k + 'G'].gain.setTargetAtTime(0, t, 0.1); }
-    const rain = weather === 'rain' ? 0.0082 * quiet : 0; if (this.voices.rain.use(rain)) this.rainG.gain.setTargetAtTime(rain, t, 0.5);
+    const rain = weather === 'rain' ? 0.0057 * quiet : 0; if (this.voices.rain.use(rain)) this.rainG.gain.setTargetAtTime(rain, t, 0.5);
     for (const w of this.whine) w.g.gain.setTargetAtTime(0, t, 0.05); if (this.motor) this.motorSound(null, false, t);
     const Q = this.tire.parameters; for (const k of ['fAmp', 'rAmp', 'grind', 'fAbs', 'rAbs', 'speed']) Q.get(k).setTargetAtTime(0, t, 0.05);
     if (around) this.echo.set(around, 1); this.amb?.prep();
@@ -366,6 +366,6 @@ export class Sound {
         car.blowoff = 0;
       }
     } else { amp('turbo', 0, 0.1); amp('turboHiss', 0, 0.1); }
-    amp('rain', weather === 'rain' ? (inside ? 0.0115 : 0.0082) : 0, 0.5);
+    amp('rain', weather === 'rain' ? (inside ? 0.008 : 0.0057) : 0, 0.5);
   }
 }

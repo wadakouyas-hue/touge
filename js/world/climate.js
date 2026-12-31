@@ -40,6 +40,13 @@ export function fogChance(course) {
 export function valleyMist(lo, hi) { const r = hi - lo; return { d: rnd(0.0045, 0.0065), y0: lo + r * rnd(0.12, 0.35) + 4, k: 1 / (10 + r * 0.04), kind: 'morning' }; }
 export function mountainFog(lo, hi) { const r = hi - lo; return { d: rnd(0.0045, 0.0065), y0: hi - r * rnd(0.12, 0.5), k: -1 / (12 + r * 0.06), kind: 'mountain' }; }
 
+// その日の風 0〜1（v0.167、yas 2026-12-31「どの日も風が強く聞こえる。穏やかな日があっても良い」）[推]
+//   穏やか 55%・そよ風 32%・風の強い日 13%。夜明けと夜は弱め、もやや霧の日はほぼ無風。環境音と、雨・雪の流れる向きだけに使う
+export function rollWind(w, band, mist) {
+  const k = w === 'clear' ? [62, 28, 10] : w === 'cloudy' ? [48, 36, 16] : [50, 34, 16], v = pick([[rnd(0, 0.12), k[0]], [rnd(0.28, 0.5), k[1]], [rnd(0.75, 1), k[2]]]);
+  return Math.round(100 * (mist ? Math.min(v, 0.1) : band === 'dawn' || band === 'night' ? v * 0.7 : v)) / 100;
+}
+
 let last = null; // 前の回（続けて同じ組み合わせにしない）
 export function rollSky(sky, course, set) {
   const ys = course.data.pts.map((p) => p[2]), lo = Math.min(...ys), hi = Math.max(...ys);
@@ -60,7 +67,7 @@ export function rollSky(sky, course, set) {
     else if (Math.random() < fogChance(course)) mist = mountainFog(lo, hi);
     else if (early && (w === 'clear' || w === 'cloudy') && Math.random() < 0.7) mist = valleyMist(lo, hi);
   }
-  return { weather: w, time, flow: set.flow ?? FLOW, auto: false, mist, season, show: auto ? withMore(rollShow(season, w, time, sr, ss, hi), rollWork(course, season), rollSights({ season, w, time, el: Math.asin(sky.sunDirection(time).y) * 180 / Math.PI, sr, ss, lo, hi, mist, id: course.data.id, spots: course.workSpots?.length || 0 })) : null };
+  return { weather: w, time, wind: rollWind(w, band, mist), flow: set.flow ?? FLOW, auto: false, mist, season, show: auto ? withMore(rollShow(season, w, time, sr, ss, hi), rollWork(course, season), rollSights({ season, w, time, el: Math.asin(sky.sunDirection(time).y) * 180 / Math.PI, sr, ss, lo, hi, mist, id: course.data.id, spots: course.workSpots?.length || 0 })) : null };
 }
 
 // 始まりの状態と、走り始めてからの秒数から、今の時刻を出す（リプレイも同じ式なので同じ空になる）
@@ -69,7 +76,7 @@ export function clockAt(sky, st, sec) {
   if (!st.auto) return ((t % 24) + 24) % 24;
   return Math.min(t, sky.sunTimes(DARK).ss);
 }
-export function applySky(sky, st) { sky.setSeason(st.season); sky.weather = st.weather; sky.mist = st.mist; sky.time = clockAt(sky, st, 0); }
+export function applySky(sky, st) { sky.setSeason(st.season); sky.weather = st.weather; sky.wind = st.wind ?? 0.4; sky.mist = st.mist; sky.time = clockAt(sky, st, 0); }
 
 export function skyLabel(sky, st) {
   const { sr, ss } = sky.sunTimes(), t = sky.time;

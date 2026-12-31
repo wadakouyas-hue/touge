@@ -394,3 +394,7 @@ html.again #gate { transition-duration: .7s; } html.again #gate :is(h1, b, p) { 
 #title, body.titling #credit { transition: opacity 1.4s 1.1s ease; } html.again :is(#title, body.titling #credit) { transition: none; } body.gating #title, body.gating.titling #credit { opacity: 0; }
 @keyframes gIn { from { opacity: 0; } } @keyframes gA { from { transform: translateX(-100%); } to { transform: translateX(-8%); } } @keyframes gB { from { transform: translateX(100%); } to { transform: translateX(8%); } }
 @keyframes gP { from { transform: none; opacity: .8; } to { transform: scale(1.9); opacity: 0; } }
+
+/* リプレイ：操作する所以外に触れると、景色と車だけになる（v0.167） */
+body.replaying.rpClean :is(#hud, #replayBar, #lens, #lensT, #pace, #msg, #fps, #credit, #menuBtn, #ticketGet, #zukanGet, #rareFx) { display: none !important; }
+body.replaying.rpClean #game { cursor: none; }

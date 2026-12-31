@@ -69,6 +69,12 @@ export function flapWave(hz, n, big, sec = 1.6) {
 }
 
 const WINDY = { air: 1, pines: 1, grass: 1, ridge: 1 }; // 風が渡ると大きくなる音
+const GUSTY = { creak: 1, dryleaves: 1, whistlewind: 1, windbell: 1 }; // 風のある日ほど出やすい、時々の音
+// 全体の大きさ（yas 2026-12-31「今の70%を標準に」。設定のつまみ 1 = これ）
+//   走り始めた後は、v0.166 までの 1.2倍（yas 同日「今より20%ぐらい大きく」）。止まっている時の 0.7 から、時速35km あたりまでになめらかに移る
+const BASE = 0.7, RUN = 1.2;
+// その日の風 w（0 = ほぼ無風〜1 = 強い。climate.js の rollWind）[推]
+const oft = (k, E) => Math.max(0, CALLS[k][1](E)) * (GUSTY[k] ? 0.15 + 1.6 * (E.wind ?? 0.4) : 1);
 export class Ambience {
   constructor(ctx, course) { this.ctx = ctx; this.course = course; this.vol = 1; this.beds = {}; this.bufs = {}; this.E = null; this.wait = 1.5; this.gust = 0; this.gustT = 0; this.t = 0; this.look = 9; this.last = []; this.seen = new WeakMap(); this.log = [];
     this.out = ctx.createGain(); this.out.gain.value = 0; this.lp = ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 12000; this.lp.connect(this.out);
@@ -77,6 +83,8 @@ export class Ambience {
     for (const p of D.river || []) put(p[0], p[2]); this.still = W.length; // ここまでは流れる水
     this.temple = (D.bld || []).filter((b) => b[1] >= 9001 && b[1] <= 9003).slice(0, 8).map((b) => [b[2], b[3]]);
   }
+  // 空模様が変わった時（v0.167、yas）：場所の様子をすぐ調べ直し、前の空の鳴き声は消して、新しい空の音をすぐ鳴らす
+  change() { const t = this.ctx.currentTime, g = this.voice; if (g) { g.gain.setTargetAtTime(0, t, 0.15); setTimeout(() => g.disconnect(), 1200); } this.voice = null; this.look = 9; this.fast = 2.5; this.last = []; this.wait = 0.9; this.gust = this.gustTo = 0; this.gustT = rr(1.5, 4); }
   connect(to) { this.out.disconnect(); this.out.connect(to); }
   buffer(key, fn) { if (this.bufs[key]) return this.bufs[key]; const x = fn(), b = this.ctx.createBuffer(1, x.length, SR); b.getChannelData(0).set(x); return this.bufs[key] = b; }
   // その場所の様子。sky = { season, night, dusk, wet, snow }
@@ -92,11 +100,13 @@ export class Ambience {
   update(dt, o) {
     const ctx = this.ctx, t = ctx.currentTime; this.t += dt; if ((this.look += dt) > 0.5) { this.look = 0; this.E = this.scene(o.pos, o.sky); } const E = this.E;
     // 走っている間は小さくする（yas 2026-12-31。止まっている時の、時速35km で約6割・80km で約3分の1）。車の中ではこもる
-    const near = 1 / (1 + (o.speed / 9.5) ** 2), g = this.vol * (o.roofed ? 0.05 : 1) * (o.inside ? 0.55 : 1) * (0.2 + 0.8 * near) * (o.quiet ?? 1); this.out.gain.setTargetAtTime(g, t, 0.4);
+    const near = 1 / (1 + (o.speed / 9.5) ** 2), g = (BASE + (RUN - BASE) * Math.min(1, 1.6 * (1 - near))) * this.vol * (o.roofed ? 0.05 : 1) * (o.inside ? 0.55 : 1) * (0.2 + 0.8 * near) * (o.quiet ?? 1); this.out.gain.setTargetAtTime(g, t, 0.4);
     this.lp.frequency.setTargetAtTime(o.inside ? 2600 : 11500, t, 0.2);
     // 時々、風が渡って森がざわめく
-    if ((this.gustT -= dt) < 0) { this.gustT = this.gustTo ? rr(6, 16) : rr(3, 7); this.gustTo = this.gustTo ? 0 : rr(0.5, 1); } this.gust += (this.gustTo - this.gust) * (1 - Math.exp(-dt / 1.8));
-    for (const k in BEDS) this.bed(k, Math.max(0, LEVEL[k](E)) * (k === 'leaves' ? (0.5 + 1.3 * this.gust * near) * (0.7 + 0.3 * near) : WINDY[k] ? 0.6 + 0.9 * this.gust * (0.3 + 0.7 * near) : 1), t);
+    //   風の穏やかな日は、弱く、たまにしか吹かない
+    const W = E.wind ?? 0.4; if (this.fast > 0) this.fast -= dt;
+    if ((this.gustT -= dt) < 0) { this.gustT = this.gustTo ? rr(6, 16) + (1 - W) * rr(6, 22) : rr(3, 7); this.gustTo = this.gustTo ? 0 : rr(0.5, 1) * (0.15 + 0.85 * W); } this.gust += (this.gustTo - this.gust) * (1 - Math.exp(-dt / 1.8));
+    for (const k in BEDS) this.bed(k, Math.max(0, LEVEL[k](E)) * (k === 'leaves' ? (0.06 + 0.44 * W + 1.3 * this.gust * near) * (0.7 + 0.3 * near) : WINDY[k] ? 0.16 + 0.54 * W + 0.9 * this.gust * (0.3 + 0.7 * near) : 1), t);
     if ((this.wait -= dt) < 0) { this.wait = rr(2.2, 7.5) * (E.night ? 1.5 : 1) * (E.wet || E.season === 'winter' ? 1.7 : 1); if (!o.roofed && near > 0.10) this.pick(E); }
   }
   // メニューの間に、これから使う音を1つずつ作っておく（走り出してから作ると、その1コマが少し遅れる）
@@ -104,8 +114,8 @@ export class Ambience {
   prep() {
     const sky = this.E && `${this.E.season}${this.E.night}${this.E.dusk}${this.E.wet}`; if (!sky) return;
     if (sky !== this.prepSky) {
-      this.prepSky = sky; const c = this.course, n = c.px.length, S = []; for (let j = 0; j < 14; j++) { const i = Math.floor((j + 0.5) / 14 * n); S.push(this.scene({ x: c.px[i], y: c.py[i], z: c.pz[i] }, { season: this.E.season, night: this.E.night, dusk: this.E.dusk, wet: this.E.wet })); }
-      const want = {}; for (const k in BEDS) if (S.some((E) => LEVEL[k](E) >= 0.004)) want[k] = BEDS[k]; for (const k in CALLS) if (S.some((E) => CALLS[k][1](E) > 0.05)) want['c_' + k] = () => peak(CALLS[k][0]());
+      this.prepSky = sky; const c = this.course, n = c.px.length, S = []; for (let j = 0; j < 14; j++) { const i = Math.floor((j + 0.5) / 14 * n); S.push(this.scene({ x: c.px[i], y: c.py[i], z: c.pz[i] }, { season: this.E.season, night: this.E.night, dusk: this.E.dusk, wet: this.E.wet, wind: this.E.wind })); }
+      const want = {}; for (const k in BEDS) if (S.some((E) => LEVEL[k](E) >= 0.004)) want[k] = BEDS[k]; for (const k in CALLS) if (S.some((E) => oft(k, E) > 0.05)) want['c_' + k] = () => peak(CALLS[k][0]());
       for (const g of [0, 1]) for (const m of [0, 1]) want[`f${g}${m}`] = () => flapWave(g ? 5.5 : 13, m ? 4 : 1, g);
       for (const k in this.bufs) if (!want[k] && !this.beds[k]) delete this.bufs[k]; this.todo = Object.entries(want);
     }
@@ -113,15 +123,16 @@ export class Ambience {
     while (this.todo.length) { const [k, fn] = this.todo.shift(); if (!this.bufs[k]) { this.buffer(k, fn); return; } }
   }
   bed(k, v, t) {
-    let b = this.beds[k]; if (v < 0.004) { if (b) { b.g.gain.setTargetAtTime(0, t, 0.5); if ((b.off ??= t) + 3 < t) { b.s.forEach((s) => { s.stop(); s.disconnect(); }); b.g.disconnect(); delete this.beds[k]; } } return; }
+    let b = this.beds[k]; if (v < 0.004) { if (b) { b.g.gain.setTargetAtTime(0, t, this.fast > 0 ? 0.25 : 0.5); if ((b.off ??= t) + 3 < t) { b.s.forEach((s) => { s.stop(); s.disconnect(); }); b.g.disconnect(); delete this.beds[k]; } } return; }
     if (!b) { // 左右で、輪の違う所から流して広がりを出す
       const ctx = this.ctx, buf = this.buffer(k, BEDS[k]), g = ctx.createGain(), m = ctx.createChannelMerger(2); g.gain.value = 0; m.connect(g).connect(this.lp);
       b = this.beds[k] = { g, s: [0, 1].map((c) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(m, 0, c); s.start(0, c * LOOP * 0.47); return s; }) };
     }
-    b.off = undefined; b.g.gain.setTargetAtTime(v, t, 0.8);
+    b.off = undefined; b.g.gain.setTargetAtTime(v, t, this.fast > 0 ? 0.35 : 0.8);
   }
-  pick(E) { const L = Object.entries(CALLS).map(([k, c]) => [k, Math.max(0, c[1](E))]).filter((q) => q[1] > 0 && !this.last.includes(q[0])); let s = L.reduce((a, q) => a + q[1], 0) * R(); if (s <= 0) return; for (const [k, w] of L) if ((s -= w) <= 0) { this.last = [k, ...this.last].slice(0, Math.min(3, L.length >> 1)); this.call(k, rr(0.55, 1), rr(-0.8, 0.8)); return; } }
-  play(buf, v, pan, hz, rate = 1) { const ctx = this.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = buf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = hz; g.gain.value = v; p.pan.value = Math.max(-1, Math.min(1, pan)); s.connect(f).connect(g).connect(p).connect(this.lp); s.start(); s.onended = () => p.disconnect(); }
+  pick(E) { const L = Object.keys(CALLS).map((k) => [k, oft(k, E)]).filter((q) => q[1] > 0 && !this.last.includes(q[0])); let s = L.reduce((a, q) => a + q[1], 0) * R(); if (s <= 0) return; for (const [k, w] of L) if ((s -= w) <= 0) { this.last = [k, ...this.last].slice(0, Math.min(3, L.length >> 1)); this.call(k, rr(0.55, 1), rr(-0.8, 0.8)); return; } }
+  play(buf, v, pan, hz, rate = 1) { const ctx = this.ctx, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = buf; s.playbackRate.value = rate; f.type = 'lowpass'; f.frequency.value = hz; g.gain.value = v; p.pan.value = Math.max(-1, Math.min(1, pan)); s.connect(f).connect(g).connect(p).connect(this.voice ||= this.newVoice()); s.start(); s.onended = () => p.disconnect(); }
+  newVoice() { const g = this.ctx.createGain(); g.connect(this.lp); return g; }
   call(k, v, pan) { const c = CALLS[k]; this.log.push(k); if (this.log.length > 60) this.log.shift(); this.play(this.buffer('c_' + k, () => peak(c[0]())), c[2] * v, pan, 9500 - 6500 * c[3] + (c[4] || (k === 'minmin' || k === 'higurashi' ? 3000 : 0)), rr(0.95, 1.05)); }
   // 出ている動物：L = 記録、t = その時計。飛び立った時・頭の上を横切る時に羽ばたき、近くで1回だけ声
   animals(L, t, cam, right, info) {

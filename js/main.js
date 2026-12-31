@@ -61,7 +61,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.166.1';
+export const VERSION = '0.167.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -167,7 +167,7 @@ if (settings.timeMode !== 'fixed') settings.weather = 'auto'; // 天気を自分
 const roadwork = LESSON ? null : new Roadwork(course, scene); // 路肩の工事現場・除雪車（見た目だけ）
 let skySt = null; // この回の空
 const AMBIENT = 22; // AI の走りと同じ気温
-function newSky(st) { skySt = st || rollSky(sky, course, settings); if (!st) skySt.flora = { seed: 1 + Math.floor(Math.random() * 1e6), miss: PLANTS.filter((p) => !zukan.d.seen[p.id]).map((p) => p.id) }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); if (window.__game && !started) syncTitle(); }
+function newSky(st) { skySt = st || rollSky(sky, course, settings); if (!st) skySt.flora = { seed: 1 + Math.floor(Math.random() * 1e6), miss: PLANTS.filter((p) => !zukan.d.seen[p.id]).map((p) => p.id) }; applySky(sky, skySt); sound.amb?.change(); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); if (window.__game && !started) syncTitle(); }
 course.setWeather('clear'); course.rough = 1; delete settings.rough;
 
 // 公開版から外した車を選んでいた時は、初めの車に戻す（デベロッパーモードの間は乗れる、v0.129）
@@ -869,7 +869,7 @@ async function startReplay(kind) {
   if (!trackCams) trackCams = new TrackCams(course);
   { const k = rep.cry || (cryOn() ? LEVELS[settings.cry.lv].k : 0); rpCry = null; if (k) { aiData.crx ||= await loadAi('crx', fileOf(curCourse), course.reverse); rpCry = paceOf(aiRecord(aiData.crx, ta.laps), k); if (rpCry) ghostOf('crx'); } }
   player = new Player(rep); lastPlayed = rep; directors = {}; roadHint._ri = undefined; trackFx ||= new TrackFx(scene, course);
-  if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); } // 走った時の空にする
+  if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); sound.amb?.change(); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); } // 走った時の空にする
   document.body.classList.add('replaying');
   $('replayBar').classList.add('on');
   $('rpTitle').textContent = 'リプレイ ' + (kind === 'best' ? 'ベスト ' : '') + fmt(rep.time);
@@ -877,7 +877,7 @@ async function startReplay(kind) {
 }
 function endReplay() {
   player = rpCry = null;
-  document.body.classList.remove('replaying');
+  document.body.classList.remove('replaying', 'rpClean');
   $('replayBar').classList.remove('on'); $('rpCams').classList.remove('on'); directors = {};
   placeAtStart();
 }
@@ -897,6 +897,10 @@ function setReplayView(v) { rpView = v; chaseInit = false; $('rpCams').classList
 $('rpCams').innerHTML = RP_VIEWS.map((v) => `<button data-view="${v}">${RP_NAMES[v]}</button>`).join('');
 for (const b of $('rpCams').children) b.onclick = () => setReplayView(b.dataset.view);
 $('rpCam').onclick = () => $('rpCams').classList.toggle('on');
+// 操作する所以外に触れると、表示を全部消して景色と車だけにする。もう一度触れると戻る（v0.167、yas）。カメラの一覧が開いている時は、先に一覧を閉じる
+{ let at = null, many = false; const clean = (v) => document.body.classList.toggle('rpClean', v);
+  addEventListener('pointerdown', (e) => { many = !e.isPrimary; if (e.isPrimary) at = player && !e.target.closest?.('button, input, #replayBar, .layer') ? [e.clientX, e.clientY] : null; else at = null; }, true);
+  addEventListener('pointerup', (e) => { const a = at; at = null; if (!a || many || !player || Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 14) return; if ($('rpCams').classList.contains('on')) return $('rpCams').classList.remove('on'); clean(!document.body.classList.contains('rpClean')); }, true); }
 $('rpSeek').oninput = (e) => { player.seek(player.t0 + player.length * e.target.value / 1000); roadHint._ri = undefined; };
 $('rpExit').onclick = () => endReplay();
 $('mReplayLast').onclick = () => startReplay('last');
@@ -907,7 +911,7 @@ const earR = new THREE.Vector3(), ambSky = {};
 const pauseVol = () => tabNow === 'snd' ? 1 : 0.3; // 「音」のタブだけは、つまみを動かして聞けるように小さくしない。 走っている途中で止めた時（設定画面など）の、環境音・雨・アイドリングの大きさ。速さは止める前の値のままにする（0 にすると環境音が大きくなる）
 function ambientStep(dt, menuOn, roofed) {
   const A = sound.amb; if (!A || !sound.ready || sound.hold) return;
-  Object.assign(ambSky, { season: skySt?.season || 'summer', night: sky.sunElev < -1, dusk: Math.abs(sky.sunElev) < 8, wet: sky.weather === 'rain' });
+  Object.assign(ambSky, { season: skySt?.season || 'summer', night: sky.sunElev < -1, dusk: Math.abs(sky.sunElev) < 8, wet: sky.weather === 'rain', wind: sky.wind });
   A.update(dt, { pos: camera.position, sky: ambSky, roofed, quiet: menuOn && started ? pauseVol() : 1, speed: menuOn && !started || ear ? 0 : car.speed, inside: !(menuOn && !started) && !player && view === 'bonnet' });
   if (wild && !menuOn && !lesson) A.animals(player ? lastPlayed?.wild || [] : wild.list, player ? player.t : wild.t, camera.position, earR.setFromMatrixColumn(camera.matrixWorld, 0), (e) => wild.hear(e));
 }

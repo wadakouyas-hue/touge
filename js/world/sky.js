@@ -126,7 +126,8 @@ export class Sky {
       const o = pts ? new THREE.Points(g, m) : new THREE.LineSegments(g, m);
       o.frustumCulled = false; o.visible = false; scene.add(o); return o;
     };
-    this.rain = mk(false, 0); this.snow = mk(true, 34);
+    this.rain = mk(false, 0); this.rain.geometry.setDrawRange(0, 2 * Math.round(N * 0.6)); // 雨の筋は6割に（yas 2026-12-31）
+    this.snow = mk(true, 34);
     this.precipOffset = 0;
 
     this.sunDir = new THREE.Vector3();
@@ -232,7 +233,7 @@ export class Sky {
       this.rain.visible = W.rain > 0 && !roofed;
       this.snow.visible = W.snow > 0 && !roofed;
       const T = this.precipOffset, lit = lum(hor);
-      for (const [o, fall, wind, len] of [[this.rain, 9, 1.2, 0.028], [this.snow, 1.7, 0.7, 0]]) {
+      for (const [o, fall, wind, len] of [[this.rain, 9, 0.2 + 2.4 * (this.wind ?? 0.4), 0.028], [this.snow, 1.7, 0.2 + 1.2 * (this.wind ?? 0.4), 0]]) {
         if (!o.visible) continue;
         const u = o.material.uniforms;
         u.cam.value.copy(cam); u.car.value.copy(focus);
