@@ -3,7 +3,7 @@
 import json, math
 FILES = {'asakawa': 'course', 'togakushi': 'togakushi', 'kinasa': 'kinasa', 'nanamagari': 'nana', 'sanada': 'sanada', 'venus': 'venus', 'usui': 'usui', 'azusa': 'azusa', 'shibu': 'shibu', 'norikura': 'norikura', 'nagano_ex': 'obasute', 'nagano_ex/rev': 'obasute_up', 'zenkoji': 'zenkoji', 'gunsai_b': 'gunsai_b',
          'mw_circle_s': 'mwave_circle_s', 'mw_circle_l': 'mwave_circle_l', 'mw_slalom': 'mwave_slalom', 'mw_gymkhana': 'mwave_gymkhana', 'mw_drift': 'mwave_drift'}
-FLIP = {'gunsai_b'}  # main.js の COURSES の flip と合わせる（データの逆向きが順走）
+FLIP = {'gunsai_b', 'kinasa'}  # main.js の COURSES の flip と合わせる（データの逆向きが順走）
 out = {}
 for cid, f in FILES.items():
     d = json.load(open(f'data/{f}.json')); P = d['pts']; loop = bool(d.get('loop'))

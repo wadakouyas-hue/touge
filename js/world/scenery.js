@@ -7,6 +7,7 @@ import { buildNorikura } from './norikura.js';
 import { buildEcho } from './echo.js';
 import { buildAsakawa } from './asakawa.js';
 import { buildJizo } from './jizo.js';
+import { buildR406 } from './r406.js';
 import { buildShibu } from './shibu.js';
 
 // 動かない部品をたくさん使う物を、材質ごとに1つの形にまとめる（描く回数を減らす）
@@ -112,11 +113,11 @@ export function buildScenery(c) {
   buildUsui(c, g);
   buildAzusa(c, g);
   buildShibu(c, g);
-  buildNorikura(c, g); if (D.echo || c.spurs) buildEcho(c, g); if (D.asa) buildAsakawa(c, g); if (D.jizo) buildJizo(c, g);
+  buildNorikura(c, g); if (D.echo || c.spurs) buildEcho(c, g); if (D.asa) buildAsakawa(c, g); if (D.jizo) buildJizo(c, g); if (D.r406) buildR406(c, g);
   return g;
 }
 
-// 国道406号（tools/course/kinasa_town.py）：川と湖・ダム・グラウンド・学校や自治会館の窓・ガソリンスタンド・歩道橋。大きさと色の多くは [推]
+// 国道406号（tools/course/kinasa/town.py）：川と湖・ダム・グラウンド・学校や自治会館の窓・ガソリンスタンド・歩道橋。大きさと色の多くは [推]
 function buildKinasa(c, D, g, lam, mesh) {
   const geoOf = (pos) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.computeVertexNormals(); return q; };
   const DS = { side: THREE.DoubleSide };

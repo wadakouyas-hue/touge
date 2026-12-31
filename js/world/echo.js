@@ -21,10 +21,13 @@ export function setupSpurs(c) {
     const xs = P.map((p) => p[0]), zs = P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
     return { k, w, i, sg, o0, P, L, N, h, Y, cx, cz, R: Math.max(...P.map((p) => Math.hypot(p[0] - cx, p[1] - cz))) + w };
   }).filter((q) => q.P.length > 3);
+  // 40m のマスごとに、近くの枝道だけを覚えておく（枝道が100本あっても、調べるのは数本）
+  c.spurGrid = new Map(); for (const p of c.spurs) for (let a = Math.floor((p.cx - p.R) / 40); a <= Math.floor((p.cx + p.R) / 40); a++) for (let b = Math.floor((p.cz - p.R) / 40); b <= Math.floor((p.cz + p.R) / 40); b++) { const k = a * 4096 + b; if (!c.spurGrid.has(k)) c.spurGrid.set(k, []); c.spurGrid.get(k).push(p); }
 }
 // 枝道の上なら q に高さと路面の種類を入れて true。tr = 元の地形の高さ
 export function spurAt(c, x, z, tr, q) {
-  for (const p of c.spurs) {
+  const near = c.spurGrid.get(Math.floor(x / 40) * 4096 + Math.floor(z / 40)); if (!near) return false;
+  for (const p of near) {
     if ((x - p.cx) ** 2 + (z - p.cz) ** 2 > p.R * p.R) continue;
     let bd = 1e9, bj = 0, bt = 0; for (let j = 0; j + 1 < p.P.length; j++) { const [ax, az] = p.P[j], dx = p.P[j + 1][0] - ax, dz = p.P[j + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1e-9), 0, 1), d = Math.hypot(ax + dx * t - x, az + dz * t - z); if (d < bd) { bd = d; bj = j; bt = t; } }
     const hw = p.h[bj] + (p.h[bj + 1] - p.h[bj]) * bt, y = p.Y[bj] + (p.Y[bj + 1] - p.Y[bj]) * bt; if (bd > hw + 0.9) continue;
@@ -57,7 +60,7 @@ export function buildEcho(c, g) {
   const post = (p, h, w, col) => bar(p, [p[0], p[1] + h, p[2]], w, col), low = c.lowDetail;
   // ---- 枝道の舗装 ----
   for (const p of c.spurs || []) {
-    const col = tint(p.k ? 0x9b9182 : 0x66686a, 1), so = tint(0x7d745f, 1), V = (j, o, y) => [p.P[j][0] + p.N[j][0] * o, y, p.P[j][1] + p.N[j][1] * o];
+    const col = tint(p.k ? 0x9b9182 : 0x66686a, 1), so = tint(c.data.pave ? 0x77756e : 0x7d745f, 1), V = (j, o, y) => [p.P[j][0] + p.N[j][0] * o, y, p.P[j][1] + p.N[j][1] * o];
     for (let j = 0; j + 1 < p.P.length; j++) {
       const a = p.h[j], b = p.h[j + 1], y = p.Y[j] + 0.02, e = p.Y[j + 1] + 0.02; bag.quad(V(j, -a, y), V(j + 1, -b, e), V(j + 1, b, e), V(j, a, y), col);
       for (const s of [-1, 1]) { const g0 = V(j, s * (a + 1.1), 0), g1 = V(j + 1, s * (b + 1.1), 0); g0[1] = Math.min(y, c.terrainRaw(g0[0], g0[2]) - 0.05); g1[1] = Math.min(e, c.terrainRaw(g1[0], g1[2]) - 0.05); bag.quad(V(j, s * a, y), V(j + 1, s * b, e), g1, g0, so); }

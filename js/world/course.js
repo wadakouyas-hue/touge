@@ -679,7 +679,7 @@ export class Course {
       const ap = this.apronAt(r.i, ct, r.lat);
       if (ap > 0 && ad < hw + ap + this.shoulder) {
         const y0 = r.y + this.cross(Math.sign(r.lat) * hw, r.i, ct), u = Math.max(0, (ad - hw - ap) / this.shoulder);
-        q.h = y0 + (tr - y0) * u * u * 0.3; q.surfKey = u > 0 || this.apronK[r.lat > 0 ? 1 : 0][r.i] ? 'gravel' : 'asphalt'; return q;
+        q.h = y0 + (tr - y0) * u * u * 0.3; q.surfKey = (u > 0 && !this.data.pave) || this.apronK[r.lat > 0 ? 1 : 0][r.i] ? 'gravel' : 'asphalt'; return q;
       }
       if (this.town) { townGround(this, x, z, r, ct, tr, q); return q; }
       if (this.spurs && spurAt(this, x, z, tr, q)) return q;
@@ -687,7 +687,7 @@ export class Course {
         const u = (ad - hw) / this.shoulder;
         const edgeY = r.y + this.cross(Math.sign(r.lat) * hw, r.i, ct);
         q.h = edgeY + (tr - edgeY) * u * u * 0.3;
-        q.surfKey = 'gravel';
+        q.surfKey = this.data.pave ? 'asphalt' : 'gravel'; // 国道406号の路肩は舗装（yas 2026-12-31）
         return q;
       }
       q.h = tr; q.surfKey = 'grass';
@@ -754,7 +754,7 @@ export class Course {
       else if (this.rail[side][r.i]) { lim = r.hw + 0.5; top = 1.0; }
       else if (this.wallH[side][r.i] > 0) { lim = r.hw + this.shoulder; top = this.wallH[side][r.i]; }
       else if (this.fence && this.fence[side][r.i]) { lim = r.hw + (this.foff ? this.foff[side][r.i] : this.shoulder) + 0.05; top = 1.5; }
-      if (lim === null && this.data.walk) { const m = r.s - this.s[this.startIdx]; for (const [a, b, sd, w] of this.data.walk) if (sd === side && m >= a && m < b) { lim = r.hw + w + 0.1; top = 1; } } // 浅川：歩道の外の柵
+      if (lim === null && this.data.walk) { const m = r.s - this.s[this.startIdx]; for (const [a, b, sd, w] of this.data.walk) if (sd === side && m >= a && m < b) { lim = r.hw + w + 0.1; top = 1; } if (lim !== null && r.d > lim && this.spurs?.some((p) => (p.sg > 0) === (side === 1) && Math.abs(this.s[p.i] - r.s) < p.w / 2 + 2)) return null; } // 浅川：歩道の外の柵
       if (lim === null) return null;
       // 橋の手前15mで、橋の欄干の位置までなめらかに寄せる（急に0.35m内側へ変わると、こすっていた車がはね上げられて転ぶ）
       const bd = this.bridgeDist(r.i);
@@ -1103,7 +1103,7 @@ export class Course {
       this.concMat = new THREE.MeshLambertMaterial({ color: 0xcbc6ba, map: this.data.rings ? ringTexture(anis) : concreteTexture(anis), vertexColors: true, side: THREE.DoubleSide });
       surface(this.concMat, conc);
     }
-    const sh = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x5d6440 : 0x8b8272, map: gravelTexture(anis), vertexColors: true, side: THREE.DoubleSide });
+    const sh = new THREE.MeshLambertMaterial({ color: this.data.pave ? 0x63666a : this.circuit ? 0x5d6440 : 0x8b8272, map: this.data.pave ? this.roadMat.map : gravelTexture(anis), vertexColors: true, side: THREE.DoubleSide });
     this.shoulderMat = sh;
     const notBridge = (i) => this.kind[i] !== 1 && this.kind[i - 1] !== 1;
     const l = new THREE.Mesh(tint(this.ribbon((hw) => -hw - this.shoulder, (hw) => -hw, -0.02, (i) => notBridge(i) && !this.noEdge?.[0][i])), sh);
@@ -1360,7 +1360,7 @@ export class Course {
     const g = new THREE.Group();
     const concrete = new THREE.MeshLambertMaterial({ color: 0xa9a59c, flatShading: true, side: THREE.DoubleSide });
     this.structMats = [concrete];
-    const isB = (i) => this.kind[i] === 1 && this.kind[i - 1] === 1, low = this.data.look?.brown || this.data.echo?.white || this.data.asa?.bar.filter((q) => q[2] !== 1), brown = this.data.look || low ? (i) => this.inRange(low, i) : null, crest = (i) => this.data.look?.tall && (this.data.noPier || []).some(([a, b]) => i > a && i <= b), isQ = brown ? (i) => isB(i) && !brown(i) && !crest(i) : isB; // crest = 奈川渡ダムの堤の上（歩道と欄干は azusa.js）
+    const isB = (i) => this.kind[i] === 1 && this.kind[i - 1] === 1, low = this.data.look?.brown || this.data.echo?.white || this.data.r406?.bar || this.data.asa?.bar.filter((q) => q[2] !== 1), brown = this.data.look || low ? (i) => this.inRange(low, i) : null, crest = (i) => this.data.look?.tall && (this.data.noPier || []).some(([a, b]) => i > a && i <= b), isQ = brown ? (i) => isB(i) && !brown(i) && !crest(i) : isB; // crest = 奈川渡ダムの堤の上（歩道と欄干は azusa.js）
     for (const sgn of [-1, 1]) {
       const isP = this.noEdge ? (i) => isQ(i) && !this.noEdge[sgn > 0 ? 1 : 0][i] : isQ; // 合流する所は欄干なし
       if (brown) g.add(this.wall((hw) => sgn * (hw + 0.4), -1.2, 0.12, (i) => isB(i) && brown(i), concrete)); // 欄干の代わりに茶色の柵を付ける所（usui.js）は、低い縁だけ

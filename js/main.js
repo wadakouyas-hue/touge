@@ -63,7 +63,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.173.0';
+export const VERSION = '0.174.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -109,7 +109,7 @@ const kindOf = (id) => (/^(gunsai|mw)_/.test(id) ? '練習コース' : 'ドラ�
 const COURSES = [
   { id: 'asakawa', file: 'data/course.json', area: '長野市', name: '浅川ループライン', text: 'ループ橋とトンネルを抜けて飯綱高原へ上っていく、県道506号の山道。' },
   { id: 'togakushi', file: 'data/togakushi.json', area: '長野市 戸隠', name: '戸隠（バードライン）', text: '大座法師池から中社を通り、奥社入口まで。森の中を抜ける長いコース。' },
-  { id: 'kinasa', file: 'data/kinasa.json', area: '長野市 鬼無里', name: '国道406号（鬼無里〜西長野）', text: '鬼無里から裾花川の谷を下り、西長野の街まで。トンネルと洞門が続く、いちばん長いコース。' },
+  { id: 'kinasa', file: 'data/kinasa.json', flip: true, area: '長野市 西長野〜鬼無里', name: '国道406号（西長野〜鬼無里）', text: '西長野の交差点から裾花川の谷を上り、鬼無里の町まで。トンネルと洞門が続く道。' },
   { id: 'nanamagari', file: 'data/nana.json', area: '長野市', name: '善光寺〜七曲り', text: '善光寺の北から雲上殿の前を通り、スノーシェッドにおおわれた急坂のつづら折り「七曲り」を上りきる。' },
   { id: 'sanada', file: 'data/sanada.json', area: '長野市 松代町', name: '真田線 地蔵峠', text: '県道35号。豊栄の信号から標高差 約590m を上り、折り返しの続く森を抜けて、見晴らしのよい新地蔵峠の待避所へ。' },
   { id: 'venus', file: 'data/venus.json', area: '諏訪市・茅野市', name: 'ビーナスライン（霧ヶ峰〜白樺湖）', text: '県道40号。霧ヶ峰の草原を上って車山肩へ。富士見台、車山高原を通り、白樺湖のほとりの池の平まで下る、見晴らしのよいコース。' },
