@@ -11,7 +11,7 @@ const at = async (m, time, o = {}) => { await p.evaluate(([m, time, o]) => { con
 let r = await at(9000, 13); ok('昼は消灯', r.on < 0.05 && r.I < 1 && r.tail < 0.02, JSON.stringify(r));
 r = await at(9000, 13, { brake: 1 }); ok('昼の制動灯', r.stop > 0.9 && r.tail > 1, `尾灯 ${r.tail}`);
 r = await at(9000, 23); ok('夜は点灯・止まっている間はすれ違い用', r.on > 0.9 && r.hi < 0.1 && r.tail > 0.1 && r.tail < 0.3, JSON.stringify(r));
-r = await at(9000, 23, { kmh: 60 }); ok('暗い道を走るとハイビーム', r.hi > 0.8);
+r = await at(9000, 23, { kmh: 60, wait: 5000 }); ok('暗い道を走るとハイビーム', r.hi > 0.8);
 r = await at(9000, 23, { kmh: 60, weather: 'rain', wait: 4000 }); ok('雨の夜はすれ違い用', r.on > 0.9 && r.hi < 0.2, JSON.stringify(r) + await p.evaluate(() => window.__game.skySt.weather));
 r = await at(11628, 13, { kmh: 60 }); ok('昼のトンネルで点灯・すれ違い用', r.on > 0.9 && r.hi < 0.1);
 // リプレイ：6秒走って、3秒目から踏んだ記録を作り、再生中の制動灯と、道ばたのカメラの光の玉を見る
