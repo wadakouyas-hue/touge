@@ -41,7 +41,8 @@ export function planWorks(c) {
   // 渋峠（data.hi）：写真で形の分かる擁壁 [始まり, 終わり, 左0/右1, 1 横目地の高いコンクリート壁＋上の金網・2 石積み]、網をかけた岩肌 [始まり, 終わり, 左0/右1]
   const hi = D.hi, pick = (L, i, side) => { const m = c.s[i] - c.s[c.startIdx]; return (L || []).find(([a, b, sd]) => sd === side && m >= a && m < b); };
   if (hi) { c.hiW = [0, 1].map((side) => Uint8Array.from({ length: c.n }, (_, i) => pick(hi.wall, i, side)?.[3] || 0)); c.hiN = [0, 1].map((side) => Uint8Array.from({ length: c.n }, (_, i) => pick(hi.net, i, side) ? 1 : 0)); }
-  const mark2 = (i, side) => hi ? c.hiW[side][i] + c.hiN[side][i] * 4 : 0;
+  const jz = D.jizo; // 地蔵峠：8 = 法枠、16 = 低い縁石と落ち葉の斜面（写真）
+  const mark2 = (i, side) => jz ? (pick(jz.frame, i, side) ? 8 : c.inRange(jz.low, i) ? 16 : 0) : hi ? c.hiW[side][i] + c.hiN[side][i] * 4 : 0;
   for (const side of [0, 1]) {
     const sg = side ? 1 : -1, W = c.works[side], wh = c.wallH[side];
     for (let a = 0; a < c.n; a++) {
@@ -64,7 +65,7 @@ export function planWorks(c) {
       const N = G.map((_, j) => { const L = new Float32Array(15); for (let q = 0; q < 15; q++) { let s = 0, m = 0; for (let v = Math.max(0, j - 3); v <= Math.min(n - 1, j + 3); v++) { s += G[v][q]; m++; } L[q] = s / m; } return L; });
       const a0 = a, at = (j, o) => { const t = clamp((o - c.hw[a0 + j] - c.shoulder) / 2, 0, 13.999), q = Math.floor(t); return N[j][q] * (1 - t + q) + N[j][q + 1] * (t - q); };
       const plan = (j, type, low = 1.8) => { // 法枠・吹付のある所は、擁壁を低くして法面を長く見せる
-        const i = a + j, e = c.hw[i] + c.shoulder, h = type === GRASS && (!D.look || D.look.tall) ? wh[i] : Math.min(wh[i], low), lean = hi && (c.hiW[side][i] === 1 || c.hiN[side][i]) ? 0.12 : type === SHOT ? SLOPE[SHOT] : LEAN, o2 = e + 0.05 + lean * h + (type === SHOT ? 0 : 0.5), top = c.py[i] + c.cross(sg * c.hw[i], i) + h, EE = Math.max(o2 + 1.5, rows[j] + 1);
+        const i = a + j, e = c.hw[i] + c.shoulder, h = type === GRASS && (!D.look || D.look.tall) && low > 0.5 ? wh[i] : Math.min(wh[i], low), lean = hi && (c.hiW[side][i] === 1 || c.hiN[side][i]) ? 0.12 : type === SHOT ? SLOPE[SHOT] : LEAN, o2 = e + 0.05 + lean * h + (type === SHOT ? 0 : 0.5), top = c.py[i] + c.cross(sg * c.hw[i], i) + h, EE = Math.max(o2 + 1.5, rows[j] + 1);
         let oc = o2; while (oc < EE - 1 && top + cutY(oc - o2, SLOPE[type]) < at(j, oc) && cutY(oc - o2, SLOPE[type]) < MAXCUT) oc += 0.4;
         return { type, h, lean, o2, oc, E: EE, top, cut: cutY(oc - o2, SLOPE[type]) };
       };
@@ -73,10 +74,10 @@ export function planWorks(c) {
       while (j0 < n) {
         const id = Math.floor(c.s[a + j0] / 62); let j1 = j0; const mk = mark2(a + j0, side); while (j1 + 1 < n && mark2(a + j1 + 1, side) === mk && (Math.floor(c.s[a + j1 + 1] / 62) === id || n - j1 < 14 || j1 - j0 < 12)) j1++;
         let cut = 0; for (let j = j0; j <= j1; j++) cut += plan(j, FRAME).cut / (j1 - j0 + 1);
-        const q = h32(id * 53 + side * 17 + 5), type = mk > 3 ? SHOT : D.look || mk ? GRASS : cut > 2.6 ? (q < 0.5 ? FRAME : q < 0.8 ? SHOT : GRASS) : cut > 1.5 ? (q < 0.2 ? FRAME : q < 0.45 ? SHOT : GRASS) : GRASS;
+        const q = h32(id * 53 + side * 17 + 5), type = mk === 8 ? FRAME : mk === 16 ? GRASS : mk > 3 ? SHOT : D.look || mk ? GRASS : cut > 2.6 ? (q < 0.5 ? FRAME : q < 0.8 ? SHOT : GRASS) : cut > 1.5 ? (q < 0.2 ? FRAME : q < 0.45 ? SHOT : GRASS) : GRASS;
         const inner = h32(id * 53 + side * 17 + 9) < 0.7 ? 0 : 1, foot = type === SHOT && !mk && h32(id * 53 + side * 17 + 13) < 0.55; // foot = 擁壁なしで足元から吹付
-        const low = mk > 3 ? 9 : 1.5 + Math.floor(h32(id * 53 + side * 17 + 21) * 3) * 0.5;
-        for (let j = j0; j <= j1; j++) { const p = plan(j, type, low); p.inner = inner; p.foot = foot; if (D.look?.tall) p.old = [c.inRange(D.look.conc, a + j) || h32(id * 31 + side * 11 + 3) < 0.2, q < 0.72 ? 3 : 0]; /* 梓川：高い積みブロックか古いコンクリート、上はめっきの柵 */ else if (D.look) p.old = [h32(id * 31 + side * 11 + 3) < 0.35, q < 0.42 ? 1 : q < 0.72 ? 2 : 0]; /* 碓氷峠：[古いコンクリートの擁壁か, 上の柵 1=緑の金網 2=柱とワイヤー 0=なし] [推] */ if (mk) p.old = [0, (mk & 3) === 1 && mk < 4 ? 3 : 0]; if (hi?.top && pick(hi.top, a + j, side)) p.old = [0, 2]; p.anchor = type === FRAME && h32(id * 7 + 3) < 0.5; W[a + j] = p; p.nat = (o) => at(j, o); }
+        const low = mk >= 8 ? 0.45 : mk > 3 ? 9 : 1.5 + Math.floor(h32(id * 53 + side * 17 + 21) * 3) * 0.5;
+        for (let j = j0; j <= j1; j++) { const p = plan(j, type, low); p.inner = mk === 8 ? 1 : inner; p.foot = foot; p.wild = mk === 16; if (D.look?.tall) p.old = [c.inRange(D.look.conc, a + j) || h32(id * 31 + side * 11 + 3) < 0.2, q < 0.72 ? 3 : 0]; /* 梓川：高い積みブロックか古いコンクリート、上はめっきの柵 */ else if (D.look) p.old = [h32(id * 31 + side * 11 + 3) < 0.35, q < 0.42 ? 1 : q < 0.72 ? 2 : 0]; /* 碓氷峠：[古いコンクリートの擁壁か, 上の柵 1=緑の金網 2=柱とワイヤー 0=なし] [推] */ if (mk) p.old = [0, (mk & 3) === 1 && mk < 4 ? 3 : 0]; if (hi?.top && pick(hi.top, a + j, side)) p.old = [0, 2]; p.anchor = type === FRAME && h32(id * 7 + 3) < 0.5; W[a + j] = p; p.nat = (o) => at(j, o); }
         j0 = j1 + 1;
       }
       // 切土の終わりを前後でならし、両端は低くして地面へすりつける
@@ -259,7 +260,7 @@ export function buildWorks(c, g, anis) {
           const rough = (j, kk, v) => { const w = kk === 0 || kk === C.cut - 1 ? 0 : (h32(j * 17 + kk * 101 + side * 7) - 0.4) * 0.3, o = at(j, 1, 0), z = at(j, 0, 0); return [v[0] - (o[0] - z[0]) * w, v[1], v[2] - (o[2] - z[2]) * w]; }, v0 = (cols_, kk) => (cols_.o[kk] - cols_.o[0]) * 1.95 / 6;
           Q(shot, rough(i - 1, k, P0(k)), rough(i, k, P1(k)), rough(i, k + 1, P1(k + 1)), rough(i - 1, k + 1, P0(k + 1)), null, [s0 / 6, v0(C, k)], [s1 / 6, v0(F, k)], [s1 / 6, v0(F, k + 1)], [s0 / 6, v0(C, k + 1)]);
           if (c.hiN?.[side][i] && c.hiN[side][i - 1]) { const up = (v) => [v[0], v[1] + 0.28, v[2]], t = 1 / 0.9; Q(net3, up(P0(k)), up(P1(k)), up(P1(k + 1)), up(P0(k + 1)), null, [s0 * t, v0(C, k) * 6 * t], [s1 * t, v0(F, k) * 6 * t], [s1 * t, v0(F, k + 1) * 6 * t], [s0 * t, v0(C, k + 1) * 6 * t]); } // 落石よけの網
-        } else Q(soil, P0(k), P1(k), P1(k + 1), P0(k + 1), cut && ty === FRAME ? (p.inner ? rgb(0x96928a, shade) : rgb(k % 2 ? 0x66733f : 0x707a48, shade)) : cut ? rgb(old ? (h32(i * 7 + k * 3 + side) < 0.35 ? 0x5f6f38 : 0x72593a) : 0x6f8648, shade) : rgb(old ? (h32(i * 7 + k * 3 + side) < 0.3 ? 0x5c6a38 : 0x6b5638) : wood ? 0x465c36 : 0x64803f, shade));
+        } else Q(soil, P0(k), P1(k), P1(k + 1), P0(k + 1), cut && ty === FRAME ? (p.inner ? rgb(0x96928a, shade) : rgb(k % 2 ? 0x66733f : 0x707a48, shade)) : cut ? rgb(old || p.wild ? (h32(i * 7 + k * 3 + side) < 0.35 ? 0x5f6f38 : 0x72593a) : 0x6f8648, shade) : rgb(old || p.wild ? (h32(i * 7 + k * 3 + side) < 0.3 ? 0x5c6a38 : 0x6b5638) : wood ? 0x465c36 : 0x64803f, shade));
       }
       // 3) 法枠：2m ごとの縦と横の梁（幅30cm・高さ25cm）、上の端の梁
       if (ty === FRAME && same) {
@@ -301,7 +302,7 @@ export function buildWorks(c, g, anis) {
 // ---------- 雪で曲がったガードレール ----------
 // 場所 s での傷み：out = 谷側への押され（m）、sag = 高さのずれ、roll = 傾き（rad）、rust = さび。標高が高い（雪が多い）ほど大きい
 export function railBend(c, s, side, y) {
-  if (c.hwy) return { out: 0, sag: 0, roll: 0, rust: 0, fresh: true }; // 高速道路は、手入れされてまっすぐ
+  if (c.hwy || c.data.jizo?.fresh.some(([a, b, sd]) => sd === side && s - c.s[c.startIdx] >= a && s - c.s[c.startIdx] < b)) return { out: 0, sag: 0, roll: 0, rust: 0, fresh: true }; // 高速道路は、手入れされてまっすぐ
   const k = clamp((y - 250) / 400, 0.65, 1), q = s + side * 4000, blk = Math.floor(q / 64), fresh = h32(blk * 13 + 7) < 0.12 ? 0.1 : 1; // 8区間に1つは取り替えた新しい物
   const N = (x) => clamp(noise(x) * 1.7, -1, 1), sev = k * fresh * (0.8 + 0.35 * N(q / 38 + 3)), out0 = 0.5 + 0.5 * N(q / 5.7), cell = Math.floor(q / 13), dc = cell * 13 + 2 + h32(cell * 19 + 1) * 9, hit = h32(cell * 19 + 5) < 0.5 ? Math.exp(-(((q - dc) / (0.8 + h32(cell * 19 + 7) * 1.3)) ** 2)) : 0; // 除雪車の刃が当たった所
   return { out: sev * (0.42 * out0 + 0.1 * N(q / 2.3 + 70) + 0.34 * hit + 0.1), sag: sev * (0.17 * N(q / 4.7 + 9) + 0.06 * N(q / 2.1 + 15) - 0.17 * hit), roll: sev * (0.45 * out0 + 0.3 * N(q / 3.3 + 21) + 0.55 * hit), rust: clamp(sev * (0.3 * (0.5 + 0.5 * N(q / 9 + 40)) + 0.8 * hit), 0, 0.8), fresh: fresh < 1 };

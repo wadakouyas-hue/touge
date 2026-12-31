@@ -61,7 +61,7 @@ import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.163.0';
+export const VERSION = '0.164.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;

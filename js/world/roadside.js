@@ -236,6 +236,7 @@ export function buildRoadside(c, anis) {
 
   if (c.data.look) buildLeafBand(c, g, at, edgeY, anis, (s, sd) => c.leafLook(s, sd));
   if (c.data.echo?.leaf) { const w = (i) => { const m = c.s[i] - c.s[c.startIdx]; return (c.data.echo.leaf.find(([a, b]) => m >= a && m < b) || [0, 0, 0])[2]; }; buildLeafBand(c, g, at, edgeY, anis, (s, sd) => c.leafLook(s, sd) * w(c.idxAtS(s)), (i, sg) => w(i) > 0 && !(c.apron?.[sg > 0 ? 1 : 0][i] > 0.2)); } // 乗鞍の森
+  if (c.data.jizo) { const w = (i) => c.inRange(c.data.jizo.low, i) && !c.data.noRail.some(([a, b]) => { const m = c.s[i] - c.s[c.startIdx]; return m > a && m < b; }) ? 0.75 : 0; buildLeafBand(c, g, at, edgeY, anis, (s, sd) => Math.max(0.03, c.leafLook(s, sd) * w(c.idxAtS(s))), (i) => w(i) > 0); } // 地蔵峠の林
   if (c.circuit) { buildFence(c, g, at, edgeY, inst, anis); buildLeafBand(c, g, at, edgeY, anis); buildLitter(c, g, at, edgeY); }
 
   // 標識：急なカーブの約 60m 手前（左側）に警戒標識、2km ごとに速度制限

@@ -1080,7 +1080,7 @@ export class Course {
   buildRoadMesh() {
     const g = new THREE.Group();
     const anis = this.anisotropy || 8;
-    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : this.data.look ? (this.data.look.tall ? 0x84878c : 0x969698) : this.data.hi ? 0xa2a2a3 : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide, vertexColors: true });
+    this.roadMat = new THREE.MeshLambertMaterial({ color: this.circuit ? 0x8d8c88 : this.data.look ? (this.data.look.tall ? 0x84878c : 0x969698) : this.data.hi ? 0xa2a2a3 : this.data.jizo ? 0x98999a : 0x6a6d71, map: asphaltTexture(anis), side: THREE.DoubleSide, vertexColors: true });
     const conc = this.concS.length ? (i) => this.isConc(this.s[i]) : null;
     const dim = (i) => { if (this.kind[i] !== 2) return 1; let d = 0; while (d < 8 && this.kind[i - d] === 2 && this.kind[i + d] === 2) d++; return 1 - 0.5 * d / 8; }; // トンネルの中は日が届かないので、口から16mかけて暗くする
     const tint = (geo) => { const cl = []; for (let i = 0; i < this.n; i++) { const v = dim(i); cl.push(v, v, v, v, v, v); } geo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); return geo; };
@@ -1721,14 +1721,14 @@ export class Course {
     const leaf1 = (kind) => seasonal(new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), kind), leafMats = [leaf1('cedar'), leaf1('broad')]; leafMats.push(leafMats[1]); const larch = this.data.larch; if (larch) leafMats.push(leaf1('larch')); // 白樺は広葉樹と同じ。カラマツは data.larch の列のある時だけ
     const matT = new THREE.MeshLambertMaterial({ color: 0x4e3d30, flatShading: true });
     this.treeMat = leafMats[1];
-    const look = this.data.look, matB = look ? new THREE.MeshLambertMaterial({ color: 0x7c7466, flatShading: true }) : matT; // 碓氷峠の広葉樹は、幹が明るい灰色
+    const look = this.data.look, jz = this.data.jizo, leafy = look || jz, matB = leafy ? new THREE.MeshLambertMaterial({ color: 0x7c7466, flatShading: true }) : matT; // 碓氷峠の広葉樹は、幹が明るい灰色
     // 針葉樹：高さ1あたりの形（細い円すいを2段）。広葉樹：丸い冠
     const cedar = mergeGeos([
       new THREE.ConeGeometry(0.22, 0.62, 6).translate(0, 0.53, 0),
       new THREE.ConeGeometry(0.16, 0.42, 6).translate(0, 0.79, 0),
     ]);
     // 碓氷峠：道をおおう林。小さな葉のかたまりに分けて、間から日が差す（木もれ日）ようにする
-    const broad = look ? mergeGeos([[0, 0.8, 0, 0.17], [0.2, 0.68, 0.07, 0.14], [-0.17, 0.7, -0.13, 0.15], [-0.05, 0.62, 0.22, 0.13], [0.08, 0.56, -0.22, 0.13], [-0.24, 0.53, 0.1, 0.11]].slice(0, this.lowDetail ? 3 : 6).map(([x, y, z, r]) => new THREE.IcosahedronGeometry(this.lowDetail ? r * 1.25 : r, 0).scale(1, 0.72, 1).translate(x, y, z))) : mergeGeos([
+    const broad = leafy ? mergeGeos([[0, 0.8, 0, 0.17], [0.2, 0.68, 0.07, 0.14], [-0.17, 0.7, -0.13, 0.15], [-0.05, 0.62, 0.22, 0.13], [0.08, 0.56, -0.22, 0.13], [-0.24, 0.53, 0.1, 0.11]].slice(0, this.lowDetail ? 3 : 6).map(([x, y, z, r]) => new THREE.IcosahedronGeometry(this.lowDetail ? r * 1.25 : r, 0).scale(1, 0.72, 1).translate(x, y, z))) : mergeGeos([
       new THREE.IcosahedronGeometry(0.3, 0).scale(1, 0.8, 1).translate(0, 0.68, 0),
       new THREE.IcosahedronGeometry(0.2, 0).translate(0.14, 0.52, 0.05),
     ]);
@@ -1777,6 +1777,7 @@ export class Course {
     };
     // 見晴らしのために木を減らす範囲（data.thin = [x, z, 半径, 残す割合]）。残す木も低い広葉樹にする
     const alp = this.data.alpine, pineAt = (i) => { const s = this.s[i] - sSt; for (const [a, b, k] of this.data.pines || []) if (s >= a && s < b) return k; return 0; }; // 高い山：木は低い
+    const jwAt = (m) => jz.wood.find(([a, b]) => m >= a && m < b);
     const thinAt = (x, z) => { let k = 1; for (const [a, b, r, q] of this.data.thin || []) if ((x - a) ** 2 + (z - b) ** 2 < r * r) k = Math.min(k, q); return k; };
     const add = (x, z, v, near, r) => {
       const th = thinAt(x, z);
@@ -1786,9 +1787,10 @@ export class Course {
       if (this.cover && ya > 2480) return; // 森林限界より上
       let k = kindAt(v, x, z);
       if (near && this.data.birch && k === 1 && rnd() < 0.4) { const r = this.nearestRoad(x, z, null); if (r && inR(this.data.birch, r.s)) k = 2; }
+      const jw = jz && r && r.d < r.hw + 45 && v < 3 ? jwAt(r.s - sSt) : null; if (jw) k = rnd() < jw[r.lat > 0 ? 3 : 2] ? 0 : 1; // 地蔵峠：道の左右ごとの、杉と広葉樹の割合
       if (larch && k < 2 && r && r.d < 60 && inR(larch, r.s) && rnd() < 0.92) k = 3;
       const wood = look && r && r.d < r.hw + 30 && v < 3; if (wood) k = r.d < r.hw + 14 || rnd() < 0.9 ? 1 : 0; // 道のまわりは、ほとんどが広葉樹
-      const H = wood && k === 1 ? 12 + rnd() * 6 : k === 0 ? 14 + rnd() * 12 : k === 3 ? 17 + rnd() * 7 : k === 2 ? 11 + rnd() * 6 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
+      const H = jw ? (k ? 11 + rnd() * 6 : 19 + rnd() * 8) : wood && k === 1 ? 12 + rnd() * 6 : k === 0 ? 14 + rnd() * 12 : k === 3 ? 17 + rnd() * 7 : k === 2 ? 11 + rnd() * 6 : 8 + rnd() * 7; // 杉 14〜26m・広葉樹 8〜15m [推]
       const H1 = (alp ? clamp(1 - (ya - (this.data.treeBase || 1750)) / 500, 0.5, 1) : 1) * (v === 4 ? (mead ? 0.35 : 0.5) : near ? 0.8 + rnd() * 0.25 : 1) * H, w = workAt(this, r), e = rnd();
       if (!w) spots[k].push([x, this.terrainRaw(x, z), z, H1, e]); else if (w.ok) spots[k].push([x, w.y, z, H1, e]); // 擁壁の上の法面：吹付・法枠の中には植えない
     };
@@ -1821,6 +1823,7 @@ export class Course {
         let dens = v === 1 || v === 2 ? 0.35 + sect * 0.65 : v === 0 ? 0.15 + sect * 0.35 : v === 4 ? (alp ? pineAt(i) : mead ? 0.006 : 0.1) : 0.02;
         if (this.circuit && v !== 3) dens = Math.max(dens, 0.45 + sect * 0.5); // 群サイ：立ち木が道のすぐそばまで迫る
         if (look && v < 3) dens = Math.max(dens, 0.72 + sect * 0.28); // 碓氷峠：谷側も、道の上まで枝がおおう
+        const jw = jz && v < 3 ? jwAt(this.s[i] - sSt) : null; if (jw) dens = jw[4 + side];
         if (town(this.px[i], this.pz[i])) dens = 0.03;
         for (let row = 0; row < (this.lowDetail ? 3 : 6); row++) {
           if (rnd() > dens * (1 - row * 0.08)) continue;
@@ -1836,13 +1839,13 @@ export class Course {
     // 2b) 擁壁と切土の上の森（草の法面の上のほうと、切土の外の元の山）
     for (let i = 2; i < this.n - 2 && this.works; i += this.lowDetail ? 4 : 2) for (const side of [0, 1]) {
       const p = this.works[side][i]; if (!p) continue;
-      const a = this.px[i + 1] - this.px[i - 1], b = this.pz[i + 1] - this.pz[i - 1], L = Math.hypot(a, b) || 1, u = (k) => hash(i * 37 + side * 5 + k * 101), o0 = look ? p.o2 + 2.6 : p.oc + 1.8;
-      for (let row = 0; row < (look && !this.lowDetail ? 5 : 3); row++) {
+      const a = this.px[i + 1] - this.px[i - 1], b = this.pz[i + 1] - this.pz[i - 1], L = Math.hypot(a, b) || 1, u = (k) => hash(i * 37 + side * 5 + k * 101), jw = jz ? jwAt(this.s[i] - sSt) : null, o0 = look || jw && p.type !== 1 ? p.o2 + 2.6 : p.oc + 1.8;
+      for (let row = 0; row < ((look || jw) && !this.lowDetail ? 5 : 3); row++) {
         const o = o0 + row * 4.5 + u(row) * 3.5; if (o > p.E - 0.5) break;
         const sg = side ? 1 : -1, x = this.px[i] - b / L * sg * o + (u(row + 10) - 0.5) * 2, z = this.pz[i] + a / L * sg * o + (u(row + 20) - 0.5) * 2, v = this.vegAt(x, z);
-        if (v > 2 || u(row + 30) > (look ? 0.8 : v === 0 ? 0.22 : 0.6) * thinAt(x, z) || town(x, z)) continue;
+        if ((v > 2 && !jw) || u(row + 30) > (jw ? jw[4 + side] : look ? 0.8 : v === 0 ? 0.22 : 0.6) * thinAt(x, z) || town(x, z)) continue;
         const r = this.nearestRoad(x, z, null), w = workAt(this, r); if (!w || !w.ok || nearBld(x, z) || blocked(x, z, r)) continue;
-        const k = look ? (row < 2 || u(row + 60) < 0.92 ? 1 : 0) : larch && inR(larch, this.s[i]) && u(row + 70) < 0.9 ? 3 : kindAt(v, x, z); spots[k].push([x, w.y, z, look && k ? 11 + u(row + 40) * 6 : k === 3 ? 16 + u(row + 40) * 6 : k === 0 ? 11 + u(row + 40) * 11 : 6 + u(row + 40) * 7, u(row + 50)]);
+        const k = jw ? (u(row + 60) < jw[2 + side] ? 0 : 1) : look ? (row < 2 || u(row + 60) < 0.92 ? 1 : 0) : larch && inR(larch, this.s[i]) && u(row + 70) < 0.9 ? 3 : kindAt(v, x, z); spots[k].push([x, w.y, z, jw && !k ? 18 + u(row + 40) * 8 : (look || jw) && k ? 11 + u(row + 40) * 6 : k === 3 ? 16 + u(row + 40) * 6 : k === 0 ? 11 + u(row + 40) * 11 : 6 + u(row + 40) * 7, u(row + 50)]);
       }
     }
     // 3) 境内（data.sacred の円）：太く背の高い杉とケヤキ（20〜32m）[推]
@@ -1865,9 +1868,9 @@ export class Course {
     if (this.workSpots?.length) spots.forEach((L, k) => { spots[k] = L.filter((t) => !inWorkSpot(this, t[0], t[2])); }); // 工事現場・除雪車の場所はあけておく
     // 色：針葉樹は暗い緑、広葉樹は明るめの緑（季節感は後で）
     const COL = [[0x2f4a2c, 0x34502f, 0x29432a, 0x3a5533], [0x4f7a3a, 0x5d8540, 0x46703a, 0x6a8a45], [0x7fa04c, 0x8aa850, 0x739648, 0x95ad58], [0x5f8a42, 0x6b9548, 0x557f3e, 0x76a050]];
-    if (look) COL[1] = [0x6d9440, 0x7ea548, 0x618a3c, 0x90b450]; // 日の通る若い葉の明るさ
+    if (leafy) COL[1] = [0x6d9440, 0x7ea548, 0x618a3c, 0x90b450]; // 日の通る若い葉の明るさ
     // 木もれ日：広葉樹の影に、葉のすき間の穴をあける（影を作る計算の中だけ。描く回数は同じ）
-    const leafShade = look ? new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }) : null;
+    const leafShade = leafy ? new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }) : null;
     if (leafShade) leafShade.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvLeaf = (instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvLeaf = transformed;\n#endif');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;').replace('void main() {', 'void main() {\n vec3 lq = vLeaf * 2.1; if (sin(lq.x + sin(lq.z * 0.7 + lq.y)) * sin(lq.z * 1.13 + sin(lq.y * 0.8 + lq.x * 0.6)) + 0.45 * sin(lq.x * 2.7 + lq.y * 1.9) * sin(lq.z * 2.9) > -0.04) discard;');
