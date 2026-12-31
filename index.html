@@ -104,6 +104,7 @@
       <div class="row"><label>Sモード</label><select id="mSmode"><option value="off">オフ（アクセルの量に合わせて変速）</option><option value="on">オン（高い回転を保つ）</option><option value="none" hidden>自動変速の時だけ</option></select></div>
       <div class="row"><label>クラッチ</label><select id="mClutch"><option value="auto">自動</option><option value="pedal">ペダルを使う</option></select></div>
       <div class="row"><label>ABS</label><select id="mAbs"><option value="on">あり</option><option value="off">なし</option></select></div>
+      <div class="row" id="mCsRow"><label>ステアリングアシスト</label><select id="mCs"><option value="on">オン（滑った時、ハンドルがひとりでに戻す向きへ回る）</option><option value="off">オフ（全部自分で操作）</option></select></div>
       <div class="row"><label>トラクション制御</label><select id="mTcs"><option value="on">オン（空転を抑える）</option><option value="off">オフ</option><option value="none" hidden>この車には付いていない</option></select></div>
       <div class="row"><label>デベロッパーモード</label><input id="mDevPw" type="password" inputmode="numeric" autocomplete="off" placeholder="パスワード"><span id="mDevMsg"></span><button id="mDevBtn">入る</button></div>
     </section>
@@ -171,7 +172,6 @@
       <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指で左右になぞる</option><option value="wheel">ハンドル：指で絵を回す</option></select></div>
       <div class="row" id="mTurnRow"><label>ハンドルを回す量</label><select id="mTurn"><option value="90">少し（90°で目いっぱい）</option><option value="120">標準（120°で目いっぱい）</option><option value="180">多め（180°で目いっぱい、細かく動かせる）</option></select></div>
       <div class="row" id="mTiltRow"><label>傾きで回る量</label><select id="mTilt"><option value="0.7">少なめ（45°傾けて約300°、細かく動かせる）</option><option value="1">標準（45°傾けて約430°）</option><option value="1.4">多め（45°傾けて約600°）</option></select></div>
-      <div class="row" id="mCsRow"><label>カウンターの手助け</label><select id="mCs"><option value="1">標準（滑った時、ハンドルがひとりでに戻す向きへ回る）</option><option value="0.6">弱め（ひとりでに回る量は約6割）</option><option value="0">なし（全部自分で操作）</option></select></div>
       <div class="row" id="mLayRow"><label>画面の配置</label><button id="mLay">変える</button></div>
       <div class="row"><label>ハンコンの割り当て</label><button id="mMap">やり直す</button></div>
       <div class="row"><label>ハンコンの回転角</label><select id="mRange"><option value="900">900°（G29の標準）</option><option value="540">540°</option><option value="360">360°</option></select></div>
@@ -195,7 +195,7 @@
     <tr><td>サイドブレーキ（押している間）</td><td>割り当て</td><td>×</td><td>スペース</td></tr>
     <tr><td>メニュー</td><td>割り当て</td><td>OPTIONS</td><td>Esc</td></tr>
   </table>
-      <p class="note">設定は、PS4 では十字キーと ×（決定）・○（もどる）、G29 では左右のパドルと ×・○、キーボードでは矢印と Enter でも選べます。G29 は Mac の Chrome で使えます。</p>
+      <p class="note" id="mPadNote">設定は、PS4 では十字キーと ×（決定）・○（もどる）、G29 では左右のパドルと ×・○、キーボードでは矢印と Enter でも選べます。G29 は Mac の Chrome で使えます。</p>
     </section>
   </div>
   <aside class="mnP"><div id="mPane"></div><p id="mTuneNote"></p></aside>

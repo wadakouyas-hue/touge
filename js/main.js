@@ -63,7 +63,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.177.0';
+export const VERSION = '0.178.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -659,8 +659,14 @@ if (touch) {
   $('mTurn').onchange = (e) => { touch.turn = settings.touchTurn = Number(e.target.value); saveSettings(); };
   touch.tiltGain = settings.tiltGain || 1; $('mTilt').value = String(touch.tiltGain);
   $('mTilt').onchange = (e) => { touch.tiltGain = settings.tiltGain = Number(e.target.value); saveSettings(); };
-  touch.counter = settings.counter ?? 1; $('mCs').value = String(touch.counter);
-  $('mCs').onchange = (e) => { touch.counter = settings.counter = Number(e.target.value); saveSettings(); };
+  // ステアリングアシスト（v0.178、yas「弱めのみにして、オンオフ選択で」）。強さは前の「弱め」= 0.6。前の版の「なし」(0) を選んでいた人だけオフのまま
+  const assist = (on) => { touch.counter = settings.counter = on ? 0.6 : 0; $('mCs').value = on ? 'on' : 'off'; }; assist(settings.counter !== 0);
+  $('mCs').onchange = (e) => { assist(e.target.value === 'on'); saveSettings(); };
+  // ハンコンだけの設定は出さない（v0.178、yas。iPhone ではハンコンが使えない）。コントローラーとキーボードの分は残す
+  for (const id of ['mClutch', 'mMap', 'mRange', 'mFfbOn', 'mFfbStr', 'mFfbRoad', 'mFfbSlip', 'mFfbInv', 'mFfbTest', 'mFfbStatus', 'mInput']) $(id).closest('.row').style.display = 'none';
+  $('mShift').querySelector('[value=h]').remove(); $('mShift').querySelector('[value=mt]').textContent = '手動（コントローラーのボタン）';
+  for (const tr of document.querySelectorAll('.keys tr')) tr.children[1].remove();
+  $('mPadNote').textContent = '設定は、PS4 では十字キーと ×（決定）・○（もどる）、キーボードでは矢印と Enter でも選べます。';
   turnRows();
 }
 $('mLay').onclick = () => { menu.classList.remove('open'); layout.edit(() => openMenu(true, 'ctl')); }; // 走行は止めたまま

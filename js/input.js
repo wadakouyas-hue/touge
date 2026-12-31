@@ -97,7 +97,7 @@ export class Input {
   }
 
   // counter = 滑っている時にカウンターに必要な切れ角（-1..1、滑っていなければ 0）
-  //   counter = k（滑りの度合い）× dir（前輪の進む向き）。dir は画面の操作のカウンターの手助けで使う
+  //   counter = k（滑りの度合い）× dir（前輪の進む向き）。dir は画面の操作のステアリングアシストで使う
   poll(dt, speed, steerLockDeg, { k: slide = 0, dir = 0 } = {}) {
     const counter = slide * dir;
     // 速度による切れ角の制限を、カウンターの向きにだけ、必要な角度の少し上まで広げる
