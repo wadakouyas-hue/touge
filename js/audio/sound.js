@@ -304,7 +304,8 @@ export class Sound {
     P.get('vtec').setTargetAtTime(car.spec.vtecRpm && car.rpm > car.spec.vtecRpm && thr > 0.5 ? 1 : 0, t, 0.05);
     P.get('cut').setTargetAtTime(car.limiterCut ? 1 : 0, t, 0.005);
     const inside = view !== 'chase', E = this.engVol ?? 0.7;
-    this.cabin.frequency.setTargetAtTime(inside ? this.voice?.cab.hz || 2600 : 16000, t, 0.05); if (this.voice) this.voiceAt(inside);
+    const vo = this.voice, open = (this.tune?.muffler || 'stock') !== 'stock' && vo?.open?.cabHz;
+    this.cabin.frequency.setTargetAtTime(inside ? open || vo?.cab.hz || 2600 : 16000, t, 0.05); if (this.voice) this.voiceAt(inside);
     this.engGain.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod * E, t, EF.mod === 1 ? 0.05 : 0.012);
     this.bayG.gain.setTargetAtTime((inside ? 0.55 : 0.42) * EF.mod * E * this.bayK(inside), t, 0.03);
     if (EF.bang) this.bang(E * EF.bang * (inside ? 0.72 : 0.6) * (0.75 + 0.25 * Math.min(1, this.pop)));
