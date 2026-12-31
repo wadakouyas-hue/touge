@@ -1,5 +1,6 @@
 // 入力：G29 ハンコン、PS4 コントローラー、キーボード
 import { TOUCH_NAMES } from './touch.js';
+import { counterSteer } from './car/counter.js';
 // G29 は機種や設定で軸の番号が違うことがあるので、「割り当て」画面で実際に動かして覚えさせる。
 
 const LS_KEY = 'touge.wheelMap.v1';
@@ -96,7 +97,9 @@ export class Input {
   }
 
   // counter = 滑っている時にカウンターに必要な切れ角（-1..1、滑っていなければ 0）
-  poll(dt, speed, steerLockDeg, counter = 0) {
+  //   counter = k（滑りの度合い）× dir（前輪の進む向き）。dir は画面の操作のカウンターの手助けで使う
+  poll(dt, speed, steerLockDeg, { k: slide = 0, dir = 0 } = {}) {
+    const counter = slide * dir;
     // 速度による切れ角の制限を、カウンターの向きにだけ、必要な角度の少し上まで広げる
     // 切れ角アップを付けた車（steerK 倍まで切れる）は、速い時の切れ角が純正と同じになるように抑える（ハンコン以外）
     const tame = 1 / (1 + ((this.steerK || 1) - 1) * Math.min(1, speed / 8));
@@ -180,7 +183,7 @@ export class Input {
       T.lock = steerLockDeg;
       // 傾きは、ハンコンと同じでハンドルの回転量をそのまま使う（v0.86）。指の操作は、速い時は切れ角を小さく
       const tv = T.steerValue(dt), lim = T.mode === 'tilt' ? 1 : widen(1 / (1 + speed / 25), tv); // （指では細かく操作しにくいため）[推]
-      s.steer = tv * lim; s.steerWheelDeg = s.steer * steerLockDeg;
+      s.steer = counterSteer(this.cs ||= { g: 0, m: 0, side: 0 }, slide, dir, T.counter ?? 1, tv, lim, dt, T.mode === 'tilt'); s.steerWheelDeg = s.steer * steerLockDeg;
       s.throttle = T.throttle; s.brake = T.brake; s.handbrake = T.handbrake; s.clutch = 0;
       this.pollKeysEvents();
       this.events.push(...T.events); T.events.length = 0;

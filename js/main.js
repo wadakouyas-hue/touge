@@ -59,11 +59,11 @@ import { Scenery } from './ui/scenery.js';
 import { ResultRidge } from './ui/result.js';
 import { LEVELS, pace as paceOf, Trophies, runKey, allKeys, cupSvg, CAR_IMG } from './game/cry.js';
 import { LESSON_COURSE, CAMS, SCENES, loadLesson, buildLine, LessonRun, LessonPanel, lessonCamera } from './game/lesson.js';
-import { Recorder, Player, ghostOfReplay, saveReplay, loadReplay } from './game/replay.js';
+import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from './game/replay.js';
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.176.0';
+export const VERSION = '0.177.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -280,6 +280,7 @@ const autoRet = new AutoReturn(course);
 // 群サイ（サーキット扱いのコース）は、タイヤを温めてから走り出したことにして 50℃ で始める（yas 2026-12-22）
 if (course.circuit) { car.startTemp = 50; car.resetTireTemps(); }
 
+let repSec = null; // 前の走りのリプレイの後に結果を出している間の、空の時計（秒）
 let metF = 0; // 今どこまで走ったか（0〜1）。出会った場所の記録に使う
 const runMet = new Map(); // この走行で出会った生きもの id → [回数, 初めてか, 初めに出会った所の割合]（v0.109、結果画面に出す）
 const metNow = { id: null, list: [], paint: (cv, id) => { const S = zukanById[id]; cv.height = 208; cv.width = S.scene ? 347 : 208; paint(cv, S, true, skySt?.season === 'winter', 'rgba(176,182,179,.62)'); } }; // 中央の円に出す、いちばん新しい出会いと、種類ごとのめずらしさ
@@ -289,7 +290,7 @@ const startAt = () => { const a = course.spawnIdx, b = course.lineStart; return 
 const putCar = () => { const i = startAt(); car.place(course.px[i], course.pz[i], course.runYawAt(i)); roadHint._ri = i; autoRet.reset(i); settle(); };
 function settle() { car.input.brake = 1; for (let k = 0; k < 400; k++) car.step(1 / PHYS_HZ); car.input.brake = 0; }
 function placeAtStart() {
-  runMet.clear(); metNow.id = null; metNow.list.length = 0; rareFx.hide(); metF = 0;
+  runMet.clear(); metNow.id = null; metNow.list.length = 0; rareFx.hide(); metF = 0; repSec = null;
   document.getElementById('result').classList.remove('open');
   const i = startAt();
   car.place(course.px[i], course.pz[i], course.runYawAt(i));
@@ -384,7 +385,7 @@ function openMenu(open, tab) { menu.classList.toggle('open', open); paused = ope
 const tabBtns = [...menu.querySelectorAll('[data-tab]')];
 let tabNow = 'car'; function showTab(k) { tabNow = k; for (const b of tabBtns) b.classList.toggle('on', b.dataset.tab === k); for (const s of menu.querySelectorAll('[data-sec]')) s.classList.toggle('on', s.dataset.sec === k); menu.querySelector('.mnR').scrollTop = 0; setView.tab(k); }
 for (const b of tabBtns) b.onclick = () => showTab(b.dataset.tab);
-for (const [id, k] of [['mClose', 'back'], ['mRestart', 'again'], ['mReplayLast', 'replay'], ['mReplayBest', 'replay'], ['mTitle', 'home']]) $(id).insertAdjacentHTML('afterbegin', pic(k));
+for (const [id, k] of [['mClose', 'back'], ['mRestart', 'again'], ['mReplayNow', 'back10'], ['mReplayLast', 'replay'], ['mReplayBest', 'replay'], ['mTitle', 'home']]) $(id).insertAdjacentHTML('afterbegin', pic(k));
 function syncMenu() {
   $('mView').value = view; syncS();
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
@@ -399,6 +400,7 @@ function syncMenu() {
   $('mVol').value = sound.volume; $('mAmb').value = settings.ambVol ?? 1; $('mEngVol').value = settings.engVol || 1; $('mSqueal').value = settings.squeal || 1; $('mGrip').value = settings.gripCue === false ? 'off' : 'on';
   $('mStations').value = settings.stations ? 'on' : 'off'; $('mMapStations').value = settings.mapStations ? 'on' : 'off'; $('mLensGuide').value = settings.lensGuide;
   $('mRange').value = String(input.wheelRange);
+  $('mReplayNow').style.display = started && ta.state === 'running' && recorder.on && recorder.n > 45 ? '' : 'none'; // 走っている途中で止めた時だけ
   soundNote(); $('mVersion').textContent = 'v' + VERSION;
 }
 // 天気の設定を変えたら、その場で反映する
@@ -637,7 +639,7 @@ const onMeet = (id, where) => {
 if (wild) { wild.onMeet = onMeet; wild.has = (id) => !!zukan.d.seen[id]; }
 $('titleVer').textContent = 'v' + VERSION;
 $('mTitle').onclick = again;
-for (const id of ['mTouchRow', 'mTurnRow', 'mTiltRow']) $(id).style.display = touch ? '' : 'none';
+for (const id of ['mTouchRow', 'mTurnRow', 'mTiltRow', 'mCsRow']) $(id).style.display = touch ? '' : 'none';
 function touchVal() { return touch.mode + (touch.mode === 'tilt' && touch.tiltFlip ? '-flip' : ''); }
 function turnRows() { $('mTurnRow').style.display = touch.mode === 'wheel' ? '' : 'none'; $('mTiltRow').style.display = touch.mode === 'tilt' ? '' : 'none'; }
 function setTouchMode(v) {
@@ -657,6 +659,8 @@ if (touch) {
   $('mTurn').onchange = (e) => { touch.turn = settings.touchTurn = Number(e.target.value); saveSettings(); };
   touch.tiltGain = settings.tiltGain || 1; $('mTilt').value = String(touch.tiltGain);
   $('mTilt').onchange = (e) => { touch.tiltGain = settings.tiltGain = Number(e.target.value); saveSettings(); };
+  touch.counter = settings.counter ?? 1; $('mCs').value = String(touch.counter);
+  $('mCs').onchange = (e) => { touch.counter = settings.counter = Number(e.target.value); saveSettings(); };
   turnRows();
 }
 $('mLay').onclick = () => { menu.classList.remove('open'); layout.edit(() => openMenu(true, 'ctl')); }; // 走行は止めたまま
@@ -785,18 +789,20 @@ const resultEl = $('result'), resultRidge = new ResultRidge(resultEl, course, ta
 for (const [id, k, t] of [['rsAgain', 'again', 'もう一度'], ['rsReplay', 'replay', 'リプレイ'], ['rsClose', 'eye', '景色を見る'], ['rsMenu', 'set', '設定'], ['rsHome', 'home', '開始画面']]) $(id).innerHTML = `<i>${pic(k)}</i><span>${t}</span>`;
 $('rsHome').onclick = again;
 function resultOpen() { return resultEl.classList.contains('open'); }
-function showResult() {
-  const R = ta.result; if (!R) return;
+// old = 前に終わった走り（リプレイの後）。トロフィーや音は、ゴールした時の1回だけ
+function showResult(R = ta.result, old = false) {
+  if (!R) return;
   $('rsCourse').textContent = `${curCourse.name} ${runLabel()}　${carCard(spec).jp}`;
   $('rsTitle').textContent = R.isBest ? (R.prev ? 'ベスト更新' : '初めての記録') : 'ゴール';
   $('rsTime').textContent = fmt(R.time);
   const cls = (d) => (d <= 0 ? 'fast' : 'slow'), notes = [], vs = (name, t) => notes.push(`${name} ${fmt(t)} <b class="${cls(R.time - t)}">${sign(R.time - t)}</b>`);
-  if (R.ai) { vs(R.ai.last ? '直前の走り' : AIS.crx.name, R.ai.time); if (R.ai.ai) { const w = R.time < R.ai.time, up = w && trophies.win(runKey(curCourse, settings.reverse), settings.cry.lv); $('rsTitle').innerHTML = w ? `${cupSvg(settings.cry.lv)}CR-Yより先にゴール` : 'CR-Yが先にゴール'; notes.push(`CR-Yの速さ：${LEVELS[settings.cry.lv].name}${up ? '・トロフィーを受け取りました' : ''}`); if (up) { sound.rare(1); backup(); syncCry(); } } }
+  if (R.ai) { vs(R.ai.last ? '直前の走り' : AIS.crx.name, R.ai.time); if (R.ai.ai) { const w = R.time < R.ai.time, lv = R.lv ??= settings.cry.lv, up = !old && w && trophies.win(runKey(curCourse, settings.reverse), lv); R.up ||= up; $('rsTitle').innerHTML = w ? `${cupSvg(lv)}CR-Yより先にゴール` : 'CR-Yが先にゴール'; notes.push(`CR-Yの速さ：${LEVELS[lv].name}${R.up ? '・トロフィーを受け取りました' : ''}`); if (up) { sound.rare(1); backup(); syncCry(); } } }
   if (R.prev) vs(R.isBest ? '前のベスト' : 'ベスト', R.prev.time);
-  notes.push(`ランキング ${R.rank.place}位（${R.rank.of}件中・全車種）`);
+  if (R.rank) notes.push(`ランキング ${R.rank.place}位（${R.rank.of}件中・全車種）`);
   if (R.cones) notes.push(`パイロン ${R.cones}本 +${R.cones * 5}秒`);
   if (R.miss) notes.push(`通り間違い ${R.miss}か所 +${R.miss * 10}秒`);
-  if (drift && drift.max >= 10) notes.push(`横滑り角 最大${Math.round(drift.max)}°・10°以上 ${drift.time.toFixed(1)}秒`);
+  if (!old && drift) R.drift = { max: drift.max, time: drift.time };
+  if (R.drift?.max >= 10) notes.push(`横滑り角 最大${Math.round(R.drift.max)}°・10°以上 ${R.drift.time.toFixed(1)}秒`);
   $('rsDiff').innerHTML = notes.map((t) => `<span>${t}</span>`).join(' ');
   // 区間ごと（周回は1周ごと）のタイムと、ベスト（または AI）の同じ区間との差
   const parts = (t, sp) => [...sp, t].map((v, i, a) => v - (i ? a[i - 1] : 0));
@@ -812,13 +818,13 @@ function showRunMet(segs) {
     el.append(cv); el.insertAdjacentHTML('beforeend', `<span>${s.name}${n > 1 ? `<i>×${n}</i>` : ''}</span>`); el.onclick = () => openRunMet(L, s.id); paint(cv, s, true, skySt?.season === 'winter');
     return el; } }));
   resultRidge.draw({ segs, cards });
-  const h = $('rsWildHead'); h.style.display = LESSON ? 'none' : ''; h.disabled = !L.length; h.onclick = () => openRunMet(L, L[0].id);
+  const h = $('rsWildHead'); h.style.display = LESSON || metLost ? 'none' : ''; h.disabled = !L.length; h.onclick = () => openRunMet(L, L[0].id);
   h.innerHTML = L.length ? `${pic('book')}<span>出会った生きもの・景色 ${L.length}種類</span>${fresh ? `<em>初めて ${fresh}</em>` : ''}` : '<span>今回は出会いませんでした。</span>';
 }
 const openRunMet = (L, id) => picker.open(zukanScreen(zukan, L.map((s) => s.id), id));
 function closeResult() { if (scenery.on) closeScene(); resultEl.classList.remove('open'); }
 $('rsAgain').onclick = () => placeAtStart();
-$('rsReplay').onclick = () => { closeResult(); startReplay('last'); };
+$('rsReplay').onclick = () => startReplay(ta.state === 'finished' ? 'last' : playedKind);
 $('rsMenu').onclick = () => openMenu(true);
 // 景色を見る（v0.169）：結果の画面を隠し、走ったコースの見晴らしの良い所を順に映す。触れるか、もう一度押すと結果に戻る
 const sceneEl = $('scene'), scenery = new Scenery(sceneEl, course, THREE);
@@ -838,7 +844,7 @@ const RP_NAMES = { mix: RIGS.mix.name, tv: '道ばた', chase: '後ろから', w
 const RP_SPEEDS = [0.25, 0.5, 1, 2, 4];
 const rpKey = (kind) => ta.key + '.' + kind;
 // 走り始めてからの秒数（時計を進めるのは、計測している間とリプレイの間だけ）
-function skySec() { return player ? player.t : ta.state === 'ready' ? 0 : ta.time || 0; }
+function skySec() { return player ? player.t : repSec !== null ? repSec : ta.state === 'ready' ? 0 : ta.time || 0; }
 function recordStep(dt, steerDeg) {
   // 計測が始まったら記録を始め、ゴール後のスローモーションが終わるまで続ける
   if (ta.state === 'running' && recPrev !== 'running') { recorder.start(); recPost = 0; }
@@ -849,10 +855,11 @@ function recordStep(dt, steerDeg) {
       if (goalT > SLOW_SEC) {
         recorder.stop();
         const rep = recorder.take({ course: course.data.id, car: taKey(), time: ta.total, hits: cones ? cones.hits() : undefined, wild: wild?.log(), h: spec.cgHeight, cry: ta.rival?.ai ? LEVELS[settings.cry.lv].k : undefined, sky: { ...skySt }, splits: ta.result ? [...ta.result.splits] : [], end: ta.time, slow: 1, pens: ta.penLog.length ? [...ta.penLog] : undefined, date: new Date().toISOString() });
+        showResult(); { const R = ta.result, slim = (b) => b && { time: b.time, splits: b.splits, ai: b.ai, last: b.last }; if (R) { rep.res = { ...R, prev: slim(R.prev), ai: slim(R.ai) }; rep.met = [...runMet]; } } // リプレイの後でも同じ結果の画面を出せるように（v0.177）
         backup();
         saveReplay(rpKey('last'), rep).catch((e) => console.warn('リプレイを保存できません', e));
         if (ta.result && ta.result.isBest) saveReplay(rpKey('best'), rep).catch(() => {});
-        lastRep = rep; { const g = ghostOfReplay(rep); if (g) lastGhost[taKey()] = g; } showResult();
+        lastRep = rep; { const g = ghostOfReplay(rep); if (g) lastGhost[taKey()] = g; }
       }
     } else recorder.stop(); // やり直した時
   }
@@ -862,7 +869,7 @@ function recordStep(dt, steerDeg) {
 const SLOW = 0.28, SLOW_SEC = 3.2; let goalT = 0; // 遅くした時の速さ、結果を出すまでの秒数（実際の時間）、ゴールしてからの秒数
 function paceNow(dt) {
   if (player) return !lesson && lastPlayed?.slow && player.speed <= 1 ? Math.max(SLOW, Math.min(1, 1 - (player.t - lastPlayed.end) * 2)) : 1;
-  if (ta.state !== 'finished') { goalT = 0; return 1; }
+  if (ta.state !== 'finished') { goalT = 0; return resultOpen() && !paused ? 0 : 1; }
   if (!started || paused) return 1;
   if (resultOpen()) return 0;
   goalT += dt; return Math.max(SLOW, 1 - goalT * 1.5);
@@ -877,24 +884,37 @@ function carFxStep(dt) {
   fxT = t; const cool = sky.sunElev < 5 ? 0.55 : 0, E = sound.fx; sound.fx = null;
   carFx.update(d, E, { cold: skySt?.season === 'winter' ? 1 : skySt?.season === 'summer' ? 0 : cool, light: 1 - 0.85 * sky.darkness, H: renderer.domElement.height / 2 });
 }
+// リプレイが終わったら（v0.177、yas）：走っている途中から見た時 = 止めた所へ戻って設定の画面、ほか = その走りの結果の画面
+let playedKind = 'last', repBack = null, metLost = false; // repBack = 元の場面へ戻す手順
+const setRepSky = (s) => { skySt = { ...s }; applySky(sky, skySt); sound.amb?.change(); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); };
 async function startReplay(kind) {
-  const rep = kind === 'last' && lastRep ? lastRep : await loadReplay(rpKey(kind)).catch(() => null);
+  if (player) return;
+  const now = kind === 'now', rep = now ? recorder.tail(60, { course: course.data.id, car: taKey(), time: ta.time, hits: cones ? cones.hits() : undefined, wild: wild?.log(), h: spec.cgHeight, cry: ta.rival?.ai ? LEVELS[settings.cry.lv].k : undefined })
+    : kind === 'last' && lastRep ? lastRep : await loadReplay(rpKey(kind)).catch(() => null);
   if (!rep || rep.n < 10) { ta.say(kind === 'best' ? 'ベストのリプレイがありません（この版からゴールした走りが保存されます）' : 'リプレイがありません（ゴールすると保存されます）', 4); openMenu(false); return; }
-  openMenu(false); closeResult();
   if (!trackCams) trackCams = new TrackCams(course);
-  { const k = rep.cry || (cryOn() ? LEVELS[settings.cry.lv].k : 0); rpCry = null; if (k) { aiData.crx ||= await loadAi('crx', fileOf(curCourse), course.reverse); rpCry = paceOf(aiRecord(aiData.crx, ta.laps), k); if (rpCry) ghostOf('crx'); } }
-  player = new Player(rep); lastPlayed = rep; directors = {}; roadHint._ri = undefined; trackFx ||= new TrackFx(scene, course);
-  if (rep.sky) { skySt = { ...rep.sky }; applySky(sky, skySt); sound.amb?.change(); roadwork?.set(skySt.show?.work); sights?.set(skySt.show?.sights); } // 走った時の空にする
+  let cry = null; { const k = rep.cry || (cryOn() ? LEVELS[settings.cry.lv].k : 0); if (k) { aiData.crx ||= await loadAi('crx', fileOf(curCourse), course.reverse); cry = paceOf(aiRecord(aiData.crx, ta.laps), k); if (cry) ghostOf('crx'); } }
+  if (player) return;
+  const live = ta.state === 'running', done = ta.state === 'finished' && !!ta.result;
+  if (live || done) { const car0 = snapCar(car), sky0 = skySt, ri = roadHint._ri; repBack = () => { car0(); if (!now) setRepSky(sky0); cones?.live(); roadHint._ri = ri; chaseInit = false; if (live) openMenu(true); else showResult(ta.result, true); }; } else repBack = null;
+  openMenu(false); closeResult();
+  rpCry = cry; playedKind = kind; player = new Player(rep); lastPlayed = rep; directors = {}; roadHint._ri = undefined; trackFx ||= new TrackFx(scene, course);
+  if (rep.sky && !now) setRepSky(rep.sky); // 走った時の空にする
   document.body.classList.add('replaying');
   $('replayBar').classList.add('on');
-  $('rpTitle').textContent = 'リプレイ ' + (kind === 'best' ? 'ベスト ' : '') + fmt(rep.time);
+  $('rpTitle').textContent = now ? '止めた所までの走り' : 'リプレイ ' + (kind === 'best' ? 'ベスト ' : '') + fmt(rep.time);
   syncReplayBar();
 }
 function endReplay() {
-  player = rpCry = null;
+  const rep = lastPlayed;
+  if (!repBack) { player.playing = false; player.seek(player.t1); player.apply(car, Object.values(course.surfCache)); } // 途中で終わっても、車はゴールの所に置く
+  const t = player.t; player = rpCry = null; rpHold = false;
   document.body.classList.remove('replaying', 'rpClean');
   $('replayBar').classList.remove('on'); $('rpCams').classList.remove('on'); directors = {};
-  placeAtStart();
+  if (repBack) { const f = repBack; repBack = null; f(); return; }
+  // 前の走りのリプレイ（開始画面などから）：記録に残した結果を出す。前の版の記録には出会いが無いので、その欄は出さない
+  repSec = t; chaseInit = false; roadHint._ri = undefined; runMet.clear(); for (const [id, m] of rep.met || []) runMet.set(id, m);
+  metLost = !rep.met; showResult(rep.res || { time: rep.time, splits: rep.splits || [], prev: ta.best && ta.best.time < rep.time ? ta.best : null, ai: null, isBest: false }, true); metLost = false;
 }
 function syncReplayBar() {
   if (!player) return;
@@ -916,8 +936,11 @@ $('rpCam').onclick = () => $('rpCams').classList.toggle('on');
 { let at = null, many = false; const clean = (v) => document.body.classList.toggle('rpClean', v);
   addEventListener('pointerdown', (e) => { many = !e.isPrimary; if (e.isPrimary) at = player && !e.target.closest?.('button, input, #replayBar, .layer') ? [e.clientX, e.clientY] : null; else at = null; }, true);
   addEventListener('pointerup', (e) => { const a = at; at = null; if (!a || many || !player || Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 14) return; if ($('rpCams').classList.contains('on')) return $('rpCams').classList.remove('on'); clean(!document.body.classList.contains('rpClean')); }, true); }
+let rpHold = false; // 位置のつまみを触っている間は、時間を進めない
+$('rpSeek').addEventListener('pointerdown', () => { rpHold = true; }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { rpHold = false; });
 $('rpSeek').oninput = (e) => { player.seek(player.t0 + player.length * e.target.value / 1000); roadHint._ri = undefined; };
 $('rpExit').onclick = () => endReplay();
+$('mReplayNow').onclick = () => startReplay('now');
 $('mReplayLast').onclick = () => startReplay('last');
 $('mReplayBest').onclick = () => startReplay('best');
 const rpCamPos = new THREE.Vector3();
@@ -1002,7 +1025,7 @@ let acc = 0, last = performance.now();
 let ghostSeen = false;
 const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 // 滑っている時にカウンターに必要な切れ角（-1..1）。コントローラーなどの切れ角の制限をここまで広げる
-const slideSteer = () => { const s = car.slideInfo(); return s.k * s.dir / spec.maxSteer; };
+const slideSteer = () => { const s = car.slideInfo(); return { k: player ? 0 : s.k, dir: s.dir / spec.maxSteer }; };
 const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
 // 入口の画面（v0.158）。閉じるまで音は出さず、触れた時に音をゆっくり大きくする
@@ -1048,12 +1071,13 @@ function frame(now) {
   const away = document.hidden || !document.hasFocus();
   wasAway = away;
   if (player) {
-    if (!paused && gate.open) player.step(sdt); // 入口の画面の間は、レクチャーを始めない
+    const on = player.playing; if (!paused && gate.open && !rpHold) player.step(sdt); // 入口の画面の間は、レクチャーを始めない
     lesson?.update();
     player.apply(car, Object.values(course.surfCache));
     $('rpSeek').value = String(Math.round((player.t - player.t0) / Math.max(1e-3, player.length) * 1000));
     $('rpTime').textContent = fmt(player.t);
     if (!player.playing) syncReplayBar();
+    if (!lesson && on && !player.playing && player.t >= player.t1) endReplay(); // 最後まで見たら、結果の画面（走行中なら止めた所）へ
   } else if (started && !paused && !mapper && !still) {
     if (away) { car.input.steer = 0; car.input.throttle = 0; car.input.brake = 0.3; car.input.clutch = 0; car.input.handbrake = 0; }
     else { car.input.steer = inp.steer; car.input.throttle = inp.throttle; car.input.brake = inp.brake;
@@ -1180,4 +1204,4 @@ requestAnimationFrame(frame);
 // 開始画面から音を用意しておく。Chrome も iPhone も、画面に1回触れるまでは鳴らさせないので、その時に鳴り始める
 if (!LESSON) sound.start(engineLayout()).then(() => { applyEngineSound(); if (sound.ctx.state !== 'running') sound.revive(); }).catch((e) => console.warn('音が出せません', e));
 // 確認用
-window.__game = { scenery, openScene, get slowK() { return paceNow(0); }, get ghostSeen() { return ghostSeen; }, ghostPos, Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, meetAt: (id, f) => { metF = f; onMeet(id); }, allIds: ALL.map((s) => s.id), meter: lens, pace, layout, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };
+window.__game = { recorder, get paused() { return paused; }, get skySt() { return skySt; }, scenery, openScene, get slowK() { return paceNow(0); }, get ghostSeen() { return ghostSeen; }, ghostPos, Director, get director() { return directors[rpView]; }, get shot() { return shotNow; }, setReplayView,  get trackFx() { return trackFx; }, carFx, sights, rareFx, meet: onMeet, meetAt: (id, f) => { metF = f; onMeet(id); }, allIds: ALL.map((s) => s.id), meter: lens, pace, layout, flora, TrackCams, model, lit, headL, ffb, showTicket: (n = 1) => { showTicket($('ticketGet'), n, garage.tickets); sound.chime(); }, setSky: (st) => { if (typeof st.mist === 'string') { const y = course.data.pts.map((p) => p[2]); st.mist = (st.mist === 'valley' ? valleyMist : mountainFog)(Math.min(...y), Math.max(...y)); } newSky(st); }, newSky, get skySt() { return skySt; }, garage, cones, drift, wild, startReplay, showResult, get mode() { return { started, paused, result: resultOpen() }; }, recorder, get lastRep() { return lastRep; }, get player() { return player; }, get lesson() { return lesson; }, car, course, sky, get ta() { return ta; }, input, moments, roadwork, camera, setView: (v) => (view = v), renderer, scene, sound };

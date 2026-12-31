@@ -22,5 +22,5 @@ await wait(300); ok('カメラも元の所', (await st()).cam === r1.cam);
 if (!phone) { await p.keyboard.press('Escape'); await wait(400); ok('Esc で景色', (await st()).scene); await p.keyboard.press('Escape'); await wait(400); ok('もう一度 Esc で結果', !(await st()).scene && (await st()).res); }
 // リプレイも最後がゆっくり
 await p.evaluate(async () => { await __game.startReplay('last'); __game.player.seek(__game.lastRep.end + 0.38); }); await wait(120); const k = (await st()).k; ok('リプレイもゴールの後はゆっくり', k < 0.5, `速さ ${k.toFixed(2)}`);
-await p.evaluate(() => document.getElementById('rpExit').click()); await wait(600); const z = await st(); ok('終わるとスタート地点', z.s === 'ready' && z.k === 1 && !z.res);
+await p.evaluate(() => document.getElementById('rpExit').click()); await wait(600); const z = await st(); ok('終わると結果の画面', z.s === 'finished' && z.k === 0 && z.res && Math.hypot(z.x - r1.x, z.z - r1.z) < 0.01);
 console.log(bad ? `NG ${bad}件` : '全部OK'); await b.close(); process.exit(bad ? 1 : 0);

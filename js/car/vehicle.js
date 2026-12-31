@@ -212,6 +212,16 @@ export class Vehicle {
     return { k: clamp((rear - 0.12) / 0.10, 0, 1), dir: front, yaw: wy };  // 後輪の横滑り 約7°（限界）から効き始め、約13° で最大
   }
 
+  // 横へ滑らせて走っている間（自動変速、v0.177、yas「ドリフトする時、速度遅いと1速に入っちゃってやりづらい」）：1速へは落とさず、1速なら2速へ上げる。
+  // 後輪の横滑り 約7° 以上か、サイドブレーキを引いた時から始まり、収まって 1.5秒 で終わる。とても遅い時（2速で redline の18%を切る速さ、おおよそ時速15〜20km）だけは1速を使う [推]
+  slideHold(dt, R) {
+    if (this.input.handbrake > 0.3 && this.speed > 4 || this.slideInfo().k > 0) this.slideT = 1.5; else if (this.slideT > 0) this.slideT -= dt;
+    const v = Math.hypot(this.vel.x, this.vel.z); this.no1 = this.slideT > 0 && v / R * this.spec.gears[3] * this.spec.finalDrive * 30 / Math.PI > this.spec.redline * 0.18;
+    if (!this.no1 || this.gear !== 2 || this.shiftTimer > 0 || this.hand || this.spec.gears.length < 4) return;
+    const dw = this.driveWheels(), w = dw.reduce((a, i) => a + this.wheels[i].spin, 0) / dw.length;
+    if (w * this.spec.gears[2] * this.spec.finalDrive * 30 / Math.PI > this.spec.redline * 0.75) this.shiftUp();
+  }
+
   get gearLabel() { return this.gear === 0 ? 'R' : this.gear === 1 ? 'N' : this.range || String(this.gear - 1); }
 
   // クラッチペダルで変速する時（v0.55、yas）。しっかり切らないとギアは入らない（抜くのはいつでもできる）。入れても回転は合わせない
@@ -298,7 +308,7 @@ export class Vehicle {
     const want = inp.brake > 0.4 && off ? s.redline * 0.34 : off || brake ? low : Math.max(low, this.easyMin(Math.min(p, inp.throttle), upAt)); // これより低い回転なら落とす
     const cap = inp.brake > 0.4 && off ? s.redline * 0.52 : Math.max(low * 2.1, Math.min(up * 0.86, s.redline - 1200)); // 落とした後の回転の上限
     let g = this.gear;
-    while (g > 2 && wheel * toRpm(g) < want && wheel * toRpm(g - 1) < (g === 3 ? Math.min(cap, Math.max(low * 1.5, s.redline * 0.45 * p)) : cap)) g--;
+    while (g > (this.no1 ? 3 : 2) && wheel * toRpm(g) < want && wheel * toRpm(g - 1) < (g === 3 ? Math.min(cap, Math.max(low * 1.5, s.redline * 0.45 * p)) : cap)) g--;
     if (g < this.gear && (this.shiftWait <= 0 || inp.throttle > 0.5 || brake)) {
       const hard = inp.brake > 0.4 && off;
       if (this.handShift) this.startHand(g);
@@ -624,6 +634,7 @@ export class Vehicle {
     if (this.blipDown > 0) this.blipDown -= dt;
     if (this.hand && !this.handShift) this.hand = null;
     const free = gearless(s); // 段の無い車：前進は1つだけで、回転は gearless.js が決める
+    if (this.autoShift && !free) this.slideHold(dt, R); else this.no1 = false;
     this.range = free && !(s.hybrid?.virtual && this.sMode) ? (this.sMode ? 'S' : 'D') : null;
     if (free) { if (this.gear === 1 && inp.throttle > 0.05 && fwdSpeed < 3) this.gear = 2; }
     else if (this.autoShift && !this.sMode) this.easyShift(dt, fwdSpeed, R);
@@ -635,7 +646,7 @@ export class Vehicle {
         // 横に滑りながら進んでいる時のために、前後だけでなく横も合わせた速さで見る
         const early = Math.max(Math.abs(fwdSpeed), Math.hypot(this.vel.x, this.vel.z)) / R * s.gears[this.gear] * s.finalDrive * 30 / Math.PI < s.redline * 0.85;
         if (this.rpm > s.redline - 200 && wheelRpm > s.redline - 700 && this.gear < s.gears.length - 1 && !early) this.shiftUp();
-        else if (this.gear > 2) {
+        else if (this.gear > (this.no1 ? 3 : 2)) {
           const ratioDown = s.gears[this.gear - 1] * s.finalDrive;
           const wheelW = (W[0].spin + W[1].spin) / 2;
           const rpmDown = wheelW * ratioDown * 30 / Math.PI;

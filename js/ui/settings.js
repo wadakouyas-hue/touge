@@ -8,7 +8,7 @@ const TAB = {
   snd: '<path d="M4 10v4h3.500L12 18V6L7.500 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', ctl: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2"/><path d="M3.500 11h6.500M14 11h6.500M12 14v6.500"/>',
   save: '<path d="M12 4v10M8 10.500l4 4 4-4M4 16v4h16v-4"/>',
 };
-export const UI = { back: '<path d="M14.500 5L8 12l6.500 7"/>', again: '<path d="M5 12a7 7 0 1 0 2.400-5.300M5 4.500V8h3.600"/>', replay: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M10.500 9.500v5l4-2.500z"/>', home: '<path d="M4 11l8-7 8 7M6.500 9.500V20h11V9.500"/>', eye: '<path d="M2.500 12c5-7.500 14-7.500 19 0-5 7.500-14 7.500-19 0z"/><circle cx="12" cy="12" r="2.800"/>', set: ICONS.set, book: ICONS.zukan };
+export const UI = { back10: ICONS.back10, back: '<path d="M14.500 5L8 12l6.500 7"/>', again: '<path d="M5 12a7 7 0 1 0 2.400-5.300M5 4.500V8h3.600"/>', replay: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M10.500 9.500v5l4-2.500z"/>', home: '<path d="M4 11l8-7 8 7M6.500 9.500V20h11V9.500"/>', eye: '<path d="M2.500 12c5-7.500 14-7.500 19 0-5 7.500-14 7.500-19 0z"/><circle cx="12" cy="12" r="2.800"/>', set: ICONS.set, book: ICONS.zukan };
 export const pic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${UI[k]}</svg>`;
 // 選択肢に説明の付いていない項目の、短い説明
 const NOTE = {

@@ -71,6 +71,7 @@ export class Cones {
     }
     return out;
   }
+  live() { this.L.forEach((_, i) => { const e = this.hit[i]; this.pose(i, e, e ? this.t - e[0] : 0); }); } // リプレイから走行に戻る時に、今の姿へ戻す（v0.177）
   // リプレイに入れる記録：[番号, 計測の時刻, 向きx, 向きz, 速さ, 回る速さ]
   hits() { const o = []; this.hit.forEach((e, i) => { if (e) o.push([i, e[0] - (this.t0 || 0), ...e.slice(1)]); }); return o; }
   replay(hits, t) {

@@ -94,7 +94,7 @@
   <div id="rpCams"></div>
 </div>
 <div id="menu" class="layer">
-  <div class="mnH"><button id="mClose" data-first></button><h2>設定</h2><div class="mnA"><button id="mRestart">やり直す</button><button id="mReplayLast">直前のリプレイ</button><button id="mReplayBest">ベストのリプレイ</button><button id="mTitle">開始画面</button></div><span id="mTicket" aria-label="りんごチケット"></span></div>
+  <div class="mnH"><button id="mClose" data-first></button><h2>設定</h2><div class="mnA"><button id="mRestart">やり直す</button><button id="mReplayNow">ここまでの1分</button><button id="mReplayLast">直前のリプレイ</button><button id="mReplayBest">ベストのリプレイ</button><button id="mTitle">開始画面</button></div><span id="mTicket" aria-label="りんごチケット"></span></div>
   <div class="mnL"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="tune">調整</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div><p class="ver" id="mVersion"></p></div>
   <div class="mnR">
     <section data-sec="car" class=on>
@@ -171,6 +171,7 @@
       <div class="row" id="mTouchRow"><label>画面の操作</label><select id="mTouch"><option value="tilt">ハンドル：傾き</option><option value="tilt-flip">ハンドル：傾き（向きを逆に）</option><option value="swipe">ハンドル：指で左右になぞる</option><option value="wheel">ハンドル：指で絵を回す</option></select></div>
       <div class="row" id="mTurnRow"><label>ハンドルを回す量</label><select id="mTurn"><option value="90">少し（90°で目いっぱい）</option><option value="120">標準（120°で目いっぱい）</option><option value="180">多め（180°で目いっぱい、細かく動かせる）</option></select></div>
       <div class="row" id="mTiltRow"><label>傾きで回る量</label><select id="mTilt"><option value="0.7">少なめ（45°傾けて約300°、細かく動かせる）</option><option value="1">標準（45°傾けて約430°）</option><option value="1.4">多め（45°傾けて約600°）</option></select></div>
+      <div class="row" id="mCsRow"><label>カウンターの手助け</label><select id="mCs"><option value="1">標準（滑った時、ハンドルがひとりでに戻す向きへ回る）</option><option value="0.6">弱め（ひとりでに回る量は約6割）</option><option value="0">なし（全部自分で操作）</option></select></div>
       <div class="row" id="mLayRow"><label>画面の配置</label><button id="mLay">変える</button></div>
       <div class="row"><label>ハンコンの割り当て</label><button id="mMap">やり直す</button></div>
       <div class="row"><label>ハンコンの回転角</label><select id="mRange"><option value="900">900°（G29の標準）</option><option value="540">540°</option><option value="360">360°</option></select></div>

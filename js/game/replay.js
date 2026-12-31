@@ -35,6 +35,8 @@ export class Recorder {
     });
     this.n++;
   }
+  // 今から sec 秒前までの記録（走行中に止めた時のリプレイ、v0.177）
+  tail(sec, meta) { let a = this.n - 1; const t = this.buf[a * STRIDE] - sec; while (a > 0 && this.buf[(a - 1) * STRIDE] >= t) a--; return { ...meta, stride: STRIDE, n: this.n - a, data: this.buf.slice(a * STRIDE, this.n * STRIDE) }; }
   take(meta) { return { ...meta, stride: STRIDE, n: this.n, data: this.buf.slice(0, this.n * STRIDE) }; }
 }
 
@@ -83,6 +85,13 @@ export class Player {
       w.surface = r < 0 ? null : (surfaces.find((s) => Math.abs(s.rough - r) < 1e-3) || surfaces[0]);
     });
   }
+}
+
+// 再生は車の状態を書きかえるので、走っている途中や結果の画面から再生する時は、先に控えて後で戻す（v0.177）
+const KEEP = ['rpm', 'speed', 'gear', 'range', 'soc', 'hevMode', 'boost', 'limiterCut', 'handCut', 'blowoff'], KEEPW = ['steer', 'rot', 'compression', 'contact', 'load', 'sc', 'slideSpeed', 'temp', 'slipRatio', 'surface'], KEEPV = ['pos', 'quat', 'vel', 'accNG'];
+export function snapCar(car) {
+  const pick = (o, L) => Object.fromEntries(L.map((k) => [k, o[k]])), a = pick(car, KEEP), v = KEEPV.map((k) => car[k].clone()), inp = { ...car.input }, W = car.wheels.map((w) => [pick(w, KEEPW), w.center.clone()]);
+  return () => { Object.assign(car, a); KEEPV.forEach((k, i) => car[k].copy(v[i])); Object.assign(car.input, inp); car.wheels.forEach((w, i) => { Object.assign(w, W[i][0]); w.center.copy(W[i][1]); }); };
 }
 
 // --- 保存（IndexedDB） ---
