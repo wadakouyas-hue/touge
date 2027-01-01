@@ -627,6 +627,13 @@
   - マッドテレーン tires.js の mud（数値は [推]）: 舗装 mu 0.80（ジムニーの 80-0km/h 28.5→31.0m）、砂利・草地では loose で上乗せ（砂利 41.7→33.7m）、走行音が大きい。付けられるのは SPORT_CARS 以外の37台（mudFits）。ほかのタイヤの計算は前と1桁も同じ＝AI の作り直し不要
   - マッドテレーンの見た目（v0.185.1、yas「ハッキリ分かるように」）: 山 0x626264・横の面 0x3d3d3f・溝の底 0x050505（wheel.js の groove = 底に重ねた黒い面）、溝の深さ 18mm、1周16個
   - 確認は `PART=1`・`PART=2 node tools/test_dress_ui.mjs <保存先> [phone]`、test_paint_ui、絵は `node tools/shot_wheels.mjs x.png ep3,zn8`
+- 外見のドレスアップ（v0.186、yas 2027-01-01「分かりやすく見た目変わるドレスアップパーツを増やしたい」「DADもじってDCDにするか」「そのあたりは任せるよ」）
+  - 設定に見出し「外見」（data-tab="looks"）。ボディカラー・ホイールの形と色・タイヤの飾りも「車」からここへ移した。新しい項目は 車高・屋根の上・前まわり・後ろまわり・シュノーケル・マッドガード・テールランプ・塗り分け・ステッカー（32種類）。1つにつきりんごチケット1枚・車ごと（Claude が決めた）
+  - js/car/dressparts.js = 一覧 DRESSUP と付けられる車 dressFits（three を読まない。node の試験が読むため）、js/car/dressup.js = 形（車体の面に線を当てて場所を決める。車ごとの数字は無い）、選ぶ画面は paintshop.js の screen(kind)、行の説明は particons.js。**車を足す時は dressparts.js の UPRIGHT（はしご・背面タイヤ）・RAILED・SPARED に当てはまるか見て**、`node tools/shot_dress.mjs x.png <車,…> '[{"roof":"box","nose":"guard"}]'` で確かめる。id は開放の記録に残るので変えない
+  - 走りが変わるのは車高だけ（spec.liftH → setSuspension で重心が上がる、+40・+75mm [推]）。付けない時の計算は前と同じ＝AI の作り直し不要。背の高い車（lc76・defender_110・パジェロ・ジムニー・アルファード）は 75mm＋グリップの高いタイヤで大きく振ると転ぶ（説明に書いた）。確認は `node tools/test_lift.mjs <0〜2>`、コースは test_real に LIFT=0.075
+  - 付けられる車: 車高・ガード・シュノーケル = SPORT_CARS 以外、はしごと背面タイヤ = 後ろが立った車、ほかは全車（幌の車・トラックは屋根の物なし。DCD は後ろの窓が狭い A45・ブレラ・ビートなし）。ゴースト・レクチャーの車には付かない
+  - ホイールの形を8種追加（計20）。マッドテレーンの山 0x464648・横 0x2c2c2e（yas「もう少し色濃く」）
+  - 確認は `PART=0`・`PART=1 [CAR=voxy_zrr80] node tools/test_looks_ui.mjs <保存先> [phone]`
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す

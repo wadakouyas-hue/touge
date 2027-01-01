@@ -4,6 +4,7 @@ import { ICONS } from './ridge.js';
 import { PARTS, part } from './particons.js';
 const TAB = {
   car: '<path d="M3 15.500l1-4 3.500-3.500h7l3.500 3.500 3 1v3z"/><circle cx="7.500" cy="16" r="1.800"/><circle cx="16.500" cy="16" r="1.800"/>',
+  looks: '<path d="M14 4l6 6-8.500 8.500H6v-5.500zM11 7l6 6M4 21h16"/>',
   parts: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/>', tune: ICONS.set,
   view: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="M9 21h6"/>',
   snd: '<path d="M4 10v4h3.500L12 18V6L7.500 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', ctl: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2"/><path d="M3.500 11h6.500M14 11h6.500M12 14v6.500"/>',
@@ -13,7 +14,7 @@ export const UI = { back10: ICONS.back10, back: '<path d="M14.500 5L8 12l6.500 7
 export const pic = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${UI[k]}</svg>`;
 // 選択肢に説明の付いていない項目の、短い説明
 const NOTE = {
-  mPaint: '1色につき、りんごチケット1枚です。純正の色には、いつでも無料で戻せます', mShape: '5スポークやメッシュなどの形です。1つにつき、りんごチケット1枚です。大きさと走りは変わりません', mRim: 'ブロンズや白などの色です。1色につき、りんごチケット1枚です', mSide: 'ホワイトレターや白い帯など、タイヤの横の見た目です。1つにつき、りんごチケット1枚です。走りは変わりません', mClutch: 'クラッチペダルのあるハンコンで、手動変速の時に使えます', mAbs: '強いブレーキで車輪が止まってしまうのを防ぎます', mDevPw: 'パスワードを入れると、チケット無しで全部を試せます',
+   mClutch: 'クラッチペダルのあるハンコンで、手動変速の時に使えます', mAbs: '強いブレーキで車輪が止まってしまうのを防ぎます', mDevPw: 'パスワードを入れると、チケット無しで全部を試せます',
   mWidth: '幅はチケット無しで変えられます', mLensGuide: 'ペースノートだけの時は、中央の円に出会った生きものが出ます。ふちの点は出会った種類の数です。ペースノートの数字は、1がいちばんきつく、6がいちばんゆるいカーブです。LONGは長いカーブ、＞は先できつく、＜は先でゆるくなる印です。ペースノートの位置は「操作」の「画面の配置」で変えられます。練習場では、いつもマップです', mStations: '道に沿って100mごとに立つ、距離の札です', mMapStations: '走行画面のマップに、0.5kmごとの数字を出します',
   mVol: 'ゲーム全体の音の大きさです', mEngVol: '100%が標準です', mAmb: '街のざわめき・風・森・虫や鳥の声などの大きさです。100%が標準で、0%で消えます', mSqueal: '100%が標準です。動かすと、試しに鳴ります', mFfbStr: 'ハンドルの重さです', mFfbRoad: '沈下や段差で伝わる振動です。初めの値は40%です', mFfbSlip: '滑り始めとABSの振動です。初めの値は60%です', mFfbTest: 'ハンドルが左右に動きます。つないだハンコンが動くかを確かめられます', mMap: 'ハンドル・ペダル・ボタンを、画面の案内に沿って覚えさせ直します', mSnap: '1日に1つ、7日分が端末の中に残ります', mAuto: 'ゴールするたびに、選んだフォルダーのファイルを新しくします',
 };
@@ -37,7 +38,7 @@ export class SettingsView {
     for (const b of el.querySelectorAll('[data-tab]')) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${TAB[b.dataset.tab]}</svg><span>${b.textContent}</span>`;
     this.rows = [...el.querySelectorAll('.row')].map((row) => {
       const sel = row.querySelector('select'), rng = row.querySelector('input[type=range]'), btn = [...row.querySelectorAll('button:not(.buy)')], tune = !!row.dataset.t, q = { row, sel, rng, btn: btn[0], ctl: sel || rng || row.querySelector('input:not([hidden])') || btn[0], name: row.querySelector('label').textContent, tune };
-      const A = PARTS[(sel || row.querySelector('span'))?.id]; if (A) { q.about = A; row.insertAdjacentHTML('afterbegin', part(A[0])); row.querySelector('label').insertAdjacentHTML('beforeend', `<small>${A[1]}</small>`); } // パーツの絵と短い説明（particons.js）
+      const A = PARTS[(sel || row.querySelector('span') || btn[0])?.id]; if (A) { q.about = A; row.insertAdjacentHTML('afterbegin', part(A[0])); row.querySelector('label').insertAdjacentHTML('beforeend', `<small>${A[1]}</small>`); } // パーツの絵と短い説明（particons.js）
       if (sel || rng && !tune) { q.val = document.createElement('span'); q.val.className = 'rv'; (sel || rng).after(q.val); }
       if (sel) sel.setAttribute('aria-label', q.name); if (rng) rng.setAttribute('aria-label', q.name);
       row.classList.add(sel ? 'sel' : rng ? 'rng' : btn.length === 1 && !row.querySelector('input, span') ? 'one' : btn.length ? 'many' : 'txt');

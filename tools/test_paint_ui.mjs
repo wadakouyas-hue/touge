@@ -10,12 +10,12 @@ const G = () => p.evaluate(() => JSON.parse(localStorage['touge.garage']));
 // 車体の材質（影を受ける面）の色と、羽など焼き込んだ色
 const body = () => p.evaluate(() => { let c = null; __game.model.root.traverse((o) => { if (o.isMesh && o.receiveShadow && c === null) c = o.material.color.getHexString(); }); return c; });
 const go = async (q = '') => { await p.goto(URL + q); await p.waitForFunction('window.__game', null, { timeout: 90000 }); await p.evaluate(() => __game.model.glbReady); };
-const shop = async () => { if (!(await p.locator('#menu.open').count())) await p.click('#tSet'); await p.click('#mPaint'); await p.waitForSelector('.pkCard'); };
-const pick = async (name) => { await p.locator('.pkCard', { hasText: name }).click(); await p.waitForTimeout(1500); };
+const shop = async () => { if (!(await p.locator('#menu.open').count())) await p.click('#tSet'); await p.click('[data-tab=looks]'); await p.click('#mPaint'); await p.waitForSelector('.pkCard'); };
+const pick = async (name) => { await p.locator('.pkCard', { hasText: name }).click(); await p.waitForTimeout(700); };
 // 絵の真ん中あたりの平均の色
 const avg = () => p.evaluate(() => { const c = document.querySelector('canvas.pkBig'), d = c.getContext('2d').getImageData(c.width * 0.3 | 0, c.height * 0.35 | 0, c.width * 0.4 | 0, c.height * 0.3 | 0).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) s[i % 4] += d[i]; return s.map((v) => Math.round(v / d.length * 4)); });
 await go(); const stock = await body(); await shop();
-ok(await p.locator('.pkCard').count() === 29, '純正＋28色'); await p.waitForTimeout(3000);
+ok(await p.locator('.pkCard').count() === 29, '純正＋28色'); await p.waitForTimeout(800);
 await pick('りんごレッド'); const r = await avg(); await pick('湖の青'); const l = await avg();
 ok(r[0] > r[2] * 1.5 && l[2] > l[0] * 1.2, `選ぶと絵の色が変わる 赤${r} 青${l}`); await p.screenshot({ path: out + '_pick.png' });
 ok((await body()) === stock && (await G()).used === 0, '見るだけでは、車の色もチケットも変わらない');

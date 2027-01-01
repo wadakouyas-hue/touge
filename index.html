@@ -95,14 +95,10 @@
 </div>
 <div id="menu" class="layer">
   <div class="mnH"><button id="mClose" data-first></button><h2>設定</h2><div class="mnA"><button id="mRestart">やり直す</button><button id="mReplayNow">ここまでの1分</button><button id="mReplayLast">直前のリプレイ</button><button id="mReplayBest">ベストのリプレイ</button><button id="mTitle">開始画面</button></div><span id="mTicket" aria-label="りんごチケット"></span></div>
-  <div class="mnL"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="parts">パーツ</button><button data-tab="tune">調整</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div><p class="ver" id="mVersion"></p></div>
+  <div class="mnL"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="looks">外見</button><button data-tab="parts">パーツ</button><button data-tab="tune">調整</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div><p class="ver" id="mVersion"></p></div>
   <div class="mnR">
     <section data-sec="car" class=on>
       <div class="row"><label>車</label><button id="mCar"></button></div>
-      <div class="row" id="mPaintRow"><label>ボディカラー</label><button id="mPaint"></button></div>
-      <div class="row" id="mShapeRow"><label>ホイールの形</label><button id="mShape"></button></div>
-      <div class="row" id="mRimRow"><label>ホイールカラー</label><button id="mRim"></button></div>
-      <div class="row" id="mSideRow"><label>タイヤの飾り</label><button id="mSide"></button></div>
       <div class="row"><label>変速</label><select id="mShift"><option value="at">自動</option><option value="mt">手動（パドル・ボタン）</option><option value="h">手動（G29 シフター）</option></select></div>
       <div class="row"><label>Sモード</label><select id="mSmode"><option value="off">オフ（アクセルの量に合わせて変速）</option><option value="on">オン（高い回転を保つ）</option><option value="none" hidden>自動変速の時だけ</option></select></div>
       <div class="row"><label>クラッチ</label><select id="mClutch"><option value="auto">自動</option><option value="pedal">ペダルを使う</option></select></div>
@@ -110,6 +106,24 @@
       <div class="row" id="mCsRow"><label>ステアリングアシスト</label><select id="mCs"><option value="on">オン（滑った時、ハンドルがひとりでに戻す向きへ回る）</option><option value="off">オフ（全部自分で操作）</option></select></div>
       <div class="row"><label>トラクション制御</label><select id="mTcs"><option value="on">オン（空転を抑える）</option><option value="off">オフ</option><option value="none" hidden>この車には付いていない</option></select></div>
       <div class="row"><label>デベロッパーモード</label><input id="mDevPw" type="password" inputmode="numeric" autocomplete="off" placeholder="パスワード"><span id="mDevMsg"></span><button id="mDevBtn">入る</button></div>
+    </section>
+    <section data-sec="looks">
+      <h3>色</h3>
+      <div class="row" id="mPaintRow"><label>ボディカラー</label><button id="mPaint"></button></div>
+      <div class="row" id="mTwoRow"><label>塗り分け</label><button id="mTwo"></button></div>
+      <div class="row" id="mDecoRow"><label>ステッカー</label><button id="mDeco"></button></div>
+      <h3>足元</h3>
+      <div class="row" id="mShapeRow"><label>ホイールの形</label><button id="mShape"></button></div>
+      <div class="row" id="mRimRow"><label>ホイールカラー</label><button id="mRim"></button></div>
+      <div class="row" id="mSideRow"><label>タイヤの飾り</label><button id="mSide"></button></div>
+      <div class="row" id="mLiftRow"><label>車高</label><button id="mLift"></button></div>
+      <div class="row" id="mFlapRow"><label>マッドガード</label><button id="mFlap"></button></div>
+      <h3>外に付ける物</h3>
+      <div class="row" id="mRoofRow"><label>屋根の上</label><button id="mRoof"></button></div>
+      <div class="row" id="mNoseRow"><label>前まわり</label><button id="mNose"></button></div>
+      <div class="row" id="mBackRow"><label>後ろまわり</label><button id="mBack"></button></div>
+      <div class="row" id="mSnorkelRow"><label>シュノーケル</label><button id="mSnorkel"></button></div>
+      <div class="row" id="mTailRow"><label>テールランプ</label><button id="mTail"></button></div>
     </section>
     <section data-sec="parts">
       <div class="row"><label>エンジンの出力</label><span id="mPower"></span></div>

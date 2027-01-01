@@ -177,7 +177,7 @@ export class Vehicle {
   setSuspension(type) {
     const s = this.spec, T = SUSPENSIONS[type] || SUSPENSIONS.stock;
     s.stockCgHeight ??= s.cgHeight;
-    s.cgHeight = s.stockCgHeight - (T.lower || 0); s.suspType = type;
+    s.cgHeight = s.stockCgHeight - (T.lower || 0) + (s.liftH || 0); /* liftH = リフトアップ（dressup.js） */ s.suspType = type;
     const t = this.tune, K = (f) => (s.frame || tuned(t, 'spring' + f, 'damp' + f, 'arb' + f) ? { k: pct(t, 'spring' + f), damp: pct(t, 'damp' + f), arb: pct(t, 'arb' + f) * (s.frame?.arb || 1) } : null), kF = K('F'), kR = K('R');
     s.rideDrop = tuned(t, 'rideF', 'rideR') ? [-(t.rideF || 0) / 1000, -(t.rideR || 0) / 1000] : null;
     if (s.rideDrop) s.cgHeight -= s.rideDrop[0] * s.frontWeight + s.rideDrop[1] * (1 - s.frontWeight);

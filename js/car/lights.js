@@ -38,8 +38,10 @@ function split(mesh, pick, mat) {
   for (let i = 0; i < p.count; i += 3) { c.set(0, 0, 0); for (let k = 0; k < 3; k++) c.add(v.fromBufferAttribute(p, i + k)); (pick(c.multiplyScalar(1 / 3)) ? out : keep).push(i); }
   if (!out.length) return;
   const geo = (L) => { const a = new Float32Array(L.length * 9); L.forEach((i, n) => a.set(p.array.subarray(i * 3, i * 3 + 9), n * 9)); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); return g; };
-  const o = new THREE.Mesh(geo(out), mat); o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale); mesh.parent.add(o); mesh.geometry = geo(keep);
+  const o = new THREE.Mesh(geo(out), mat); o.userData.mat = mesh.userData.mat; o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale); mesh.parent.add(o); mesh.geometry = geo(keep); return o;
 }
+// 後ろの方向指示灯・後退灯（橙・透明の部品）を、前の物と分けておく。テールランプの色を変える時に使う（dressup.js）
+export function splitRear(g) { const L = [], R = []; g.traverse((o) => { if (o.isMesh && ['amber', 'lens', 'pale', 'smoke'].includes(o.userData.mat)) L.push(o); }); for (const o of L) { const q = split(o, (c) => c.z > 1.2 && Math.abs(c.x) > 0.25 && c.y > 0.5, o.material.clone()); if (q) { q.userData.was = o.material.color.getHex(); R.push(q); } } return R; }
 
 // 灯の材質。昼に消えている時は、ただのレンズの色
 export function lampMaterials(spec) {

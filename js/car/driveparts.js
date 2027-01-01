@@ -1,6 +1,7 @@
 // 走りのパーツ（v0.62、yas 2026-12-24）：LSD・変速比・フライホイール・ブレーキ・空力・切れ角・オーバーフェンダー。数値はすべて [推]
 //   ブーストアップ（ターボとスーパーチャージャーの車だけ）はエンジンの出力なので engineparts.js にある
 import { mudFits } from './tires.js';
+import { DRESSUP, dressFits } from './dressparts.js';
 import { WIDE_LIP } from './widefit.js';
 import { tuned, pct } from './tuning.js';
 import { engineFits } from './engineparts.js';
@@ -55,7 +56,7 @@ export const SHIFT_K = 0.7;
 const TRUCK = ['sambar_tt2', 'canter_dump']; // 荷台があるので羽は付けない
 // その車に付けられるパーツか
 export function partFits(spec, kind, id) {
-  if (id === 'stock') return true;
+  if (id === 'stock') return true; if (DRESSUP[kind]) return dressFits(spec, kind, id);
   if (['boost', 'disp', 'rev', 'charger'].includes(kind)) return engineFits(spec, kind, id);
   if (kind === 'tire') return id !== 'mud' || mudFits(spec.id);
   if (kind === 'shift') return !spec.automatic;

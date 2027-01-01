@@ -2,12 +2,12 @@
 import pw from './browser.mjs';
 const [out, ids] = process.argv.slice(2), list = ids.split(',');
 const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const p = await b.newPage({ viewport: { width: 1690, height: 390 * list.length } }); p.on('pageerror', (e) => console.log('エラー', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text()));
+const p = await b.newPage({ viewport: { width: 2730, height: 390 * list.length } }); p.on('pageerror', (e) => console.log('エラー', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text()));
 await p.route('**/kit.html', (r) => r.fulfill({ contentType: 'text/html', body: '<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><body style="margin:0"><canvas id=c></canvas>' }));
 await p.goto('http://localhost:8123/kit.html');
 console.log(await p.evaluate(async (list) => {
   const THREE = await import('three'), { buildCarModel } = await import('./js/car/model.js'), { carById } = await import('./js/car/cars.js'), { SHAPES, RIM_COLORS, SIDES } = await import('./js/car/paints.js');
-  const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }), C = 13, Z = 130, H = 195; r.setSize(C * Z, H * 2 * list.length); r.setScissorTest(true); r.autoClear = false; const info = [];
+  const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }), C = 21, Z = 130, H = 195; r.setSize(C * Z, H * 2 * list.length); r.setScissorTest(true); r.autoClear = false; const info = [];
   for (const [k, id] of list.entries()) {
     const s = carById(id), m = buildCarModel({ ...s, glb: false }), scene = new THREE.Scene(); scene.background = new THREE.Color(0x8f9aa0); scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(3, 5, -2); scene.add(d); const w = m.wheels[1]; scene.add(w.steerG);
     const cam = new THREE.PerspectiveCamera(20, Z / H, 0.1, 20), D = s.tireRadius * 7.5;

@@ -6,6 +6,7 @@ import { CARS, carById } from './car/cars.js';
 import { carCard, HIDDEN } from './car/info.js';
 import { Picker, carItems, carTools, courseItems } from './ui/picker.js';
 import { PaintShop } from './ui/paintshop.js';
+import { DRESSUP, DRESS_KINDS, dressNow, dressOf, liftOf } from './car/dressparts.js';
 import { paintById, paintHex, rimById, sideById, shapeById } from './car/paints.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES, stockTire } from './car/tires.js';
@@ -64,7 +65,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.185.1';
+export const VERSION = '0.186.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -190,11 +191,12 @@ car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch 
 if (spec.automatic) settings.hShifter = false;
 car.setLayout(driveOf()); car.setTune(fit.tune); car.setParts(fit);
 car.setTire(fit.tire, widthOf());
+const liftNow = () => { spec.liftH = LESSON ? 0 : liftOf(dressNow(spec, fit).lift); }; liftNow(); // リフトアップ（v0.186）
 car.setWeight(fit.weight); car.setSuspension(fit.susp);
 applyEngineParts(spec, fit);
 const ffb = new FFB();
 const model = buildCarModel(spec, LESSON ? AIS.crx.color : paintHex(spec, fit.paint), TOUCH);
-scene.add(model.root); const kitNow = () => ({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide }), showKit = () => model.setKit(kitNow()); showKit();
+scene.add(model.root); const kitNow = () => ({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide, ...(LESSON ? {} : dressNow(spec, fit)) }), showKit = () => model.setKit(kitNow()); showKit();
 const wheelsNow = () => ({ shape: shapeById(fit.shape)?.rim ?? null, rim: rimById(fit.rim)?.hex ?? null, side: sideById(fit.side) ?? null, mud: fit.tire === 'mud' }), showWheels = () => { if (!LESSON) model.setWheels(wheelsNow()); }; showWheels(); // ホイールの色とタイヤの見た目（v0.185）
 for (const w of model.wheels) scene.add(w.steerG);
 for (const w of model.wheelSet) scene.add(w);
@@ -420,7 +422,7 @@ $('mFfbTest').onclick = async () => { const lines = []; await ffb.test((t) => { 
 // パーツを付け替える
 const FIT = {
   tire: () => { car.setTire(fit.tire, widthOf()); car.resetTireTemps(); showWheels(); },
-  susp: () => { const h = spec.cgHeight; car.setSuspension(fit.susp); car.pos.y += spec.cgHeight - h; },
+  susp: () => { liftNow(); const h = spec.cgHeight; car.setSuspension(fit.susp); car.pos.y += spec.cgHeight - h; },
   weight: () => car.setWeight(fit.weight), boost: () => { applyEngineParts(spec, fit); applyEngineSound(); },
   muffler: () => { applyEngineParts(spec, fit); applyEngineSound(); }, ecu: () => { applyEngineParts(spec, fit); applyEngineSound(); }, intake: () => { applyEngineParts(spec, fit); applyEngineSound(); },
 };
@@ -430,6 +432,7 @@ for (const k of ['lsd', 'gear', 'flywheel', 'brake', 'aero', 'steer']) FIT[k] = 
 FIT.shift = () => car.setParts(fit);
 FIT.paint = () => { if (!LESSON) model.setColor(paintHex(spec, fit.paint)); }; // 色だけ。走りは変わらない
 FIT.shape = FIT.rim = FIT.side = showWheels;
+for (const k of DRESS_KINDS) FIT[k] = showKit; FIT.lift = () => FIT.susp(); // ドレスアップ（car/dressparts.js）。走りに効くのは車高だけ
 FIT.body = FIT.wheel = () => { car.setParts(fit); car.setTire(fit.tire, widthOf()); car.setWeight(fit.weight); };
 FIT.wide = () => { car.setParts(fit); FIT.width(); showWidths(); };
 // 細かい調整（car/tuning.js）：つまみを動かすたびに、パーツ → タイヤ → 足回りの順に入れ直す
@@ -529,7 +532,7 @@ const devGo = async () => {
     saveSettings(); again(); return;
   }
   if (!await checkDevPassword($('mDevPw').value)) { showDev('パスワードが違います'); return; }
-  garage.setDev(true); fit = garage.fit(spec.id); input.steerK = 1; FIT.tune(); for (const k of [...Object.keys(PART_UI), 'paint', 'shape', 'rim', 'side']) FIT[k](); syncParts(); syncPaint(); showDev();
+  garage.setDev(true); fit = garage.fit(spec.id); input.steerK = 1; FIT.tune(); for (const k of [...Object.keys(PART_UI), 'paint', 'shape', 'rim', 'side', ...DRESS_KINDS]) FIT[k](); syncParts(); syncPaint(); showDev();
 };
 $('mDevBtn').onclick = devGo;
 $('mDevPw').onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') devGo(); }; // 打った数字がゲームの操作にならないように
@@ -582,9 +585,10 @@ const picker = new Picker($('picker')); let pickCam = false;
 const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || !HIDDEN.includes(c.id)).map((c) => ({ ...carCard(c), paint: paintById(garage.fit(c.id).paint) }))); picker.open({ kind: 'car', title: '車', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); again(); } }); };
 // ボディカラー（v0.143、yas）：選ぶと、その場で塗り替わる。レクチャーは黒い車の走りを見せる画面なので出さない
 const paintShop = new PaintShop(renderer, spec, TOUCH, () => renderer.render(scene, camera));
-const DRESS = { paint: ['mPaint', (id) => paintById(id)?.name || '純正の色'], shape: ['mShape', (id) => shapeById(id)?.name || '純正の形'], rim: ['mRim', (id) => rimById(id)?.name || '純正の色'], side: ['mSide', (id) => sideById(id)?.name || 'なし'] }; // ホイールカラー・タイヤの飾りは v0.185
-const syncPaint = () => { for (const [k, [id, name]] of Object.entries(DRESS)) { $(id).textContent = name(fit[k]); $(id + 'Row').style.display = LESSON ? 'none' : ''; } }; syncPaint();
-for (const [k, [id]] of Object.entries(DRESS)) $(id).onclick = () => picker.open(paintShop.screen(k, { current: fit[k] || 'stock', now: () => ({ kit: kitNow(), paint: fit.paint, wheels: wheelsNow() }), onPick: (v) => { setPart(k, v); syncPaint(); syncTitleCar(); },
+const DRESS = { paint: ['mPaint', (id) => paintById(id)?.name || '純正の色'], shape: ['mShape', (id) => shapeById(id)?.name || '純正の形'], rim: ['mRim', (id) => rimById(id)?.name || '純正の色'], side: ['mSide', (id) => sideById(id)?.name || 'なし'],
+  ...Object.fromEntries(DRESS_KINDS.map((k) => [k, ['m' + k[0].toUpperCase() + k.slice(1), (id) => (partFits(spec, k, id) && dressOf(k, id)?.name) || DRESSUP[k].none]])) }; // ホイールカラー・タイヤの飾りは v0.185
+const syncPaint = () => { for (const [k, [id, name]] of Object.entries(DRESS)) { $(id).textContent = name(fit[k]); $(id + 'Row').style.display = LESSON || (DRESSUP[k] && !DRESSUP[k].L.some((p) => partFits(spec, k, p.id))) ? 'none' : ''; } menu.querySelector('[data-tab=looks]').style.display = LESSON ? 'none' : ''; }; syncPaint();
+for (const [k, [id]] of Object.entries(DRESS)) $(id).onclick = () => picker.open(paintShop.screen(k, { current: DRESSUP[k] ? dressNow(spec, fit)[k] : fit[k] || 'stock', now: () => ({ kit: kitNow(), paint: fit.paint, wheels: wheelsNow() }), onPick: (v) => { setPart(k, v); syncPaint(); syncTitleCar(); },
   lock: { ...lockOf('paint'), has: (v) => garage.hasPart(spec.id, k, v), open: (v) => { const ok = garage.openPart(spec.id, k, v); syncParts(); return ok; } } }));
 let coursesInfo = null, aiTimes = [];
 async function loadInfo() {

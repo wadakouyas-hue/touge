@@ -73,6 +73,15 @@ export const SHAPES = [
   { id: 'holes', name: '丸穴', rim: { holes: [8, 0.026, 0.138] } },
   { id: 'steel', name: 'スチール', rim: { holes: [12, 0.0125, 0.15], cap: 0.05 } },
   { id: 'dish', name: 'ディッシュ', rim: { holes: [5, 0.014, 0.15] } },
+  // ここから下は v0.186（yas「追加のホイール」）
+  { id: 'three', name: '3スポーク', rim: { spokes: 3, width: [0.085, 0.075] } },
+  { id: 'bigfour', name: '4つ穴', rim: { holes: [4, 0.046, 0.108], lip: 0xd4d8db } },
+  { id: 'bigeight', name: '大きな丸穴', rim: { holes: [6, 0.041, 0.118] } },
+  { id: 'turbine', name: 'タービン', rim: { spokes: 9, holes: [9, 0.006, 0.05], cuts: [[0.42, 6], [0.62, 16], [0.90, 20], [0.90, 44], [0.62, 36], [0.42, 24]] } },
+  { id: 'rally', name: '幅広8スポーク', rim: { spokes: 8, width: [0.052, 0.05] } },
+  { id: 'bead', name: 'オフロード', rim: { spokes: 6, width: [0.058, 0.07], cap: 0.045, lip: 0xa9aeb2 } },
+  { id: 'wire', name: 'ワイヤー', rim: { spokes: 16, double: 0.06, root: -0.9, thin: 0.03, width: [0.005, 0.005], lip: 0xdfe3e6 } },
+  { id: 'snow', name: '雪の結晶', rim: { spokes: 6, double: 0.062, root: -0.15, width: [0.03, 0.02] } },
 ];
 export const shapeById = (id) => SHAPES.find((p) => p.id === id);
 // 形を、この車のホイールの半径 R に合わせる

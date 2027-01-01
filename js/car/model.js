@@ -1,10 +1,12 @@
 // 車の簡素な3Dモデル（EP3 シビックタイプR の横からの形を元に作る）。
 // 原点 = 重心。前方 = -Z。
 import * as THREE from 'three';
-import { lampMaterials, fitLights } from './lights.js';
+import { lampMaterials, fitLights, splitRear } from './lights.js';
 import { buildWheel } from './wheel.js';
 import { shapeRim } from './paints.js';
 import { buildKit } from './bodykit.js';
+import { buildDress, splitTone } from './dressup.js';
+import { dressOf } from './dressparts.js';
 import { slimBody, Wheels } from './slim.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
 
@@ -113,11 +115,11 @@ export function buildCarModel(spec, color, light = false) {
   const makeRims = () => {
     const own = spec.rim, K = spec.rimFrontK || 1, R0 = own.radius || spec.tireRadius * 0.7 / K, rim = look.shape ? shapeRim({ color: own.color, ...look.shape }, R0) : own; // spec.rim の大きさは後輪の物。前のホイールの径が小さい車は K 倍に縮める
     const S0 = { ...spec, rim, tireWidth: tw0 }, W = (s) => buildWheel(s, { side: look.side?.kind, mud: look.mud });
-    tireMat.color.set(look.mud ? 0x3d3d3f : 0x1a1a1a); // マッドテレーンは横と山を薄く、溝を黒く（yas）
+    tireMat.color.set(look.mud ? 0x2c2c2e : 0x1a1a1a); // マッドテレーンは横と山を薄く、溝を黒く（yas）
     const mk = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = mat === tireMat; return q; };
     const set = (g) => { const S = [mk(g.tire, tireMat), mk(g.rim, new THREE.MeshLambertMaterial({ color: look.rim ?? rim.color, flatShading: true })), mk(g.back, new THREE.MeshLambertMaterial({ color: 0x232428, flatShading: true, side: THREE.DoubleSide }))];
       if (g.lip) S.push(mk(g.lip, new THREE.MeshLambertMaterial({ color: rim.lip, flatShading: true })));
-      if (g.lugs) S.push(mk(g.lugs, new THREE.MeshLambertMaterial({ color: 0x626264, flatShading: true })), mk(g.groove, new THREE.MeshLambertMaterial({ color: 0x050505, flatShading: true }))); if (g.side) S.push(mk(g.side, new THREE.MeshLambertMaterial({ color: look.side.hex, flatShading: true })));
+      if (g.lugs) S.push(mk(g.lugs, new THREE.MeshLambertMaterial({ color: 0x464648, flatShading: true })), mk(g.groove, new THREE.MeshLambertMaterial({ color: 0x050505, flatShading: true }))); if (g.side) S.push(mk(g.side, new THREE.MeshLambertMaterial({ color: look.side.hex, flatShading: true })));
       return S; };
     const f = set(W(K === 1 ? S0 : { ...S0, rim: { ...rim, radius: R0 * K, holes: rim.holes?.map((v, i) => (i ? v * K : v)) } }));
     // 後ろのタイヤの大きさが違う車は、後輪だけ別の形にする
@@ -138,7 +140,7 @@ export function buildCarModel(spec, color, light = false) {
   const simple = () => [new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat)];
   const wheelSet = !light ? [] : light === 'ghost' ? wheels.map((w, i) => new Wheels(rimSet ? rimSet[i < 2 ? 0 : 1] : simple(), [w])) : rimSet && rimSet[0] !== rimSet[1] ? [new Wheels(rimSet[0], wheels.slice(0, 2)), new Wheels(rimSet[1], wheels.slice(2))] : [new Wheels(rimSet ? rimSet[0] : simple(), wheels)];
 
-  let kit = null, kitP = {}, body3d = null, slim = null, live = null;
+  let kit = null, kitP = {}, body3d = null, slim = null, live = null, dressM = {}, glowG = null, tone = null, rearLens = []; // dressM = 見た目のパーツの材質、glowG = 補助灯、tone = 塗り分けを元に戻す関数（dressup.js）
   const m = {
     root, body, wheels, lamps, lampM, wheelSet, // wheelSet は、車輪（steerG）と同じ親の、後ろに入れる
     lamp: { front: [spec.width / 2 - 0.3, groundY + 0.65, frontZ + 0.18], rear: [spec.width / 2 - 0.15, groundY + 0.8, frontZ + L - 0.05], pop: null }, // 灯の位置（車体座標、右側）
@@ -151,14 +153,21 @@ export function buildCarModel(spec, color, light = false) {
       const n = { ...look, ...q }; if (!rimSet || JSON.stringify(n) === JSON.stringify(look)) return; Object.assign(look, n);
       const old = new Set(rimSet.flat()); rimSet = makeRims();
       if (light) wheelSet.forEach((w, i) => w.redo(rimSet[light === 'ghost' ? (i < 2 ? 0 : 1) : i])); else wheels.forEach((w, i) => { w.spinG.clear(); w.spinG.add(...rimSet[i < 2 ? 0 : 1].map((e) => e.clone())); });
+      if (kitP.back === 'spare') m.setKit(); // 背面タイヤも同じホイールにする
       for (const e of old) e.geometry.dispose();
     },
     // 見た目のパーツ（羽・オーバーフェンダー）と、タイヤの幅を合わせる。p = { aero, wide }
     setKit(p = kitP) {
       kitP = p; wheels.forEach((w, i) => { const d = i < 2 ? 0 : spec.tireStagger || 0; w.spinG.scale.x = ((spec.tireWidth || tw0) + d) / (tw0 + d); });
       if (!body3d) return;
-      if (kit) { body.remove(kit); kit.traverse((o) => o.geometry?.dispose()); kit = null; }
-      if (p.wide === 'wide' || (p.aero && p.aero !== 'stock')) { kit = buildKit(body3d, spec, p, { paint, dark }); kit.position.copy(body3d.position); if (!light) body.add(kit); }
+      if (kit) { body.remove(kit); kit.traverse((o) => o.geometry?.dispose()); kit = null; } if (glowG) { body.remove(glowG); for (const o of glowG.children) { live?.delete(o); const k = lamps.indexOf(o); if (k >= 0) lamps.splice(k, 1); o.geometry.dispose(); } glowG = null; } tone?.(); tone = null;
+      if (p.wide === 'wide' || (p.aero && p.aero !== 'stock')) { kit = buildKit(body3d, spec, p, { paint, dark }); }
+      const dr = buildDress(body3d, spec, p, Object.assign(dressM, { paint, dark, lamp }), () => rimSet?.[1] || simple()); // ドレスアップ（v0.186）
+      if (dr.children.length) { const G = dr.userData.glow; if (G.length) { glowG = new THREE.Group(); glowG.add(...G); glowG.position.copy(body3d.position); body.add(glowG); } (kit ||= new THREE.Group()).add(...dr.children); }
+      if (kit) { kit.position.copy(body3d.position); if (!light) body.add(kit); }
+      // 尾灯のレンズ。光り方は lights.js のまま、消えている時の色だけを変える
+      const T = p.tail && dressOf('tail', p.tail), set = (q, c, k = 1) => q.color.set(c).multiplyScalar(k); set(tail, T ? T.hex : 0xb01818); set(lampM.lens, T ? T.hex : 0x8f1414, T ? 0.9 : 1); set(lampM.stop, T ? T.hex : 0x7a1010, T ? 0.8 : 1); for (const o of rearLens) o.material.color.set(T ? T.hex : o.userData.was);
+      if (p.two && p.two !== 'stock') tone = splitTone(body3d, spec, p.two);
       if (light) { if (slim) { body.remove(slim); slim.traverse((o) => o.geometry?.dispose()); } slim = slimBody([body3d, kit], paint, live); body.add(slim); }
     },
   };
@@ -176,12 +185,13 @@ export function buildCarModel(spec, color, light = false) {
         if (!o.isMesh) return;
         const name = o.material && o.material.name;
         o.material = mats[name] || new THREE.MeshLambertMaterial({ color: o.material.color, flatShading: true });
-        o.castShadow = name === 'body' || name === 'dark'; o.receiveShadow = name === 'body';
+        o.userData.mat = name; o.castShadow = name === 'body' || name === 'dark'; o.receiveShadow = name === 'body';
         if (name === 'lamp_front') newLamps.push(o);
         if (name === 'red') o.userData.lampRed = true;
       });
       g.position.set(0, groundY, -a + spec.wheelbase / 2);
-      const fl = fitLights(g, spec, lampM, paint), sh = (q) => [q[0], q[1] + g.position.y, q[2] + g.position.z];
+      const fl = fitLights(g, spec, lampM, paint); rearLens = splitRear(g);
+      const sh = (q) => [q[0], q[1] + g.position.y, q[2] + g.position.z];
       m.lamp = { front: sh(fl.front), rear: sh(fl.rear), pop: fl.pop };
       outer.visible = false; body3d = g; lamps.length = 0;
       if (light) { // 光る物・透けた物・立ち上がる灯だけを別に描く。3Dモデルそのものは、形の元として持っておくだけ

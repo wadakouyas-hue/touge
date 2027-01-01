@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { buildCarModel } from '../car/model.js';
 import { PAINTS, SHAPES, RIM_COLORS, SIDES, paintHex } from '../car/paints.js';
+import { DRESSUP, dressFits, liftOf } from '../car/dressparts.js';
 const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
 
 export class PaintShop {
@@ -19,10 +20,17 @@ export class PaintShop {
   }
   // 今付けている羽・オーバーフェンダー・タイヤ・車高に合わせる（画面を開くたび）
   dress() {
-    const sp = this.spec, a = sp.wheelbase * (1 - sp.frontWeight); this.model.setKit(this.now().kit); this.fresh = false;
-    this.model.wheels.forEach((w, i) => { const f = i < 2; w.steerG.position.set((i % 2 ? 1 : -1) * (f ? sp.trackF : sp.trackR) / 2, -sp.cgHeight + ((!f && sp.tireRadiusR) || sp.tireRadius), f ? -a : sp.wheelbase - a); });
-    const mid = (sp.wheelbase - 2 * a) / 2, gy = -sp.cgHeight, k = 0.8 * Math.max(1, sp.length / 4.5, sp.height / 1.7);
+    this.model.setKit(this.now().kit); this.fresh = false; this.stand();
+  }
+  // 車輪を置き、カメラを決める。id = ためしに付けている物
+  stand(id) {
+    const sp = this.spec, a = sp.wheelbase * (1 - sp.frontWeight), cg = sp.cgHeight + (this.kind === 'lift' ? liftOf(id) - (sp.liftH || 0) : 0);
+    this.model.wheels.forEach((w, i) => { const f = i < 2; w.steerG.position.set((i % 2 ? 1 : -1) * (f ? sp.trackF : sp.trackR) / 2, -cg + ((!f && sp.tireRadiusR) || sp.tireRadius), f ? -a : sp.wheelbase - a); });
+    const mid = (sp.wheelbase - 2 * a) / 2, gy = -cg, k = 0.8 * Math.max(1, sp.length / 4.5, sp.height / 1.7);
     if (this.kind === 'paint') { this.cam.position.set(-8.6 * k, gy + 0.75 + 2.6 * k, mid - 10.6 * k); this.cam.lookAt(0, gy + 0.75, mid); return; }
+    if (DRESSUP[this.kind]) { // 全体。後ろに付く物は後ろから、屋根に載せる物は少し引いて見る
+      const K = this.kind, back = K === 'back' || K === 'tail' || id === 'glitter', tall = K === 'roof' ? 1.12 : 1, h = K === 'two' || id?.startsWith('center') ? 4.6 : id === 'glitter' ? 3.6 : id === 'apple' || id?.startsWith('side') ? 1.2 : 2.2, q = k * tall, y = gy + (K === 'roof' ? 0.98 : 0.78);
+      const side = id === 'apple' || id?.startsWith('side') || K === 'lift' || K === 'flap'; this.cam.position.set((side ? -12 : back ? 7 : -8) * q, y + h * q, mid + (side ? -6 : back ? 11.4 : -10.8) * q); this.cam.lookAt(0, y, mid); return; }
     // ホイールとタイヤは、左の前輪に寄る
     const x = -sp.trackF / 2 - 0.1, y = gy + sp.tireRadius, d = sp.tireRadius / 0.3 * (this.kind === 'side' ? 3.5 : 4.6); this.cam.position.set(x - d * 0.92, y + d * 0.13, -a - d * 0.36); this.cam.lookAt(x, y + 0.08, -a);
   }
@@ -32,7 +40,7 @@ export class PaintShop {
     if (this.fresh) this.dress(); const n = this.now(), k = this.kind, W = { ...n.wheels };
     if (k === 'shape') W.shape = SHAPES.find((p) => p.id === id)?.rim ?? null;
     if (k === 'rim') W.rim = RIM_COLORS.find((p) => p.id === id)?.hex ?? null; if (k === 'side') W.side = SIDES.find((p) => p.id === id) ?? null;
-    this.model.setWheels(W); this.model.setColor(paintHex(this.spec, k === 'paint' ? id : n.paint)); const r = this.renderer, S = r.getSize(new THREE.Vector2()), px = r.getPixelRatio(), old = r.getViewport(new THREE.Vector4());
+    this.model.setWheels(W); if (DRESSUP[k]) { this.model.setKit({ ...n.kit, [k]: id }); this.stand(id); } this.model.setColor(paintHex(this.spec, k === 'paint' ? id : n.paint)); const r = this.renderer, S = r.getSize(new THREE.Vector2()), px = r.getPixelRatio(), old = r.getViewport(new THREE.Vector4());
     const w = Math.floor(Math.min(S.x, S.y * 1.8, 720 / px)), h = Math.floor(w / 1.8); canvas.width = w * px; canvas.height = h * px;
     r.setViewport(0, 0, w, h); r.render(this.scene, this.cam); canvas.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - h * px, w * px, h * px, 0, 0, w * px, h * px);
     r.setViewport(old); this.redraw();
@@ -46,6 +54,17 @@ export class PaintShop {
       else for (let i = 0; i < R.spokes; i++) for (const q of R.double ? [-1, 1] : [0]) { const a = A(i, R.spokes), e = q * (R.double || 0) / 0.2; g += `<path d="M${at(4, a + e * (R.root ?? 0.25) * 2)}L${at(25, a + e)}" stroke="${c}" stroke-width="${Math.max(1.3, (R.width?.[1] || 0.034) * 125).toFixed(1)}"/>`; }
       return `<svg class="pkPaint pkTire" viewBox="0 0 60 60"><circle cx="30" cy="30" r="29.500" fill="#1b1c1e"/>${g}<circle cx="30" cy="30" r="25" fill="none" stroke="${R.lip ? css(R.lip) : c}" stroke-width="2"/><circle cx="30" cy="30" r="${R.cap ? 6 : 4.5}" fill="${R.cap ? '#1b1c1e' : c}"/></svg>`; };
     const wheel = (rim, s) => `<svg class="pkPaint pkTire" viewBox="0 0 60 60"><circle cx="30" cy="30" r="29" fill="#1b1c1e"/><circle cx="30" cy="30" r="18.500" fill="#2c2e31"/><g fill="none" stroke="${css(rim)}" stroke-width="3.400"><circle cx="30" cy="30" r="17"/><path d="M30 30V13M30 30l16.200-5.300M30 30l10 13.800M30 30L20 43.800M30 30l-16.200-5.300"/></g><circle cx="30" cy="30" r="4" fill="${css(rim)}"/>${!s ? '' : `<circle cx="30" cy="30" r="23.500" fill="none" stroke="${css(s.hex)}" ${{ letter: 'stroke-width="5" stroke-dasharray="3.700 1.600 3.700 1.600 3.700 1.600 3.700 1.600 3.700 11.910"', ribbon: 'stroke-width="6"', line: 'stroke-width="1.600"' }[s.kind]}/>`}</svg>`;
+    // ドレスアップ：車の横向きの絵に、付く物だけを明るい線で重ねる
+    const dress = (p) => { const hex = p.hex !== undefined && css(p.hex), A = '#96f0cd', W = (x) => `<circle cx="${x}" cy="40" r="5" fill="#1b1c1e"/>`; let g = p.g ? `<path d="${p.g}" stroke="${A}" stroke-width="1.800"/>` : '';
+      if (kind === 'two' && p.hex !== undefined) g = p.hood ? `<path d="M8 32l14-4 4-3-3-1-14 5z" fill="${hex}" stroke="${A}" stroke-width=".800"/>` : `<path d="M30 20h23l5 1-3-2.500H32z" fill="${hex}" stroke="${A}" stroke-width=".800"/>`;
+      if (kind === 'flap' && hex) g = [23, 60].map((x) => `<path d="M${x} 37h4v9h-4z" fill="${hex}" stroke="${A}" stroke-width=".800"/>`).join(''); if (kind === 'tail' && hex) g = `<path d="M61 27h5v7h-5z" fill="${hex}" stroke="${A}" stroke-width="1"/>`;
+      if (p.id === 'glitter') g = `<text x="36" y="17" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">DCD</text>`; if (p.id === 'apple') g = '<circle cx="39" cy="34" r="4.500" fill="#d2303a"/><path d="M39 30l2-3" stroke="#7bd08a" stroke-width="1.500"/>';
+      if (p.id?.startsWith('side')) g = `<path d="M27 37h28M27 34.500h28" stroke="${hex}" stroke-width="1.400"/><path d="M27 31.500h28" stroke="${A}" stroke-width=".500"/>`; if (p.id?.startsWith('center')) g = `<path d="M8 30l15-5M31 19h23M60 23h5" stroke="${A}" stroke-width="3.600"/><path d="M8 30l15-5M31 19h23M60 23h5" stroke="${hex}" stroke-width="2.400"/>`;
+      return `<svg class="pkDress" viewBox="0 0 72 50"><path d="M8 40V32l3-3 13-3 7-6h23l8 6 3 2v12z" fill="#34383b" stroke="#a9b0b3" stroke-width="1"/><path d="M27 26l5-4h9v4zM43 22h10l5 4H43z" fill="#1b1c1e"/>${W(18)}${W(54)}${g}</svg>`; };
+    const D = DRESSUP[kind]; if (D) { const L = D.L.filter((p) => dressFits(sp, kind, p.id)); return { title: D.title, current, lock, okLabel: 'これにする', onPick,
+      items: [{ id: 'stock', name: D.none }, ...L].map((p) => ({ id: p.id, card: `${dress(p)}<span class="pkName">${p.name}</span>`,
+        detail: () => `<canvas class="pkBig" data-paint="${p.id}"></canvas><h3>${p.name}</h3><p class="pkText">${p.id === 'stock' ? '初めの状態です。チケットなしで、いつでも戻せます。' : p.text + 'りんごチケット1枚で開放すると、この車でいつでも使えます。'}</p>` })),
+      after: (el) => { const c = el.querySelector('[data-paint]'); this.draw(c, c.dataset.paint).catch(console.warn); } }; }
     const rim0 = now().wheels.rim ?? sp.rim?.color ?? 0xb8bcc0, K = {
       paint: { title: 'ボディカラー', L: [{ id: 'stock', name: '純正の色' }, ...PAINTS], ok: 'この色にする', card: (p) => `<i class="pkPaint" style="background:${css(paintHex(sp, p.id))}"></i>`, none: 'この車の初めの色です。チケットなしで、いつでも戻せます。' },
       shape: { title: 'ホイールの形', L: [{ id: 'stock', name: '純正の形' }, ...SHAPES], ok: 'この形にする', card: (p) => shape(p.rim ?? sp.rim, css(rim0)), none: 'この車の初めの形です。チケットなしで、いつでも戻せます。' },

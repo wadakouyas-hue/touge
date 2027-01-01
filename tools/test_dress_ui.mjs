@@ -10,7 +10,7 @@ const G = () => p.evaluate(() => JSON.parse(localStorage['touge.garage']));
 // 車輪の形の指紋：点の数と、色の一覧（Mac = 部品ごと、iPhone = 頂点の色）
 const wheel = () => p.evaluate(() => { const m = __game.model; if (m.wheelSet.length) { const g = m.wheelSet[0].geometry; return [g.attributes.position.count, [...new Set(Array.from({ length: g.attributes.color.count }, (_, i) => [0, 1, 2].map((k) => g.attributes.color.array[i * 4 + k] >> 8).join()))].length, g.attributes.color.array.reduce((a, v) => (a * 31 + v) % 1e9, 7)].join(); } return m.wheels[0].spinG.children.map((o) => o.geometry.attributes.position.count + o.material.color.getHexString()).join(); });
 if (PART === '1') {
-await go(); await p.click('#tSet'); const w0 = await wheel(), seen = [w0]; let used = 0;
+await go(); await p.click('#tSet'); await p.click('[data-tab=looks]'); const w0 = await wheel(), seen = [w0]; let used = 0;
 for (const [id, k, v, name] of [['mShape', 'shape', 'mesh', 'メッシュ'], ['mRim', 'rim', 'bronze', 'ブロンズ'], ['mSide', 'side', 'white', 'ホワイトレター']]) {
   await p.click('#' + id); await p.waitForSelector('.pkCard'); await p.locator('.pkCard', { hasText: name }).first().click(); await p.waitForTimeout(1200); await p.screenshot({ path: `${out}_${k}.png` });
   ok((await wheel()) === seen.at(-1), name + '：見るだけでは変わらない'); await p.click('.pkOk'); await p.click('.pkOk'); used++; const g = await G(), w = await wheel();

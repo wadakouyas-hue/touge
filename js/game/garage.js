@@ -2,6 +2,7 @@
 //   パーツの開放と、いま付けているパーツは車ごと。保存は localStorage 'touge.garage'（ブラウザごと）
 import { TUNE } from '../car/tuning.js';
 import { stockTire, mudFits } from '../car/tires.js';
+import { DRESS_KINDS } from '../car/dressparts.js';
 import { HIDDEN } from '../car/info.js';
 export const TICKET_M = 5000;
 export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える車とコース [Claude が決めた]
@@ -11,6 +12,7 @@ export const PARTS = {
   boost: { free: ['stock'] }, lsd: { free: ['stock'] }, gear: { free: ['stock'] }, flywheel: { free: ['stock'] }, brake: { free: ['stock'] }, aero: { free: ['stock'] }, wide: { free: ['stock'] }, steer: { free: ['stock'] },
   charger: { free: ['stock'] }, disp: { free: ['stock'] }, rev: { free: ['stock'] }, body: { free: ['stock'] }, wheel: { free: ['stock'] }, shift: { free: ['stock'] }, // v0.110
   shape: { free: ['stock'] }, rim: { free: ['stock'] }, side: { free: ['stock'] }, // ホイールの形・色と、タイヤの横の飾り（car/paints.js、v0.185）。1つにつき1枚
+  ...Object.fromEntries(DRESS_KINDS.map((k) => [k, { free: ['stock'] }])), // ドレスアップ（car/dressup.js、v0.186）
   paint: { free: ['stock'] }, // ボディカラー（car/paints.js、v0.143）。1色につき1枚
 };
 const KEY = 'touge.garage';
