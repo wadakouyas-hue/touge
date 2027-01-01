@@ -6,7 +6,8 @@ import { CARS, carById } from './car/cars.js';
 import { carCard, HIDDEN } from './car/info.js';
 import { Picker, carItems, carTools, courseItems } from './ui/picker.js';
 import { PaintShop } from './ui/paintshop.js';
-import { DRESSUP, DRESS_KINDS, dressNow, dressOf, liftOf } from './car/dressparts.js';
+import { DRESSUP, DRESS_KINDS, dressNow, dressOf, liftOf, leanOf } from './car/dressparts.js';
+import { Neon } from './car/neon.js';
 import { paintById, paintHex, rimById, sideById, shapeById } from './car/paints.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
 import { widthFor, TIRE_TYPES, stockTire } from './car/tires.js';
@@ -65,7 +66,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.186.0';
+export const VERSION = '0.187.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -191,12 +192,12 @@ car.autoShift = settings.autoShift || !!spec.automatic || TOUCH; car.autoClutch 
 if (spec.automatic) settings.hShifter = false;
 car.setLayout(driveOf()); car.setTune(fit.tune); car.setParts(fit);
 car.setTire(fit.tire, widthOf());
-const liftNow = () => { spec.liftH = LESSON ? 0 : liftOf(dressNow(spec, fit).lift); }; liftNow(); // リフトアップ（v0.186）
+const liftNow = () => { const k = dressNow(spec, fit).lift; spec.liftH = LESSON ? 0 : liftOf(k); spec.liftK = dressOf('lift', k)?.k; }; liftNow(); // リフトアップ（v0.186）
 car.setWeight(fit.weight); car.setSuspension(fit.susp);
 applyEngineParts(spec, fit);
 const ffb = new FFB();
 const model = buildCarModel(spec, LESSON ? AIS.crx.color : paintHex(spec, fit.paint), TOUCH);
-scene.add(model.root); const kitNow = () => ({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide, ...(LESSON ? {} : dressNow(spec, fit)) }), showKit = () => model.setKit(kitNow()); showKit();
+scene.add(model.root); const kitNow = () => ({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide, ...(LESSON ? {} : dressNow(spec, fit)) }), neon = new Neon(scene, spec), showKit = () => { const k = kitNow(); model.setKit(k); neon.set(k.neon); }; showKit();
 const wheelsNow = () => ({ shape: shapeById(fit.shape)?.rim ?? null, rim: rimById(fit.rim)?.hex ?? null, side: sideById(fit.side) ?? null, mud: fit.tire === 'mud' }), showWheels = () => { if (!LESSON) model.setWheels(wheelsNow()); }; showWheels(); // ホイールの色とタイヤの見た目（v0.185）
 for (const w of model.wheels) scene.add(w.steerG);
 for (const w of model.wheelSet) scene.add(w);
@@ -432,7 +433,7 @@ for (const k of ['lsd', 'gear', 'flywheel', 'brake', 'aero', 'steer']) FIT[k] = 
 FIT.shift = () => car.setParts(fit);
 FIT.paint = () => { if (!LESSON) model.setColor(paintHex(spec, fit.paint)); }; // 色だけ。走りは変わらない
 FIT.shape = FIT.rim = FIT.side = showWheels;
-for (const k of DRESS_KINDS) FIT[k] = showKit; FIT.lift = () => FIT.susp(); // ドレスアップ（car/dressparts.js）。走りに効くのは車高だけ
+for (const k of DRESS_KINDS) FIT[k] = showKit; FIT.lift = () => FIT.susp(); FIT.camber = FIT.spacer = () => FIT.tune(); // ドレスアップ（car/dressparts.js）。走りに効くのは、足元の車高・キャンバー・ハブスペーサーだけ
 FIT.body = FIT.wheel = () => { car.setParts(fit); car.setTire(fit.tire, widthOf()); car.setWeight(fit.weight); };
 FIT.wide = () => { car.setParts(fit); FIT.width(); showWidths(); };
 // 細かい調整（car/tuning.js）：つまみを動かすたびに、パーツ → タイヤ → 足回りの順に入れ直す
@@ -1057,7 +1058,7 @@ let ghostSeen = false;
 const ghostPos = new THREE.Vector3(), ghostQuat = new THREE.Quaternion();
 // 滑っている時にカウンターに必要な切れ角（-1..1）。コントローラーなどの切れ角の制限をここまで広げる
 const slideSteer = () => { const s = car.slideInfo(); return { k: player ? 0 : s.k, dir: s.dir / spec.maxSteer }; };
-const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0);
+const steerQ = new THREE.Quaternion(), yAxis = new THREE.Vector3(0, 1, 0), leanQ = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1), leanV = new THREE.Vector3(), neonY = [0, 0, 0, 0];
 let inpT = 0, fpsT = 0, fpsN = 0, wasAway = false;
 // 入口の画面（v0.158）。閉じるまで音は出さず、触れた時に音をゆっくり大きくする
 const gate = new Gate($('gate'), () => { sound.ctx?.resume().catch(() => {}); if (lesson) lessonSound(); sound.fadeIn(gate.quick ? 1.4 : 2.6); }); if (!gate.open) sound.veil = true;
@@ -1166,10 +1167,12 @@ function frame(now) {
     m.steerG.position.copy(w.center);
     steerQ.setFromAxisAngle(yAxis, -w.steer);
     m.steerG.quaternion.copy(car.quat).multiply(steerQ);
+    if (spec.camX) { const [a, up] = leanOf(spec.camX, w.left, car.radius(w), (spec.tireWidth + (i > 1 ? spec.tireStagger || 0 : 0)) / 1000); m.steerG.quaternion.multiply(leanQ.setFromAxisAngle(zAxis, a)); m.steerG.position.addScaledVector(leanV.set(0, 1, 0).applyQuaternion(car.quat), up); } // 鬼キャンバー
     m.spinG.rotation.x = -w.rot;
   });
   const roofed = !scenery.on && !!roadInfo && (course.kind[roadInfo.i] === 2 || !!course.shed[roadInfo.i]);
   updateLights(paused && !player ? 0 : sdt, roofed);
+  if (neon.q) { steerQ.copy(car.quat).invert(); car.wheels.forEach((w, i) => { neonY[i] = leanV.copy(w.center).sub(car.pos).applyQuaternion(steerQ).y - car.radius(w); }); neon.update(car.pos, car.quat, neonY, roofed ? Math.max(0.7, sky.darkness) : sky.darkness, now / 1000); }
 
   // ゴースト
   for (const g of Object.values(ghosts)) g.root.visible = false;

@@ -52,7 +52,7 @@ const strokes = (word) => [...word].flatMap((ch, i) => GLYPH[ch].map(([a, b, c, 
 
 // g = glb、p = dressNow の結果、mats = { paint, dark, lamp }、wheel() = 今の後輪の部品（背面タイヤ用）。戻り値の userData.glow = 灯として光る物（別に描く）
 export function buildDress(g, spec, p, mats, wheel) {
-  const out = new THREE.Group(); if (!['roof', 'nose', 'back', 'snorkel', 'flap', 'deco'].some((k) => p[k] && p[k] !== 'stock')) return out;
+  const out = new THREE.Group(); if (!['roof', 'nose', 'back', 'snorkel', 'flap', 'deco', 'pin', 'hook'].some((k) => p[k] && p[k] !== 'stock')) return out;
   const S = new Surf(g), B = new Bag(), W = spec.width, L = spec.length, wb = spec.wheelbase / 2, front = -(wb + (spec.frontOverhang ?? 0.86)), rear = front + L;
   const top = (x, z) => S.top(x, z)?.[0] ?? 0, H = Math.max(...Array.from({ length: 24 }, (_, i) => top(0.2, front + L * (0.35 + i * 0.022))));
   // 屋根の範囲：中央寄りの線が、いちばん高い所から 9cm 以内
@@ -141,6 +141,20 @@ export function buildDress(g, spec, p, mats, wheel) {
       B.box('flap', x, (yt + yl) / 2, z + 0.012, w, yt - yl, 0.012, -0.07); B.box('dark', x, yt, z + 0.006, w, 0.03, 0.03); }
   }
 
+  if (p.pin && p.pin !== 'stock') for (const s of [-1, 1]) { // ボンネットの前の左右。面の傾きに合わせて、座金・棒・輪を付ける
+    const x = s * W * 0.27, d0 = spec.glass?.[0]?.[0] ?? 1.1; for (let z = front + Math.max(0.2, d0 * 0.24); z < front + d0 * 0.7; z += 0.03) {
+      const e = 0.05, h = S.top(x, z), a = S.top(x, z - e), b = S.top(x, z + e), c = S.top(x - e, z), d = S.top(x + e, z); if (![h, a, b, c, d].every((q) => q && q[1] === 'body')) continue;
+      const n = new THREE.Vector3((c[0] - d[0]) / (2 * e), 1, (a[0] - b[0]) / (2 * e)).normalize(); if (n.y < 0.85) continue; const at = (u) => new THREE.Matrix4().compose(V([x, h[0], z]).addScaledVector(n, u), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), new THREE.Vector3(1, 1, 1));
+      B.add('pin', new THREE.CylinderGeometry(0.04, 0.043, 0.008, 14), at(0.005)); B.add('chrome', new THREE.CylinderGeometry(0.009, 0.009, 0.05, 8), at(0.03)); B.add('chrome', new THREE.TorusGeometry(0.024, 0.0045, 5, 12), at(0.022).multiply(new THREE.Matrix4().makeRotationY(0.5)));
+      const P = [[x, z], [x - s * 0.045, z + 0.03], [x - s * 0.1, z + 0.035], [x - s * 0.14, z + 0.07]].map(([u, v], i) => { const q = S.top(u, v); return [u, (q?.[0] ?? h[0]) + (i ? 0.007 : 0.02), v]; }); B.tube('dark', P, 0.004, 5); break; // 落ちないようにつなぐ線
+    }
+  }
+  if (p.hook && p.hook !== 'stock') for (const s of [-1, 1]) { // 前は右、後ろは左。バンパーの下の方
+    const x = -s * W * 0.27, belt = dressOf('hook', p.hook)?.belt; let q = null; for (const y of [0.4, 0.44, 0.36, 0.48, 0.32, 0.52, 0.56, 0.6, 0.28]) { const h = s < 0 ? S.front(x, y) : S.back(x, y); if (h && Math.abs(h[0] - (s < 0 ? front : rear)) < 0.35) { q = [y, h[0]]; break; } } if (!q) continue; const [y, z] = q;
+    if (belt) { const w = 0.022, P = [[0.02, -0.03], [0.006, 0.03], [-0.05, 0.075], [-0.12, 0.085], [-0.16, 0.062], [-0.12, 0.05], [-0.05, 0.045], [0, 0.01]]; for (let i = 0; i < P.length - 1; i++) { const c = (k, d) => [x + d, y + P[k][0], z + s * P[k][1]], r = [c(i, -w), c(i, w), c(i + 1, w), c(i + 1, -w)]; B.quad('hook', ...r, [0, 0, s]); B.quad('hook', ...r, [0, 0, -s]); } }
+    else { B.tube('hook', [[x, y, z - s * 0.06], [x, y, z + s * 0.05]], 0.013, 8); B.add('hook', new THREE.TorusGeometry(0.042, 0.012, 7, 18), new THREE.Matrix4().makeRotationY(Math.PI / 2 - 0.6).setPosition(x, y, z + s * 0.088)); }
+  }
+
   // ステッカー。面から up だけ浮かせて貼る
   const up = 0.0045, D = p.deco ? dressOf('deco', p.deco) : null, BODY = ['body', 'resin', 'clad', 'trim', 'white'];
   if (D?.id.startsWith('center')) {
@@ -171,10 +185,10 @@ export function buildDress(g, spec, p, mats, wheel) {
     find: for (let h = Math.min(0.22, T * 0.62); h > 0.06; h -= 0.01) for (const f of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65]) { const m = T * f; if (m - h / 2 < 0.01 || m + h / 2 > T - 0.01 || !fits(h, m)) continue; write('DCD', (u, v) => on(-2.66 * h / 2 + u, m - h / 2 + v), h, 0.1, (i) => (i % 2 ? 'gem' : 'chrome'), [0, 0.3, 1]); break find; }
   }
 
-  const col = { metal: 0xb4b9be, chrome: 0xdfe4e8, gloss: 0x2b2e33, resin: 0x222426, mint: 0x52c9a4, red: 0xc0222a, leaf: 0x3f9a45, bark: 0x5a3b26, shine: 0xf0a9a4, gem: 0xffffff, flap: dressOf('flap', p.flap)?.hex, deco: D?.hex }, glow = [];
+  const col = { metal: 0xb4b9be, chrome: 0xdfe4e8, gloss: 0x2b2e33, resin: 0x222426, mint: 0x52c9a4, red: 0xc0222a, leaf: 0x3f9a45, bark: 0x5a3b26, shine: 0xf0a9a4, gem: 0xffffff, flap: dressOf('flap', p.flap)?.hex, pin: dressOf('pin', p.pin)?.hex, hook: dressOf('hook', p.hook)?.hex, deco: D?.hex }, glow = [];
   for (const [k, T] of Object.entries(B.T)) {
     const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); e.computeVertexNormals();
-    const m = new THREE.Mesh(e, k === 'lamp' ? mats.lamp : mats[k] || (mats[k] = new THREE.MeshLambertMaterial({ color: col[k], flatShading: true, ...(k === 'gem' && { emissive: 0x55585c }) }))); if (col[k] !== undefined && (k === 'flap' || k === 'deco')) m.material.color.set(col[k]);
+    const m = new THREE.Mesh(e, k === 'lamp' ? mats.lamp : mats[k] || (mats[k] = new THREE.MeshLambertMaterial({ color: col[k], flatShading: true, ...(k === 'gem' && { emissive: 0x55585c }) }))); if (col[k] !== undefined && ['flap', 'deco', 'pin', 'hook'].includes(k)) m.material.color.set(col[k]);
     m.castShadow = !['lamp', 'deco', 'red', 'leaf', 'bark', 'shine', 'gem'].includes(k); out.add(m); if (k === 'lamp') glow.push(m);
   }
   out.userData.glow = glow; return out;

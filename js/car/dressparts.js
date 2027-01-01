@@ -1,5 +1,6 @@
 // ドレスアップの一覧と、付けられる車（v0.186）。形は dressup.js（3Dの部品を読まないよう、走りの計算と試験が使う物だけをここに分ける）
 import { mudFits } from './tires.js';
+import { WIDE_LIP } from './widefit.js';
 
 const TRUCK = ['sambar_tt2', 'canter_dump'], SOFT = ['beat_pp1', 's2000_ap1']; // 荷台のある車、屋根が幌の車
 const RAILED = ['atenza_gj', 'lancaster_bhe']; // 初めから屋根の棒がある車
@@ -8,9 +9,19 @@ const SPARED = ['jimny_jb64', 'pajero_v55w', 'fj_cruiser', 'lc76_grj', 'defender
 const UPRIGHT = ['sg9', 'forester_sh5', 'cx5_kf', 'vezel_rv5', 'probox_ncp160v', 'alphard_agh40w', 'cx60_kh3p', 'pajero_v55w', 'jimny_jb64', 'tocot_la550s', 'defender_110', 'fj_cruiser', 'lc76_grj', 'sequoia_xk60', 'elysion_rr5', 'voxy_zrr80', 'esse_l235s', 'none_rs_jg3', 'zrv_rz4', 'cx7_er3p', 'crosstrek_tb'];
 // 部品の一覧。id は開放の記録に残るので変えない。g = 絵（paintshop.js が車の横向きの絵に重ねる線）
 export const DRESSUP = {
-  lift: { title: '車高を上げる', none: '純正の車高', L: [
+  lift: { title: '車高', none: '純正の車高', L: [
     { id: 'up40', name: 'リフトアップ 40mm', m: 0.04, text: '車体を40mm持ち上げます。重心が上がる分、カーブでは少し傾きやすくなります。', g: 'M8 47v-9M5 41l3-3 3 3' },
-    { id: 'up75', name: 'リフトアップ 75mm', m: 0.075, text: '車体を75mm持ち上げます。タイヤのまわりのすき間が大きく見えます。重心がかなり上がるので、速く曲がると転ぶことがあります。', g: 'M8 47v-9M5 41l3-3 3 3M8 36v-8M5 31l3-3 3 3' }] },
+    { id: 'up75', name: 'リフトアップ 75mm', m: 0.075, text: '車体を75mm持ち上げます。タイヤのまわりのすき間が大きく見えます。重心がかなり上がるので、速く曲がると転ぶことがあります。', g: 'M8 47v-9M5 41l3-3 3 3M8 36v-8M5 31l3-3 3 3' },
+    { id: 'down40', name: 'シャコタン 40mm', m: -0.04, k: 1.5, text: '車体を40mm下げます。ばねも硬くなり、カーブでの傾きが減ります。', g: 'M8 29v9M5 35l3 3 3-3' },
+    { id: 'down70', name: 'シャコタン 70mm', m: -0.07, k: 2.1, text: '車体を70mm下げます。ばねがかなり硬くなり、荒れた道でははねやすく、車体の底が路面に触れて火花が出ることがあります。', g: 'M8 29v9M5 35l3 3 3-3M8 19v8M5 24l3 3 3-3' }] },
+  // 足まわり（v0.187、yas 2027-01-01）。走りも変わる。deg = 純正に足すキャンバー °、m = 片側で外へ出す量 m [推]
+  camber: { title: 'キャンバー', none: '純正の角度', L: [
+    { id: 'deg6', name: '鬼キャンバー 6°', deg: -6, text: 'タイヤの上側を内側へ6°倒します。加速とブレーキは弱くなります。背の高い車は、グリップの高いタイヤだと転びやすくなります。', g: 'M15 33l2 14M57 33l-2 14' },
+    { id: 'deg10', name: '鬼キャンバー 10°', deg: -10, text: 'タイヤの上側を、内側へ10°倒します。見た目は大きく変わりますが、加速・ブレーキ・カーブのどれも弱くなります。', g: 'M14 32l4 15M58 32l-4 15' }] },
+  spacer: { title: 'ハブスペーサー', none: 'なし', L: [
+    { id: 'mm15', name: 'ハブスペーサー 15mm', m: 0.015, text: 'ホイールを、片側15mmずつ外へ出します。左右のタイヤの間が広がり、少しふんばりが増えます。', g: 'M12 40H4M7 37l-3 3 3 3M60 40h8M65 37l3 3-3 3' },
+    { id: 'mm30', name: 'ハブスペーサー 30mm', m: 0.03, text: 'ホイールを、片側30mmずつ外へ出します。車によっては、フェンダーから少しはみ出します。', g: 'M12 40H2M5 37l-3 3 3 3M60 40h10M67 37l3 3-3 3' },
+    { id: 'flush', name: 'ツライチ', flush: true, text: 'タイヤの外側の面が、フェンダーの縁とそろう所までホイールを外へ出します。出す量は、車とタイヤの幅に合わせて決まります。', g: 'M10 30v17M62 30v17' }] },
   roof: { title: '屋根の上', none: 'なし', L: [
     { id: 'rail', name: 'ルーフレール', text: '屋根の左右に付く、前後に長い棒です。', g: 'M29 17h25M31 17v3M52 17v3' },
     { id: 'bars', name: 'ベースキャリア', text: '荷物を載せる土台になる、2本の横棒です。', g: 'M32 16h4M47 16h4M34 16v4M49 16v4' },
@@ -28,6 +39,16 @@ export const DRESSUP = {
     { id: 'spare', name: '背面タイヤ', text: '後ろに、予備のタイヤを付けます。ホイールは今の形と色です。', g: 'M62 23h5v17h-5zM62 28h5M62 35h5' }] },
   snorkel: { title: 'シュノーケル', none: 'なし', L: [
     { id: 'snorkel', name: 'シュノーケル', text: '空気の吸い込み口を、屋根の高さまで伸ばす筒です。見た目だけで、走りは変わりません。', g: 'M18 31l11-14v-5h-5' }] },
+  pin: { title: 'ボンネットピン', none: 'なし', L: [
+    { id: 'silver', name: 'シルバー', hex: 0xd4d9dd, text: 'ボンネットの前の左右に付く、銀色の留め具です。' }, { id: 'red', name: '赤', hex: 0xc0222a, text: 'ボンネットの前の左右に付く、赤い留め具です。' },
+    { id: 'blue', name: '青', hex: 0x2b62c4, text: 'ボンネットの前の左右に付く、青い留め具です。' }, { id: 'gold', name: '金', hex: 0xc79a3a, text: 'ボンネットの前の左右に付く、金色の留め具です。' }] },
+  hook: { title: '牽引フック', none: 'なし', L: [
+    { id: 'red', name: '赤い牽引フック', hex: 0xc8202a, text: '前と後ろに付く、赤い金属の輪です。' }, { id: 'blue', name: '青い牽引フック', hex: 0x2b62c4, text: '前と後ろに付く、青い金属の輪です。' },
+    { id: 'yellow', name: '黄色い牽引フック', hex: 0xe8b81c, text: '前と後ろに付く、黄色い金属の輪です。' }, { id: 'belt', name: '赤い牽引ベルト', hex: 0xc8202a, belt: true, text: '前と後ろに下がる、赤い布のベルトです。' }] },
+  neon: { title: 'ネオン', none: 'なし', L: [
+    { id: 'blue', name: '青', hex: 0x1e6bff, text: '車体の下から、青い光で路面を照らします。暗い所でよく見えます。' }, { id: 'purple', name: '紫', hex: 0x9a30ff, text: '車体の下から、紫の光で路面を照らします。暗い所でよく見えます。' },
+    { id: 'pink', name: 'ピンク', hex: 0xff3aa0, text: '車体の下から、ピンクの光で路面を照らします。暗い所でよく見えます。' }, { id: 'green', name: '緑', hex: 0x22f08a, text: '車体の下から、緑の光で路面を照らします。暗い所でよく見えます。' },
+    { id: 'white', name: '白', hex: 0xdfe8ff, text: '車体の下から、白い光で路面を照らします。暗い所でよく見えます。' }, { id: 'rainbow', name: 'にじ色', hex: 0x22c8ff, cycle: true, text: '色がゆっくり変わり続ける光で、路面を照らします。暗い所でよく見えます。' }] },
   flap: { title: 'マッドガード', none: 'なし', L: [
     { id: 'red', name: '赤', hex: 0xb31c22, text: 'タイヤの後ろに付く、赤い泥よけです。' }, { id: 'blue', name: '青', hex: 0x2456a8, text: 'タイヤの後ろに付く、青い泥よけです。' },
     { id: 'white', name: '白', hex: 0xe8e8e2, text: 'タイヤの後ろに付く、白い泥よけです。' }, { id: 'black', name: '黒', hex: 0x1c1d1f, text: 'タイヤの後ろに付く、黒い泥よけです。' }] },
@@ -46,11 +67,15 @@ export const DRESSUP = {
 export const DRESS_KINDS = Object.keys(DRESSUP);
 export const dressOf = (kind, id) => DRESSUP[kind].L.find((p) => p.id === id);
 export const liftOf = (id) => dressOf('lift', id)?.m || 0;
+// 傾けた車輪の置き方。c = 足したキャンバー °、left = 左の車輪 → [車体の前後の軸で回す角度 rad, 下の角が路面に沈まないよう中心を上げる量 m]
+export const leanOf = (c, left, R, w) => { const a = Math.abs(c) * Math.PI / 180; return [(left ? -1 : 1) * a, R * (Math.cos(a) - 1) + w / 2 * Math.sin(a)]; };
 // その車に付けられるか
 export function dressFits(spec, kind, id) {
   const c = spec.id, soft = SOFT.includes(c) || spec.open, truck = TRUCK.includes(c);
   if (id === 'stock') return true;
-  if (kind === 'lift' || kind === 'snorkel') return mudFits(c) && (kind === 'lift' ? c !== 'canter_dump' : !truck); // スポーツカー以外
+  if (c === 'canter_dump' && ['lift', 'camber', 'spacer'].includes(kind)) return false; // 後輪が2本ずつの大きなトラック
+  if (kind === 'lift' && liftOf(id) < 0) return true; if (kind === 'camber') return true; if (kind === 'spacer') return id !== 'flush' || !!WIDE_LIP[c]; if (kind === 'pin') return !truck;
+  if (kind === 'lift' || kind === 'snorkel') return mudFits(c) && (kind === 'lift' || !truck); // スポーツカー以外
   if (kind === 'roof') return !soft && !truck && !(id === 'rail' && RAILED.includes(c));
   if (kind === 'nose') return id === 'guard' ? mudFits(c) : id === 'bar' ? !soft && !truck : true;
   if (kind === 'back') return UPRIGHT.includes(c) && !(id === 'spare' && SPARED.includes(c));

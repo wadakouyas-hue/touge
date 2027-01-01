@@ -178,14 +178,16 @@ export class Vehicle {
     const s = this.spec, T = SUSPENSIONS[type] || SUSPENSIONS.stock;
     s.stockCgHeight ??= s.cgHeight;
     s.cgHeight = s.stockCgHeight - (T.lower || 0) + (s.liftH || 0); /* liftH = リフトアップ（dressup.js） */ s.suspType = type;
-    const t = this.tune, K = (f) => (s.frame || tuned(t, 'spring' + f, 'damp' + f, 'arb' + f) ? { k: pct(t, 'spring' + f), damp: pct(t, 'damp' + f), arb: pct(t, 'arb' + f) * (s.frame?.arb || 1) } : null), kF = K('F'), kR = K('R');
+    const low = s.liftH < 0 && s.liftK || 0; // シャコタンは、縮む余地が減る分ばねを硬くする [推]
+    const t = this.tune, K = (f) => (low || s.frame || tuned(t, 'spring' + f, 'damp' + f, 'arb' + f) ? { k: pct(t, 'spring' + f) * (low || 1), damp: pct(t, 'damp' + f) * Math.sqrt(low || 1), arb: pct(t, 'arb' + f) * (s.frame?.arb || 1) } : null), kF = K('F'), kR = K('R');
     s.rideDrop = tuned(t, 'rideF', 'rideR') ? [-(t.rideF || 0) / 1000, -(t.rideR || 0) / 1000] : null;
     if (s.rideDrop) s.cgHeight -= s.rideDrop[0] * s.frontWeight + s.rideDrop[1] * (1 - s.frontWeight);
+    if (low) s.cgHeight = Math.max(s.cgHeight, s.stockCgHeight - 0.1); // 全部合わせても 100mm まで（床が路面に着いてしまうため）
     for (const w of this.wheels) w.toe = (w.left ? 1 : -1) * ((w.front ? t.toeF : t.toeR) || 0) * Math.PI / 180;
     const light = this.sprungMass < (s.stockMass ?? s.mass) - 4 * s.stockDrive.wheelMass - 0.5; // 純正より軽い
     for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2, light, w.front ? kF : kR);
     s.stockCamber ??= [s.camberF, s.camberR];
-    s.camberF = s.stockCamber[0] + (T.camF || 0) + (t.camF || 0); s.camberR = s.stockCamber[1] + (T.camR || 0) + (t.camR || 0);
+    s.camberF = s.stockCamber[0] + (T.camF || 0) + (t.camF || 0) + (s.camX || 0); s.camberR = s.stockCamber[1] + (T.camR || 0) + (t.camR || 0) + (s.camX || 0);
     this.setHardpoints();
   }
   // タイヤの種類と幅を変える。width は前輪の幅。後ろが太い車（spec.tireStagger = 後輪が何mm太いか）は、後輪だけ別の値 spec.tireR になる
@@ -441,7 +443,7 @@ export class Vehicle {
         const comp_i = su.rest - w.ext, comp_o = comp[i ^ 1];
         const track = w.front ? s.trackF : s.trackR;
         w.camber = (w.front ? s.camberF : s.camberR) + 57.3 * (comp_i - comp_o) / track * (s.frame ? s.frame.roll : 1) + (w.front ? s.camberGainF : s.camberGainR) * (comp_i - 0.078);
-        const mu = T.mu * (T.loose ? surf.mu * (1 + T.loose * Math.min(1, surf.rolling / 0.03)) : surf.mu) * (1 - T.loadSens * (fz / fz0 - 1)) * tempGrip(T, w.temp);
+        const mu = T.mu * (T.loose ? surf.mu * (1 + T.loose * Math.min(1, surf.rolling / 0.03)) : surf.mu) * (1 - T.loadSens * (fz / fz0 - 1)) * tempGrip(T, w.temp) * (s.camK ?? 1);
         const sx = kappa / T.peakSlipRatio, sy = tanA / Math.tan(T.peakSlipAngle);
         const sc = Math.hypot(sx, sy);
         let fxT = 0, fyT = 0;

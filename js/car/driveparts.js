@@ -1,7 +1,7 @@
 // 走りのパーツ（v0.62、yas 2026-12-24）：LSD・変速比・フライホイール・ブレーキ・空力・切れ角・オーバーフェンダー。数値はすべて [推]
 //   ブーストアップ（ターボとスーパーチャージャーの車だけ）はエンジンの出力なので engineparts.js にある
 import { mudFits } from './tires.js';
-import { DRESSUP, dressFits } from './dressparts.js';
+import { DRESSUP, dressFits, dressOf } from './dressparts.js';
 import { WIDE_LIP } from './widefit.js';
 import { tuned, pct } from './tuning.js';
 import { engineFits } from './engineparts.js';
@@ -86,6 +86,7 @@ export function applyDriveParts(car, p = {}) {
   s.shiftK = on('shift') === 'quick' ? SHIFT_K : 1;
   // オーバーフェンダー：太いタイヤを履き（幅は tires.js の widthFor が wideTire を足す）、フェンダーの縁とそろう所まで外へ出す（fitTrack）
   const w = on('wide') === 'wide'; s.wideTire = w ? WIDE.tire : 0;
+  s.spacer = on('spacer'); s.camX = dressOf('camber', on('camber'))?.deg || 0; s.camK = 1 + 0.012 * s.camX; // 傾けた分、路面に触れる面が減る [推] // 外見の「足元」（v0.187）。キャンバーは setSuspension で足す
   fitTrack(car);
   let A = AERO[on('aero')]; s.aeroKit = !!A; const c = STOCK_CLA[s.id] || DEFAULT;
   if (A && tuned(t, 'wingF', 'wingR')) { const f = pct(t, 'wingF'), r = pct(t, 'wingR'); A = { f: A.f * f, r: A.r * r, cd: A.cd * (0.3 * f + 0.7 * r) }; }
@@ -95,10 +96,15 @@ export function applyDriveParts(car, p = {}) {
 // 左右のタイヤの間（トレッド）。オーバーフェンダーの時は、今のタイヤの幅で外側の面がフェンダーの縁とそろう値にする。
 // 見た目の車輪もこの値（車輪の取り付け点 hp）に置くので、見た目と走りの計算はいつも同じ。タイヤの幅を変えた時も呼ぶ（vehicle.js setTire）
 export function fitTrack(car) {
-  const s = car.spec, S = s.stockDrive, L = s.wideTire && WIDE_LIP[s.id]; if (!S) return;
-  const one = (t, i) => (L ? t + 2 * Math.max(0, Math.min(WIDE.max, L[i] / 1000 - WIDE.gap - (s.tireWidth + (i ? s.tireStagger || 0 : 0)) / 2000 - t / 2)) : t);
-  s.trackF = one(S.trackF, 0); s.trackR = one(S.trackR, 1);
+  const s = car.spec; if (!s.stockDrive) return;
+  [s.trackF, s.trackR] = trackWith(s, s.spacer);
   for (const q of car.wheels) q.hp.x = (q.left ? -1 : 1) * (q.front ? s.trackF : s.trackR) / 2;
+}
+// spacer = ハブスペーサー（dressparts.js）を付けた時のトレッド [前, 後]
+export function trackWith(s, spacer) {
+  const S = s.stockDrive, P = dressOf('spacer', spacer), L = (s.wideTire || P?.flush) && WIDE_LIP[s.id];
+  const one = (t, i) => (L ? t + 2 * Math.max(0, Math.min(WIDE.max, L[i] / 1000 - WIDE.gap - (s.tireWidth + (i ? s.tireStagger || 0 : 0)) / 2000 - t / 2)) : t);
+  return [S.trackF, S.trackR].map((t, i) => one(t, i) + 2 * (P?.m || 0));
 }
 // 画面に出す、空気が押す力（150km/h、kg）。正 = 押しつける
 export const downforceAt150 = (spec) => 0.6 * (spec.clA[0] + spec.clA[1]) * (150 / 3.6) ** 2 / 9.807;
