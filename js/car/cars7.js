@@ -807,4 +807,46 @@ const IMPREZA_22B = make({ // スバル インプレッサ 22B（GC8改、1998�
   meter: { tachMax: 9, red: 7900, sweep: 240, speed: 'needle', speedMax: 180, face: '#f2f2ec', num: '#15161a', needle: '#e8402a', light: '#ff6a5a' },
   frontOverhang: 0.88, color: 0x2160b8, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B];
+const ROADSTER_NA = make({ // ユーノス ロードスター（NA6CE、1989年、5MT、FR、硬い屋根つき）。寸法・重さ・出力・変速比・cd は資料サイト。トレッド・重さの配分・重心・ばね・後退の比・回転半径は [推]。差動制限は注文品なので純正は「なし」
+  id: 'roadster_na6', name: 'Eunos Roadster (NA6CE, 1989, 5MT)', engineLayout: 'i4', cc: 1597,
+  exhaust: { spread: 0.45, merge: '4-2-1', pipeLen: 1.9, pipeDia: 48, center: 0.6, rear: 'chamber', tips: 1, side: 'right' },
+  length: 3.97, width: 1.675, height: 1.235, wheelbase: 2.265, trackF: 1.405, trackR: 1.42,
+  mass: 940, frontWeight: 0.52, cgHeight: 0.45, wheelMass: 14, tireSize: [185, 60, 14],
+  hz: [1.55, 1.65], turnR: 4.6, steerRatio: 15,
+  idleRpm: 850, redline: 7000, limiter: 7200, engineInertia: 0.10,
+  power: { ps: 120, psRpm: 6500, nm: 137, nmRpm: 5500 },
+  gears: [3.758, 0, 3.136, 1.888, 1.330, 1.000, 0.814], finalDrive: 4.300, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.64,
+  meter: { tachMax: 8, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#0d0d0d', num: '#f4f4f0', needle: '#ff5a2a', light: '#ffb060' },
+  frontOverhang: 0.8, color: 0xb9bbbd, spoiler: null,
+});
+const EVO7 = make({ // 三菱 ランサーエボリューションVII GSR（CT9A、2001年、5MT、AWD）。寸法・重さ・出力・変速比は諸元のサイト。電子制御の前後の差動（ACD・AYC）は、ほどほどの効きの機械式で近似。重さの配分・重心・ばね・過給の回り方・cdA は [推]
+  id: 'evo7_ct9a', name: 'Mitsubishi Lancer Evolution VII GSR (CT9A, 2001, 5MT)', engineLayout: 'i4', cc: 1997,
+  exhaust: { spread: 0.7, merge: '4-1', pipeLen: 2.2, pipeDia: 72, center: 0.45, rear: 'chamber', tips: 1, side: 'right', popStock: 0.2 },
+  length: 4.455, width: 1.77, height: 1.45, wheelbase: 2.625, trackF: 1.515, trackR: 1.515,
+  mass: 1400, frontWeight: 0.60, cgHeight: 0.49, wheelMass: 20, tireSize: [235, 45, 17],
+  hz: [1.75, 1.85], turnR: 5.9, steerRatio: 13.0,
+  idleRpm: 850, redline: 7000, limiter: 7500, engineInertia: 0.14,
+  power: { ps: 280, psRpm: 6500, nm: 383, nmRpm: 3500 },
+  torqueCurve: [[500, 120], [800, 185], [1200, 235], [1600, 280], [2000, 318], [2700, 362], [3500, 383], [4500, 366], [5500, 332], [6000, 317], [6500, 302.5], [7000, 268], [7500, 222]], // 公表の最高出力を越えないよう直接書く [推]
+  turbo: { naFrac: 0.45, spoolStart: 2200, spoolFull: 3300, lag: 0.45 },
+  gears: [3.416, 0, 2.928, 1.950, 1.407, 1.031, 0.720], finalDrive: 4.529, drive: 'AWD',
+  awd: { split: 0.5, centerBias: 1.8, frontBias: 1.3 },
+  lsd: { type: 'mechanical', bias: 2.0, preload: 30 }, cdA: 0.74,
+  meter: { tachMax: 9, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#111216', num: '#ffffff', needle: '#ff3b30', light: '#ff5a4a', boost: true },
+  frontOverhang: 0.925, color: 0xf2f3f1, spoiler: null,
+});
+const Z3M = make({ // BMW Z3 Mクーペ 3.2（1999年、S50、5MT、FR）。寸法・重さ・出力・タイヤは日本仕様の型録、変速比は同じ S50 の Mロードスターの値、最終減速比 3.15 は 100km/h の回転数からの [推]。差動制限は 25%（機械式で近似）。重さの配分・重心・ばね・cdA は [推]
+  id: 'z3m_coupe', name: 'BMW Z3 M Coupe 3.2 (E36/8, 1999, 5MT)', engineLayout: 'i6', cc: 3201,
+  exhaust: { spread: 0.3, merge: '6-2-1', pipeLen: 1.8, pipeDia: 65, center: 0.7, rear: 'chamber', tips: 4, side: 'both' },
+  length: 4.025, width: 1.74, height: 1.28, wheelbase: 2.459, trackF: 1.422, trackR: 1.492,
+  mass: 1410, frontWeight: 0.51, cgHeight: 0.47, wheelMass: 20, tireSize: [225, 45, 17], tireSizeR: [245, 40, 17],
+  hz: [1.7, 1.8], turnR: 4.7, steerRatio: 15.4,
+  idleRpm: 850, redline: 7600, limiter: 7700, engineInertia: 0.17,
+  power: { ps: 321, psRpm: 7400, nm: 350, nmRpm: 3250 },
+  gears: [3.746, 0, 4.21, 2.49, 1.66, 1.24, 1.00], finalDrive: 3.15, drive: 'FR',
+  lsd: { type: 'mechanical', bias: 1.7, preload: 40 }, cdA: 0.72,
+  meter: { tachMax: 9, red: 7600, sweep: 240, speed: 'needle', speedMax: 280, face: '#14161a', num: '#f4f4f4', needle: '#e8402a', light: '#ff8a2a' },
+  frontOverhang: 0.7, color: 0x1f4fb4, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M];

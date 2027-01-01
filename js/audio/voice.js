@@ -35,6 +35,7 @@ const CARS_V = {
   altezza_sxe10: ['sedan', { sharp: 1.08, intake: 1.15, inLen: 0.38, quiet: 0.35 }],
   primera_p10: ['sedan', { sharp: 1, intake: 0.95, quiet: 0.35 }],
   zn8: ['coupe', { intake: 1.25, inLen: 0.46 }],
+  roadster_na6: ['open', { sharp: 0.98, intake: 0.95, mech: 1.1, inLen: 0.42, cab: { hz: 3400, boom: 108, db: 3 } }],
   roadster_ncec: ['open', { intake: 1.15 }],
   swift_zc31s: ['hatch', { intake: 1.05, sharp: 1.05, quiet: 0.2 }],
   march_ak12: ['hatch', { quiet: 0.4, sharp: 0.85, intake: 0.7 }],
@@ -43,6 +44,7 @@ const CARS_V = {
   comfort_gtz: ['sedan', { quiet: 0.4, mech: 1 }],
   // 過給の4気筒
   giulia: ['sedan', { quiet: 0.35, sharp: 0.85 }], a45_amg: ['hatch', { quiet: 0, sharp: 1 }],
+  evo7_ct9a: ['rally', { sharp: 0.88, inLen: 0.52, mech: 0.95, intake: 0.95, cab: { hz: 2800, boom: 92, db: 4 } }],
   evo6_tme: ['rally', { sharp: 0.95 }], delta_evo2: ['rally', { sharp: 0.9, mech: 1.4, tick: 2700 }],
   fortis_cx4a: ['hatch', { quiet: 0.45, sharp: 0.8 }], arteon_3h: ['gt', { quiet: 0.55, sharp: 0.78 }], beetle_rline: ['hatch', { quiet: 0.4, sharp: 0.82 }],
   mini_jcw_f56: ['hatch', { quiet: 0, sharp: 0.98, cab: { hz: 2900, boom: 112, db: 5 } }], cx7_er3p: ['suv', { sharp: 0.75 }],
@@ -55,6 +57,7 @@ const CARS_V = {
   // 6気筒
   er34: ['coupe', { sharp: 0.88 }], supra_db02: ['coupe', { sharp: 0.92 }],
   m3_e36: ['coupe', { sharp: 1.15, intake: 1.6, inLen: 0.3, mech: 1.2 }], // 気筒ごとの吸気の弁：踏むと吸気が大きい
+  z3m_coupe: ['coupe', { sharp: 1.22, intake: 1.5, inLen: 0.28, mech: 1.3, cab: { hz: 3500, boom: 112, db: 6 } }],
   m635csi_e24: ['gt', { sharp: 1.05, intake: 1.55, inLen: 0.34, mech: 1.25, quiet: 0.25 }],
   cresta_jzx100: ['lux', { quiet: 0.8, intake: 0.5 }], mark2_jzx100: ['lux', { quiet: 0.75, intake: 0.55 }], aristo_jzs161: ['lux', { quiet: 0.65, sharp: 0.78 }],
   skyline_rv37: ['gt', { quiet: 0.35, sharp: 0.88 }], pajero_v55w: ['rally', { quiet: 0.45, sharp: 0.8, inLen: 0.55, cab: { hz: 2500, boom: 86, db: 5 } }],

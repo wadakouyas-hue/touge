@@ -82,4 +82,7 @@ export const WIDE_LIP = {
   lc76_grj: [971,955],
   voxy_zrr80: [917,913],
   impreza_22b: [925,944],
+  roadster_na6: [879,883],
+  evo7_ct9a: [926,926],
+  z3m_coupe: [889,909],
 };
