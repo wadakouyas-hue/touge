@@ -79,4 +79,7 @@ export const UNDER = {
   legend_ka7: { gc: 0.2, tips: [[0.52, 0.318, 2.6]] },
   cayman_987: { gc: 0.135, tips: [[0.0, 0.412, 2.162]] },
   fj_cruiser: { gc: 0.56, tips: [[0.6, 0.44, 2.195]] },
+  lc76_grj: { gc: 0.56, tips: [[-0.61, 0.42, 2.475]] },
+  voxy_zrr80: { gc: 0.19, tips: [] },
+  impreza_22b: { gc: 0.165, tips: [[-0.352, 0.3, 2.215]] },
 };

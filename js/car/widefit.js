@@ -79,4 +79,7 @@ export const WIDE_LIP = {
   legend_ka7: [949,952],
   cayman_987: [926,942],
   fj_cruiser: [1001,1000],
+  lc76_grj: [971,955],
+  voxy_zrr80: [917,913],
+  impreza_22b: [925,944],
 };

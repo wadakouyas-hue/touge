@@ -280,7 +280,7 @@ export const RX7 = make({
   gears: [3.288, 0, 3.483, 2.015, 1.391, 1.000, 0.719], finalDrive: 4.300, drive: 'FR',
   lsd: { type: 'torsen', bias: 2.5, preload: 20 }, cdA: 0.60,
   meter: { tachMax: 9, red: 8000, sweep: 250, speed: 'needle', speedMax: 180, face: '#0c0c0e', num: '#ffffff', needle: '#ff4a2a', light: '#ff8a3a', boost: true },
-  frontOverhang: 0.94, color: 0x1f4fb0, spoiler: null,
+  frontOverhang: 0.94, color: 0x2160b8, spoiler: null,
 });
 // アルテオン SEL R-Line 4MOTION（3H、北米 2022年、v0.133。写真の車が北米仕様）: 寸法・重さ・出力・トルク・タイヤは北米の車種情報。出典は 車両諸元_3台_v0.133.csv
 // 7速DSG の変速比は1つの最終減速比にまとめた値 [推]、前後の重さ・重心・ばね・前後の力の配分・過給の回り方は [推]
@@ -765,4 +765,46 @@ const FJ_CRUISER = make({ // トヨタ FJクルーザー（GSJ15W、2010年、5A
   meter: { tachMax: 7, red: 5800, sweep: 230, speed: 'needle', speedMax: 180, face: '#17181a', num: '#ffffff', needle: '#ff5a2a', light: '#ffc27a' },
   frontOverhang: 0.88, color: 0xc9b48c, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER];
+const LC76 = make({ // トヨタ ランドクルーザー70 4枚ドア（GRJ76K、2014年、5MT）。舗装で使う 2WD（後輪駆動）で走る。寸法・重さ・出力・トルク・回転半径は中古車の型録、変速比と最終減速比は海外の同じ変速機の資料。トレッド・重さの配分・重心・ばね・cdA は [推]
+  id: 'lc76_grj', name: 'Toyota Land Cruiser 70 (GRJ76K, 2014, 5MT)', engineLayout: 'v6', cc: 3955,
+  exhaust: { spread: 0.45, merge: 'dual', pipeLen: 3.4, pipeDia: 57, center: 0.95, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.81, width: 1.87, height: 1.92, wheelbase: 2.73, trackF: 1.515, trackR: 1.46,
+  mass: 2120, frontWeight: 0.52, cgHeight: 0.72, wheelMass: 36, tireSize: [265, 70, 16],
+  hz: [1.45, 1.6], travel: 0.24, rest: 0.36, arb: [1.2, 0.5], turnR: 6.3, steerRatio: 18,
+  idleRpm: 650, redline: 5500, limiter: 5700, engineInertia: 0.27,
+  power: { ps: 231, psRpm: 5200, nm: 360, nmRpm: 3800 },
+  gears: [4.313, 0, 4.529, 2.464, 1.490, 1.000, 0.881], finalDrive: 4.100, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 1.45, drivetrainEff: 0.82,
+  meter: { tachMax: 7, red: 5500, sweep: 230, speed: 'needle', speedMax: 180, face: '#16171a', num: '#ffffff', needle: '#ff5a2a', light: '#c8f0c0' },
+  frontOverhang: 0.8, color: 0xc2b184, spoiler: null,
+});
+const VOXY = make({ // トヨタ ヴォクシー ZS 煌（ZRR80W、2016年、CVT、FF）。寸法・重さ・出力は中古車の型録、トレッド・変速比はトヨタの諸元表。重さの配分・重心・ばね・cdA は [推]
+  id: 'voxy_zrr80', name: 'Toyota Voxy ZS Kirameki (ZRR80W, 2016, CVT)', engineLayout: 'i4', cc: 1986,
+  exhaust: { spread: 0.3, merge: '4-2-1', pipeLen: 3.0, pipeDia: 48, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.71, width: 1.735, height: 1.825, wheelbase: 2.85, trackF: 1.5, trackR: 1.48,
+  mass: 1600, frontWeight: 0.58, cgHeight: 0.66, wheelMass: 21, tireSize: [205, 60, 16],
+  hz: [1.35, 1.5], turnR: 5.5, steerRatio: 16,
+  idleRpm: 650, redline: 6300, limiter: 6500, engineInertia: 0.14,
+  power: { ps: 152, psRpm: 6100, nm: 193, nmRpm: 3800 },
+  cvt: { ratio: [2.517, 0.390] }, drivetrainEff: 0.86, gears: [1.751, 0, 2.517], finalDrive: 5.182, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.92, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 6300, sweep: 230, speed: 'needle', speedMax: 180, face: '#101217', num: '#ffffff', needle: '#ff4a3a', light: '#6ab4ff' },
+  frontOverhang: 0.915, color: 0xf2f2ef, spoiler: null,
+});
+const IMPREZA_22B = make({ // スバル インプレッサ 22B（GC8改、1998年、5MT、AWD）。寸法・重さ・出力は中古車の型録、トレッド・変速比・ハンドルの比は資料サイト。重さの配分・重心・ばね・過給の回り方・cdA は [推]
+  id: 'impreza_22b', name: 'Subaru Impreza 22B (GC8, 1998, 5MT)', engineLayout: 'b4', cc: 2212,
+  exhaust: { spread: 1, merge: '4-2-1', pipeLen: 2.3, pipeDia: 64, center: 0.8, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.365, width: 1.77, height: 1.39, wheelbase: 2.52, trackF: 1.48, trackR: 1.5,
+  mass: 1270, frontWeight: 0.58, cgHeight: 0.5, wheelMass: 20, tireSize: [235, 40, 17],
+  hz: [1.75, 1.8], turnR: 5.2, steerRatio: 13,
+  idleRpm: 800, redline: 7900, limiter: 8100, engineInertia: 0.15,
+  power: { ps: 280, psRpm: 6000, nm: 362.8, nmRpm: 3200 },
+  torqueCurve: [[500, 110], [1000, 165], [2000, 262], [2800, 342], [3200, 362.8], [4000, 361], [5000, 352], [5500, 342], [6000, 327.7], [6500, 300], [7000, 268], [7900, 205]], // 自動の曲線は 311PS になり公表の 280PS を越えるので直接書く [推]
+  turbo: { naFrac: 0.6, spoolStart: 2200, spoolFull: 3200, lag: 0.5 },
+  gears: [3.416, 0, 3.083, 2.062, 1.545, 1.151, 0.825], finalDrive: 4.444, drive: 'AWD',
+  awd: { split: 0.4, centerBias: 1.5, frontBias: 1 },
+  lsd: { type: 'mechanical', bias: 1.7, preload: 20 }, cdA: 0.72, drivetrainEff: 0.9,
+  meter: { tachMax: 9, red: 7900, sweep: 240, speed: 'needle', speedMax: 180, face: '#f2f2ec', num: '#15161a', needle: '#e8402a', light: '#ff6a5a' },
+  frontOverhang: 0.88, color: 0x2160b8, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B];
