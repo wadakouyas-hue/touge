@@ -1,6 +1,7 @@
 // 車の動きの計算（自作）。
 // 車体 1 つの剛体 + 4 輪（それぞれ上下に動くバネ下・回転）+ タイヤの力 + エンジン・変速・LSD。
 // 座標: Y 上、車の前方 = -Z、右 = +X（three.js と同じ）。単位は m, kg, s, N。
+import { sizeTire } from './wheelsize.js';
 import { applyDriveParts, fitTrack, brakeGrip } from './driveparts.js';
 import * as THREE from 'three';
 import { tuned, pct, cleanTune, pressTire } from './tuning.js';
@@ -196,6 +197,7 @@ export class Vehicle {
     const s = this.spec;
     s.tire = makeTire(this.baseTire, type, width, 205);
     s.tireR = s.tireStagger ? makeTire(this.baseTire, type, width + s.tireStagger, 205) : s.tire;
+    const F = s.tire; s.tire = sizeTire(F, s, false); s.tireR = s.tireR === F && !s.tireRadiusR ? s.tire : sizeTire(s.tireR, s, true); // リムの径・幅（wheelsize.js）
     if (tuned(this.tune, 'presF', 'presR')) { s.tireR = pressTire(s.tireR, this.tune.presR); s.tire = pressTire(s.tire, this.tune.presF); }
     if (s.frame) { const f = (T) => ({ ...T, relaxY: T.relaxY * s.frame.relax }); s.tireR = f(s.tireR); s.tire = f(s.tire); }
     s.tireType = type; s.tireWidth = width; if (this.wheels) fitTrack(this);

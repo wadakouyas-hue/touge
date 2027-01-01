@@ -31,7 +31,7 @@ for (const spec of CARS.filter((_, i) => part === undefined || i % 3 === +part))
   console.log(spec.id.padEnd(15), `400m ${f2(a.t400)} ファイナル${f2(g.t400)} クロス${f2(x?.t400)} FW${f2(fl.t400)} 過給${f2(bo?.t400)} | 40秒後 ${a.top.toFixed(0)}→${g.top.toFixed(0)} | 空力150km/h ${dn(S)}→${dn({ aero: 'sport' })}→${dn({ aero: 'gt' })}kg ${V.toFixed(0)}km/hの限界 ${f2(c0.lat)}→${f2(c1.lat)} | 幅広 ${f2(w0.lat)}→${f2(w1.lat)} | LSD 伸び ${f2(e0.dv)}→${f2(e1.dv)} | 停止 ${b0.toFixed(1)}→${b1.toFixed(1)}m 下り ${h0.mx.toFixed(0)}→${h1.mx.toFixed(0)}℃ | 半径 ${r0.toFixed(1)}→${r1.toFixed(1)}m`);
   ok([a, g, fl].every((q) => q.t400 > 5) && [c0, c1, w0, w1].every((q) => Number.isFinite(q.lat)), '計算が壊れた');
   if (bo) ok(bo.t400 < a.t400, 'ブーストアップで速く'); ok(fl.v400 > a.v400 - 0.15, 'フライホイール'); ok(h1.mx < h0.mx, 'ブレーキの熱'); ok(b1 < b0 * 1.05, '止まる距離'); ok(r1 < r0, '小回り');
-  if (partFits(spec, 'aero', 'gt') && !tall) ok(c1.lat > c0.lat, '大型の羽で限界が上がる'); if (!tall) ok(w1.lat > w0.lat, '幅広で限界が上がる'); ok(e1.dv > e0.dv - 0.15, 'LSD');
+  if (partFits(spec, 'aero', 'gt') && !tall) ok(c1.lat > c0.lat, '大型の羽で限界が上がる'); ok(Math.abs(w1.lat - w0.lat) < 0.02, 'オーバーフェンダーは見た目だけ'); ok(e1.dv > e0.dv - 0.15, 'LSD');
   const st = JSON.stringify(spec.gears); all.setParts({}); ok(JSON.stringify(all.spec.gears) === st && Math.abs(all.spec.finalDrive - spec.finalDrive) < 1e-9 && all.spec.cdA === spec.cdA && all.spec.maxSteer === spec.maxSteer && all.spec.trackF === spec.trackF && all.spec.brakeF === spec.brakeF, '純正に戻る');
 }
 console.log(bad ? `NG ${bad}` : '全部 OK'); process.exit(bad ? 1 : 0);

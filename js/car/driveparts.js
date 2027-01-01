@@ -1,6 +1,7 @@
 // 走りのパーツ（v0.62、yas 2026-12-24）：LSD・変速比・フライホイール・ブレーキ・空力・切れ角・オーバーフェンダー。数値はすべて [推]
 //   ブーストアップ（ターボとスーパーチャージャーの車だけ）はエンジンの出力なので engineparts.js にある
-import { mudFits } from './tires.js';
+import { mudFits, widthFits, tireMm } from './tires.js';
+import { sizeMass, rimRadius, rimOut } from './wheelsize.js';
 import { DRESSUP, dressFits, dressOf } from './dressparts.js';
 import { WIDE_LIP, FACE } from './widefit.js';
 import { tuned, pct } from './tuning.js';
@@ -32,8 +33,8 @@ const AERO = {
   sport: { f: 0.14, r: 0.20, cd: 0.02 },  // 前の下の板と小さめの羽
   gt: { f: 0.32, r: 0.46, cd: 0.07 },     // 大きい前の板と、支柱つきの大きな羽
 };
-// オーバーフェンダーとツライチ（v0.188 から、オーバーフェンダーだけでは車輪を外へ出さない、yas 2027-01-02）：gap = フェンダーの面からタイヤの面までの引っ込み、max = 片側に出す上限
-export const STEER_K = 1.3, WIDE = { tire: 20, cd: 0.015, gap: 0.003, max: 0.16 }, FLYWHEEL = 0.72, FINAL = 1.1;
+// オーバーフェンダー（v0.189 から、見た目と空気抵抗だけ。タイヤの幅は変えない、yas 2027-01-02）とツライチ（v0.188 から、オーバーフェンダーだけでは車輪を外へ出さない、yas 2027-01-02）：gap = フェンダーの面からタイヤの面までの引っ込み、max = 片側に出す上限
+export const STEER_K = 1.3, WIDE = { cd: 0.015, gap: 0.003, max: 0.16 }, FLYWHEEL = 0.72, FINAL = 1.1;
 const MAX_STEER = 0.9; // 切れ角の上限 rad（約52°）
 
 // ブレーキの熱。円盤が熱くなりすぎると効きが落ちる。cap = 1輪の熱のたまる量 J/K（車重1190kg の時）、cool = 冷え方 W/K（止まっている時、速さ m/s ごと）
@@ -82,10 +83,11 @@ export function applyDriveParts(car, p = {}) {
   if (tuned(t, 'bias')) { const all = s.brakeF + s.brakeR; s.brakeF = all * Math.min(0.95, s.brakeF / all + t.bias / 100); s.brakeR = all - s.brakeF; } // 合計の強さは同じで、前後の割合だけ変える
   s.maxSteer = on('steer') === 'wide' ? Math.min(Math.max(S.maxSteer, MAX_STEER), S.maxSteer * STEER_K) : S.maxSteer;
   s.frame = BODY[on('body')] || null; // 使う所: vehicle.js の setTire・setSuspension・setWeight・step
-  const lw = on('wheel') === 'light'; s.wheelMass = lw ? S.wheelMass * WHEEL.mass : S.wheelMass; s.wheelInertia = lw ? S.wheelInertia * WHEEL.inertia : S.wheelInertia; // 車の重さは setWeight で合わせる
+  const lw = on('wheel') === 'light'; s.wheelMass = lw ? S.wheelMass * WHEEL.mass : S.wheelMass; s.wheelInertia = lw ? S.wheelInertia * WHEEL.inertia : S.wheelInertia;
+  s.inchUp = dressOf('inch', on('inch'))?.up || 0; s.rimJ = dressOf('rimw', on('rimw'))?.j || 0; s.tireMm = s.stockTireWidth && widthFits(s, p.width || 'auto') ? tireMm(p.width) : 0; // タイヤとリムの大きさ（wheelsize.js）
+  if (s.inchUp || s.rimJ || s.tireMm > 10) { const [m, i] = sizeMass(s.inchUp, s.rimJ, s.tireMm); s.wheelMass *= m; s.wheelInertia *= i; } // 車の重さは setWeight で合わせる
   s.shiftK = on('shift') === 'quick' ? SHIFT_K : 1;
-  // オーバーフェンダー：太いタイヤを履く（幅は tires.js の widthFor が wideTire を足す）。車輪の位置はそのままで、外へ出すのはハブスペーサー
-  const w = on('wide') === 'wide'; s.wideTire = w ? WIDE.tire : 0;
+  const w = on('wide') === 'wide'; s.wideBody = w; // 車輪を外へ出すのはハブスペーサー
   s.spacer = on('spacer'); s.camX = dressOf('camber', on('camber'))?.deg || 0; s.camK = 1 + 0.012 * s.camX; // 傾けた分、路面に触れる面が減る [推] // 外見の「足元」（v0.187）。キャンバーは setSuspension で足す
   fitTrack(car);
   let A = AERO[on('aero')]; s.aeroKit = !!A; const c = STOCK_CLA[s.id] || DEFAULT;
@@ -105,10 +107,11 @@ export function fitTrack(car) {
 //   傾けた時は上側が内へ入る分だけ余計に外へ出す。車高を下げてフェンダーの縁がふちより低くなった時は、縁の高さで合わせる（それより上は、フェンダーの中に隠れる）
 //   面の位置は純正のフェンダー（FACE）、オーバーフェンダーの時はその縁（WIDE_LIP）。v0.187 までは、いつもオーバーフェンダーの縁に合わせていて3〜5cm出すぎていた
 export function trackWith(s, spacer, lean = s.camX || 0, drop = (s.stockCgHeight ?? s.cgHeight) - s.cgHeight) {
-  const S = s.stockDrive, P = dressOf('spacer', spacer), F = P?.flush && FACE[s.id], L = F && (s.wideTire ? WIDE_LIP[s.id] : F), a = Math.abs(lean) * Math.PI / 180;
+  const S = s.stockDrive, P = dressOf('spacer', spacer), F = P?.flush && FACE[s.id], L = F && (s.wideBody ? WIDE_LIP[s.id] : F), a = Math.abs(lean) * Math.PI / 180;
   const one = (t, i) => { if (!L) return t;
-    const R = (i && s.tireRadiusR) || s.tireRadius, rim = (s.rim?.radius || R * 0.7) * (i ? 1 : s.rimFrontK || 1), edge = (s.wideTire ? 2 * R + 0.045 : F[2 + i] / 1000) - drop - R, r = Math.max(R * 0.3, Math.min(rim, edge)), w = (s.tireWidth + (i ? s.tireStagger || 0 : 0)) / 2000;
-    return t + 2 * Math.max(0, Math.min(WIDE.max, L[i] / 1000 - WIDE.gap - (w * Math.cos(a) - r * Math.sin(a)) - t / 2)); };
+    const R = (i && s.tireRadiusR) || s.tireRadius, rim = rimRadius(s)[i], edge = (s.wideBody ? 2 * R + 0.045 : F[2 + i] / 1000) - drop - R, r = Math.max(R * 0.3, Math.min(rim, edge)), w = (s.tireWidth + (i ? s.tireStagger || 0 : 0)) / 2000 + Math.max(0, rimOut(s.rimJ || 0)); // 広いリムは、ふちがタイヤより外へ出る
+    // リムの幅で出っぱった分は、中へも戻す（実車ではホイールの「オフセット」で合わせる所）
+    return t + 2 * Math.max(-0.07, Math.min(WIDE.max, L[i] / 1000 - WIDE.gap - (w * Math.cos(a) - r * Math.sin(a)) - t / 2)); };
   return [S.trackF, S.trackR].map((t, i) => one(t, i) + 2 * (P?.m || 0));
 }
 // 画面に出す、空気が押す力（150km/h、kg）。正 = 押しつける

@@ -35,9 +35,11 @@ export const TIRE_TYPES = {
     tempOpt: 85, coldLoss: 0.18, hotLoss: 0.20,
   },
 };
-// 幅は車の純正から1サイズ（10mm）上か下まで（yas 2026-12-23）
-export const WIDTH_STEP = 10;
-export const widthFor = (spec, choice) => spec.stockTireWidth + (spec.wideTire || 0) + ({ up: WIDTH_STEP, down: -WIDTH_STEP }[choice] || 0);
+// 幅は車の純正からの差 mm（v0.189、yas「変えられる幅を今より大きくする」。前は ±10mm だけ）。id は保存に残るので変えない
+export const WIDTHS = { down2: -20, down: -10, auto: 0, up: 10, up2: 20, up3: 30, up4: 40, up6: 60 };
+export const tireMm = (choice) => WIDTHS[choice] || 0;
+export const widthFits = (spec, choice) => choice === 'auto' || (spec.id === 'canter_dump' ? Math.abs(tireMm(choice)) <= 10 : spec.stockTireWidth + tireMm(choice) >= 125); // キャンターは後輪が2本ずつで、太くすると当たる
+export const widthFor = (spec, choice) => spec.stockTireWidth + (widthFits(spec, choice) ? tireMm(choice) : 0);
 
 // 種類と幅から、計算に使うタイヤの値を作る。base = 車の元のタイヤ（縦ばねなど種類に関係ない値を引き継ぐ）
 //   幅が広いほど：限界が少し高い、反応が速い（最大グリップの滑り角が小さい）、転がり抵抗と温まりにくさが増える

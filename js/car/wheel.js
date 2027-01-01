@@ -1,5 +1,6 @@
 // タイヤとホイールの形。spec.rim = { spokes 本数, color 色, width スポークの太さ(根元,先), holes 丸い穴 }（無い車は今までの簡単な形）
 import * as THREE from 'three';
+import { rimOut } from './wheelsize.js';
 
 function geo(tris) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat(2), 3)); g.computeVertexNormals(); return g; }
 // 軸 = X。輪郭 [x, 半径] を回した面
@@ -40,32 +41,35 @@ function sideDeco(kind, at, r0, r1, N, rm) {
         T.push(face([P[0], P[1], P[2]], [s, 0, 0]), face([P[0], P[2], P[3]], [s, 0, 0])); } }); });
   return T;
 }
+// リムの幅（v0.189）：spec.rimJ = 標準からの差。広いほど、ふちがタイヤの外へ張り出して深くなり、タイヤの横は引っ張られて斜めになる
 // look = { side: 横の飾りの種類（無しは空）, mud: マッドテレーンの溝 }
 export function buildWheel(spec, look = {}) {
   const R = spec.tireRadius, W = (spec.tireWidth || 205) / 1000 / 2, r = spec.rim, rr = r.radius || R * 0.7, N = 24;
   // タイヤ：角を落とした断面
   const Rb = look.mud ? R - 0.018 : R, rm = rr + (R - rr) * 0.45; // Rb = 溝の底
-  const tire = geo(lathe([[-W + 0.006, rr], [-W, rm], [-W + 0.012, Rb - 0.012], [-W + 0.035, Rb], [W - 0.035, Rb], [W - 0.012, Rb - 0.012], [W, rm], [W - 0.006, rr]].reverse(), N));
+  const e = rimOut(spec.rimJ || 0), Xb = W - 0.006 + e, Xm = e > 0 ? W + e * 0.62 : W - e * 0.15, V = W + e, D = V - Math.max(0, e) * 0.9; // Xb = ふちの所、Xm = 横のいちばん張った所、V = リムの外の端、D = スポークの面
+  const tire = geo(lathe([[-Xb, rr], [-Xm, rm], [-W + 0.012, Rb - 0.012], [-W + 0.035, Rb], [W - 0.035, Rb], [W - 0.012, Rb - 0.012], [Xm, rm], [Xb, rr]].reverse(), N));
+  const at = (r) => (r < rm ? Xm - (Xm - Xb) * (rm - r) / (rm - rr) : Xm - (Xm - W + 0.012) * (r - rm) / (Rb - 0.012 - rm)); // 横の面の位置
   let lugs = null, groove = null, side = null;
   if (look.mud) { // 肩の大きな山（左右で半分ずらす）と、真ん中の2列
     const T = [], n = 16, p = 2 * Math.PI / n, xi = Math.max(0.02, W - 0.052), c = Math.max(0.01, W - 0.064);
     // 溝の底だけ黒い面を重ねる（山と横の面は薄いグレー。v0.185.1）。山の間から肩の下まで見える
-    const up = 0.002, k = 0.6, sr = rm + (Rb - 0.012 - rm) * k, sx = W - 0.012 * k;
+    const up = 0.002, k = 0.6, sr = rm + (Rb - 0.012 - rm) * k, sx = at(sr);
     groove = geo(lathe([[-sx - up, sr], [-W + 0.012 - up, Rb - 0.012 + up], [-W + 0.035, Rb + up], [W - 0.035, Rb + up], [W - 0.012 + up, Rb - 0.012 + up], [sx + up, sr]].reverse(), N));
     for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-      const a = (i + (s > 0 ? 0.5 : 0)) * p, long = i % 2 ? 0.046 : 0.032; T.push(...lump([[xi, Rb - 0.004], [xi, R], [W - 0.007, R - 0.002], [W + 0.004, R - long], [W - 0.008, R - long - 0.004]].map(([x, r]) => [s * x, r]), a, a + p * 0.58));
+      const a = (i + (s > 0 ? 0.5 : 0)) * p, long = i % 2 ? 0.046 : 0.032; T.push(...lump([[xi, Rb - 0.004], [xi, R], [W - 0.007, R - 0.002], [Math.max(W, at(R - long)) + 0.004, R - long], [at(R - long) - 0.008, R - long - 0.004]].map(([x, r]) => [s * x, r]), a, a + p * 0.58));
       T.push(...lump([[0.005, Rb - 0.004], [0.005, R], [c, R], [c, Rb - 0.004]].map(([x, r]) => [s * x, r]), a + p * 0.32, a + p * 0.9));
     }
     lugs = geo(T);
   }
-  if (look.side) side = geo(sideDeco(look.side, (r) => (r < rm ? W - 0.006 * (rm - r) / (rm - rr) : W - 0.012 * (r - rm) / (Rb - 0.012 - rm)), rr + (R - rr) * 0.2, look.mud ? R - 0.052 : R - 0.016, N, rm));
+  if (look.side) side = geo(sideDeco(look.side, at, rr + (R - rr) * 0.2, look.mud ? R - 0.052 : R - 0.016, N, rm));
   const rim = [], back = [], lip = r.lip ? [] : rim; // lip = ふちの輪だけ別の色
   for (const s of [-1, 1]) {
     const flip = (T) => (s > 0 ? T : T.map((t) => [t[2], t[1], t[0]].map((p) => [-p[0], p[1], p[2]])));
     // ふちの輪、奥の暗い皿、中心
-    lip.push(...flip(lathe([[W - 0.055, rr - 0.016], [W - 0.004, rr - 0.012], [W - 0.002, rr + 0.004], [W - 0.012, rr + 0.006]], N)));
-    back.push(...flip(lathe([[W - 0.06, 0], [W - 0.055, rr - 0.014]].reverse(), N)).map((t) => [t[2], t[1], t[0]]));
-    const hub = r.cap || 0.062, xf = W - 0.012, xb = W - 0.055;
+    lip.push(...flip(lathe([[D - 0.055, rr - 0.016], [V - 0.004, rr - 0.012], [V - 0.002, rr + 0.004], [V - 0.012, rr + 0.006]], N)));
+    back.push(...flip(lathe([[D - 0.06, 0], [D - 0.055, rr - 0.014]].reverse(), N)).map((t) => [t[2], t[1], t[0]]));
+    const hub = r.cap || 0.062, xf = D - 0.012, xb = D - 0.055;
     (r.cap ? back : rim).push(...flip(lathe([[xb, hub], [xf - 0.006, hub], [xf, hub * 0.72], [xf, 0.001]], 14)).map((t) => [t[2], t[1], t[0]]));
     // cap = 中心の黒いふたの半径（センチュリー）
     // スポーク：中心から外へ細くなる板（double = 先が二またに分かれる）
@@ -87,7 +91,7 @@ export function buildWheel(spec, look = {}) {
       const a = i / r.spokes * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a), off = q * (r.double || 0);
       const P = (x, y, z) => [x, y * ca - z * sa, y * sa + z * ca];
       // root = 二またの根元の開き（先に対する割合）。0 にすると、となりと交差する網目のホイールになる
-      const o0 = off * (r.root ?? 0.25), y0 = hub * 0.7, y1 = r.root === undefined ? rr - 0.008 : Math.sqrt((rr - 0.008) ** 2 - off ** 2), xo = xf - 0.004, xe = W - 0.014, xb = r.thin ? xf - r.thin : W - 0.055; // thin = スポークの厚み（細い網目のホイール）
+      const o0 = off * (r.root ?? 0.25), y0 = hub * 0.7, y1 = r.root === undefined ? rr - 0.008 : Math.sqrt((rr - 0.008) ** 2 - off ** 2), xo = xf - 0.004, xe = D - 0.014, xb = r.thin ? xf - r.thin : D - 0.055; // thin = スポークの厚み（細い網目のホイール）
       const A = [P(xo, y0, o0 - w0 / 2), P(xo, y0, o0 + w0 / 2), P(xe, y1, off + w1 / 2), P(xe, y1, off - w1 / 2)];
       const B = [P(xb, y0, o0 - w0 / 2 - 0.004), P(xb, y0, o0 + w0 / 2 + 0.004), P(xb, y1, off + w1 / 2 + 0.004), P(xb, y1, off - w1 / 2 - 0.004)];
       const F = [[A[0], A[3], A[2]], [A[0], A[2], A[1]], [A[1], A[2], B[2]], [A[1], B[2], B[1]], [A[0], B[0], B[3]], [A[0], B[3], A[3]]];

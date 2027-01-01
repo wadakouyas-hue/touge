@@ -1,6 +1,7 @@
 // ドレスアップの一覧と、付けられる車（v0.186）。形は dressup.js（3Dの部品を読まないよう、走りの計算と試験が使う物だけをここに分ける）
 import { mudFits } from './tires.js';
 import { WIDE_LIP } from './widefit.js';
+import { inchFits, inchText, sizeText, jText } from './wheelsize.js';
 
 const TRUCK = ['sambar_tt2', 'canter_dump'], SOFT = ['beat_pp1', 's2000_ap1']; // 荷台のある車、屋根が幌の車
 const RAILED = ['atenza_gj', 'lancaster_bhe']; // 初めから屋根の棒がある車
@@ -19,6 +20,13 @@ export const DRESSUP = {
   camber: { title: 'キャンバー', none: '純正の角度', L: [
     { id: 'deg6', name: '鬼キャンバー 6°', deg: -6, text: 'タイヤの上側を内側へ6°倒します。加速とブレーキは弱くなります。背の高い車は、グリップの高いタイヤだと転びやすくなります。', g: 'M15 33l2 14M57 33l-2 14' },
     { id: 'deg10', name: '鬼キャンバー 10°', deg: -10, text: 'タイヤの上側を、内側へ10°倒します。見た目は大きく変わりますが、加速・ブレーキ・カーブのどれも弱くなります。', g: 'M14 32l4 15M58 32l-4 15' }] },
+  // ホイールの大きさ（v0.189、yas 2027-01-02）。決まりと走りへの効き方は wheelsize.js。up = 純正からのインチの差、j = タイヤの幅に合うリムの幅からの差。name・text は今の車とタイヤの幅で変わる
+  inch: { title: 'リムサイズ', none: (s) => `純正の${inchText(s, 0)}`, L: [-2, -1, 1, 2, 3, 4, 5, 6].map((up) => ({ id: (up < 0 ? 'm' : 'p') + Math.abs(up), up, name: (s) => inchText(s, up),
+    text: (s) => `${sizeText(s, up)}になります。外径は純正とほぼ同じです。${up > 0 ? 'タイヤが薄くなり、ハンドルへの反応が速くなりますが、足元は重くなります。' : 'タイヤが厚くなり、足元が軽くなりますが、反応は少しゆっくりになります。'}` })) },
+  rimw: { title: 'リム幅', none: (s) => `標準（${jText(s, 0)}）`, L: [
+    { id: 'narrow', j: -1, name: (s) => `細め（${jText(s, -1)}）`, text: 'リムが細く、タイヤの横がふっくらふくらみます。反応は少しゆっくりになります。' },
+    { id: 'wide', j: 1, name: (s) => `広め（${jText(s, 1)}）`, text: 'リムのふちが深くなり、タイヤを軽く引っ張った形になります。反応が少し速くなります。' },
+    { id: 'wide2', j: 2, name: (s) => `さらに広め（${jText(s, 2)}）`, text: 'リムがタイヤより大きく外へ張り出し、強く引っ張った形になります。反応は速くなりますが、つかむ力が少し落ちます。' }] },
   spacer: { title: 'ハブスペーサー', none: 'なし', L: [
     { id: 'mm15', name: 'ハブスペーサー 15mm', m: 0.015, text: 'ホイールを、片側15mmずつ外へ出します。左右のタイヤの間が広がり、少しふんばりが増えます。', g: 'M12 40H4M7 37l-3 3 3 3M60 40h8M65 37l3 3-3 3' },
     { id: 'mm30', name: 'ハブスペーサー 30mm', m: 0.03, text: 'ホイールを、片側30mmずつ外へ出します。車によっては、フェンダーから少しはみ出します。', g: 'M12 40H2M5 37l-3 3 3 3M60 40h10M67 37l3 3-3 3' },
@@ -70,6 +78,9 @@ export const DRESSUP = {
 };
 export const DRESS_KINDS = Object.keys(DRESSUP);
 export const dressOf = (kind, id) => DRESSUP[kind].L.find((p) => p.id === id);
+// 画面に出す名前と説明（大きさの2つは、車とタイヤの幅で変わる）。id = 'stock' は何も付けない時
+const say = (v, s) => (typeof v === 'function' ? v(s) : v);
+export const dressName = (spec, kind, id) => say(dressOf(kind, id)?.name ?? DRESSUP[kind].none, spec), dressText = (spec, p) => say(p.text, spec);
 export const liftOf = (id) => dressOf('lift', id)?.m || 0;
 // 傾けた車輪の置き方。c = 足したキャンバー °、left = 左の車輪 → [車体の前後の軸で回す角度 rad, 下の角が路面に沈まないよう中心を上げる量 m]
 export const leanOf = (c, left, R, w) => { const a = Math.abs(c) * Math.PI / 180; return [(left ? -1 : 1) * a, R * (Math.cos(a) - 1) + w / 2 * Math.sin(a)]; };
@@ -77,6 +88,7 @@ export const leanOf = (c, left, R, w) => { const a = Math.abs(c) * Math.PI / 180
 export function dressFits(spec, kind, id) {
   const c = spec.id, soft = SOFT.includes(c) || spec.open, truck = TRUCK.includes(c);
   if (id === 'stock') return true;
+  if (kind === 'inch') return inchFits(spec, dressOf('inch', id)?.up || 0); if (kind === 'rimw') return c !== 'canter_dump';
   if (c === 'canter_dump' && ['lift', 'camber', 'spacer'].includes(kind)) return false; // 後輪が2本ずつの大きなトラック
   if (kind === 'lift' && liftOf(id) < 0) return true; if (kind === 'camber') return true; if (kind === 'spacer') return id !== 'flush' || !!WIDE_LIP[c]; if (kind === 'pin') return !truck;
   if (kind === 'lift' || kind === 'snorkel') return mudFits(c) && (kind === 'lift' || !truck); // スポーツカー以外
