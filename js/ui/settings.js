@@ -1,6 +1,7 @@
 // 設定画面「目次」（v0.150、yas 2026-12-29）：左に絵と名前の目次、真ん中に項目、右に選んだ項目の選択肢と説明
 //   値を持っているのは、前と同じ select・input（#m〜）。ここはそれを見やすく並べ直すだけで、選ぶと select を変えて change を出す
 import { ICONS } from './ridge.js';
+import { PARTS, part } from './particons.js';
 const TAB = {
   car: '<path d="M3 15.500l1-4 3.500-3.500h7l3.500 3.500 3 1v3z"/><circle cx="7.500" cy="16" r="1.800"/><circle cx="16.500" cy="16" r="1.800"/>',
   parts: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/>', tune: ICONS.set,
@@ -30,12 +31,13 @@ export function fitBox(el) {
 }
 
 export class SettingsView {
-  // o: { ticket() = [枚数, 次までのkm]、onPick(操作部) = 選んだ項目をコントローラーの位置に合わせる }
+  // o: { ticket() = [枚数, 次までのkm]、fitted(select の id) = 今付いている物、onPick(操作部) = 選んだ項目をコントローラーの位置に合わせる }
   constructor(el, o) {
     this.el = el; this.o = o; this.pane = el.querySelector('#mPane'); this.cur = null; this.html = '';
     for (const b of el.querySelectorAll('[data-tab]')) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${TAB[b.dataset.tab]}</svg><span>${b.textContent}</span>`;
     this.rows = [...el.querySelectorAll('.row')].map((row) => {
       const sel = row.querySelector('select'), rng = row.querySelector('input[type=range]'), btn = [...row.querySelectorAll('button:not(.buy)')], tune = !!row.dataset.t, q = { row, sel, rng, btn: btn[0], ctl: sel || rng || row.querySelector('input:not([hidden])') || btn[0], name: row.querySelector('label').textContent, tune };
+      const A = PARTS[(sel || row.querySelector('span'))?.id]; if (A) { q.about = A; row.insertAdjacentHTML('afterbegin', part(A[0])); row.querySelector('label').insertAdjacentHTML('beforeend', `<small>${A[1]}</small>`); } // パーツの絵と短い説明（particons.js）
       if (sel || rng && !tune) { q.val = document.createElement('span'); q.val.className = 'rv'; (sel || rng).after(q.val); }
       if (sel) sel.setAttribute('aria-label', q.name); if (rng) rng.setAttribute('aria-label', q.name);
       row.classList.add(sel ? 'sel' : rng ? 'rng' : btn.length === 1 && !row.querySelector('input, span') ? 'one' : btn.length ? 'many' : 'txt');
@@ -60,7 +62,7 @@ export class SettingsView {
     const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
     for (const { row, sel, rng, val, tune } of this.rows) {
       if (row.offsetParent === null) continue;
-      if (sel) { const [a, , lk] = optOf(sel, sel.selectedIndex); put(val, a); val.classList.toggle('lk', lk); row.classList.toggle('dis', sel.disabled); }
+      if (sel) { const [a, , lk] = optOf(sel, sel.selectedIndex); put(val, a); val.classList.toggle('lk', lk); row.classList.toggle('want', lk); row.classList.toggle('dis', sel.disabled); }
       if (rng) { const lo = +rng.min, w = rng.max - lo, f = (rng.value - lo) / w, z = lo < 0 ? -lo / w : 0, S = rng.style; S.setProperty('--a', Math.min(f, z) * 100 + '%'); S.setProperty('--b', Math.max(f, z) * 100 + '%'); if (!tune) put(val, Math.round(rng.value * 100) + '%'); }
     }
     this.draw();
@@ -69,11 +71,12 @@ export class SettingsView {
     const q = this.cur; let s = '';
     if (q && !q.tune) {
       const note = NOTE[q.ctl.id] || '', d = (t) => (t ? `<p>${esc(t)}</p>` : '');
-      s = `<h3>${esc(q.name)}</h3>`;
-      if (q.sel) s += [...q.sel.options].map((o, i) => { if (o.hidden && i !== q.sel.selectedIndex) return ''; const [a, b, lk] = optOf(q.sel, i), on = i === q.sel.selectedIndex; return `<button data-o="${i}"${on ? ' class="on"' : ''}>${esc(a)}${lk ? `<svg viewBox="0 0 24 24" aria-label="りんごチケット1枚">${ICONS.apple}</svg>` : ''}</button>${on ? d(b) + (lk ? this.buy() : '') : ''}`; }).join('') + d(note);
+      const A = q.about; s = `<h3>${A ? part(A[0]) : ''}${esc(q.name)}</h3>` + (A ? d(A[2]) : '');
+      if (q.sel) s += [...q.sel.options].map((o, i) => { if (o.hidden && i !== q.sel.selectedIndex) return ''; const [a, b, lk] = optOf(q.sel, i), on = i === q.sel.selectedIndex; const tag = !A || lk ? '' : o.value === this.o.fitted(q.sel.id) ? '使用中' : '付ける', ds = b || (A && !i ? '出荷時のままです' : '');
+        return `<button data-o="${i}" class="opt${on ? ' on' : ''}"><span>${esc(a)}${ds ? `<small>${esc(ds)}</small>` : ''}</span>${lk ? `<em><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.apple}</svg>1枚</em>` : tag ? `<em>${tag}</em>` : on ? `<em><svg viewBox="0 0 24 24" aria-label="選択中"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></em>` : ''}</button>${on && lk ? this.buy() : ''}`; }).join('') + d(note);
       else s += (q.rng ? `<b>${q.val.textContent}</b>` : '') + d(note);
     }
     if (s !== this.html) { this.pane.innerHTML = s; this.html = s; }
   }
-  buy() { const [n, km] = this.o.ticket(); return n < 1 ? `<p>りんごチケットが足りません。あと ${km.toFixed(1)}km 走ると1枚もらえます</p>` : `<button data-buy class="open">りんごチケット1枚で開放（残り${n}枚）</button>`; }
+  buy() { const [n, km] = this.o.ticket(); return n < 1 ? `<p>りんごチケットが足りません。あと ${km.toFixed(1)}km 走ると1枚もらえます</p>` : `<button data-buy class="open">りんごチケット1枚で開放して付ける<small>残り${n}枚・一度開放すれば、いつでも付け替えられます</small></button>`; }
 }

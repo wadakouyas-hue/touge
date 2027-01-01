@@ -1,0 +1,24 @@
+// パーツと調整の画面（v0.179）：開放の前・足りない時・調整への移動・つまみの両側のボタン。使い方: node tools/test_parts_look.mjs <保存先の頭> [phone]（要 http.server 8123）
+import pw from './browser.mjs';
+const [out = '/tmp/s/pl', phone] = process.argv.slice(2);
+const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const c = await b.newContext({ viewport: phone ? { width: 844, height: 390 } : { width: 1280, height: 720 }, hasTouch: !!phone, isMobile: !!phone }), p = await c.newPage(); let bad = 0;
+const ok = (n, v, m = '') => { console.log(v ? 'OK' : 'NG', n, m); if (!v) bad++; }, ev = (f, a) => p.evaluate(f, a), shot = async (n) => { await p.waitForTimeout(900); await p.screenshot({ path: `${out}_${n}.jpg`, type: 'jpeg' }); };
+p.on('pageerror', (e) => ok('エラーなし', false, e.message));
+await p.addInitScript(() => { if (localStorage.getItem('touge.settings')) return; localStorage.setItem('touge.settings', JSON.stringify({ course: 'asakawa', car: 'ep3' })); localStorage.setItem('touge.garage', JSON.stringify({ v: 1, m: 10500, used: 0, cars: ['ep3'], courses: ['asakawa'], parts: {}, fit: {} })); });
+await p.goto('http://localhost:8123/index.html' + (phone ? '?touch=1' : '')); await p.waitForFunction(() => window.__game?.garage, null, { timeout: 60000 }); await p.waitForTimeout(500);
+const tk = () => ev(() => __game.garage.tickets), txt = (id) => ev((i) => document.getElementById(i).innerText, id);
+console.log('チケット', await tk()); await ev(() => document.getElementById('tTune').click()); await p.waitForTimeout(300);
+ok('全部の行に絵と説明', await ev(() => [...document.querySelectorAll('[data-sec=parts] .row')].every((r) => r.querySelector('.pic path, .pic circle') && r.querySelector('small')) && [...document.querySelectorAll('[data-t]')].every((r) => r.querySelector('.pic') && r.querySelectorAll('.st').length === 2)));
+await ev(() => { document.getElementById('mSusp').closest('.row').click(); }); await ev(() => [...document.querySelectorAll('#mPane [data-o]')][1].click()); await p.waitForTimeout(200);
+const n0 = await tk(); ok('選んだだけではチケットを使わない', (await ev(() => __game.car.suspType || '')) !== 'sport' && /開放して付ける/.test(await txt('mPane')) && /純正[\s\S]*使用中/.test(await txt('mPane')) && !/付ける\n/.test((await txt('mPane')).split('スポーツ')[0]), n0); await shot('lock');
+await ev(() => document.querySelector('[data-tab=tune]').click()); await p.waitForTimeout(200); ok('純正の足では案内が出る', /調整を使うには/.test(await txt('mTuneNote'))); await shot('std');
+await ev(() => document.querySelector('#mTuneNote [data-go]').click()); await p.waitForTimeout(300); ok('案内のボタンでサスペンションの行へ', await ev(() => document.querySelector('.row.cur select')?.id === 'mSusp' && document.querySelector('[data-tab=parts]').classList.contains('on')));
+await ev(() => { [...document.querySelectorAll('#mPane [data-o]')][1].click(); }); await ev(() => document.querySelector('#mPane [data-buy]').click()); await p.waitForTimeout(200); ok('開放して付けた', /使用中/.test(await txt('mPane')) && await tk() === n0 - 1);
+await ev(() => document.querySelector('[data-tab=tune]').click()); await ev(() => document.querySelector('[data-t=springF] label').click()); await p.waitForTimeout(200); ok('まとまりの開放ボタン', /りんごチケット1枚で開放/.test(await txt('mTuneNote'))); await shot('group');
+await ev(() => document.querySelector('#mTuneNote [data-g]').click()); await p.waitForTimeout(200); ok('開放できた', await tk() === n0 - 2 && await ev(() => !document.querySelector('[data-t=springF] .st').disabled));
+const v = () => ev(() => __game.car.tune.springF || 0); await ev(() => document.querySelector('[data-t=springF] [data-d="1"]').click()); await ev(() => document.querySelector('[data-t=springF] [data-d="1"]').click()); ok('「硬く」で2段上がる', await v() === 10, await v());
+await ev(() => document.querySelector('[data-t=springF] [data-d="-1"]').click()); ok('「柔らかく」で1段下がる', await v() === 5); await shot('tune'); await ev(() => document.querySelector('#mTuneNote [data-zero]').click()); ok('標準に戻す', await v() === 0 && /今は標準/.test(await txt('mTuneNote')));
+for (let i = 0; i < 20; i++) await ev(() => document.querySelector('[data-t=springF] [data-d="1"]').click()); ok('端で止まる', await v() === 60 && await ev(() => document.querySelector('[data-t=springF] [data-d="1"]').disabled));
+await ev(() => document.querySelector('[data-t=camF] label').click()); await p.waitForTimeout(150); ok('足りない時は距離が出る', await tk() > 0 || /足りません/.test(await txt('mTuneNote')), await tk());
+console.log(bad ? `NG ${bad}件` : '全部OK'); await b.close(); process.exit(bad ? 1 : 0);

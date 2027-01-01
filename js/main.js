@@ -44,7 +44,8 @@ import { Steam } from './world/shibu.js';
 import { HighSnow } from './world/norikura.js';
 import { NightLights } from './world/highway.js';
 import { Roadwork } from './world/roadwork.js';
-import { TUNE, tuneFits, tuneText, cleanTune } from './car/tuning.js';
+import { part, tuneOf } from './ui/particons.js';
+import { TUNE, TUNE_GROUPS, tuneFits, tuneText, cleanTune } from './car/tuning.js';
 import { Zukan, ALL, byId as zukanById } from './game/zukan.js';
 import { RareFx, levelOf } from './game/rarefx.js';
 import { zukanScreen, paint } from './ui/zukan.js';
@@ -63,7 +64,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.178.0';
+export const VERSION = '0.179.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -476,24 +477,41 @@ for (const [k, [id]] of Object.entries(PART_UI)) {
   $(id).parentNode.querySelector('.buy').onclick = () => { const v = $(id).value; if (garage.openPart(spec.id, k, v)) { setPart(k, v); syncParts(); } };
 }
 // 設定の「調整」：車ごとのつまみ。使えない物（LSDの無い車、羽を付けていない時など）は行を出さない
-$('mTuneList').innerHTML = TUNE.map((t) => `${t.group ? `<h3 data-g="${t.g}">${t.group}<button class="buy"></button></h3>` : ''}<div class="row" data-t="${t.k}"><label>${t.name}</label><input type="range" min="${t.min}" max="${t.max}" step="${t.step}" data-step="${t.step}" aria-label="${t.name}"><output title="押すと標準に戻る"></output></div>`).join('');
+$('mTuneList').innerHTML = TUNE.map((t) => `${t.group ? `<h3 data-g="${t.g}">${t.group}<button class="buy"></button></h3>` : ''}<div class="row" data-t="${t.k}">${part(tuneOf(t.k)[0])}<label>${t.name}</label><button class="st" data-d="-1" tabindex="-1">${tuneOf(t.k)[2][0]}</button><input type="range" min="${t.min}" max="${t.max}" step="${t.step}" data-step="${t.step}" aria-label="${t.name}"><button class="st" data-d="1" tabindex="-1">${tuneOf(t.k)[2][1]}</button><output title="押すと標準に戻る"></output></div>`).join('');
 const tuneRows = Object.fromEntries([...$('mTuneList').querySelectorAll('.row')].map((r) => [r.dataset.t, { row: r, inp: r.querySelector('input'), out: r.querySelector('output') }]));
 const tuneBuy = [...$('mTuneList').querySelectorAll('h3')];
-const setView = new SettingsView(menu, { ticket: () => [garage.tickets, garage.nextKm], onPick: (e) => nav.focus(e, false, false) }); // 目次・項目・選択肢の並び（ui/settings.js）
+const setView = new SettingsView(menu, { ticket: () => [garage.tickets, garage.nextKm], fitted: (id) => fit[id === 'mWidth' ? 'width' : Object.keys(PART_UI).find((k) => PART_UI[k][0] === id)], onPick: (e) => nav.focus(e, false, false) }); // 目次・項目・選択肢の並び（ui/settings.js）
 function syncTune() {
   const std = fit.susp === 'stock'; // 調整は、サスペンションが純正以外の時だけ使える（yas 2026-12-29）
   for (const h of tuneBuy) buyButton(h.querySelector('.buy'), std || garage.hasPart(spec.id, 'tune', h.dataset.g));
   { const d = downforceAt150(spec); $('mDown').textContent = `150km/h で ${Math.abs(d).toFixed(0)}kg ${d < 0 ? '浮き上がる' : '押しつける'}`; }
   let n = 0;
-  for (const t of TUNE) { const { row, inp, out } = tuneRows[t.k], v = car.tune[t.k] || 0, fits = tuneFits(car, t.k); row.style.display = fits ? '' : 'none'; if (fits && v) n++; const lock = std || !garage.hasPart(spec.id, 'tune', t.g); inp.disabled = lock; row.classList.toggle('lock', lock); inp.value = v; out.textContent = tuneText(car, t.k); row.classList.toggle('hot', !!v); }
+  for (const t of TUNE) { const { row, inp, out } = tuneRows[t.k], v = car.tune[t.k] || 0, fits = tuneFits(car, t.k); row.style.display = fits ? '' : 'none'; if (fits && v) n++; const lock = std || !garage.hasPart(spec.id, 'tune', t.g); inp.disabled = lock; for (const b of row.querySelectorAll('.st')) b.disabled = lock || v === (b.dataset.d < 0 ? t.min : t.max); row.classList.toggle('lock', lock); inp.value = v; out.textContent = tuneText(car, t.k); row.classList.toggle('hot', !!v); }
   let any = false; for (const e of [...$('mTuneList').children].reverse()) { if (e.tagName === 'H3') { e.style.display = any ? '' : 'none'; any = false; } else any ||= e.style.display !== 'none'; } // 中身の無い見出しは出さない
-  $('mTuneN').textContent = std ? '純正のサスペンションでは使えません' : n ? `${n}か所を変更中` : 'すべて標準'; if (std !== tuneStd) { tuneStd = std; tuneHelp(); } $('mTuneReset').disabled = !n;
+  $('mTuneN').textContent = std ? '純正のサスペンションでは使えません' : n ? `${n}か所を変更中` : 'すべて標準'; if (std !== tuneStd) tuneCur = null; tuneStd = std; tuneHelp(tuneCur); $('mTuneReset').disabled = !n; $('mTuneReset').style.display = std ? 'none' : ''; $('mTuneGo').style.display = std ? '' : 'none';
 }
-let tuneStd = null; const TUNE_STD = '調整は、「パーツ」でサスペンションを純正以外にすると使えます。前に決めた値は消えずに残っていて、足を替えるとまた効きます。', TUNE_HELP = '調整は、まとまりごとにりんごチケット1枚で開放します（車ごと）。つまみを動かすと、この車だけに保存されます。数字を押すと、その項目が標準に戻ります。';
-const tuneHelp = (t) => { $('mTuneNote').innerHTML = t ? `<b>${t.name}</b>← ${t.lo}<br>→ ${t.hi}` : tuneStd ? TUNE_STD : TUNE_HELP; };
+let tuneStd = null, tuneCur = null;
+// 右の板：選んだつまみの絵・今の値・説明と、左右どちらへ動かすとどうなるか
+const TUNE_STEPS = (o) => `<ol>${o.map((t) => `<li>${t}</li>`).join('')}</ol>`, GO = '<button class="opt open" data-go>サスペンションを選ぶ</button>';
+function tuneHelp(t) {
+  const el = $('mTuneNote'); let h;
+  if (t !== tuneCur) el.parentNode.scrollTop = 0; tuneCur = t || null;
+  if (!t) h = tuneStd ? `<h3>調整を使うには</h3><p>サスペンションを純正以外に替えると、車高やばねなどを細かく変えられます。</p>${GO}<p>前に決めた値は消えずに残っていて、足を替えるとまた効きます。</p>`
+    : `<h3>調整のしかた</h3>${TUNE_STEPS(['まとまりごとに、りんごチケット1枚で開放します。', '両側のボタンか、つまみで少しずつ変えます。', '走ってみて、合わなければ標準に戻します。'])}<p>値は、この車だけに保存されます。</p>`;
+  else {
+    const A = tuneOf(t.k), v = car.tune[t.k] || 0, own = garage.hasPart(spec.id, 'tune', t.g);
+    h = `<h3>${part(A[0])}${t.name}</h3><p>${A[1]}</p><div class="eff${v < 0 ? ' on' : ''}"><b>← ${A[2][0]}</b>${t.lo}</div><div class="eff${v > 0 ? ' on' : ''}"><b>${A[2][1]} →</b>${t.hi}</div>`
+      + (tuneStd ? GO : !own ? (garage.tickets < 1 ? `<p>りんごチケットが足りません。あと ${garage.nextKm.toFixed(1)}km 走ると1枚もらえます</p>` : `<button class="opt open" data-g="${t.g}">りんごチケット1枚で開放<small>「${TUNE_GROUPS[t.g]}」の項目が全部使えます</small></button>`) : v ? '<button class="opt" data-zero>標準に戻す</button>' : '<p class="std">今は標準です</p>');
+  }
+  if (el._h !== h) el.innerHTML = el._h = h;
+}
+const goSusp = () => { menu.querySelector('[data-tab=parts]').click(); const r = $('mSusp').closest('.row'); r.click(); r.scrollIntoView({ block: 'center' }); };
+$('mTuneGo').onclick = goSusp;
+$('mTuneNote').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if ('go' in b.dataset) goSusp(); else if (b.dataset.g) tuneBuy.find((h) => h.dataset.g === b.dataset.g).querySelector('.buy').click(); else if (tuneCur) setTune({ [tuneCur.k]: 0 }); };
 const setTune = (d) => { const o = cleanTune({ ...garage.rawTune(spec.id), ...d }); garage.setFit(spec.id, 'tune', o); fit = garage.fit(spec.id); FIT.tune(); syncTune(); };
 for (const t of TUNE) {
   const { inp, out } = tuneRows[t.k];
+  for (const b of tuneRows[t.k].row.querySelectorAll('.st')) b.onclick = () => { tuneHelp(t); setTune({ [t.k]: (car.tune[t.k] || 0) + b.dataset.d * t.step }); };
   inp.oninput = () => { setTune({ [t.k]: Number(inp.value) }); tuneHelp(t); }; inp.onfocus = inp.onpointerdown = () => tuneHelp(t); out.onclick = () => { if (inp.disabled) return; setTune({ [t.k]: 0 }); tuneHelp(t); };
 }
 for (const h of tuneBuy) h.querySelector('.buy').onclick = () => { if (garage.openPart(spec.id, 'tune', h.dataset.g)) { fit = garage.fit(spec.id); FIT.tune(); syncParts(); } };
@@ -943,7 +961,7 @@ $('rpCam').onclick = () => $('rpCams').classList.toggle('on');
   addEventListener('pointerdown', (e) => { many = !e.isPrimary; if (e.isPrimary) at = player && !e.target.closest?.('button, input, #replayBar, .layer') ? [e.clientX, e.clientY] : null; else at = null; }, true);
   addEventListener('pointerup', (e) => { const a = at; at = null; if (!a || many || !player || Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 14) return; if ($('rpCams').classList.contains('on')) return $('rpCams').classList.remove('on'); clean(!document.body.classList.contains('rpClean')); }, true); }
 let rpHold = false; // 位置のつまみを触っている間は、時間を進めない
-$('rpSeek').addEventListener('pointerdown', () => { rpHold = true; }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { rpHold = false; });
+$('rpSeek').addEventListener('pointerdown', () => { rpHold = true; }); for (const k of ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur', 'change']) addEventListener(k, () => { rpHold = false; }); // 離した知らせが1つ届かなくても、止まったままにしない
 $('rpSeek').oninput = (e) => { player.seek(player.t0 + player.length * e.target.value / 1000); roadHint._ri = undefined; };
 $('rpExit').onclick = () => endReplay();
 $('mReplayNow').onclick = () => startReplay('now');
@@ -1077,13 +1095,13 @@ function frame(now) {
   const away = document.hidden || !document.hasFocus();
   wasAway = away;
   if (player) {
-    const on = player.playing; if (!paused && gate.open && !rpHold) player.step(sdt); // 入口の画面の間は、レクチャーを始めない
+    if (!paused && gate.open && !rpHold) player.step(sdt); // 入口の画面の間は、レクチャーを始めない
     lesson?.update();
     player.apply(car, Object.values(course.surfCache));
     $('rpSeek').value = String(Math.round((player.t - player.t0) / Math.max(1e-3, player.length) * 1000));
     $('rpTime').textContent = fmt(player.t);
     if (!player.playing) syncReplayBar();
-    if (!lesson && on && !player.playing && player.t >= player.t1) endReplay(); // 最後まで見たら、結果の画面（走行中なら止めた所）へ
+    if (!lesson && !rpHold && player.t >= player.t1) endReplay(); // 最後まで見たら（止めたまま、つまみで終わりまで送った時も。v0.179）、結果の画面（走行中なら止めた所）へ
   } else if (started && !paused && !mapper && !still) {
     if (away) { car.input.steer = 0; car.input.throttle = 0; car.input.brake = 0.3; car.input.clutch = 0; car.input.handbrake = 0; }
     else { car.input.steer = inp.steer; car.input.throttle = inp.throttle; car.input.brake = inp.brake;

@@ -57,7 +57,7 @@ export class UiNav {
   }
   leave() { if (this.el) { this.el.classList.remove('foc'); this.el.blur(); } this.el = null; this.cur = null; }
   // 選べるもの（見えているものだけ。タブは今のタブだけ）
-  items(l) { return [...l.el.querySelectorAll('button, select, input')].filter((e) => !e.disabled && e.offsetParent !== null && !e.closest('.mnP') && !(e.dataset.tab && !e.classList.contains('on'))); }
+  items(l) { return [...l.el.querySelectorAll('button, select, input')].filter((e) => !e.disabled && e.offsetParent !== null && !e.closest('.mnP') && !e.classList.contains('st') && !(e.dataset.tab && !e.classList.contains('on'))); }
   focus(e, scroll = true, dom = true) { // dom = false は、印だけ動かす（iPhone で select の一覧が開かないように）
     if (!e || e === this.el) return;
     this.el?.classList.remove('foc'); this.el = e; e.classList.add('foc'); if (dom) e.focus({ preventScroll: true });

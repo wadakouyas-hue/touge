@@ -51,5 +51,5 @@ await p.evaluate(() => { const T = __game.ta; T.messageT = 0; __go(Math.max(0.99
 await p.waitForFunction(() => __game.mode.result, null, { timeout: 30000 }).catch(() => {}); await frames(3);
 is('結果画面', [await mode(), await foc()], [[true, false, true], 'rsAgain']); await shot('_result');
 await dir('right'); await btn(OK); await p.waitForFunction(() => __game.player, null, { timeout: 8000 }).catch(() => {}); is('リプレイ', await p.evaluate(() => !!__game.player && !__game.mode.result), true);
-await frames(8); await shot('_replay'); await p.click('#rpExit'); await frames(2); is('リプレイを終わる', await p.evaluate(() => [!!__game.player, __game.ta.state]), [false, 'ready']);
+await frames(8); await shot('_replay'); await p.click('#rpExit'); await frames(2); is('リプレイを終わる', await p.evaluate(() => [!!__game.player, __game.ta.state]), [false, 'finished']);
 console.log(bad ? `NG が ${bad} 件` : '全部 OK'); await b.close(); process.exit(bad ? 1 : 0);
