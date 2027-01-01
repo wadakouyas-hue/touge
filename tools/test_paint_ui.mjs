@@ -15,7 +15,7 @@ const pick = async (name) => { await p.locator('.pkCard', { hasText: name }).cli
 // 絵の真ん中あたりの平均の色
 const avg = () => p.evaluate(() => { const c = document.querySelector('canvas.pkBig'), d = c.getContext('2d').getImageData(c.width * 0.3 | 0, c.height * 0.35 | 0, c.width * 0.4 | 0, c.height * 0.3 | 0).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) s[i % 4] += d[i]; return s.map((v) => Math.round(v / d.length * 4)); });
 await go(); const stock = await body(); await shop();
-ok(await p.locator('.pkCard').count() === 17, '純正＋16色'); await p.waitForTimeout(3000);
+ok(await p.locator('.pkCard').count() === 29, '純正＋28色'); await p.waitForTimeout(3000);
 await pick('りんごレッド'); const r = await avg(); await pick('湖の青'); const l = await avg();
 ok(r[0] > r[2] * 1.5 && l[2] > l[0] * 1.2, `選ぶと絵の色が変わる 赤${r} 青${l}`); await p.screenshot({ path: out + '_pick.png' });
 ok((await body()) === stock && (await G()).used === 0, '見るだけでは、車の色もチケットも変わらない');

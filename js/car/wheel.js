@@ -11,10 +11,50 @@ function lathe(prof, n) {
   }
   return T;
 }
-export function buildWheel(spec) {
+// 頂点の順を、中から外（out）へ向くようにそろえる
+function face(t, out) { const [a, b, c] = t, u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]); return (u[1] * w[2] - u[2] * w[1]) * out[0] + (u[2] * w[0] - u[0] * w[2]) * out[1] + (u[0] * w[1] - u[1] * w[0]) * out[2] < 0 ? [a, c, b] : t; }
+// 断面 S = [x, 半径] を、角度 a〜b に伸ばした塊（マッドテレーンの溝の山）
+function lump(S, a, b) {
+  const p = ([x, r], q) => [x, r * Math.cos(q), r * Math.sin(q)], A = S.map((e) => p(e, a)), B = S.map((e) => p(e, b)), n = S.length, T = [], c = [0, 1, 2].map((k) => [...A, ...B].reduce((s, e) => s + e[k], 0) / n / 2);
+  for (let i = 0; i < n - 1; i++) T.push([A[i], A[i + 1], B[i + 1]], [A[i], B[i + 1], B[i]]); // 最後の辺（底）は見えないので作らない
+  for (let i = 1; i < n - 1; i++) T.push([A[0], A[i], A[i + 1]], [B[0], B[i], B[i + 1]]);
+  return T.map((t) => face(t, [0, 1, 2].map((k) => (t[0][k] + t[1][k] + t[2][k]) / 3 - c[k])));
+}
+// 文字の線 [x0, y0, x1, y1]（幅 0〜0.7、高さ 0〜1）
+const GLYPH = { S: [[0.62, 0.92, 0.1, 0.92], [0.08, 0.9, 0.08, 0.54], [0.1, 0.5, 0.6, 0.5], [0.62, 0.46, 0.62, 0.1], [0.6, 0.08, 0.08, 0.08]], H: [[0.08, 0, 0.08, 1], [0.62, 0, 0.62, 1], [0.08, 0.5, 0.62, 0.5]], I: [[0.35, 0, 0.35, 1]],
+  N: [[0.08, 0, 0.08, 1], [0.62, 0, 0.62, 1], [0.08, 0.95, 0.62, 0.05]], U: [[0.08, 0.1, 0.08, 1], [0.62, 0.1, 0.62, 1], [0.08, 0.08, 0.62, 0.08]], R: [[0.08, 0, 0.08, 1], [0.08, 0.92, 0.6, 0.92], [0.62, 0.92, 0.62, 0.5], [0.08, 0.48, 0.62, 0.48], [0.3, 0.46, 0.62, 0]],
+  G: [[0.62, 0.92, 0.08, 0.92], [0.08, 0.92, 0.08, 0.08], [0.08, 0.08, 0.62, 0.08], [0.62, 0.08, 0.62, 0.48], [0.38, 0.48, 0.62, 0.48]], O: [[0.08, 0.08, 0.08, 0.92], [0.62, 0.08, 0.62, 0.92], [0.08, 0.92, 0.62, 0.92], [0.08, 0.08, 0.62, 0.08]] };
+// タイヤの横の飾り。at(r) = 半径 r での横の面の位置、[r0, r1] = 使える範囲
+function sideDeco(kind, at, r0, r1, N, rm) {
+  const T = [], up = 0.0025;
+  if (kind !== 'letter') { const m = (r0 + r1) / 2, [a, b] = kind === 'ribbon' ? [r0, r0 + (r1 - r0) * 0.72] : [m - 0.004, m + 0.004]; for (const s of [-1, 1]) T.push(...lathe([a, (a + b) / 2, b].map((r) => [s * (at(r) + up), r]), N).map((t) => face(t, [s, 0, 0]))); return T; }
+  const h = Math.min(0.042, (r1 - r0) * 0.86), lo = (r0 + r1 - h) / 2, mid = lo + h / 2, th = 0.105;
+  for (const s of [-1, 1]) ['SHINSHU', 'RINGO'].forEach((word, k) => {
+    const step = h * 0.98; [...word].forEach((ch, i) => { const u0 = (i - word.length / 2) * step + h * 0.14;
+      const yk = (rm - lo) / h; // 横の面の折れ目をまたぐ線は、そこで2つに分ける（1枚だと面の中に埋まる）
+      for (const [x0, y0, x1, y1] of GLYPH[ch].flatMap((e) => { const [a, b, c, d] = e, t = (yk - b) / (d - b); return t > 0.05 && t < 0.95 ? [[a, b, a + (c - a) * t, yk], [a + (c - a) * t, yk, c, d]] : [e]; })) { const l = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / l * th, dy = (y1 - y0) / l * th, e = (y0 === y1 || x0 === x1) ? 0 : 0.3;
+        // 外から見て右へ読むように、左右の面で回る向きを変える
+        const q = (x, y) => { const r = lo + Math.min(1, Math.max(0, y)) * h, a = k * Math.PI - s * (u0 + x * h) / mid; return [s * (at(r) + up), r * Math.cos(a), r * Math.sin(a)]; };
+        const P = [q(x0 - dy + dx * e, y0 + dx), q(x1 - dy - dx * e, y1 + dx), q(x1 + dy - dx * e, y1 - dx), q(x0 + dy + dx * e, y0 - dx)];
+        T.push(face([P[0], P[1], P[2]], [s, 0, 0]), face([P[0], P[2], P[3]], [s, 0, 0])); } }); });
+  return T;
+}
+// look = { side: 横の飾りの種類（無しは空）, mud: マッドテレーンの溝 }
+export function buildWheel(spec, look = {}) {
   const R = spec.tireRadius, W = (spec.tireWidth || 205) / 1000 / 2, r = spec.rim, rr = r.radius || R * 0.7, N = 24;
   // タイヤ：角を落とした断面
-  const tire = geo(lathe([[-W + 0.006, rr], [-W, rr + (R - rr) * 0.45], [-W + 0.012, R - 0.012], [-W + 0.035, R], [W - 0.035, R], [W - 0.012, R - 0.012], [W, rr + (R - rr) * 0.45], [W - 0.006, rr]].reverse(), N));
+  const Rb = look.mud ? R - 0.013 : R, rm = rr + (R - rr) * 0.45; // Rb = 溝の底
+  const tire = geo(lathe([[-W + 0.006, rr], [-W, rm], [-W + 0.012, Rb - 0.012], [-W + 0.035, Rb], [W - 0.035, Rb], [W - 0.012, Rb - 0.012], [W, rm], [W - 0.006, rr]].reverse(), N));
+  let lugs = null, side = null;
+  if (look.mud) { // 肩の大きな山（左右で半分ずらす）と、真ん中の2列
+    const T = [], n = 18, p = 2 * Math.PI / n, xi = Math.max(0.018, W - 0.056), c = Math.max(0.01, W - 0.066);
+    for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+      const a = (i + (s > 0 ? 0.5 : 0)) * p, long = i % 2 ? 0.036 : 0.026; T.push(...lump([[xi, Rb - 0.004], [xi, R], [W - 0.007, R - 0.002], [W + 0.003, R - long], [W - 0.008, R - long - 0.004]].map(([x, r]) => [s * x, r]), a, a + p * 0.62));
+      T.push(...lump([[0.004, Rb - 0.004], [0.004, R], [c, R], [c, Rb - 0.004]].map(([x, r]) => [s * x, r]), a + p * 0.3, a + p * 0.95));
+    }
+    lugs = geo(T);
+  }
+  if (look.side) side = geo(sideDeco(look.side, (r) => (r < rm ? W - 0.006 * (rm - r) / (rm - rr) : W - 0.012 * (r - rm) / (Rb - 0.012 - rm)), rr + (R - rr) * 0.2, look.mud ? R - 0.042 : R - 0.016, N, rm));
   const rim = [], back = [], lip = r.lip ? [] : rim; // lip = ふちの輪だけ別の色
   for (const s of [-1, 1]) {
     const flip = (T) => (s > 0 ? T : T.map((t) => [t[2], t[1], t[0]].map((p) => [-p[0], p[1], p[2]])));
@@ -50,5 +90,5 @@ export function buildWheel(spec) {
       rim.push(...flip(F));
     }
   }
-  return { tire, rim: geo(rim), back: geo(back), lip: r.lip ? geo(lip) : null };
+  return { tire, lugs, side, rim: geo(rim), back: geo(back), lip: r.lip ? geo(lip) : null };
 }

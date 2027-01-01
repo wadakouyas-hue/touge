@@ -441,7 +441,7 @@ export class Vehicle {
         const comp_i = su.rest - w.ext, comp_o = comp[i ^ 1];
         const track = w.front ? s.trackF : s.trackR;
         w.camber = (w.front ? s.camberF : s.camberR) + 57.3 * (comp_i - comp_o) / track * (s.frame ? s.frame.roll : 1) + (w.front ? s.camberGainF : s.camberGainR) * (comp_i - 0.078);
-        const mu = T.mu * surf.mu * (1 - T.loadSens * (fz / fz0 - 1)) * tempGrip(T, w.temp);
+        const mu = T.mu * (T.loose ? surf.mu * (1 + T.loose * Math.min(1, surf.rolling / 0.03)) : surf.mu) * (1 - T.loadSens * (fz / fz0 - 1)) * tempGrip(T, w.temp);
         const sx = kappa / T.peakSlipRatio, sy = tanA / Math.tan(T.peakSlipAngle);
         const sc = Math.hypot(sx, sy);
         let fxT = 0, fyT = 0;

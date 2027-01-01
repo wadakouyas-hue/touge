@@ -42,12 +42,14 @@ export function slimBody(src, paint, live) {
   return out;
 }
 
+const tie = (parts) => weld(parts.map((q) => ({ g: q.geometry, col: q.material.color, both: q.material.side === THREE.DoubleSide })));
 // 車輪4つ。parts = [前の車輪の部品, 後ろの車輪の部品]（部品 = タイヤが先頭の Mesh の並び）、wheels = 位置を決める { steerG, spinG }
 export class Wheels extends THREE.InstancedMesh {
   constructor(parts, wheels) {
-    const g = weld(parts.map((q) => ({ g: q.geometry, col: q.material.color, both: q.material.side === THREE.DoubleSide }))); super(g, many(), wheels.length);
+    const g = tie(parts); super(g, many(), wheels.length);
     this.from = wheels; this.tire = g.userData.ends[0]; this.castShadow = true; this.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4); this.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }
+  redo(parts) { const g = tie(parts); this.geometry.dispose(); this.geometry = g; this.tire = g.userData.ends[0]; } // 色・飾り・タイヤの種類を変えた時
   // 車輪の位置を写す。大きな座標のままだと細かい位置がつぶれるので、車の近くを原点にする
   updateMatrixWorld() {
     if (this.parent && !this.parent.visible) return; const W = this.from.map((w) => w.spinG.matrixWorld.elements), A = this.instanceMatrix.array, n = W.length, c = [12, 13, 14].map((k) => W.reduce((a, e) => a + e[k], 0) / n);

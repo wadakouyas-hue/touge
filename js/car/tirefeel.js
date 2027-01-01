@@ -2,7 +2,7 @@
 // 物理の計算には使わない（車の動きは変わらない）。リプレイでも同じ値になるよう、記録に残る値だけから作る
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
-const TYPE_PITCH = { comfort: 1.04, sportRadial: 1, sport: 0.98, flagship: 0.96 }; // やわらかいゴムほど低く鳴く
+const TYPE_PITCH = { mud: 0.92, comfort: 1.04, sportRadial: 1, sport: 0.98, flagship: 0.96 }; // やわらかいゴムほど低く鳴く
 
 // 戻り値 F・R = 前輪・後輪 { sq 鳴きの強さ 0〜1.6, level = sq＋限界の手前の鳴き, grip, brake・spin 鳴きのうちブレーキ・空転の割合, hz 高さ, use グリップの使い具合 }
 //   grind = 限界の手前の「ゴー」（ブレーキで路面をこする音）、abs = ABS が効いている度合い、warn = 前輪がブレーキの限界に近い度合い、

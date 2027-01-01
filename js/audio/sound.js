@@ -327,7 +327,7 @@ export class Sound {
     const side = this.exhaust ? this.exhaust.side : 'center';
     this.engPan.pan.setTargetAtTime(inside || this.ear ? 0 : (side === 'right' ? 0.25 : side === 'left' ? -0.25 : 0), t, 0.1);
     // ロードノイズ
-    const tireLoud = { comfort: 0.75, sportRadial: 1.0, sport: 1.3, flagship: 1.45 }[car.spec.tireType] || 1;
+    const tireLoud = { mud: 1.9, comfort: 0.75, sportRadial: 1.0, sport: 1.3, flagship: 1.45 }[car.spec.tireType] || 1;
     const wetRoad = weather === 'rain';
     const onPave = car.wheels.some((w) => w.contact && w.surface && w.surface.rough < 0.3);
     const rr = car.surfaceRumble || 0;
@@ -337,7 +337,7 @@ export class Sound {
     this.roadF.frequency.setTargetAtTime(180 + v * 4 + rr * 900, t, 0.1);
     this.roadBoom.frequency.setTargetAtTime(70 + v * 0.8, t, 0.2);
     amp('roadBoom', onPave ? Math.min(0.25, kv * 0.12 * cab) : 0, 0.1);
-    this.treadF.frequency.setTargetAtTime(500 + v * 14, t, 0.1);
+    this.treadF.frequency.setTargetAtTime((500 + v * 14) * (car.spec.tireType === 'mud' ? 0.55 : 1), t, 0.1);
     amp('tread', onPave ? Math.min(0.12, (v / 40) ** 1.5 * 0.05 * tireLoud * (inside ? 0.6 : 1)) : 0, 0.1);
     amp('splash', wetRoad && v > 1 ? Math.min(0.032, (v / 30) * 0.014 * (inside ? 0.7 : 1)) : 0, 0.1);
     // ゴトン：どれかの車輪の縮みが一瞬で 6mm 以上変わったら

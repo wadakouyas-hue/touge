@@ -20,7 +20,7 @@ function brake(car, warm) {
   car.input.throttle = 0; car.input.brake = 1; const d0 = car.odometer, v0 = car.speed; run(8);
   return (car.odometer - d0) * (100 / 3.6 / v0) ** 2;
 }
-for (const type of ['comfort', 'sportRadial', 'sport']) for (const width of [195, 205, 225]) {
+for (const type of ['mud', 'comfort', 'sportRadial', 'sport']) for (const width of [195, 205, 225]) {
   console.log(type.padEnd(12), width, 'warm: lat', maxLat(make(type, width), true).toFixed(2), 'G, 100-0', brake(make(type, width), true).toFixed(1), 'm | cold(25℃): lat', maxLat(make(type, width), false).toFixed(2));
 }
 // 温まり方：スポーツラジアルで旋回を続けた時の温度

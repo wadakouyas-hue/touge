@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { lampMaterials, fitLights } from './lights.js';
 import { buildWheel } from './wheel.js';
+import { shapeRim } from './paints.js';
 import { buildKit } from './bodykit.js';
 import { slimBody, Wheels } from './slim.js';
 import { GLTFLoader } from '../../vendor/addons/loaders/GLTFLoader.js';
@@ -108,16 +109,20 @@ export function buildCarModel(spec, color, light = false) {
   rimGeo.rotateZ(Math.PI / 2);
   const tireMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a, flatShading: true });
   const rimMat = new THREE.MeshLambertMaterial({ color: 0xb8bcc0, flatShading: true });
-  let rimSet = null;
-  if (spec.rim) {
+  let rimSet = null; const tw0 = spec.tireWidth || 205, look = { shape: null, rim: null, side: null, mud: false }; // look = ホイールの形・色・タイヤの横の飾り { kind, hex }・マッドテレーン（v0.185）
+  const makeRims = () => {
+    const own = spec.rim, K = spec.rimFrontK || 1, R0 = own.radius || spec.tireRadius * 0.7 / K, rim = look.shape ? shapeRim({ color: own.color, ...look.shape }, R0) : own; // spec.rim の大きさは後輪の物。前のホイールの径が小さい車は K 倍に縮める
+    const S0 = { ...spec, rim, tireWidth: tw0 }, W = (s) => buildWheel(s, { side: look.side?.kind, mud: look.mud });
     const mk = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = mat === tireMat; return q; };
-    const set = (g) => { const S = [mk(g.tire, tireMat), mk(g.rim, new THREE.MeshLambertMaterial({ color: spec.rim.color, flatShading: true })), mk(g.back, new THREE.MeshLambertMaterial({ color: 0x232428, flatShading: true, side: THREE.DoubleSide }))];
-      if (g.lip) S.push(mk(g.lip, new THREE.MeshLambertMaterial({ color: spec.rim.lip, flatShading: true })));
-      return S; }, K = spec.rimFrontK || 1, R0 = spec.rim.radius || spec.tireRadius * 0.7 / K; // spec.rim の大きさは後輪の物。前のホイールの径が小さい車は K 倍に縮める
-    const f = set(buildWheel(K === 1 ? spec : { ...spec, rim: { ...spec.rim, radius: R0 * K, holes: spec.rim.holes?.map((v, i) => (i ? v * K : v)) } }));
+    const set = (g) => { const S = [mk(g.tire, tireMat), mk(g.rim, new THREE.MeshLambertMaterial({ color: look.rim ?? rim.color, flatShading: true })), mk(g.back, new THREE.MeshLambertMaterial({ color: 0x232428, flatShading: true, side: THREE.DoubleSide }))];
+      if (g.lip) S.push(mk(g.lip, new THREE.MeshLambertMaterial({ color: rim.lip, flatShading: true })));
+      if (g.lugs) S.push(mk(g.lugs, new THREE.MeshLambertMaterial({ color: 0x212123, flatShading: true }))); if (g.side) S.push(mk(g.side, new THREE.MeshLambertMaterial({ color: look.side.hex, flatShading: true })));
+      return S; };
+    const f = set(W(K === 1 ? S0 : { ...S0, rim: { ...rim, radius: R0 * K, holes: rim.holes?.map((v, i) => (i ? v * K : v)) } }));
     // 後ろのタイヤの大きさが違う車は、後輪だけ別の形にする
-    rimSet = [f, spec.tireStagger ? set(buildWheel({ ...spec, tireRadius: spec.tireRadiusR, tireWidth: spec.tireWidth + spec.tireStagger, rim: { ...spec.rim, radius: R0 } })) : f];
-  }
+    return [f, spec.tireStagger ? set(W({ ...S0, tireRadius: spec.tireRadiusR, tireWidth: tw0 + spec.tireStagger, rim: { ...rim, radius: R0 } })) : f];
+  };
+  if (spec.rim) rimSet = makeRims();
   const wheels = [];
   for (let i = 0; i < 4; i++) {
     const steerG = new THREE.Group();
@@ -132,7 +137,7 @@ export function buildCarModel(spec, color, light = false) {
   const simple = () => [new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat)];
   const wheelSet = !light ? [] : light === 'ghost' ? wheels.map((w, i) => new Wheels(rimSet ? rimSet[i < 2 ? 0 : 1] : simple(), [w])) : rimSet && rimSet[0] !== rimSet[1] ? [new Wheels(rimSet[0], wheels.slice(0, 2)), new Wheels(rimSet[1], wheels.slice(2))] : [new Wheels(rimSet ? rimSet[0] : simple(), wheels)];
 
-  const tw0 = spec.tireWidth || 205; let kit = null, kitP = {}, body3d = null, slim = null, live = null;
+  let kit = null, kitP = {}, body3d = null, slim = null, live = null;
   const m = {
     root, body, wheels, lamps, lampM, wheelSet, // wheelSet は、車輪（steerG）と同じ親の、後ろに入れる
     lamp: { front: [spec.width / 2 - 0.3, groundY + 0.65, frontZ + 0.18], rear: [spec.width / 2 - 0.15, groundY + 0.8, frontZ + L - 0.05], pop: null }, // 灯の位置（車体座標、右側）
@@ -140,6 +145,13 @@ export function buildCarModel(spec, color, light = false) {
     eyeBonnet: new THREE.Vector3(0, groundY + topAt(PROFILE, g0d - 0.2) + 0.12, frontZ + g0d - 0.21),
     // iPhone の羽などは、色を形に焼き込んであるので作り直す
     setColor(c) { paint.color.set(c); if (light && kit) m.setKit(); },
+    // ホイールの色・タイヤの横の飾り・マッドテレーン。q = { shape: 形（null = 純正）, rim: 色（null = 純正）, side: { kind, hex }（null = なし）, mud }
+    setWheels(q) {
+      const n = { ...look, ...q }; if (!rimSet || JSON.stringify(n) === JSON.stringify(look)) return; Object.assign(look, n);
+      const old = new Set(rimSet.flat()); rimSet = makeRims();
+      if (light) wheelSet.forEach((w, i) => w.redo(rimSet[light === 'ghost' ? (i < 2 ? 0 : 1) : i])); else wheels.forEach((w, i) => { w.spinG.clear(); w.spinG.add(...rimSet[i < 2 ? 0 : 1].map((e) => e.clone())); });
+      for (const e of old) e.geometry.dispose();
+    },
     // 見た目のパーツ（羽・オーバーフェンダー）と、タイヤの幅を合わせる。p = { aero, wide }
     setKit(p = kitP) {
       kitP = p; wheels.forEach((w, i) => { const d = i < 2 ? 0 : spec.tireStagger || 0; w.spinG.scale.x = ((spec.tireWidth || tw0) + d) / (tw0 + d); });
