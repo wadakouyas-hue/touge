@@ -159,8 +159,8 @@ export function snowRoofTexture(anis) {
 export function snowSignTexture() {
   return [1, 0].map((right) => canvasTex(1024, 256, (g, w, h) => {
     g.fillStyle = '#4b3429'; g.fillRect(0, 0, w, h); g.fillStyle = '#e4efe6'; g.textAlign = 'center';
-    const x = right ? 735 : 289; g.font = 'bold 84px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif'; g.fillText('七 曲 り', x, 172);
-    g.font = 'bold 38px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif'; g.fillText('市道 大座法師池西高線', x, 230);
+    const x = right ? 735 : 289; g.font = 'bold 84px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif'; g.fillText('八 曲 り', x, 172);
+    g.font = 'bold 38px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif'; g.fillText('坂道 八曲り線', x, 230);
   }, false));
 }
 export function gravelTexture(anis) {

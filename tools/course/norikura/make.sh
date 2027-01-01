@@ -11,3 +11,5 @@ FAR_R=14000 FAR_CELL=70 python3 $T/far.py | tail -1
 for s in buildings veg sideroads; do VEG_R=1500 python3 $T/$s.py course.json | tail -1; done
 cp course.json raw.json; python3 $T/norikura/town.py course.json   # 道幅・待避所・植生・目印
 cp course.json /home/user/touge/data/norikura.json
+
+(cd /home/user/touge && python3 tools/course/fake_names.py)   # 看板などの実名を架空の名前に（v0.182）

@@ -359,10 +359,10 @@ function buildSanada(c, D, g, lam, mesh) {
     for (const s of [-0.7, 0.7]) t.add(mesh(new THREE.BoxGeometry(0.1, 0.6, 0.4), M(0x9c9a94), s, 0.15, 0));
     t.position.set(x, c.terrainRaw(x, z), z); t.rotation.y = yaw; all.add(t);
   }
-  for (const [x, z, yaw, name = '新地蔵峠'] of D.passSign || []) { // 峠や高原の名前の看板
+  for (const [x, z, yaw, name = '新六文峠'] of D.passSign || []) { // 峠や高原の名前の看板
     const t = new THREE.Group(), y = c.terrainRaw(x, z), b = board(name, '#5b3f2a', '#f4ecd8', 3.4, 0.95); b.rotation.y = Math.PI; b.position.set(0, 1.9, -0.07);
     for (const s of [-1.4, 1.4]) all.add(mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.6, 7), M(0x4d3524), x + Math.cos(yaw) * s, y + 1.2, z - Math.sin(yaw) * s));
-    t.add(mesh(new THREE.BoxGeometry(3.5, 1.05, 0.1), M(0x4d3524), 0, 1.9, 0), b); if (name !== '新地蔵峠') { const b2 = b.clone(); b2.rotation.set(0, 0, 0); b2.position.z = 0.07; t.add(b2); } t.position.set(x, y, z); t.rotation.y = yaw; g.add(t);
+    t.add(mesh(new THREE.BoxGeometry(3.5, 1.05, 0.1), M(0x4d3524), 0, 1.9, 0), b); if (name !== '新六文峠') { const b2 = b.clone(); b2.rotation.set(0, 0, 0); b2.position.z = 0.07; t.add(b2); } t.position.set(x, y, z); t.rotation.y = yaw; g.add(t);
   }
   // ---- ビーナスライン（tools/course/venus/town.py）。形と大きさは [推] ----
   if (D.dome) { // 車山の頂上の気象レーダー：四角い塔の上に白い丸いドーム

@@ -12,3 +12,5 @@ python3 $T/far.py | tail -1
 for s in buildings veg sideroads; do python3 $T/$s.py course.json | tail -1; done
 python3 $T/usui/town.py course.json
 cp course.json /home/user/touge/data/usui.json
+
+(cd /home/user/touge && python3 tools/course/fake_names.py)   # 看板などの実名を架空の名前に（v0.182）

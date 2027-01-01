@@ -12,3 +12,5 @@ SHOULDER=0 MINW=5.4 python3 $T/apply_edges.py course.json | sed -n 1,2p
 for s in buildings veg sideroads; do python3 $T/$s.py course.json | tail -1; done
 python3 $T/nana/town.py course.json
 cp course.json /home/user/touge/data/nana.json
+
+(cd /home/user/touge && python3 tools/course/fake_names.py)   # 看板などの実名を架空の名前に（v0.182）

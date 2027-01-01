@@ -11,3 +11,5 @@ python3 $T/far.py | tail -1
 for s in buildings veg sideroads; do python3 $T/$s.py course.json | tail -1; done   # 道路縁は記号の幅（約20m）なので、道幅は town.py で決める
 python3 $T/sanada/town.py course.json
 cp course.json /home/user/touge/data/sanada.json
+
+(cd /home/user/touge && python3 tools/course/fake_names.py)   # 看板などの実名を架空の名前に（v0.182）

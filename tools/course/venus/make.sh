@@ -10,3 +10,5 @@ FAR_R=13000 python3 $T/far.py | tail -1
 python3 $T/buildings.py course.json | tail -1; VEG_R=1800 python3 $T/veg.py course.json | tail -1; python3 $T/sideroads.py course.json | tail -1
 python3 $T/venus/town.py course.json
 cp course.json /home/user/touge/data/venus.json
+
+(cd /home/user/touge && python3 tools/course/fake_names.py)   # 看板などの実名を架空の名前に（v0.182）

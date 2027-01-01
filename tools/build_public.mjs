@@ -17,6 +17,7 @@ const rename = (code) => code.replace(/name:\s*(['"])(Honda|Toyota|Nissan|Subaru
   const ids = [...code.slice(Math.max(0, at - 400), at + 400).matchAll(/\bid:\s*['"](\w+)['"]/g)].map((m) => [m[1], Math.abs(m.index - Math.min(400, at))]).filter(([id]) => CAR_INFO[id]).sort((a, b) => a[1] - b[1]);
   return ids.length ? `name:${q}${CAR_INFO[ids[0][0]].maker} ${CAR_INFO[ids[0][0]].jp}${q}` : all;
 });
+execFileSync('python3', ['tools/course/fake_names.py', 'check'], { cwd: root, stdio: 'inherit' }); // 道のデータに実名が残っていたら止まる（v0.182）
 // 前に作った分を消す（.git は残す）
 fs.mkdirSync(out, { recursive: true });
 for (const f of fs.readdirSync(out)) if (f !== '.git') fs.rmSync(path.join(out, f), { recursive: true });

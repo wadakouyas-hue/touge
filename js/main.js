@@ -64,7 +64,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.181.0';
+export const VERSION = '0.182.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -108,24 +108,24 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 // 公道は「ドライブコース」、閉鎖された施設（群サイ・エムウェーブ）は「練習コース」と呼ぶ（yas 2026-12-23）
 const kindOf = (id) => (/^(gunsai|mw)_/.test(id) ? '練習コース' : 'ドライブコース');
 const COURSES = [
-  { id: 'asakawa', file: 'data/course.json', area: '長野市', name: '浅川ループライン', text: 'ループ橋とトンネルを抜けて飯綱高原へ上っていく、県道506号の山道。' },
-  { id: 'togakushi', file: 'data/togakushi.json', area: '長野市 戸隠', name: '戸隠（バードライン）', text: '大座法師池から中社を通り、奥社入口まで。森の中を抜ける長いコース。' },
-  { id: 'kinasa', file: 'data/kinasa.json', flip: true, area: '長野市 西長野〜鬼無里', name: '国道406号（西長野〜鬼無里）', text: '西長野の交差点から裾花川の谷を上り、鬼無里の町まで。トンネルと洞門が続く道。' },
-  { id: 'nanamagari', file: 'data/nana.json', area: '長野市', name: '善光寺〜七曲り', text: '善光寺の北から雲上殿の前を通り、スノーシェッドにおおわれた急坂のつづら折り「七曲り」を上りきる。' },
-  { id: 'sanada', file: 'data/sanada.json', area: '長野市 松代町', name: '真田線 地蔵峠', text: '県道35号。豊栄の信号から標高差 約590m を上り、折り返しの続く森を抜けて、見晴らしのよい新地蔵峠の待避所へ。' },
-  { id: 'venus', file: 'data/venus.json', area: '諏訪市・茅野市', name: 'ビーナスライン（霧ヶ峰〜白樺湖）', text: '県道40号。霧ヶ峰の草原を上って車山肩へ。富士見台、車山高原を通り、白樺湖のほとりの池の平まで下る、見晴らしのよいコース。' },
-  { id: 'usui', file: 'data/usui.json', area: '群馬県安中市〜長野県軽井沢町', name: '碓氷峠（国道18号 旧道）', text: '坂本の町から軽井沢の県境まで、番号の付いた184のカーブを上る。碓氷湖、レンガのアーチ橋「めがね橋」、熊ノ平の駅の跡を通る、林の中の旧道。' },
-  { id: 'azusa', file: 'data/azusa.json', area: '松本市 安曇', name: '梓川のダム街道（国道158号）', text: '島々の先から梓川の谷を上る、上高地への道。稲核・水殿・奈川渡の3つのアーチダムと湖をたどり、せまい古いトンネルを抜けて、奈川渡ダムの堤の上でゴール。' },
-  { id: 'shibu', file: 'data/shibu.json', area: '山ノ内町〜群馬県草津町', name: '志賀草津道路 渋峠（国道292号）', text: '硯川から雪よけの屋根を抜けて渋峠へ上り、標高2172mの国道最高地点を越える。山田峠、草津白根山のレストハウス、つづら折りの下りを経て、硫黄のガスで白く荒れた殺生河原まで約20km。' },
-  { id: 'norikura', file: 'data/norikura.json', area: '松本市 安曇', name: '乗鞍エコーライン（県道84号）', text: '乗鞍高原の観光センター前から、標高2716mの県境を越え、畳平のバスターミナル前まで約20km。カラマツの森を抜けると、ハイマツと岩の斜面を折り返しながら上る。三本滝から上は、実際には一般の車が通れない道。春は雪の壁の間を走る。' },
-  { id: 'nagano_ex', file: 'data/obasute.json', revFile: 'data/obasute_up.json', dirs: ['下り線', '上り線'], area: '千曲市', name: '長野自動車道（姨捨SA〜更埴IC）', text: '片側2車線の高速道路。下り線は姨捨サービスエリアの建物の裏から駐車場の外側を回って本線へ合流し、善光寺平を見下ろす長い下り坂と5つのトンネルを抜けて更埴インターの料金所へ。上り線は、料金所から姨捨サービスエリアへ上る。' },
-  { id: 'zenkoji', file: 'data/zenkoji.json', area: '長野市', name: '善光寺周回', text: '善光寺をぐるりと回る周回コース。石積みとなまこ壁の塀、石畳の道、山門の横を通る。曲がる所は矢印の看板とパイロンが目印。3周のタイムを計る。' },
-  { id: 'gunsai_b', file: 'data/gunsai_b.json', area: '群馬県みなかみ町', name: '群サイ Bコース', flip: true, text: '群馬サイクルスポーツセンター。折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
-  { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: 'エムウェーブ練習場（架空）', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。左回り。' },
-  { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: 'エムウェーブ練習場（架空）', name: '定常円 大', text: '半径25mの円を5周。小より速く、横滑りを保つ練習にも使える。左回り。' },
-  { id: 'mw_slalom', file: 'data/mwave_slalom.json', area: 'エムウェーブ練習場（架空）', name: 'パイロンスラローム', text: '18mおきの12本を、左右交互にぬって走る。東側の細長い駐車場。' },
-  { id: 'mw_gymkhana', file: 'data/mwave_gymkhana.json', area: 'エムウェーブ練習場（架空）', name: 'ジムカーナ', text: 'スラローム、180度ターン、360度ターン、8の字、折り返しをつないだコース。緑の線が走る道筋。' },
-  { id: 'mw_drift', file: 'data/mwave_drift.json', area: 'エムウェーブ練習場（架空）', name: '車両コントロール練習', text: '長い直線から大きな左、切り返して右、もう一度左。白線の間を通り、内側の3本並んだパイロンに寄せる。' },
+  { id: 'asakawa', file: 'data/course.json', area: '信州・北', name: '朝川ループライン', text: 'ループ橋とトンネルを抜けて、天狗高原へ上っていく山道。' },
+  { id: 'togakushi', file: 'data/togakushi.json', area: '信州・北', name: '十隠 ことりライン', text: '池のほとりから門前の集落を通り、森の奥の鳥居まで。森の中を抜ける長いコース。' },
+  { id: 'kinasa', file: 'data/kinasa.json', flip: true, area: '信州・北', name: '鬼なし街道', text: '町はずれの交差点から川の谷を上り、山あいの町まで。トンネルと洞門が続く道。' },
+  { id: 'nanamagari', file: 'data/nana.json', area: '信州・北', name: '八曲り坂', text: '門前町の北から、スノーシェッドにおおわれた急坂のつづら折りを上りきる。' },
+  { id: 'sanada', file: 'data/sanada.json', area: '信州・北', name: '六文峠', text: 'ふもとの信号から標高差 約590m を上り、折り返しの続く森を抜けて、峠の待避所へ。' },
+  { id: 'venus', file: 'data/venus.json', area: '信州・南', name: '美茄子ライン', text: '霧の峰の草原を上って風車肩へ。山見台、風車高原を通り、茄子紺湖のほとりまで下る、見晴らしのよいコース。' },
+  { id: 'usui', file: 'data/usui.json', area: '信州・東', name: '薄日峠（旧道）', text: 'ふもとの町から県境まで、番号の付いた184のカーブを上る。湖、レンガのアーチ橋「虫めがね橋」、狸ノ平の駅の跡を通る、林の中の旧道。' },
+  { id: 'azusa', file: 'data/azusa.json', area: '信州・中', name: '三つダム街道', text: '深い谷を上る道。稲架・水鏡・渡り川の3つのアーチダムと湖をたどり、せまい古いトンネルを抜けて、渡り川ダムの堤の上でゴール。' },
+  { id: 'shibu', file: 'data/shibu.json', area: '信州・北', name: '渋柿峠', text: '筆川から雪よけの屋根を抜けて渋柿峠へ上り、標高2172mの最高地点を越える。山鳥峠、白煙山のレストハウス、つづら折りの下りを経て、硫黄のガスで白く荒れた硫黄河原まで約20km。' },
+  { id: 'norikura', file: 'data/norikura.json', area: '信州・中', name: '馬岳こだまライン', text: '馬岳高原の案内所前から、標高2716mの県境を越え、板の間平のバスターミナル前まで約20km。カラマツの森を抜けると、ハイマツと岩の斜面を折り返しながら上る。春は雪の壁の間を走る。' },
+  { id: 'nagano_ex', file: 'data/obasute.json', revFile: 'data/obasute_up.json', dirs: ['下り線', '上り線'], area: '信州・北', name: '信州スカイウェイ（月見SA〜あんずIC）', text: '片側2車線の高速道路。下り線は月見サービスエリアの建物の裏から駐車場の外側を回って本線へ合流し、盆地を見下ろす長い下り坂と5つのトンネルを抜けて、あんずインターの料金所へ。上り線は、料金所から月見サービスエリアへ上る。' },
+  { id: 'zenkoji', file: 'data/zenkoji.json', area: '信州・北', name: '門前町', text: '寺のまわりをぐるりと回る周回コース。石積みとなまこ壁の塀、石畳の道、山門の横を通る。曲がる所は矢印の看板とパイロンが目印。3周のタイムを計る。' },
+  { id: 'gunsai_b', file: 'data/gunsai_b.json', area: 'となりの県の山の中', name: '山菜モーターパーク', flip: true, text: '折り返しを回り、林の中を抜けて下っていく。うねりの多い荒れた路面と、路肩の落ち葉が特徴。' },
+  { id: 'mw_circle_s', file: 'data/mwave_circle_s.json', area: '練習場', name: '定常円 小', text: '半径12mの円を5周。前輪が逃げない速さとアクセルの加減を覚える。左回り。' },
+  { id: 'mw_circle_l', file: 'data/mwave_circle_l.json', area: '練習場', name: '定常円 大', text: '半径25mの円を5周。小より速く、横滑りを保つ練習にも使える。左回り。' },
+  { id: 'mw_slalom', file: 'data/mwave_slalom.json', area: '練習場', name: 'パイロンスラローム', text: '18mおきの12本を、左右交互にぬって走る。東側の細長い駐車場。' },
+  { id: 'mw_gymkhana', file: 'data/mwave_gymkhana.json', area: '練習場', name: 'ジムカーナ', text: 'スラローム、180度ターン、360度ターン、8の字、折り返しをつないだコース。緑の線が走る道筋。' },
+  { id: 'mw_drift', file: 'data/mwave_drift.json', area: '練習場', name: '車両コントロール練習', text: '長い直線から大きな左、切り返して右、もう一度左。白線の間を通り、内側の3本並んだパイロンに寄せる。' },
 ];
 for (const c of COURSES) { c.kind = kindOf(c.id); c.one = c.kind === '練習コース'; } // one = 順走だけ（群サイと練習コース、v0.157、yas 2026-12-30）
 if (COURSES.find((c) => c.id === settings.course)?.one) settings.reverse = false;
@@ -159,7 +159,7 @@ const runLabel = () => (curCourse.one ? '' : (curCourse.dirs || ['順走', '逆�
 course.lowDetail = TOUCH; // 木を減らす
 course.anisotropy = renderer.capabilities.getMaxAnisotropy();
 course.buildMeshes(scene);
-$('credit').textContent = courseData.attribution || '';
+$('credit').textContent = (courseData.attribution || '') + '。コースと地名は架空の名前です';
 
 const sky = new Sky(scene, renderer);
 if (TOUCH) sky.sun.shadow.mapSize.set(1024, 1024);

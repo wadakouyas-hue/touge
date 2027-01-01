@@ -10,3 +10,5 @@ python3 $T/asakawa/town.py build
 for s in buildings veg sideroads; do VEG_R=${VEG_R:-600} PYTHONHASHSEED=0 python3 $T/$s.py course.json | tail -1; done
 python3 $T/asakawa/town.py deco
 cp course.json /home/user/touge/data/course.json; python3 $T/asakawa_town.py
+
+(cd /home/user/touge && python3 tools/course/fake_names.py)   # 看板などの実名を架空の名前に（v0.182）

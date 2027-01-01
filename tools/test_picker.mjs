@@ -12,9 +12,9 @@ if (part !== 'lock') {
 await openAll(p); await p.goto('http://localhost:8123/index.html'); await ready();
 await p.evaluate(() => localStorage.setItem('touge.best.gunsai_b-rev.nsx_na1', JSON.stringify({ time: 95.3, splits: [], ghost: [] })));
 await p.click('#tCourse'); await p.waitForSelector('.pkCard'); console.log('コース', await p.locator('.pkCard').count());
-await p.click('.pkCard:has-text("Bコース")'); await p.screenshot({ path: out + '_course.png' });
+await p.click('.pkCard:has-text("山菜")'); await p.screenshot({ path: out + '_course.png' });
 if (await p.locator('.pkDir').count()) { console.log('NG 練習コースに逆走が出ている'); process.exitCode = 1; } // 群サイと練習コースは順走だけ（v0.157）
-await p.click('.pkCard:has-text("戸隠")'); await p.click('.pkDir [data-rev="1"]'); await p.screenshot({ path: out + '_course_rev.png' }); await p.click('.pkCard:has-text("Bコース")'); // 逆走を選んだまま練習コースへ移っても、順走になる
+await p.click('.pkCard:has-text("十隠")'); await p.click('.pkDir [data-rev="1"]'); await p.screenshot({ path: out + '_course_rev.png' }); await p.click('.pkCard:has-text("山菜")'); // 逆走を選んだまま練習コースへ移っても、順走になる
 await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready();
 await p.screenshot({ path: out + '_title.png' });
 await p.click('#tCar'); console.log('車', await p.locator('.pkCard').count());
@@ -26,7 +26,7 @@ if (!phone) { await fast(); // メニューから矢印キーと Enter でも選
   await Promise.all([p.waitForNavigation(), p.keyboard.press('Enter')]); await ready(); console.log('キー', await saved()); await fast();
 }
 // 向きだけを変えても切り替わるか
-await p.click('#tCourse'); await p.click('.pkCard:has-text("戸隠")');
+await p.click('#tCourse'); await p.click('.pkCard:has-text("十隠")');
 await p.click('.pkDir [data-rev="1"]'); await Promise.all([p.waitForNavigation(), p.click('.pkOk')]); await ready(); console.log('逆走に', await saved());
 await p.screenshot({ path: out + '_title_rev.png' });
 }

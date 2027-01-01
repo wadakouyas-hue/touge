@@ -7,3 +7,5 @@ python3 $T/kinasa/extend.py $T/kinasa/route.json old/kinasa_v0.173.json && pytho
 for s in buildings veg sideroads; do python3 $T/$s.py course.json | tail -1; done
 cp course.json base.json   # ここまでは道が同じなら同じ。目印だけ直す時は: cd /tmp/r406 && cp base.json course.json && python3 town.py course.json && cp course.json data/
 python3 $T/kinasa/town.py course.json && cp course.json /home/user/touge/data/kinasa.json && cd /home/user/touge && python3 tools/course_info.py | tail -1
+
+(cd /home/user/touge && python3 tools/course/fake_names.py)   # 看板などの実名を架空の名前に（v0.182）

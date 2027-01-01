@@ -51,8 +51,8 @@ export function highwayLines(c, g, mat) {
 
 // ---- 標識の絵（1枚の絵にまとめる）----
 //   出口・SA の予告、方面、川とトンネルの名前、門形の情報板。書き方は本線の写真（yas 2026-12-27）、置く場所と情報板の文は [推]。会社の印は入れない
-const SIGNS = { exit2: ['exit', '2km'], exit1: ['exit', '1km'], exit7: ['exit', '700m'], exit: ['exit', ''], sa2: ['sa', '2km'], sa1: ['sa', '1km'], sa: ['sa', ''], jct: ['way', 'E18', '上信越道', '長野 上田'], west: ['way', 'E19', '長野道', '松本 岡谷'], main: ['way', 'E19', '本線', '更埴 長野'] };
-const BOARDS = { belt: ['E19 長野道', '全席ベルト着用', '命を守る運転を'], slow: ['E19 長野道', '下り坂 速度注意', '車間距離をとろう'], up: ['E19 長野道', '上り坂 速度低下', '車間距離をとろう'], river: ['千曲川', 'Chikuma Riv.'], t0: ['芝山トンネル'], t1: ['八幡トンネル'], t2: ['小坂トンネル'], t3: ['稲荷山トンネル'], t4: ['長谷トンネル'] };
+const SIGNS = { exit2: ['exit', '2km'], exit1: ['exit', '1km'], exit7: ['exit', '700m'], exit: ['exit', ''], sa2: ['sa', '2km'], sa1: ['sa', '1km'], sa: ['sa', ''], jct: ['way', 'S2', '天空道', '門前町 六文'], west: ['way', 'S1', 'スカイウェイ', '馬岳 美茄子'], main: ['way', 'S1', '本線', 'あんず 門前町'] };
+const BOARDS = { belt: ['S1 スカイウェイ', '全席ベルト着用', '命を守る運転を'], slow: ['S1 スカイウェイ', '下り坂 速度注意', '車間距離をとろう'], up: ['S1 スカイウェイ', '上り坂 速度低下', '車間距離をとろう'], river: ['あんず川', 'Anzu Riv.'], t0: ['芝原トンネル'], t1: ['八福トンネル'], t2: ['小道トンネル'], t3: ['狐山トンネル'], t4: ['長居トンネル'] };
 function sheet(names, W, H, draw) {
   const n = names.length, cols = 4, rows = Math.ceil(n / cols), cv = document.createElement('canvas'); cv.width = W * cols; cv.height = H * rows; const k = cv.getContext('2d'); k.textAlign = 'center'; k.textBaseline = 'middle';
   const at = {}; names.forEach((q, j) => { const x = (j % cols) * W, y = Math.floor(j / cols) * H; k.save(); k.translate(x, y); draw(k, q); k.restore(); at[q] = [x / cv.width, 1 - (y + H) / cv.height, (x + W) / cv.width, 1 - y / cv.height]; });
@@ -66,10 +66,10 @@ function guide(k, q) { // 緑の案内標識 512×384
     k.fillRect(34, 34, 126, 62); k.fillStyle = G; F(50); k.fillText(d, 97, 67, 112); k.fillStyle = '#fff'; F(62); k.fillText(a, 330, 68, 300); F(84); k.fillText(b, 256, 182, 450); arrowUp(k, 256, 306, 112, q === 'main' ? 0.7 : 0); return;
   }
   if (kind === 'exit') { // 国道の印・出口の名前・番号・距離
-    k.beginPath(); k.moveTo(208, 34); k.quadraticCurveTo(256, 18, 304, 34); k.quadraticCurveTo(300, 84, 256, 104); k.quadraticCurveTo(212, 84, 208, 34); k.fill(); k.fillStyle = '#1c57a5'; k.beginPath(); k.moveTo(215, 39); k.quadraticCurveTo(256, 25, 297, 39); k.quadraticCurveTo(292, 80, 256, 97); k.quadraticCurveTo(220, 80, 215, 39); k.fill(); k.fillStyle = '#fff'; F(40); k.fillText('18', 256, 58);
-    F(92); k.fillText('更埴 千曲', 256, 160, 440); F(44); k.fillText('Koshoku Chikuma', 256, 236, 440);
+    k.beginPath(); k.moveTo(208, 34); k.quadraticCurveTo(256, 18, 304, 34); k.quadraticCurveTo(300, 84, 256, 104); k.quadraticCurveTo(212, 84, 208, 34); k.fill(); k.fillStyle = '#1c57a5'; k.beginPath(); k.moveTo(215, 39); k.quadraticCurveTo(256, 25, 297, 39); k.quadraticCurveTo(292, 80, 256, 97); k.quadraticCurveTo(220, 80, 215, 39); k.fill(); k.fillStyle = '#fff'; F(40); k.fillText('8', 256, 58);
+    F(92); k.fillText('あんず', 256, 160, 440); F(44); k.fillText('Anzu', 256, 236, 440);
   } else { // SA：名前と、できることの絵（駐車・食事・トイレ）
-    F(92); k.fillText('姨捨 SA', 256, 82, 440); F(40); k.fillText('Obasute Service Area', 256, 150, 440);
+    F(92); k.fillText('月見 SA', 256, 82, 440); F(40); k.fillText('Tsukimi Service Area', 256, 150, 440);
     const box = (x, f) => { k.fillStyle = '#fff'; k.fillRect(x, 182, 78, 78); k.fillStyle = '#1c57a5'; f(x + 39, 221); }; k.lineWidth = 6; k.strokeStyle = '#1c57a5';
     box(110, (x, y) => { F(66); k.fillText('P', x, y + 4); }); box(217, (x, y) => { for (const e of [-15, -8, -1]) k.fillRect(x + e - 2, y - 28, 4, 20); k.fillRect(x - 11, y - 10, 6, 38); k.fillRect(x - 17, y - 12, 18, 5); k.fillRect(x + 14, y - 28, 6, 56); k.beginPath(); k.ellipse(x + 13, y - 14, 7, 15, 0, 0, 7); k.fill(); }); box(324, (x, y) => { for (const e of [-17, 17]) { k.beginPath(); k.arc(x + e, y - 22, 7, 0, 7); k.fill(); k.beginPath(); if (e < 0) k.rect(x + e - 9, y - 12, 18, 22); else { k.moveTo(x + e, y - 14); k.lineTo(x + e + 13, y + 12); k.lineTo(x + e - 13, y + 12); } k.fill(); k.fillRect(x + e - 6, y + 10, 5, 18); k.fillRect(x + e + 1, y + 10, 5, 18); } k.fillRect(x - 1, y - 30, 2, 60); });
   }

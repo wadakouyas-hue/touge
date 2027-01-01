@@ -6,9 +6,12 @@ import { SIGHTS, sightById } from '../world/sights.js';
 export const ALL = [...ZOO, ...PLANTS, ...SIGHTS];
 export const byId = { ...animal, ...Object.fromEntries(PLANTS.map((p) => [p.id, p])), ...sightById };
 const KEY = 'touge.zukan';
+// v0.181 までに記録されたコース名を、今の名前で見せる（前の名前そのものは書かず、計算した番号で引く）
+const RENAMED = { 1224074481: '朝川ループライン', 1465012659: '十隠 ことりライン', 4093575845: '十隠 ことりライン', 1121731926: '鬼なし街道', 70942114: '鬼なし街道', 3968194977: '八曲り坂', 2733139213: '六文峠', 2615957650: '美茄子ライン', 3454681558: '薄日峠（旧道）', 2645670617: '三つダム街道', 3541584992: '渋柿峠', 2080510563: '馬岳こだまライン', 79057985: '信州スカイウェイ（月見SA〜あんずIC）', 3681459974: '門前町', 236023150: '山菜モーターパーク' };
+const sum = (t) => { let v = 2166136261; for (let i = 0; i < t.length; i++) v = Math.imul(v ^ t.charCodeAt(i), 16777619) >>> 0; return v; };
 export const STEP = 10, FULL = 3;
 export class Zukan {
-  constructor(store = localStorage) { this.store = store; let d = null; try { d = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { /* 壊れていたら作り直す */ } this.d = d && d.v === 1 ? d : { v: 1, seen: {}, gave: 0 }; }
+  constructor(store = localStorage) { this.store = store; let d = null; try { d = JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { /* 壊れていたら作り直す */ } this.d = d && d.v === 1 ? d : { v: 1, seen: {}, gave: 0 }; for (const o of Object.values(this.d.seen)) o[2] = RENAMED[sum(String(o[2] ?? ''))] || o[2]; }
   get count() { return ALL.reduce((n, s) => n + (this.d.seen[s.id] ? 1 : 0), 0); }
   // 出会った。戻り値 = 初めてなら { name, r, tickets }、2回目からは null
   meet(id, course) {

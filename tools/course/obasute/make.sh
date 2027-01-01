@@ -13,3 +13,5 @@ for u in down up; do
 done
 (cd down; FAR_R=13000 FAR_CELL=70 python3 $T/far.py | tail -1; VEG_R=900 python3 $T/veg.py course.json | tail -1)
 python3 $T/obasute/town.py
+
+(cd /home/user/touge && python3 tools/course/fake_names.py)   # 看板などの実名を架空の名前に（v0.182）

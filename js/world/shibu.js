@@ -99,7 +99,7 @@ export function buildShibu(c, g) {
     const y = Y(x, z), f = [Math.sin(yaw), Math.cos(yaw)];
     box(bag, x, y + 0.05, z, yaw, 4.4, 0.9, 1.9, 0x8d8880); box(bag, x, y + 1.35, z, yaw, 3.3, 1.8, 0.45, 0xa39d94); box(bag, x, y + 2.3, z, yaw, 2.6, 0.24, 0.42, 0x968f86);
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const k = cv.getContext('2d');
-    k.fillStyle = '#4a4844'; k.fillRect(0, 0, 512, 256); k.fillStyle = '#f2efe6'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.font = 'bold 62px "Hiragino Mincho ProN", serif'; k.fillText('日本国道最高地点', 256, 88); k.font = 'bold 66px "Hiragino Mincho ProN", serif'; k.fillText('標高 2172m', 256, 178);
+    k.fillStyle = '#4a4844'; k.fillRect(0, 0, 512, 256); k.fillStyle = '#f2efe6'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.font = 'bold 62px "Hiragino Mincho ProN", serif'; k.fillText('この道の最高地点', 256, 88); k.font = 'bold 66px "Hiragino Mincho ProN", serif'; k.fillText('標高 2172m', 256, 178);
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.35), new THREE.MeshLambertMaterial({ map: tx })); m.position.set(x + f[0] * 0.24, y + 1.38, z + f[1] * 0.24); m.rotation.y = yaw; g.add(m);
   }
