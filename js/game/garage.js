@@ -9,7 +9,7 @@ export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える�
 // パーツの種類。free = 開放しなくても選べるもの（1つ目が純正）
 export const PARTS = {
   tire: { free: ['sportRadial', 'comfort'] }, susp: { free: ['stock'] }, muffler: { free: ['stock'] }, ecu: { free: ['stock'] }, intake: { free: ['stock'] }, weight: { free: ['stock'] },
-  boost: { free: ['stock'] }, lsd: { free: ['stock'] }, gear: { free: ['stock'] }, flywheel: { free: ['stock'] }, brake: { free: ['stock'] }, aero: { free: ['stock'] }, wide: { free: ['stock'] }, steer: { free: ['stock'] },
+  boost: { free: ['stock'] }, lsd: { free: ['stock'] }, gear: { free: ['stock'] }, flywheel: { free: ['stock'] }, brake: { free: ['stock'] }, wide: { free: ['stock'] }, steer: { free: ['stock'] },
   charger: { free: ['stock'] }, disp: { free: ['stock'] }, rev: { free: ['stock'] }, body: { free: ['stock'] }, wheel: { free: ['stock'] }, shift: { free: ['stock'] }, // v0.110
   shape: { free: ['stock'] }, rim: { free: ['stock'] }, side: { free: ['stock'] }, // ホイールの形・色と、タイヤの横の飾り（car/paints.js、v0.185）。1つにつき1枚
   ...Object.fromEntries(DRESS_KINDS.map((k) => [k, { free: ['stock'] }])), // ドレスアップ（car/dressup.js、v0.186）
@@ -38,6 +38,10 @@ export class Garage {
     if (gone.length) { this.d.cars = this.d.cars.filter((c) => !HIDDEN.includes(c)); for (const c of HIDDEN) delete this.d.parts[c]; this.d.used = Math.max(0, this.d.used - gone.length); }
     // v0.188：後ろの窓の文字は「ステッカー」から「リアウインドウ」へ移した（開放も、付けていた物も引き継ぐ）
     for (const L of Object.values(this.d.parts || {})) { const k = L.indexOf('deco:glitter'); if (k >= 0) L[k] = 'rear:dcd'; } for (const f of Object.values(this.d.fit || {})) if (f.deco === 'glitter') { f.deco = 'stock'; f.rear = 'dcd'; }
+    // v0.190：「エアロ」を4つに分けた。前の「スポーツ」「大型」は、同じ大きさのフロントとウイングに引き継ぐ（開放も、付けていた物も）
+    const TO = { sport: 'small', gt: 'big' };
+    for (const [c, L] of Object.entries(this.d.parts || {})) this.d.parts[c] = [...new Set(L.flatMap((q) => (q.startsWith('aero:') ? (TO[q.slice(5)] ? ['lip:' + TO[q.slice(5)], 'wing:' + TO[q.slice(5)]] : []) : [q])))];
+    for (const f of Object.values(this.d.fit || {})) if (f.aero) { const v = TO[f.aero]; if (v) { f.lip ??= v; f.wing ??= v; } delete f.aero; }
     this.saved = this.d.m; if (!d || old >= 0 || gone.length) this.save();
   }
   save() { if (this.frozen) return; /* セーブデータを戻した直後（save.js）は、古い中身で上書きしない */ this.saved = this.d.m; try { this.store.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.warn(e); } }

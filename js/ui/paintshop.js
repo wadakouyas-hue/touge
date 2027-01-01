@@ -38,8 +38,8 @@ export class PaintShop {
     if (K0 === 'camber' || K0 === 'spacer') { this.cam.position.set(-3.2 * k, gy + 0.9 * k, mid - 13.4 * k); this.cam.lookAt(0, gy + 0.62, mid); return; } // 正面の低い所から
     if (K0 === 'rimw') { const x = -T[0] / 2, y = gy + sp.tireRadius, d = sp.tireRadius / 0.3 * 4; this.cam.position.set(x - d * 0.62, y + d * 0.16, -a - d * 0.78); this.cam.lookAt(x, y + 0.06, -a); return; } // 前寄りから、ふちの深さを見る
     if (DRESSUP[this.kind] && K0 !== 'inch') { // 全体。後ろに付く物は後ろから、屋根に載せる物は少し引いて見る
-      const K = this.kind, back = K === 'back' || K === 'tail' || K === 'rear', tall = K === 'roof' ? 1.12 : 1, h = K === 'two' || id?.startsWith('center') ? 4.6 : K === 'rear' ? 3.6 : id === 'apple' || id?.startsWith('side') ? 1.2 : 2.2, q = k * tall, y = gy + (K === 'roof' ? 0.98 : 0.78);
-      const side = id === 'apple' || id?.startsWith('side') || K === 'lift' || K === 'flap'; this.cam.position.set((side ? -12 : back ? 7 : -8) * q, y + h * q, mid + (side ? -6 : back ? 11.4 : -10.8) * q); this.cam.lookAt(0, y, mid); return; }
+      const K = this.kind, back = ['back', 'tail', 'rear', 'under', 'wing'].includes(K), tall = K === 'roof' ? 1.12 : 1, h = K === 'lip' || K === 'under' || K === 'skirt' ? 1.1 : K === 'two' || id?.startsWith('center') ? 4.6 : K === 'rear' ? 3.6 : id === 'apple' || id?.startsWith('side') ? 1.2 : 2.2, q = k * tall, y = gy + (K === 'roof' ? 0.98 : 0.78);
+      const side = id === 'apple' || id?.startsWith('side') || K === 'lift' || K === 'flap' || K === 'skirt'; this.cam.position.set((side ? -12 : back ? 7 : -8) * q, y + h * q, mid + (side ? -6 : back ? 11.4 : -10.8) * q); this.cam.lookAt(0, y, mid); return; }
     // ホイールとタイヤは、左の前輪に寄る
     const x = -sp.trackF / 2 - 0.1, y = gy + sp.tireRadius, d = sp.tireRadius / 0.3 * (this.kind === 'side' ? 3.5 : 4.6); this.cam.position.set(x - d * 0.92, y + d * 0.13, -a - d * 0.36); this.cam.lookAt(x, y + 0.08, -a);
   }

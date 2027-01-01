@@ -43,7 +43,7 @@ export function tuneFits(car, k) {
   const s = car.spec;
   if (k === 'lsd') return !!s.lsd && s.lsd.type !== 'open';
   if (k === 'split') return s.drive === 'AWD';
-  if (k === 'wingF' || k === 'wingR') return !!s.aeroKit;
+  if (k === 'wingF' || k === 'wingR') return !!(k === 'wingF' ? s.aeroF : s.aeroR);
   return true;
 }
 // 外見の「車高」「キャンバー」を付けている間、そちらで決まるつまみ（v0.188、yas「悩み中」→ 重なる所だけ固定）。戻り値 = 決めている物 'lift'・'camber'、無ければ null

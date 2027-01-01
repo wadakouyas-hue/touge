@@ -5,6 +5,7 @@ import { lampMaterials, fitLights, splitRear } from './lights.js';
 import { buildWheel } from './wheel.js';
 import { shapeRim } from './paints.js';
 import { buildKit } from './bodykit.js';
+import { dropWing } from './aero.js';
 import { buildDress, splitTone } from './dressup.js';
 import { dressOf } from './dressparts.js';
 import { rimRadius } from './wheelsize.js';
@@ -141,7 +142,7 @@ export function buildCarModel(spec, color, light = false) {
   const simple = () => [new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(rimGeo, rimMat)];
   const wheelSet = !light ? [] : light === 'ghost' ? wheels.map((w, i) => new Wheels(rimSet ? rimSet[i < 2 ? 0 : 1] : simple(), [w])) : rimSet && rimSet[0] !== rimSet[1] ? [new Wheels(rimSet[0], wheels.slice(0, 2)), new Wheels(rimSet[1], wheels.slice(2))] : [new Wheels(rimSet ? rimSet[0] : simple(), wheels)];
 
-  let kit = null, kitP = {}, body3d = null, slim = null, live = null, dressM = {}, glowG = null, tone = null, rearLens = []; // dressM = 見た目のパーツの材質、glowG = 補助灯、tone = 塗り分けを元に戻す関数（dressup.js）
+  let kit = null, kitP = {}, body3d = null, slim = null, live = null, dressM = {}, glowG = null, tone = null, bare = null, rearLens = []; const copies = new Map(); // bare = 純正の羽を戻す関数、copies = 別に描く灯（元の部品 → 画面の部品） // dressM = 見た目のパーツの材質、glowG = 補助灯、tone = 塗り分けを元に戻す関数（dressup.js）
   const fitWidth = () => wheels.forEach((w, i) => { const d = i < 2 ? 0 : spec.tireStagger || 0; w.spinG.scale.x = ((spec.tireWidth || tw0) + d) / (tw0 + d); }); // 形を作った時と今の幅が違う時だけ、横に伸び縮みさせる
   const m = {
     root, body, wheels, lamps, lampM, wheelSet, // wheelSet は、車輪（steerG）と同じ親の、後ろに入れる
@@ -158,12 +159,13 @@ export function buildCarModel(spec, color, light = false) {
       if (kitP.back === 'spare') m.setKit(); else fitWidth(); // 背面タイヤも同じホイールにする
       for (const e of old) e.geometry.dispose();
     },
-    // 見た目のパーツ（羽・オーバーフェンダー）と、タイヤの幅を合わせる。p = { aero, wide }
+    // 見た目のパーツ（オーバーフェンダー・エアロ・ドレスアップ）と、タイヤの幅を合わせる。p = { wide, と dressparts.js の種類 }
     setKit(p = kitP) {
       kitP = p; fitWidth();
       if (!body3d) return;
       if (kit) { body.remove(kit); kit.traverse((o) => o.geometry?.dispose()); kit = null; } if (glowG) { body.remove(glowG); for (const o of glowG.children) { live?.delete(o); const k = lamps.indexOf(o); if (k >= 0) lamps.splice(k, 1); o.geometry.dispose(); } glowG = null; } tone?.(); tone = null;
-      if (p.wide === 'wide' || (p.aero && p.aero !== 'stock')) { kit = buildKit(body3d, spec, p, { paint, dark }); }
+      bare?.(); bare = p.wing && p.wing !== 'stock' ? dropWing(body3d, spec) : null; for (const [o, q] of copies) q.geometry = o.geometry; // 純正の羽を外す・戻す
+      if (p.wide === 'wide') { kit = buildKit(body3d, spec, p, { paint, dark }); }
       const dr = buildDress(body3d, spec, p, Object.assign(dressM, { paint, dark, lamp }), () => rimSet?.[1] || simple()); // ドレスアップ（v0.186）
       if (dr.children.length) { const G = dr.userData.glow; if (G.length) { glowG = new THREE.Group(); glowG.add(...G); glowG.position.copy(body3d.position); body.add(glowG); } (kit ||= new THREE.Group()).add(...dr.children); }
       if (kit) { kit.position.copy(body3d.position); if (!light) body.add(kit); }
@@ -198,7 +200,7 @@ export function buildCarModel(spec, color, light = false) {
       outer.visible = false; body3d = g; lamps.length = 0;
       if (light) { // 光る物・透けた物・立ち上がる灯だけを別に描く。3Dモデルそのものは、形の元として持っておくだけ
         const moving = new THREE.Group(), glow = new Set([...Object.values(lampM), clear]), pop = m.lamp.pop; live = new Set(pop ? [pop] : []); moving.position.copy(g.position); body.remove(outer);
-        g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), copy = (o) => { const q = o.clone(); inv.clone().multiply(o.matrixWorld).decompose(q.position, q.quaternion, q.scale); moving.add(q); return q; };
+        g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), copy = (o) => { const q = o.clone(); if (o.isMesh) copies.set(o, q); inv.clone().multiply(o.matrixWorld).decompose(q.position, q.quaternion, q.scale); moving.add(q); return q; };
         g.traverse((o) => { if (o.isMesh && glow.has(o.material) && !(pop && (o.parent === pop || o.parent.parent === pop))) live.add(o); });
         for (const o of live) { const q = copy(o); if (o === pop) { m.lamp.pop = q; } else if (newLamps.includes(o)) lamps.push(q); }
         body.add(moving);

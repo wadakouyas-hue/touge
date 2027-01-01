@@ -6,6 +6,10 @@ import { Garage, TICKET_M } from '../js/game/garage.js';
 import { applyEngineParts, enginePower } from '../js/car/engineparts.js';
 let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? 'OK ' : 'NG ', t); };
 const st = () => ({ d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = v; } });
+{ // v0.190：前の「エアロ」は、同じ大きさのフロントとウイングに引き継ぐ
+  const s = st(); s.setItem('touge.garage', JSON.stringify({ v: 1, m: 50000, used: 2, cars: ['ep3', 'zn8'], courses: ['asakawa'], parts: { ep3: ['aero:gt'], zn8: ['aero:sport', 'aero:gt'] }, fit: { ep3: { aero: 'gt' }, zn8: { aero: 'sport' } } }));
+  const g = new Garage({ car: 'ep3', course: 'asakawa' }, s), a = g.fit('ep3'), b = g.fit('zn8'); ok(a.lip === 'big' && a.wing === 'big' && a.skirt === 'stock' && b.lip === 'small' && b.wing === 'small' && g.hasPart('zn8', 'wing', 'big') && g.tickets === 8, '前のエアロの引き継ぎ');
+}
 {
   const s = st(); let g = new Garage({ car: 'zn8', course: 'togakushi' }, s);
   ok(g.has('cars', 'ep3') && g.has('cars', 'zn8') && !g.has('cars', 'er34') && g.has('courses', 'asakawa') && g.has('courses', 'togakushi') && g.tickets === 0, '初めの状態');

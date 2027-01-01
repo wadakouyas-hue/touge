@@ -3,6 +3,7 @@
 import { mudFits, widthFits, tireMm } from './tires.js';
 import { sizeMass, rimRadius, rimOut } from './wheelsize.js';
 import { DRESSUP, dressFits, dressOf } from './dressparts.js';
+import { STOCK_WING } from './stockwing.js';
 import { WIDE_LIP, FACE } from './widefit.js';
 import { tuned, pct } from './tuning.js';
 import { engineFits } from './engineparts.js';
@@ -29,10 +30,8 @@ const STOCK_CLA = {
   probox_ncp160v: [-0.13, -0.13], march_ak12: [-0.08, -0.05], beat_pp1: [-0.06, -0.07], alfa156_gta: [-0.07, -0.07], svx_cxw: [-0.05, -0.06], brera_939: [-0.06, -0.07], accord_cl1: [-0.07, -0.03], primera_p10: [-0.07, -0.04], m635csi_e24: [-0.06, -0.05], gtv_916: [-0.06, -0.05], century_gzg50: [-0.09, -0.09], crosstrek_tb: [-0.09, -0.08], comfort_gtz: [-0.08, -0.07], fielder_zze123: [-0.07, -0.09], alfa_8c: [0.02, 0.05], s2000_ap1: [-0.05, -0.05],
   tocot_la550s: [-0.12, -0.12], alphard_agh40w: [-0.18, -0.16], sambar_tt2: [-0.15, -0.12], canter_dump: [-0.20, -0.15],
 };
-const AERO = {
-  sport: { f: 0.14, r: 0.20, cd: 0.02 },  // 前の下の板と小さめの羽
-  gt: { f: 0.32, r: 0.46, cd: 0.07 },     // 大きい前の板と、支柱つきの大きな羽
-};
+// 純正の羽が後ろを押さえている分 [推]。外した時・ほかの羽に替えた時に、上の表の値から引く。表に無い車は 0.03
+const WING_CLA = { evo6_tme: 0.09, evo7_ct9a: 0.09, impreza_22b: 0.08, rx7_fd3s: 0.06, er34: 0.05, pajero_v55w: 0.05, delta_evo2: 0.05, accord_cl1: 0.04, altezza_sxe10: 0.04 };
 // オーバーフェンダー（v0.189 から、見た目と空気抵抗だけ。タイヤの幅は変えない、yas 2027-01-02）とツライチ（v0.188 から、オーバーフェンダーだけでは車輪を外へ出さない、yas 2027-01-02）：gap = フェンダーの面からタイヤの面までの引っ込み、max = 片側に出す上限
 export const STEER_K = 1.3, WIDE = { cd: 0.015, gap: 0.003, max: 0.16 }, FLYWHEEL = 0.72, FINAL = 1.1;
 const MAX_STEER = 0.9; // 切れ角の上限 rad（約52°）
@@ -54,7 +53,6 @@ export const WHEEL = { mass: 0.86, inertia: 0.8 };
 //   クイックシフト（手で変速する車だけ）：変速にかかる時間の倍率
 export const SHIFT_K = 0.7;
 
-const TRUCK = ['sambar_tt2', 'canter_dump']; // 荷台があるので羽は付けない
 // その車に付けられるパーツか
 export function partFits(spec, kind, id) {
   if (id === 'stock') return true; if (DRESSUP[kind]) return dressFits(spec, kind, id);
@@ -62,12 +60,11 @@ export function partFits(spec, kind, id) {
   if (kind === 'tire') return id !== 'mud' || mudFits(spec.id);
   if (kind === 'shift') return !spec.automatic;
   if (kind === 'flywheel') return !spec.hybrid; // エンジンが車輪とつながっていない
-  if (kind === 'aero') return !TRUCK.includes(spec.id);
   if (kind === 'gear' && id === 'cross') return !spec.automatic;
   return true;
 }
 
-// p = { lsd, gear, flywheel, brake, aero, steer, wide, body, wheel, shift }（無い物は純正）。純正の値は spec.stockDrive に残すので、何度呼んでもよい
+// p = { lsd, gear, flywheel, brake, steer, wide, body, wheel, shift }（無い物は純正）。純正の値は spec.stockDrive に残すので、何度呼んでもよい
 export function applyDriveParts(car, p = {}) {
   const s = car.spec, on = (k) => (p[k] && partFits(s, k, p[k]) ? p[k] : 'stock');
   const S = s.stockDrive ||= { lsd: s.lsd, gears: s.gears, finalDrive: s.finalDrive, engineInertia: s.engineInertia, brakeF: s.brakeF, brakeR: s.brakeR, cdA: s.cdA, maxSteer: s.maxSteer, trackF: s.trackF, trackR: s.trackR, wheelMass: s.wheelMass, wheelInertia: s.wheelInertia };
@@ -90,10 +87,11 @@ export function applyDriveParts(car, p = {}) {
   const w = on('wide') === 'wide'; s.wideBody = w; // 車輪を外へ出すのはハブスペーサー
   s.spacer = on('spacer'); s.camX = dressOf('camber', on('camber'))?.deg || 0; s.camK = 1 + 0.012 * s.camX; // 傾けた分、路面に触れる面が減る [推] // 外見の「足元」（v0.187）。キャンバーは setSuspension で足す
   fitTrack(car);
-  let A = AERO[on('aero')]; s.aeroKit = !!A; const c = STOCK_CLA[s.id] || DEFAULT;
-  if (A && tuned(t, 'wingF', 'wingR')) { const f = pct(t, 'wingF'), r = pct(t, 'wingR'); A = { f: A.f * f, r: A.r * r, cd: A.cd * (0.3 * f + 0.7 * r) }; }
-  s.clA = [c[0] + (A?.f || 0), c[1] + (A?.r || 0)];
-  s.cdA = S.cdA + (A?.cd || 0) + (w ? WIDE.cd : 0);
+  // エアロ（v0.190）：フロント・サイド・リア・ウイングの分を足す。調整の「前の板」はフロント、「後ろの羽」はウイングの効きだけを変える
+  const A = ['lip', 'skirt', 'under', 'wing'].map((k) => dressOf(k, on(k))), q = [pct(t, 'wingF'), 1, 1, pct(t, 'wingR')], c = STOCK_CLA[s.id] || DEFAULT, sum = (v) => A.reduce((a, p, i) => a + (p?.[v] || 0) * q[i], 0);
+  s.aeroF = !!A[0]; s.aeroR = !!A[3]?.r;
+  s.clA = A.some(Boolean) ? [c[0] + sum('f'), c[1] + sum('r') - (A[3] && STOCK_WING[s.id] ? WING_CLA[s.id] ?? 0.03 : 0)] : [c[0], c[1]];
+  s.cdA = S.cdA + sum('cd') + (w ? WIDE.cd : 0);
 }
 // 左右のタイヤの間（トレッド）。見た目の車輪もこの値（車輪の取り付け点 hp）に置くので、見た目と走りの計算はいつも同じ。
 // タイヤの幅・車高・キャンバーが変わった時も呼ぶ（vehicle.js の setTire と setSuspension）

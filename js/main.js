@@ -6,7 +6,7 @@ import { CARS, carById } from './car/cars.js';
 import { carCard, HIDDEN } from './car/info.js';
 import { Picker, carItems, carTools, courseItems } from './ui/picker.js';
 import { PaintShop } from './ui/paintshop.js';
-import { dressName, DRESSUP, DRESS_KINDS, dressNow, dressOf, liftOf, leanOf } from './car/dressparts.js';
+import { dressName, AERO, DRESSUP, DRESS_KINDS, dressNow, dressOf, liftOf, leanOf } from './car/dressparts.js';
 import { Neon } from './car/neon.js';
 import { paintById, paintHex, rimById, sideById, shapeById } from './car/paints.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
@@ -66,7 +66,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.189.0';
+export const VERSION = '0.190.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -197,7 +197,7 @@ car.setWeight(fit.weight); car.setSuspension(fit.susp);
 applyEngineParts(spec, fit);
 const ffb = new FFB();
 const model = buildCarModel(spec, LESSON ? AIS.crx.color : paintHex(spec, fit.paint), TOUCH);
-scene.add(model.root); const kitNow = () => ({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide, ...(LESSON ? {} : dressNow(spec, fit)) }), neon = new Neon(scene, spec), showKit = () => { const k = kitNow(); model.setKit(k); neon.set(k.neon); }; showKit();
+scene.add(model.root); const kitNow = () => ({ wide: fit.wide, ...(LESSON ? {} : dressNow(spec, fit)) }), neon = new Neon(scene, spec), showKit = () => { const k = kitNow(); model.setKit(k); neon.set(k.neon); }; showKit();
 const wheelsNow = () => ({ shape: shapeById(fit.shape)?.rim ?? null, rim: rimById(fit.rim)?.hex ?? null, side: sideById(fit.side) ?? null, mud: fit.tire === 'mud', width: spec.tireWidth, inch: spec.inchUp || 0, rimw: spec.rimJ || 0 }), showWheels = () => { if (!LESSON) model.setWheels(wheelsNow()); }; showWheels(); // ホイールの色とタイヤの見た目（v0.185）
 for (const w of model.wheels) scene.add(w.steerG);
 for (const w of model.wheelSet) scene.add(w);
@@ -238,7 +238,7 @@ const ghosts = {};
 function ghostOf(who) { // who = AIS の名前、null = 自分のベスト
   const ai = who && AIS[who], k = who || 'best'; if (ghosts[k]) return ghosts[k];
   const sp = ai ? carById(ai.car) : spec, m = buildCarModel(sp, ai ? ai.color : 0x9fd0ff, TOUCH && 'ghost'), a = sp.wheelbase * (1 - sp.frontWeight), G = { spec: sp, model: m, root: m.root, wheels: m.wheels, mats: new Set() };
-  if (!ai) m.setKit({ aero: partFits(spec, 'aero', fit.aero) ? fit.aero : 'stock', wide: fit.wide });
+  if (!ai) { const k = dressNow(spec, fit); m.setKit({ wide: fit.wide, ...Object.fromEntries(Object.keys(AERO).map((q) => [q, k[q]])) }); }
   m.wheels.forEach((w, i) => { w.steerG.position.set((i % 2 ? 1 : -1) * (i < 2 ? sp.trackF : sp.trackR) / 2, 0, i < 2 ? -a : sp.wheelbase - a); m.root.add(w.steerG); });
   for (const w of m.wheelSet) m.root.add(w);
   const style = () => { m.root.traverse((o) => { if (o.material && !o.material.userData.ghost) { o.material = o.material.clone(); o.material.userData.ghost = true; o.material.transparent = true; o.material.depthWrite = !!ai; G.mats.add(o.material); } if (!ai) o.castShadow = false; }); G.fade(G.op); };
@@ -429,11 +429,11 @@ const FIT = {
 };
 FIT.charger = FIT.disp = FIT.rev = FIT.boost;
 FIT.width = FIT.inch = FIT.rimw = () => { const h = spec.cgHeight; car.setParts(fit); car.setTire(fit.tire, widthOf()); car.setWeight(fit.weight); car.pos.y += spec.cgHeight - h; car.resetTireTemps(); showWheels(); syncPaint(); }; // タイヤとリムの大きさ（car/wheelsize.js）。リムの幅は、タイヤの幅に付いて変わる
-for (const k of ['lsd', 'gear', 'flywheel', 'brake', 'aero', 'steer']) FIT[k] = () => { car.setParts(fit); input.steerK = spec.maxSteer / spec.stockDrive.maxSteer; if (k === 'aero') showKit(); };
+for (const k of ['lsd', 'gear', 'flywheel', 'brake', 'steer']) FIT[k] = () => { car.setParts(fit); input.steerK = spec.maxSteer / spec.stockDrive.maxSteer; };
 FIT.shift = () => car.setParts(fit);
 FIT.paint = () => { if (!LESSON) model.setColor(paintHex(spec, fit.paint)); }; // 色だけ。走りは変わらない
 FIT.shape = FIT.rim = FIT.side = showWheels;
-for (const k of DRESS_KINDS) FIT[k] ||= showKit; FIT.lift = () => FIT.susp(); FIT.camber = FIT.spacer = () => FIT.tune(); // ドレスアップ（car/dressparts.js）。走りに効くのは、足元の車高・キャンバー・ハブスペーサーだけ
+for (const k of DRESS_KINDS) FIT[k] ||= showKit; FIT.lift = () => FIT.susp(); for (const k of Object.keys(AERO)) FIT[k] = () => { car.setParts(fit); showKit(); }; FIT.camber = FIT.spacer = () => FIT.tune(); // ドレスアップ（car/dressparts.js）。走りに効くのは、足元とエアロ
 FIT.body = FIT.wheel = () => { car.setParts(fit); car.setTire(fit.tire, widthOf()); car.setWeight(fit.weight); };
 FIT.wide = () => { car.setParts(fit); showKit(); };
 // 細かい調整（car/tuning.js）：つまみを動かすたびに、パーツ → タイヤ → 足回りの順に入れ直す
@@ -458,7 +458,6 @@ const PART_UI = {
   flywheel: ['mFly', [['stock', '純正'], ['light', '軽量（回転の上がり下がりが速い）']]],
   brake: ['mBrake', [['stock', '純正'], ['sport', '強化（効きが強く、長い下りでも熱で弱りにくい）'], ['big', '大径（効きがさらに強く、熱にとても強い）']]],
   steer: ['mSteer', [['stock', `純正 ${deg(spec.stockDrive.maxSteer)}°`], ['wide', `切れ角アップ ${deg(Math.min(Math.max(spec.stockDrive.maxSteer, 0.9), spec.stockDrive.maxSteer * 1.3))}°（小回り・横滑りの立て直し）`]]],
-  aero: ['mAero', [['stock', '純正'], ['sport', 'スポーツ（前の板と小さめの羽）'], ['gt', '大型（大きな羽・高速で安定、最高速は下がる）']]],
   wide: ['mWide', [['stock', '純正'], ['wide', `オーバーフェンダー（フェンダーが太く張り出す）`]]],
   weight: ['mWeight', [['stock', `純正 ${spec.stockMass.toLocaleString()}kg`], ['light', `軽量化 ${(spec.stockMass - weightCut(spec.stockMass)).toLocaleString()}kg（-${weightCut(spec.stockMass)}kg）`], ['max', `徹底した軽量化 ${(spec.stockMass - weightCut(spec.stockMass, 'max')).toLocaleString()}kg（-${weightCut(spec.stockMass, 'max')}kg）`]]],
 };

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLYPH } from './wheel.js';
 import { dressOf } from './dressparts.js';
 import { rearArt } from './rearart.js';
+import { buildAero } from './aero.js';
 
 // 車体の面。軸に沿った線だけを当てるので、面を 8cm のマスに分けておくと速い（iPhone でも待たせない）
 export class Surf {
@@ -53,13 +54,14 @@ const strokes = (word) => [...word].flatMap((ch, i) => GLYPH[ch].map(([a, b, c, 
 
 // g = glb、p = dressNow の結果、mats = { paint, dark, lamp }、wheel() = 今の後輪の部品（背面タイヤ用）。戻り値の userData.glow = 灯として光る物（別に描く）
 export function buildDress(g, spec, p, mats, wheel) {
-  const out = new THREE.Group(); if (!['roof', 'nose', 'back', 'snorkel', 'flap', 'deco', 'rear', 'pin', 'hook'].some((k) => p[k] && p[k] !== 'stock')) return out;
+  const out = new THREE.Group(); if (!['lip', 'skirt', 'under', 'wing', 'roof', 'nose', 'back', 'snorkel', 'flap', 'deco', 'rear', 'pin', 'hook'].some((k) => p[k] && p[k] !== 'stock')) return out;
   const S = new Surf(g), B = new Bag(), W = spec.width, L = spec.length, wb = spec.wheelbase / 2, front = -(wb + (spec.frontOverhang ?? 0.86)), rear = front + L;
   const top = (x, z) => S.top(x, z)?.[0] ?? 0, H = Math.max(...Array.from({ length: 24 }, (_, i) => top(0.2, front + L * (0.35 + i * 0.022))));
   // 屋根の範囲：中央寄りの線が、いちばん高い所から 9cm 以内
   const Z = Array.from({ length: Math.floor(L / 0.04) }, (_, i) => front + i * 0.04).filter((z) => top(0.25, z) > H - 0.09), r0 = Z[0] ?? 0, r1 = Z.at(-1) ?? 1, rl = r1 - r0, zm = (r0 + r1) / 2;
   let xr = 0.35; for (let x = 0.35; x < W / 2; x += 0.02) if (top(x, zm) > H - 0.1) xr = x; xr -= 0.035; // 屋根の端
   const peak = (z) => Math.max(...[0, 0.5, 0.8, 1].map((k) => top(xr * k, z)));
+  buildAero(S, B, spec, p);
   const roof = p.roof || 'stock';
   if (roof === 'rail') for (const s of [-1, 1]) {
     const a = r0 + rl * 0.1, b = r1 - rl * 0.04, n = 9, P = Array.from({ length: n }, (_, i) => { const z = a + (b - a) * i / (n - 1); return [s * xr, top(xr, z) + (i && i < n - 1 ? 0.05 : 0.004), z]; }); B.tube('metal', P, 0.016, 8, 1.1);

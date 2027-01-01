@@ -1,6 +1,7 @@
 // ドレスアップの一覧と、付けられる車（v0.186）。形は dressup.js（3Dの部品を読まないよう、走りの計算と試験が使う物だけをここに分ける）
 import { mudFits } from './tires.js';
 import { WIDE_LIP } from './widefit.js';
+import { STOCK_WING } from './stockwing.js';
 import { inchFits, inchText, sizeText, jText } from './wheelsize.js';
 
 const TRUCK = ['sambar_tt2', 'canter_dump'], SOFT = ['beat_pp1', 's2000_ap1']; // 荷台のある車、屋根が幌の車
@@ -16,6 +17,22 @@ export const DRESSUP = {
     { id: 'up75', name: 'リフトアップ 75mm', m: 0.075, text: '車体を75mm持ち上げます。タイヤのまわりのすき間が大きく見えます。重心がかなり上がるので、速く曲がると転ぶことがあります。', g: 'M8 47v-9M5 41l3-3 3 3M8 36v-8M5 31l3-3 3 3' },
     { id: 'down40', name: 'シャコタン 40mm', m: -0.04, k: 1.5, text: '車体を40mm下げます。ばねも硬くなり、カーブでの傾きが減ります。', g: 'M8 29v9M5 35l3 3 3-3' },
     { id: 'down70', name: 'シャコタン 70mm', m: -0.07, k: 2.1, text: '車体を70mm下げます。ばねがかなり硬くなり、荒れた道でははねやすく、車体の底が路面に触れて火花が出ることがあります。', g: 'M8 29v9M5 35l3 3 3-3M8 19v8M5 24l3 3 3-3' }] },
+  // エアロ（v0.190、yas 2027-01-02。前は「スポーツ」「大型」の2つだけ）。形は aero.js。走りも変わる：f・r = 前と後ろを路面へ押しつける力、cd = 空気抵抗（どちらも m²）[推]
+  lip: { title: 'フロント', none: '純正', L: [
+    { id: 'small', name: 'リップスポイラー', f: 0.14, r: 0, cd: 0, text: 'バンパーの下に付く、車体と同じ色の薄い板です。速い時に、前のタイヤが少し路面に押しつけられます。', g: 'M4 44h12M5 41h8' },
+    { id: 'big', name: '大型スプリッター', f: 0.32, r: 0, cd: 0.015, text: '前へ大きく張り出す黒い板と、角の小さな羽です。前のタイヤを強く押しつけますが、空気抵抗が増えます。', g: 'M1 44.500h17M2 44.500v-5M9 37l6-2M9 40.500l5-1.500' }] },
+  skirt: { title: 'サイド', none: '純正', L: [
+    { id: 'small', name: 'サイドスカート', f: 0.01, r: 0.01, cd: 0, text: 'ドアの下に付く、車体と同じ色の張り出しです。走りはほとんど変わりません。', g: 'M25 42h22M25 39.500h22' },
+    { id: 'big', name: '大型サイドステップ', f: 0.02, r: 0.03, cd: 0.003, text: '横へ大きく張り出す黒い板です。後ろのタイヤの手前に、小さな縦の板が付きます。', g: 'M25 43.500h23M44 43.500l4-7v7' }] },
+  under: { title: 'リア', none: '純正', L: [
+    { id: 'small', name: 'リアアンダースポイラー', f: 0, r: 0.03, cd: 0, text: '後ろのバンパーの下に付く、車体と同じ色の張り出しです。走りは少しだけ変わります。', g: 'M58 42h10M60 39.500h8' },
+    { id: 'big', name: '大型ディフューザー', f: 0, r: 0.08, cd: 0.006, text: '後ろの下に付く、黒い板と縦の仕切りです。車体の下を流れる空気で、後ろのタイヤを押しつけます。', g: 'M56 45l13-5M60 46v-3.500M64 46v-5M68 46v-6' }] },
+  wing: { title: 'ウイング', none: (s) => (STOCK_WING[s.id] ? '純正のウイング' : '純正（ウイング無し）'), L: [
+    { id: 'none', name: 'ウイング無し', f: 0, r: 0, cd: 0, text: '純正のウイングを外して、すっきりした後ろ姿にします。速い時に、後ろが少し軽くなります。', g: 'M56 17l8 7M64 17l-8 7' },
+    { id: 'duck', name: 'トランクスポイラー 小', f: 0, r: 0.05, cd: 0.004, text: 'トランクの後ろの端に付く、低い張り出しです。箱形の車では、屋根の後ろの端に付きます。', g: 'M58 25l8-2.500v3' },
+    { id: 'duck2', name: 'トランクスポイラー 大', f: 0, r: 0.11, cd: 0.01, text: 'トランクの後ろの端から、大きく立ち上がる張り出しです。箱形の車では、屋根の後ろへ長く伸びます。', g: 'M56 25l11-6v7' },
+    { id: 'small', name: 'ウイング 小', f: 0, r: 0.2, cd: 0.02, text: '左右の足で支える、車体と同じ色の低いウイングです。速いカーブで、後ろが安定します。', g: 'M55 19h12M59 19v6M64 19v6' },
+    { id: 'big', name: 'ウイング 大', f: 0, r: 0.46, cd: 0.055, text: '黒い大きなウイングです。速いカーブで後ろがとても安定しますが、最高速は下がります。', g: 'M53 13h16M53 10v6M69 10v6M58 13v12M64 13v12' }] },
   // 足まわり（v0.187、yas 2027-01-01）。走りも変わる。deg = 純正に足すキャンバー °、m = 片側で外へ出す量 m [推]
   camber: { title: 'キャンバー', none: '純正の角度', L: [
     { id: 'deg6', name: '鬼キャンバー 6°', deg: -6, text: 'タイヤの上側を内側へ6°倒します。加速とブレーキは弱くなります。背の高い車は、グリップの高いタイヤだと転びやすくなります。', g: 'M15 33l2 14M57 33l-2 14' },
@@ -76,6 +93,7 @@ export const DRESSUP = {
     { id: 'center-w', name: '白い2本ライン', hex: 0xf0f0ea, text: '前から後ろまで続く、2本の白いラインです。' }, { id: 'center-k', name: '黒い2本ライン', hex: 0x1b1d20, text: '前から後ろまで続く、2本の黒いラインです。' },
     { id: 'side-w', name: '白いサイドライン', hex: 0xf0f0ea, text: '車体の横に、白いラインと文字「SHINSHU」を貼ります。' }, { id: 'side-k', name: '黒いサイドライン', hex: 0x1b1d20, text: '車体の横に、黒いラインと文字「SHINSHU」を貼ります。' }, { id: 'side-r', name: '赤いサイドライン', hex: 0xb31c22, text: '車体の横に、赤いラインと文字「SHINSHU」を貼ります。' }] },
 };
+export const AERO = { lip: 1, skirt: 1, under: 1, wing: 1 }; // エアロの種類（ゴーストの自分の車にも付く）
 export const DRESS_KINDS = Object.keys(DRESSUP);
 export const dressOf = (kind, id) => DRESSUP[kind].L.find((p) => p.id === id);
 // 画面に出す名前と説明（大きさの2つは、車とタイヤの幅で変わる）。id = 'stock' は何も付けない時
@@ -92,6 +110,7 @@ export function dressFits(spec, kind, id) {
   if (c === 'canter_dump' && ['lift', 'camber', 'spacer'].includes(kind)) return false; // 後輪が2本ずつの大きなトラック
   if (kind === 'lift' && liftOf(id) < 0) return true; if (kind === 'camber') return true; if (kind === 'spacer') return id !== 'flush' || !!WIDE_LIP[c]; if (kind === 'pin') return !truck;
   if (kind === 'lift' || kind === 'snorkel') return mudFits(c) && (kind === 'lift' || !truck); // スポーツカー以外
+  if (kind in AERO) return !truck && (id !== 'none' || !!STOCK_WING[c]);
   if (kind === 'roof') return !soft && !truck && !(id === 'rail' && RAILED.includes(c));
   if (kind === 'nose') return id === 'guard' ? mudFits(c) : id === 'bar' ? !soft && !truck : true;
   if (kind === 'back') return UPRIGHT.includes(c) && !(id === 'spare' && SPARED.includes(c));

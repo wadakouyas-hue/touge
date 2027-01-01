@@ -69,7 +69,7 @@
   - ブレーキの熱: car.brakeTemp（4輪）、純正は450℃から効きが落ち 800℃で6割。弱ると画面に案内。道に戻しても冷めない、スタートからやり直すと冷める
   - 切れ角アップの時、ハンドルを回す角度の上限は同じ（切れが速くなる）。コントローラー・キーボード・iPhone は速い時の切れ角が純正と同じになるように抑える（input.js steerK）
   - 見た目: js/car/bodykit.js が、車体の面に線を当てて形に沿った板・羽・フェンダーを作る（車ごとの数字は無い）。model.setKit()
-  - AI の CR-X はこれらを付けていない。確認は `node tools/test_drive_parts.mjs [0〜2]`、`node tools/test_setup_ui.mjs`、`node tools/shot_kit.mjs x.png ep3,zn8 gt`
+  - AI の CR-X はこれらを付けていない。確認は `node tools/test_drive_parts.mjs [0〜2]`、`node tools/test_setup_ui.mjs`
 - ボディカラー（v0.143、yas 2026-12-28「チケット1枚消費でボディカラー変更」「架空の色で構わない」）: 設定「車」#mPaint。色の表は js/car/paints.js（16色、名前も色も Claude が決めた架空の物。id は開放の記録に残るので変えない）、画面は js/ui/paintshop.js（picker.js の選択画面＋その色で塗った今の車の絵。ゲームの描画を借りて描き、すぐ描き直す）。1色につき1枚・車ごと、純正の色へはいつでも無料で戻せる（Claude が決めた）。garage の PARTS.paint に入る。塗り替わるのは材質 body だけ。見た目だけ＝AI の作り直し不要。レクチャー・AI・自分のゴーストの色は変えない。車の選択画面の絵は純正の色のまま、色の印 .pkDot を付ける。確認は `node tools/test_paint_ui.mjs <保存先> [phone]`
 - チケットと開放（画面での名前は「りんごチケット」、yas 2026-12-23、v0.41.1。v0.40 で追加）: js/game/garage.js。5km（v0.54、yas 2026-12-24。前は10km）走るごとに1枚。数え方は「総距離÷5km−使った枚数」なので、前に走った分も5kmごとに数え直される。もらった時は js/ui/ticket.js のマーク（SVG）がタイムの下に3.6秒出て、小さな音 sound.chime()（全車共通、走った距離は main.js の物理ループで足す）。車・コース・パーツ（タイヤの種類・サスペンション・マフラー・ECU・吸気・軽量化の、純正以外の選択肢1つ）を1枚で開放。パーツの開放と付けている物（fit）は車ごと。保存は localStorage touge.garage（ブラウザごと）。Claude が決めた点: 初めから使えるのは EP3・浅川ループラインと、更新した時に選んでいた車・コース、コンフォートタイヤとタイヤの幅は無料、エムウェーブも1種目1枚。選んだだけでは使わず、ボタンを押して開放（車・コースは2回押し）
   - デベロッパーモード（v0.44、yas 2026-12-23「パスワードでチケット不要に。俺が試す用」）: 設定「車」のいちばん下。garage.dev = true の間は has / hasPart が全部 true。開放の記録とチケットは変えず、終わると元に戻る（開放していない車・コースを使っていたら EP3・浅川へ）。localStorage touge.dev、ブラウザごと。repo にはハッシュだけ（garage.js DEV_HASH、変える時は新しいパスワードの SHA-256 に）。公開リポジトリで4桁なので、本気で調べれば破れる＝遊びの鍵。確認は `PW=… node tools/test_dev.mjs /tmp/x [phone]`
@@ -655,6 +655,11 @@
   - ツライチは残した（リム幅 = 太さ、ツライチ = 出す位置）。リムのふちで計算し直し、出っぱった分は中へも最大70mm 戻す
   - オーバーフェンダーは見た目と空気抵抗だけになった（タイヤの幅 +20mm は廃止、yas）
   - 背の高い車は、太いグリップの高いタイヤで大きく切り続けると転ぶ。確認は `node tools/test_size.mjs <0〜2>`、絵は shot_dress.mjs の width・inch・rimw
+- エアロを4つに分けた（v0.190、yas 2027-01-02）。上の「パーツの aero（sport / gt）」は廃止。数値はすべて [推]
+  - 設定「外見」の「エアロ」: dressparts.js の lip（フロント）・skirt（サイド）・under（リア）= small / big、wing = none・duck・duck2（トランクスポイラー）・small・big。空気の力 f・r・cd も同じ表にあり、driveparts.js が足す。形は js/car/aero.js（車体の面に線を当てて沿わせる。車ごとの数字は無い）。トラック2台は不可
+  - 純正以外のウイングを選ぶと純正の羽を外す: aero.js dropWing が、js/car/stockwing.js の箱に入る面のかたまりだけを3Dモデルから除く。表は `node tools/make_stockwing.mjs`（check で確かめるだけ）が作る。**車を足した時・後ろの形を直した時は作り直し**、`node tools/shot_dress.mjs x.png <車,…> '[{"wing":"none"}]'` で羽だけが消えたか見る（自動で見つからない脚は LEG、黒い羽は DARK に書く）。表に無い車は「ウイング無し」を出さない。羽を外した時に減る力は driveparts.js の WING_CLA
+  - 屋根の後ろ端が車の後ろ端から75cm以内で、その先が急に下がる車は屋根に、ほかはトランクの端に付く
+  - 前に持っていた sport → lip small ＋ wing small、gt → lip big ＋ wing big に garage.js が引き継ぐ。何も付けない時の計算は前と同じ＝AI の作り直し不要。tools/shot_kit.mjs は削除（shot_dress.mjs を使う）
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
   - 時計を止めて1コマずつ描くので、描画が遅くても動きはなめらか。音は別に実際の時間で録る。破裂音と火は抽選せず、表の時刻に出す
