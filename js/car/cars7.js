@@ -849,4 +849,34 @@ const Z3M = make({ // BMW Z3 Mクーペ 3.2（1999年、S50、5MT、FR）。寸�
   meter: { tachMax: 9, red: 7600, sweep: 240, speed: 'needle', speedMax: 280, face: '#14161a', num: '#f4f4f4', needle: '#e8402a', light: '#ff8a2a' },
   frontOverhang: 0.7, color: 0x1f4fb4, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M];
+const FORESTER_SH5 = make({ // スバル フォレスター 2.0XT（SH5、2007年、5MT、AWD）。寸法・重さ・出力・変速比・トレッド・回転半径は中古車の型録。重さの配分・重心・ばね・ハンドルの比・過給の回り方・cdA は [推]
+  id: 'forester_sh5', name: 'Subaru Forester 2.0XT (SH5, 2007, 5MT)', engineLayout: 'b4', cc: 1994,
+  exhaust: { spread: 0.25, merge: '4-2-1', pipeLen: 2.4, pipeDia: 57, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
+  length: 4.56, width: 1.78, height: 1.675, wheelbase: 2.615, trackF: 1.53, trackR: 1.53,
+  mass: 1460, frontWeight: 0.58, cgHeight: 0.6, wheelMass: 21, tireSize: [225, 55, 17],
+  hz: [1.35, 1.45], turnR: 5.3, steerRatio: 16.5,
+  idleRpm: 700, redline: 6500, limiter: 6700, engineInertia: 0.18,
+  power: { ps: 230, psRpm: 5600, nm: 319, nmRpm: 2800 },
+  torqueCurve: [[500, 105], [800, 150], [1200, 195], [1600, 245], [2000, 284], [2400, 308], [2800, 319], [3600, 317], [4400, 308], [5000, 300], [5600, 288.5], [6000, 262], [6500, 222], [6800, 190]], // 公表の最高出力を越えないよう直接書く [推]
+  turbo: { naFrac: 0.58, spoolStart: 1600, spoolFull: 2700, lag: 0.4 },
+  gears: [3.333, 0, 3.454, 1.947, 1.296, 0.972, 0.738], finalDrive: 4.444, drive: 'AWD',
+  awd: { split: 0.5, centerBias: 1.6, frontBias: 1.0 }, lsd: { type: 'viscous', bias: 1.5 }, cdA: 0.88,
+  meter: { tachMax: 8, red: 6500, sweep: 230, speed: 'needle', speedMax: 180, face: '#101216', num: '#ffffff', needle: '#ff3b30', light: '#ff6a4a' },
+  frontOverhang: 0.9, color: 0x31353d, spoiler: null,
+});
+const NONE_RS = make({ // ホンダ N-ONE RS（JG3、2020年、6MT、FF）。寸法・重さ・出力・変速比・トレッド・回転半径は中古車の型録。重さの配分・重心・ばね・ハンドルの比・過給の回り方・cdA は [推]
+  id: 'none_rs_jg3', name: 'Honda N-ONE RS (JG3, 2020, 6MT)', engineLayout: 'i3', cc: 658,
+  exhaust: { spread: 0.1, merge: '3-1', pipeLen: 1.9, pipeDia: 42, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
+  length: 3.395, width: 1.475, height: 1.545, wheelbase: 2.52, trackF: 1.295, trackR: 1.295,
+  mass: 840, frontWeight: 0.63, cgHeight: 0.53, wheelMass: 14, tireSize: [165, 55, 15],
+  hz: [1.55, 1.65], turnR: 4.8, steerRatio: 16,
+  idleRpm: 850, redline: 7000, limiter: 7200, engineInertia: 0.06,
+  power: { ps: 64, psRpm: 6000, nm: 104, nmRpm: 2600 },
+  torqueCurve: [[500, 34], [1000, 56], [1500, 76], [2000, 95], [2600, 104], [3500, 102], [4300, 96], [5000, 86], [5500, 80.5], [6000, 74.9], [6500, 68], [7000, 60.5], [7200, 56]], // 公表の最高出力を越えないよう直接書く [推]
+  turbo: { naFrac: 0.58, spoolStart: 1600, spoolFull: 2500, lag: 0.35 },
+  gears: [4.454, 0, 3.571, 2.227, 1.529, 1.150, 0.869, 0.686], finalDrive: 4.875, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.66, tcs: true,
+  meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 140, face: '#101114', num: '#ffffff', needle: '#ff4a3a', light: '#ff7a5a' },
+  frontOverhang: 0.455, color: 0xf3f3f0, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS];

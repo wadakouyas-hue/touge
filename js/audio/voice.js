@@ -44,6 +44,7 @@ const CARS_V = {
   comfort_gtz: ['sedan', { quiet: 0.4, mech: 1 }],
   // 過給の4気筒
   giulia: ['sedan', { quiet: 0.35, sharp: 0.85 }], a45_amg: ['hatch', { quiet: 0, sharp: 1 }],
+  forester_sh5: ['wagon', { sharp: 0.72, inLen: 0.68, intake: 0.55, mech: 0.75, tick: 2400, cab: { hz: 2100, boom: 64, db: 5 } }], none_rs_jg3: ['kei', { quiet: 0.35, sharp: 0.95, intake: 1.05, mech: 1.1 }],
   evo7_ct9a: ['rally', { sharp: 0.88, inLen: 0.52, mech: 0.95, intake: 0.95, cab: { hz: 2800, boom: 92, db: 4 } }],
   evo6_tme: ['rally', { sharp: 0.95 }], delta_evo2: ['rally', { sharp: 0.9, mech: 1.4, tick: 2700 }],
   fortis_cx4a: ['hatch', { quiet: 0.45, sharp: 0.8 }], arteon_3h: ['gt', { quiet: 0.55, sharp: 0.78 }], beetle_rline: ['hatch', { quiet: 0.4, sharp: 0.82 }],

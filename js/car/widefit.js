@@ -85,4 +85,6 @@ export const WIDE_LIP = {
   roadster_na6: [879,883],
   evo7_ct9a: [926,926],
   z3m_coupe: [889,909],
+  forester_sh5: [944,945],
+  none_rs_jg3: [783,787],
 };

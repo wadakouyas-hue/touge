@@ -86,6 +86,8 @@ export const CAR_INFO = {
   roadster_na6: { maker: 'ユーナス', jp: 'ロードスカー', sub: '1989年', check: '後退の変速比・トレッド・重心・ばねなどは推定' },
   evo7_ct9a: { maker: '三葉', jp: 'ダンサーレボリューションVII GSR', sub: '2001年', check: '前後の力の配分・重心・ばねなどは推定' },
   z3m_coupe: { maker: 'BNW', jp: 'X3 N クーペ', sub: '1999年', check: '最終減速比・重心・ばねなどは推定' },
+  forester_sh5: { maker: 'スパル', jp: 'フォレスタン 2.0XT', sub: '2007年', check: '重さの配分・重心・ばね・ハンドルの比などは推定' },
+  none_rs_jg3: { maker: 'ホンマ', jp: 'N-ワンコ RS', sub: '2020年', check: '重さの配分・重心・ばね・ハンドルの比などは推定' },
   canter_dump: { maker: '三葉ふとう', jp: 'キャンタロー 2t ダンプ', sub: '2010年', gear: '6速デュアルクラッチ', check: '変速比は推定' },
 };
 // 一覧に出さない車（形の保護期間を考えて公開版から外した。yas 2026-12-27）。デベロッパーモードの間だけ選べる
