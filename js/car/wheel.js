@@ -43,18 +43,21 @@ function sideDeco(kind, at, r0, r1, N, rm) {
 export function buildWheel(spec, look = {}) {
   const R = spec.tireRadius, W = (spec.tireWidth || 205) / 1000 / 2, r = spec.rim, rr = r.radius || R * 0.7, N = 24;
   // タイヤ：角を落とした断面
-  const Rb = look.mud ? R - 0.013 : R, rm = rr + (R - rr) * 0.45; // Rb = 溝の底
+  const Rb = look.mud ? R - 0.018 : R, rm = rr + (R - rr) * 0.45; // Rb = 溝の底
   const tire = geo(lathe([[-W + 0.006, rr], [-W, rm], [-W + 0.012, Rb - 0.012], [-W + 0.035, Rb], [W - 0.035, Rb], [W - 0.012, Rb - 0.012], [W, rm], [W - 0.006, rr]].reverse(), N));
-  let lugs = null, side = null;
+  let lugs = null, groove = null, side = null;
   if (look.mud) { // 肩の大きな山（左右で半分ずらす）と、真ん中の2列
-    const T = [], n = 18, p = 2 * Math.PI / n, xi = Math.max(0.018, W - 0.056), c = Math.max(0.01, W - 0.066);
+    const T = [], n = 16, p = 2 * Math.PI / n, xi = Math.max(0.02, W - 0.052), c = Math.max(0.01, W - 0.064);
+    // 溝の底だけ黒い面を重ねる（山と横の面は薄いグレー。v0.185.1）。山の間から肩の下まで見える
+    const up = 0.002, k = 0.6, sr = rm + (Rb - 0.012 - rm) * k, sx = W - 0.012 * k;
+    groove = geo(lathe([[-sx - up, sr], [-W + 0.012 - up, Rb - 0.012 + up], [-W + 0.035, Rb + up], [W - 0.035, Rb + up], [W - 0.012 + up, Rb - 0.012 + up], [sx + up, sr]].reverse(), N));
     for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
-      const a = (i + (s > 0 ? 0.5 : 0)) * p, long = i % 2 ? 0.036 : 0.026; T.push(...lump([[xi, Rb - 0.004], [xi, R], [W - 0.007, R - 0.002], [W + 0.003, R - long], [W - 0.008, R - long - 0.004]].map(([x, r]) => [s * x, r]), a, a + p * 0.62));
-      T.push(...lump([[0.004, Rb - 0.004], [0.004, R], [c, R], [c, Rb - 0.004]].map(([x, r]) => [s * x, r]), a + p * 0.3, a + p * 0.95));
+      const a = (i + (s > 0 ? 0.5 : 0)) * p, long = i % 2 ? 0.046 : 0.032; T.push(...lump([[xi, Rb - 0.004], [xi, R], [W - 0.007, R - 0.002], [W + 0.004, R - long], [W - 0.008, R - long - 0.004]].map(([x, r]) => [s * x, r]), a, a + p * 0.58));
+      T.push(...lump([[0.005, Rb - 0.004], [0.005, R], [c, R], [c, Rb - 0.004]].map(([x, r]) => [s * x, r]), a + p * 0.32, a + p * 0.9));
     }
     lugs = geo(T);
   }
-  if (look.side) side = geo(sideDeco(look.side, (r) => (r < rm ? W - 0.006 * (rm - r) / (rm - rr) : W - 0.012 * (r - rm) / (Rb - 0.012 - rm)), rr + (R - rr) * 0.2, look.mud ? R - 0.042 : R - 0.016, N, rm));
+  if (look.side) side = geo(sideDeco(look.side, (r) => (r < rm ? W - 0.006 * (rm - r) / (rm - rr) : W - 0.012 * (r - rm) / (Rb - 0.012 - rm)), rr + (R - rr) * 0.2, look.mud ? R - 0.052 : R - 0.016, N, rm));
   const rim = [], back = [], lip = r.lip ? [] : rim; // lip = ふちの輪だけ別の色
   for (const s of [-1, 1]) {
     const flip = (T) => (s > 0 ? T : T.map((t) => [t[2], t[1], t[0]].map((p) => [-p[0], p[1], p[2]])));
@@ -90,5 +93,5 @@ export function buildWheel(spec, look = {}) {
       rim.push(...flip(F));
     }
   }
-  return { tire, lugs, side, rim: geo(rim), back: geo(back), lip: r.lip ? geo(lip) : null };
+  return { tire, lugs, groove, side, rim: geo(rim), back: geo(back), lip: r.lip ? geo(lip) : null };
 }

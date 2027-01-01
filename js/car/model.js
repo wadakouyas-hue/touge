@@ -113,10 +113,11 @@ export function buildCarModel(spec, color, light = false) {
   const makeRims = () => {
     const own = spec.rim, K = spec.rimFrontK || 1, R0 = own.radius || spec.tireRadius * 0.7 / K, rim = look.shape ? shapeRim({ color: own.color, ...look.shape }, R0) : own; // spec.rim の大きさは後輪の物。前のホイールの径が小さい車は K 倍に縮める
     const S0 = { ...spec, rim, tireWidth: tw0 }, W = (s) => buildWheel(s, { side: look.side?.kind, mud: look.mud });
+    tireMat.color.set(look.mud ? 0x3d3d3f : 0x1a1a1a); // マッドテレーンは横と山を薄く、溝を黒く（yas）
     const mk = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = mat === tireMat; return q; };
     const set = (g) => { const S = [mk(g.tire, tireMat), mk(g.rim, new THREE.MeshLambertMaterial({ color: look.rim ?? rim.color, flatShading: true })), mk(g.back, new THREE.MeshLambertMaterial({ color: 0x232428, flatShading: true, side: THREE.DoubleSide }))];
       if (g.lip) S.push(mk(g.lip, new THREE.MeshLambertMaterial({ color: rim.lip, flatShading: true })));
-      if (g.lugs) S.push(mk(g.lugs, new THREE.MeshLambertMaterial({ color: 0x212123, flatShading: true }))); if (g.side) S.push(mk(g.side, new THREE.MeshLambertMaterial({ color: look.side.hex, flatShading: true })));
+      if (g.lugs) S.push(mk(g.lugs, new THREE.MeshLambertMaterial({ color: 0x626264, flatShading: true })), mk(g.groove, new THREE.MeshLambertMaterial({ color: 0x050505, flatShading: true }))); if (g.side) S.push(mk(g.side, new THREE.MeshLambertMaterial({ color: look.side.hex, flatShading: true })));
       return S; };
     const f = set(W(K === 1 ? S0 : { ...S0, rim: { ...rim, radius: R0 * K, holes: rim.holes?.map((v, i) => (i ? v * K : v)) } }));
     // 後ろのタイヤの大きさが違う車は、後輪だけ別の形にする

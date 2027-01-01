@@ -625,6 +625,7 @@
   - 表は js/car/paints.js: PAINTS 28色・SHAPES ホイールの形12・RIM_COLORS 12色・SIDES タイヤの横の飾り6（文字は架空の SHINSHU・RINGO）。id は開放の記録に残るので変えない。garage の PARTS.shape・rim・side。1つにつきりんごチケット1枚・車ごと（Claude が決めた）。設定「車」#mShape・#mRim・#mSide、選ぶ画面は paintshop.js の screen(kind)
   - 車輪は model.setWheels({ shape, rim, side, mud }) で作り直す（iPhone は slim.js Wheels.redo）。径は純正のまま。ゴースト・レクチャーの車は純正。ふちが別の色の車は、ふちの色は残る
   - マッドテレーン tires.js の mud（数値は [推]）: 舗装 mu 0.80（ジムニーの 80-0km/h 28.5→31.0m）、砂利・草地では loose で上乗せ（砂利 41.7→33.7m）、走行音が大きい。付けられるのは SPORT_CARS 以外の37台（mudFits）。ほかのタイヤの計算は前と1桁も同じ＝AI の作り直し不要
+  - マッドテレーンの見た目（v0.185.1、yas「ハッキリ分かるように」）: 山 0x626264・横の面 0x3d3d3f・溝の底 0x050505（wheel.js の groove = 底に重ねた黒い面）、溝の深さ 18mm、1周16個
   - 確認は `PART=1`・`PART=2 node tools/test_dress_ui.mjs <保存先> [phone]`、test_paint_ui、絵は `node tools/shot_wheels.mjs x.png ep3,zn8`
 - 紹介動画（PV、2026-12-27、インスタ用の縦長1分、yas「四季の信州をめぐる旅」）: tools/pv/。shots.mjs = 場面の表（コース・車・季節・測点・カメラ）、film.mjs = 撮影（still 下書き・video 本番・audio 音。3つ同時まで）、titles.mjs = 文字の層、cut.mjs = つなぐ。できた物と素材は /mnt/project-files/レースゲーム/PV/
   - v1.1（yas 2026-12-27）: 冒頭は NSX、四季 = 浅川・渋峠・ダム街道・ビーナスライン、ほか七曲り・地蔵峠・バードライン・長野道の夜景と花火、チューニング（panel.mjs = 調整の画面）。段は速さに合わせて固定（巡航の回転）、公道は左車線の中で速さとカメラを元気に。候補の見比べは EXTRA。作る順は panel → titles → film video・audio → cut
