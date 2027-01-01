@@ -851,7 +851,7 @@ const Z3M = make({ // BMW Z3 Mクーペ 3.2（1999年、S50、5MT、FR）。寸�
 });
 const FORESTER_SH5 = make({ // スバル フォレスター 2.0XT（SH5、2007年、5MT、AWD）。寸法・重さ・出力・変速比・トレッド・回転半径は中古車の型録。重さの配分・重心・ばね・ハンドルの比・過給の回り方・cdA は [推]
   id: 'forester_sh5', name: 'Subaru Forester 2.0XT (SH5, 2007, 5MT)', engineLayout: 'b4', cc: 1994,
-  exhaust: { spread: 0.25, merge: '4-2-1', pipeLen: 2.4, pipeDia: 57, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
+  exhaust: { spread: 0.8, merge: '4-2-1', pipeLen: 2.4, pipeDia: 57, center: 1.0, rear: 'chamber', tips: 2, side: 'both' },
   length: 4.56, width: 1.78, height: 1.675, wheelbase: 2.615, trackF: 1.53, trackR: 1.53,
   mass: 1460, frontWeight: 0.58, cgHeight: 0.6, wheelMass: 21, tireSize: [225, 55, 17],
   hz: [1.35, 1.45], turnR: 5.3, steerRatio: 16.5,

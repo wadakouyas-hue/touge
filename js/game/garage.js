@@ -1,6 +1,7 @@
 // チケットと開放（yas 2026-12-23）：5km 走るごとにチケットが1枚（v0.54、yas。前は10km）。車・コース・パーツは1つにつき1枚で開放する。チケットは全車種共通
 //   パーツの開放と、いま付けているパーツは車ごと。保存は localStorage 'touge.garage'（ブラウザごと）
 import { TUNE } from '../car/tuning.js';
+import { stockTire } from '../car/tires.js';
 import { HIDDEN } from '../car/info.js';
 export const TICKET_M = 5000;
 export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える車とコース [Claude が決めた]
@@ -55,7 +56,7 @@ export class Garage {
     const f = this.d.fit[car] || {}, o = { width: f.width || 'auto' };
     // 細かい調整（car/tuning.js、v0.109）：まとまりごとに開放（'tune:ride' など、v0.110、yas）。開放していない所の値は、消さずに効かせないだけ
     o.tune = Object.fromEntries(Object.entries(f.tune || {}).filter(([k]) => this.hasPart(car, 'tune', TUNE.find((q) => q.k === k)?.g)));
-    for (const k of Object.keys(PARTS)) o[k] = f[k] && this.hasPart(car, k, f[k]) ? f[k] : PARTS[k].free[0];
+    for (const k of Object.keys(PARTS)) o[k] = f[k] && this.hasPart(car, k, f[k]) ? f[k] : k === 'tire' ? stockTire(car) : PARTS[k].free[0]; // タイヤだけは、はじめの物が車で違う（v0.184）
     if (o.susp === 'stock') o.tune = {}; // 調整は、サスペンションが純正以外の時だけ効く（yas 2026-12-29）。値は残す
     return o;
   }

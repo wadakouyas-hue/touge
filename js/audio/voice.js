@@ -20,10 +20,12 @@ const KIND = {
 };
 // 1台ずつの個性：[種類, 上書きする値]
 //   sharp: 吸気の脈の立ち上がりの鋭さ、inLen: 吸気管の長さ m（吸気の「クォー」の高さ）、tick: 機械の音の高さ Hz、quiet: 上書き
+//   pair・drum: 左右の排気管の長さが違う水平対向の「ドロドロ」（v0.184、yas）。pair = [左の列の強さ, 1つおきの強さ]、drum = 低い音の量。長さの差は諸元の exhaust.spread（1 = 不等長）
+//     フォレスターSH型は設計上は等長とされるが、yas が乗った時の「低域が結構ドロドロ」に合わせた。量は `node tools/test_boxer.mjs` で測る
 const CARS_V = {
   // 試作の3台（yas「ok」）。値は v0.170 のまま（排気の分は外した）
   ep3: ['hatch', { sharp: 1.15, inLen: 0.42, intake: 1.15, mech: 1, tick: 3600, quiet: 0.35, cab: { hz: 2900, boom: 92, db: 4 } }],
-  sg9: ['wagon', { sharp: 0.75, inLen: 0.75, intake: 0.5, mech: 0.8, tick: 2500, cab: { hz: 2200, boom: 68, db: 5 } }],
+  sg9: ['wagon', { sharp: 0.75, inLen: 0.75, intake: 0.5, mech: 0.8, tick: 2500, cab: { hz: 2200, boom: 68, db: 5 }, pair: [0.78, 0.86], drum: 1.25, hush: 1.1 }],
   nsx_na1: ['exotic', { sharp: 1.05, inLen: 0.33, intake: 1.5, mech: 1.1, tick: 4300, cab: { hz: 3600, boom: 125, db: 3 } }],
   // 高回転まで回る4気筒：吸気管が短く、立ち上がりが鋭い
   ek9: ['hatch', { sharp: 1.25, intake: 1.35, mech: 1.15, inLen: 0.36, cab: { hz: 3300, boom: 98, db: 5 } }],
@@ -44,7 +46,7 @@ const CARS_V = {
   comfort_gtz: ['sedan', { quiet: 0.4, mech: 1 }],
   // 過給の4気筒
   giulia: ['sedan', { quiet: 0.35, sharp: 0.85 }], a45_amg: ['hatch', { quiet: 0, sharp: 1 }],
-  forester_sh5: ['wagon', { sharp: 0.72, inLen: 0.68, intake: 0.55, mech: 0.75, tick: 2400, cab: { hz: 2100, boom: 64, db: 5 } }], none_rs_jg3: ['kei', { quiet: 0.35, sharp: 0.95, intake: 1.05, mech: 1.1 }],
+  forester_sh5: ['wagon', { sharp: 0.72, inLen: 0.68, intake: 0.55, mech: 0.75, tick: 2400, cab: { hz: 2100, boom: 64, db: 5 }, pair: [0.72, 0.88], drum: 1.5, hush: 1.1 }], none_rs_jg3: ['kei', { quiet: 0.35, sharp: 0.95, intake: 1.05, mech: 1.1 }],
   evo7_ct9a: ['rally', { sharp: 0.88, inLen: 0.52, mech: 0.95, intake: 0.95, cab: { hz: 2800, boom: 92, db: 4 } }],
   evo6_tme: ['rally', { sharp: 0.95 }], delta_evo2: ['rally', { sharp: 0.9, mech: 1.4, tick: 2700 }],
   fortis_cx4a: ['hatch', { quiet: 0.45, sharp: 0.8 }], arteon_3h: ['gt', { quiet: 0.55, sharp: 0.78 }], beetle_rline: ['hatch', { quiet: 0.4, sharp: 0.82 }],
@@ -54,7 +56,7 @@ const CARS_V = {
   legacy_bpe: ['sedan', { quiet: 0.65, intake: 0.85 }], lancaster_bhe: ['wagon', { quiet: 0.75, intake: 0.6 }], svx_cxw: ['gt', { quiet: 0.75, intake: 0.8 }],
   porsche_993t: ['exotic', { sharp: 0.85, mech: 1.7, tick: 2900, quiet: 0.15, cab: { hz: 3000, boom: 122, db: 4 } }], // 空冷：エンジンのまわりに水が無く、機械の音がよく聞こえる
   cayman_987: ['exotic', { sharp: 1.05, intake: 1.6, mech: 1.15, quiet: 0.15, inLen: 0.36, cab: { hz: 3400, boom: 128, db: 4 } }],
-  impreza_22b: ['rally', { sharp: 0.82, inLen: 0.6, intake: 0.9, cab: { hz: 3000, boom: 98, db: 5 } }],
+  impreza_22b: ['rally', { sharp: 0.82, inLen: 0.6, intake: 0.9, cab: { hz: 3000, boom: 98, db: 5 }, pair: [0.78, 0.86], drum: 1.2, hush: 1.1 }],
   // 6気筒
   er34: ['coupe', { sharp: 0.88 }], supra_db02: ['coupe', { sharp: 0.92 }],
   m3_e36: ['coupe', { sharp: 1.15, intake: 1.6, inLen: 0.3, mech: 1.2 }], // 気筒ごとの吸気の弁：踏むと吸気が大きい

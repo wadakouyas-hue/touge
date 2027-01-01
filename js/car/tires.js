@@ -9,7 +9,7 @@ export const TIRE_TYPES = {
     tempOpt: 45, coldLoss: 0.03, hotLoss: 0.13,   // ちょうど良い温度 ℃、冷えている・熱すぎる時の落ち方
   },
   sportRadial: {
-    label: 'スポーツラジアル（純正相当）',
+    label: 'スポーツラジアル（よくつかむタイヤ）',
     mu: 1.00, loadSens: 0.08, peakSlipRatio: 0.10, peakSlipAngle: 0.13, shapeC: 1.35,
     relaxX: 0.10, relaxY: 0.30, trail: 0.035, rolling: 0.012,
     tempOpt: 60, coldLoss: 0.06, hotLoss: 0.15,
@@ -58,3 +58,9 @@ export function tempGrip(T, temp) {
 // キャンバーによるグリップの倍率。c = 横の力の向きへ傾いている角度（度、正 = 力の向きに傾いている）
 export function camberGripY(c) { return Math.max(0.8, Math.min(1.07, 1 + 0.035 * c - 0.005 * c * c)); }
 export function camberGripX(gammaDeg) { return 1 - 0.012 * Math.abs(gammaDeg); }
+
+// はじめに付いているタイヤ（yas 2027-01-01「普通の車はコンフォート、スポーツカーはスポーツラジアル」）。ここに無い車はコンフォート。分け方は Claude が決めた
+const SPORT_CARS = new Set(`ep3 ek9 sg9 zn8 giulia er34 nsx_na1 supra_db02 roadster_ncec a45_amg swift_zc31s m3_e36 alto_ha36s skyline_rv37 prelude_bf1 elise_111r crx_ef8 beat_pp1 march_ak12
+  alfa156_gta svx_cxw brera_939 accord_cl1 comfort_gtz s2000_ap1 alfa_8c m635csi_e24 gtv_916 evo6_tme rx7_fd3s az1_pg6sa cosmo_jcese delta_evo2 fortis_cx4a crz_zf2 levorg_vmg vivio_kk4 altezza_sxe10 alfa156_sw
+  fit_rs_gk5 mini_jcw_f56 ferrari_roma porsche_993t porsche_968 cayman_987 impreza_22b roadster_na6 evo7_ct9a z3m_coupe none_rs_jg3`.split(/\s+/));
+export const stockTire = (id) => (SPORT_CARS.has(id) ? 'sportRadial' : 'comfort');

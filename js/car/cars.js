@@ -9,6 +9,7 @@ import { CARS5 } from './cars5.js';
 import { CARS6 } from './cars6.js';
 import { CARS7 } from './cars7.js';
 import { LOOKS } from './looks.js';
+import { stockTire } from './tires.js';
 
 export const EK9 = make({
   id: 'ek9', name: 'Honda Civic Type R (EK9, 1997)', engineLayout: 'i4', cc: 1595,
@@ -29,7 +30,7 @@ export const EK9 = make({
 export const SG9 = make({
   id: 'sg9', name: 'Subaru Forester STi Version (SG9, 2004)', engineLayout: 'b4', cc: 2457,
   // 表では「等長等爆」（本人も要確認）→ 等長として扱う（yas: 要確認の値もそのまま採用）
-  exhaust: { spread: 0.25, merge: '4-2-1', pipeLen: 2.2, pipeDia: 60, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
+  exhaust: { spread: 1.05, merge: '4-2-1', pipeLen: 2.2, pipeDia: 60, center: 1.0, rear: 'chamber', tips: 1, side: 'right' },
   length: 4.455, width: 1.735, height: 1.550, wheelbase: 2.525, trackF: 1.495, trackR: 1.485,
   mass: 1490, frontWeight: 0.59, cgHeight: 0.56, wheelMass: 20, tireSize: [225, 45, 18],
   hz: [1.4, 1.5], travel: 0.20, rest: 0.33, arb: [0.8, 0.5], turnR: 5.4, steerRatio: 15.0,
@@ -98,4 +99,5 @@ export const ER34 = make({
 
 export const CARS = [EP3, EK9, SG9, ZN8, GIULIA, ER34, ...CARS12, ...CARS5, ...CARS6, ...CARS7];
 for (const c of CARS) if (LOOKS[c.id]) Object.assign(c, LOOKS[c.id]);
+for (const c of CARS) c.tireType = stockTire(c.id); // はじめのタイヤ（tires.js）
 export const carById = (id) => CARS.find((c) => c.id === id) || EP3;

@@ -8,7 +8,7 @@ import { Picker, carItems, carTools, courseItems } from './ui/picker.js';
 import { PaintShop } from './ui/paintshop.js';
 import { paintById, paintHex } from './car/paints.js';
 import { Vehicle, LAYOUTS } from './car/vehicle.js';
-import { widthFor, TIRE_TYPES } from './car/tires.js';
+import { widthFor, TIRE_TYPES, stockTire } from './car/tires.js';
 import { SUSPENSIONS, weightCut } from './car/suspension.js';
 import { partFits, downforceAt150, brakeGrip, WIDE, BODY } from './car/driveparts.js';
 import { KIT, applyEngineParts, enginePower, popAmount } from './car/engineparts.js';
@@ -64,7 +64,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.183.0';
+export const VERSION = '0.184.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -437,7 +437,7 @@ $('mWidth').onchange = (e) => setPart('width', e.target.value);
 // 開放が要るパーツ：選ぶと右に「チケット1枚で開放」のボタンが出て、押すまでは付かない
 const deg = (r) => Math.round(r * 180 / Math.PI);
 const PART_UI = {
-  tire: ['mTire', Object.entries(TIRE_TYPES).map(([k, t]) => [k, t.label])], susp: ['mSusp', Object.entries(SUSPENSIONS).map(([k, t]) => [k, t.label])],
+  tire: ['mTire', Object.entries(TIRE_TYPES).map(([k, t]) => [k, k === stockTire(spec.id) ? t.label.replace('）', '・この車の標準）') : t.label])], susp: ['mSusp', Object.entries(SUSPENSIONS).map(([k, t]) => [k, t.label])],
   muffler: ['mMuffler', [['stock', '純正'], ['sport', 'スポーツ（低めの音・高回転が少し伸びる）'], ['straight', '直管（大きい音・高回転が伸び、低回転は細い）']]],
   ecu: ['mEcu', [['stock', '純正'], ['sport', spec.stockEngine.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
   boost: ['mBoost', [['stock', '純正'], ['up', `ブーストアップ（力が大きく増える${spec.turbo?.sc ? '' : '、立ち上がりは少し遅い'}）`]]],

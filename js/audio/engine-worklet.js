@@ -189,6 +189,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     const popRate = pop && load < -0.05 && this.hot > 0.05 ? 11 * pop * this.hot * Math.max(0, Math.min(1, (rpm - 2400) / 3000)) / sr : 0;
     if (pop) this.popBP.bandpass(620 + 260 * Math.max(0, 0.86 - M), 0.7, sr);
     const popDecay = Math.exp(-1 / (sr * 0.0055)), e1 = Math.exp(-1 / (sr * 0.0016)), e2 = Math.exp(-1 / (sr * 0.0003)), e3 = Math.exp(-1 / (sr * 0.0012));
+    const drum = 1.2 * (V?.drum || 1); // 低い「ドロドロ」の量（v0.184）
     let sum = 0;
     for (let i = 0; i < n; i++) {
       const prev = this.angle;
@@ -245,7 +246,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       const delayed = this.comb[(ci - combLen + 4096) % 4096];
       const y0 = ex + delayed * this.combFb;
       this.comb[ci] = y0; this.ci = (ci + 1) % 4096;
-      let y = (this.bp1.run(y0) * (1.6 * L.body) + this.lowBody.run(ex) * 1.2 * L.body) * this.bodyGain
+      let y = (this.bp1.run(y0) * (1.6 * L.body) + this.lowBody.run(ex) * drum * L.body) * this.bodyGain
         + this.bp2.run(y0) * (0.35 + 0.5 * pos + 0.4 * vtec) * this.raspGain
         + this.bpMid.run(y0) * this.midGain * (0.4 + 0.6 * pos);
       let kn = 0;
