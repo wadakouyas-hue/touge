@@ -46,6 +46,8 @@ export function tuneFits(car, k) {
   if (k === 'wingF' || k === 'wingR') return !!s.aeroKit;
   return true;
 }
+// 外見の「車高」「キャンバー」を付けている間、そちらで決まるつまみ（v0.188、yas「悩み中」→ 重なる所だけ固定）。戻り値 = 決めている物 'lift'・'camber'、無ければ null
+export const tuneFixed = (car, k) => (k.startsWith('ride') && car.spec.liftH ? 'lift' : (k === 'camF' || k === 'camR') && car.spec.camX ? 'camber' : null);
 // 空気圧。d = 標準からの差 kPa。グリップは標準より約20低い所がいちばん高く（+0.4%）、+50 で -4.5%
 export function pressTire(T, d) {
   if (!d) return T;

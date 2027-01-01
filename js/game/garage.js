@@ -36,6 +36,8 @@ export class Garage {
     // v0.129 で公開版から外した車：車とパーツの開放に使ったチケットを返す（走りの記録と調整の値は残す）
     const gone = this.d.cars.filter((c) => HIDDEN.includes(c)).concat(HIDDEN.flatMap((c) => this.d.parts[c] || []));
     if (gone.length) { this.d.cars = this.d.cars.filter((c) => !HIDDEN.includes(c)); for (const c of HIDDEN) delete this.d.parts[c]; this.d.used = Math.max(0, this.d.used - gone.length); }
+    // v0.188：後ろの窓の文字は「ステッカー」から「リアウインドウ」へ移した（開放も、付けていた物も引き継ぐ）
+    for (const L of Object.values(this.d.parts || {})) { const k = L.indexOf('deco:glitter'); if (k >= 0) L[k] = 'rear:dcd'; } for (const f of Object.values(this.d.fit || {})) if (f.deco === 'glitter') { f.deco = 'stock'; f.rear = 'dcd'; }
     this.saved = this.d.m; if (!d || old >= 0 || gone.length) this.save();
   }
   save() { if (this.frozen) return; /* セーブデータを戻した直後（save.js）は、古い中身で上書きしない */ this.saved = this.d.m; try { this.store.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.warn(e); } }

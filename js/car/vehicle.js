@@ -175,20 +175,21 @@ export class Vehicle {
   awdSplit() { const v = this.spec.awd?.split ?? LAYOUTS.AWD.split, d = this.tune.split; return d ? clamp(v + d / 100, 0.1, 0.9) : v; } // 前輪へ送る割合
   // サスペンションの種類を変える（純正の値 spec.suspF / suspR は残す）。車高を下げた分だけ重心も下がる
   setSuspension(type) {
-    const s = this.spec, T = SUSPENSIONS[type] || SUSPENSIONS.stock;
+    const s = this.spec, T = { ...(SUSPENSIONS[type] || SUSPENSIONS.stock) }, t = { ...this.tune };
+    // 外見の「車高」「キャンバー」を付けている間は、そちらで決まる。足と調整の、同じ所を変える値は効かせない（v0.188。ばね・減衰・スタビは効く）
+    if (s.liftH) { T.lower = 0; t.rideF = t.rideR = 0; } if (s.camX) { T.camF = T.camR = 0; t.camF = t.camR = 0; }
     s.stockCgHeight ??= s.cgHeight;
     s.cgHeight = s.stockCgHeight - (T.lower || 0) + (s.liftH || 0); /* liftH = リフトアップ（dressup.js） */ s.suspType = type;
     const low = s.liftH < 0 && s.liftK || 0; // シャコタンは、縮む余地が減る分ばねを硬くする [推]
-    const t = this.tune, K = (f) => (low || s.frame || tuned(t, 'spring' + f, 'damp' + f, 'arb' + f) ? { k: pct(t, 'spring' + f) * (low || 1), damp: pct(t, 'damp' + f) * Math.sqrt(low || 1), arb: pct(t, 'arb' + f) * (s.frame?.arb || 1) } : null), kF = K('F'), kR = K('R');
+    const K = (f) => (low || s.frame || tuned(t, 'spring' + f, 'damp' + f, 'arb' + f) ? { k: pct(t, 'spring' + f) * (low || 1), damp: pct(t, 'damp' + f) * Math.sqrt(low || 1), arb: pct(t, 'arb' + f) * (s.frame?.arb || 1) } : null), kF = K('F'), kR = K('R');
     s.rideDrop = tuned(t, 'rideF', 'rideR') ? [-(t.rideF || 0) / 1000, -(t.rideR || 0) / 1000] : null;
     if (s.rideDrop) s.cgHeight -= s.rideDrop[0] * s.frontWeight + s.rideDrop[1] * (1 - s.frontWeight);
-    if (low) s.cgHeight = Math.max(s.cgHeight, s.stockCgHeight - 0.1); // 全部合わせても 100mm まで（床が路面に着いてしまうため）
     for (const w of this.wheels) w.toe = (w.left ? 1 : -1) * ((w.front ? t.toeF : t.toeR) || 0) * Math.PI / 180;
     const light = this.sprungMass < (s.stockMass ?? s.mass) - 4 * s.stockDrive.wheelMass - 0.5; // 純正より軽い
     for (const w of this.wheels) w.susp = tuneSuspension(w.front ? s.suspF : s.suspR, type, this.sprungMass * (w.front ? this.baseFrontWeight : 1 - this.baseFrontWeight) / 2, light, w.front ? kF : kR);
     s.stockCamber ??= [s.camberF, s.camberR];
     s.camberF = s.stockCamber[0] + (T.camF || 0) + (t.camF || 0) + (s.camX || 0); s.camberR = s.stockCamber[1] + (T.camR || 0) + (t.camR || 0) + (s.camX || 0);
-    this.setHardpoints();
+    fitTrack(this); this.setHardpoints();
   }
   // タイヤの種類と幅を変える。width は前輪の幅。後ろが太い車（spec.tireStagger = 後輪が何mm太いか）は、後輪だけ別の値 spec.tireR になる
   setTire(type, width) {

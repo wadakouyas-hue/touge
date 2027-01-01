@@ -47,7 +47,7 @@ import { HighSnow } from './world/norikura.js';
 import { NightLights } from './world/highway.js';
 import { Roadwork } from './world/roadwork.js';
 import { part, tuneOf } from './ui/particons.js';
-import { TUNE, TUNE_GROUPS, tuneFits, tuneText, cleanTune } from './car/tuning.js';
+import { TUNE, TUNE_GROUPS, tuneFits, tuneFixed, tuneText, cleanTune } from './car/tuning.js';
 import { Zukan, ALL, byId as zukanById } from './game/zukan.js';
 import { RareFx, levelOf } from './game/rarefx.js';
 import { zukanScreen, paint } from './ui/zukan.js';
@@ -57,7 +57,7 @@ import { TrackCams } from './game/replaycam.js';
 import { Director, RIGS } from './game/director.js';
 import { Ridge, icon, planIcon } from './ui/ridge.js';
 import { showTicket } from './ui/ticket.js';
-import { SettingsView, pic } from './ui/settings.js';
+import { SettingsView, NOTE, pic } from './ui/settings.js';
 import { Scenery } from './ui/scenery.js';
 import { ResultRidge } from './ui/result.js';
 import { LEVELS, pace as paceOf, Trophies, runKey, allKeys, cupSvg, CAR_IMG } from './game/cry.js';
@@ -66,7 +66,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.187.0';
+export const VERSION = '0.188.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -459,7 +459,7 @@ const PART_UI = {
   brake: ['mBrake', [['stock', '純正'], ['sport', '強化（効きが強く、長い下りでも熱で弱りにくい）'], ['big', '大径（効きがさらに強く、熱にとても強い）']]],
   steer: ['mSteer', [['stock', `純正 ${deg(spec.stockDrive.maxSteer)}°`], ['wide', `切れ角アップ ${deg(Math.min(Math.max(spec.stockDrive.maxSteer, 0.9), spec.stockDrive.maxSteer * 1.3))}°（小回り・横滑りの立て直し）`]]],
   aero: ['mAero', [['stock', '純正'], ['sport', 'スポーツ（前の板と小さめの羽）'], ['gt', '大型（大きな羽・高速で安定、最高速は下がる）']]],
-  wide: ['mWide', [['stock', '純正'], ['wide', `オーバーフェンダー（ホイールがフェンダーとそろう・タイヤ +${WIDE.tire}mm）`]]],
+  wide: ['mWide', [['stock', '純正'], ['wide', `オーバーフェンダー（フェンダーが張り出す・タイヤ +${WIDE.tire}mm）`]]],
   weight: ['mWeight', [['stock', `純正 ${spec.stockMass.toLocaleString()}kg`], ['light', `軽量化 ${(spec.stockMass - weightCut(spec.stockMass)).toLocaleString()}kg（-${weightCut(spec.stockMass)}kg）`], ['max', `徹底した軽量化 ${(spec.stockMass - weightCut(spec.stockMass, 'max')).toLocaleString()}kg（-${weightCut(spec.stockMass, 'max')}kg）`]]],
 };
 // この車に付けられない物は、選択肢か行ごと消す（ターボの無い車のブーストアップ、AT のクロスミッションなど）
@@ -473,6 +473,7 @@ function buyButton(buy, own) {
   buy.textContent = garage.tickets < 1 ? `チケット不足（あと ${garage.nextKm.toFixed(1)}km）` : '1枚で開放';
 }
 function syncParts() {
+  { const a = [spec.liftH && '車高', spec.camX && 'タイヤの傾き'].filter(Boolean); NOTE.mSusp = a.length ? `${a.join('と')}は、今は「外見」で付けた物で決まっています。ここで変わるのは、ばねなどの硬さです。` : ''; }
   syncTune();
   for (const [k, [id, list]] of Object.entries(PART_UI)) { $(id).innerHTML = list.map(([v, t]) => `<option value="${v}">${t}${garage.hasPart(spec.id, k, v) ? '' : ' ※りんごチケット1枚'}</option>`).join(''); $(id).value = fit[k]; syncPart(k); }
   const p = enginePower(spec), q = spec.info; $('mPower').textContent = `${p.ps}PS / ${p.nm}Nm` + (p.ps !== q.ps || p.nm !== q.nm ? `（純正 ${q.ps}PS / ${q.nm}Nm）` : '');
@@ -489,10 +490,10 @@ const tuneBuy = [...$('mTuneList').querySelectorAll('h3')];
 const setView = new SettingsView(menu, { ticket: () => [garage.tickets, garage.nextKm], fitted: (id) => fit[id === 'mWidth' ? 'width' : Object.keys(PART_UI).find((k) => PART_UI[k][0] === id)], onPick: (e) => nav.focus(e, false, false) }); // 目次・項目・選択肢の並び（ui/settings.js）
 function syncTune() {
   const std = fit.susp === 'stock'; // 調整は、サスペンションが純正以外の時だけ使える（yas 2026-12-29）
-  for (const h of tuneBuy) buyButton(h.querySelector('.buy'), std || garage.hasPart(spec.id, 'tune', h.dataset.g));
+  for (const h of tuneBuy) buyButton(h.querySelector('.buy'), std || h.dataset.g === 'ride' && !!tuneFixed(car, 'rideF') || garage.hasPart(spec.id, 'tune', h.dataset.g));
   { const d = downforceAt150(spec); $('mDown').textContent = `150km/h で ${Math.abs(d).toFixed(0)}kg ${d < 0 ? '浮き上がる' : '押しつける'}`; }
   let n = 0;
-  for (const t of TUNE) { const { row, inp, out } = tuneRows[t.k], v = car.tune[t.k] || 0, fits = tuneFits(car, t.k); row.style.display = fits ? '' : 'none'; if (fits && v) n++; const lock = std || !garage.hasPart(spec.id, 'tune', t.g); inp.disabled = lock; for (const b of row.querySelectorAll('.st')) b.disabled = lock || v === (b.dataset.d < 0 ? t.min : t.max); row.classList.toggle('lock', lock); inp.value = v; out.textContent = tuneText(car, t.k); row.classList.toggle('hot', !!v); }
+  for (const t of TUNE) { const { row, inp, out } = tuneRows[t.k], v = car.tune[t.k] || 0, fits = tuneFits(car, t.k), fix = !std && tuneFixed(car, t.k); row.style.display = fits ? '' : 'none'; if (fits && v && !fix) n++; const lock = std || !!fix || !garage.hasPart(spec.id, 'tune', t.g); inp.disabled = lock; for (const b of row.querySelectorAll('.st')) b.disabled = lock || v === (b.dataset.d < 0 ? t.min : t.max); row.classList.toggle('lock', lock); inp.value = v; out.textContent = fix ? '外見で固定' : tuneText(car, t.k); row.classList.toggle('hot', !!v && !fix); }
   let any = false; for (const e of [...$('mTuneList').children].reverse()) { if (e.tagName === 'H3') { e.style.display = any ? '' : 'none'; any = false; } else any ||= e.style.display !== 'none'; } // 中身の無い見出しは出さない
   $('mTuneN').textContent = std ? '純正のサスペンションでは使えません' : n ? `${n}か所を変更中` : 'すべて標準'; if (std !== tuneStd) tuneCur = null; tuneStd = std; tuneHelp(tuneCur); $('mTuneReset').disabled = !n; $('mTuneReset').style.display = std ? 'none' : ''; $('mTuneGo').style.display = std ? '' : 'none';
 }
@@ -505,9 +506,9 @@ function tuneHelp(t) {
   if (!t) h = tuneStd ? `<h3>調整を使うには</h3><p>サスペンションを純正以外に替えると、車高やばねなどを細かく変えられます。</p>${GO}<p>前に決めた値は消えずに残っていて、足を替えるとまた効きます。</p>`
     : `<h3>調整のしかた</h3>${TUNE_STEPS(['まとまりごとに、りんごチケット1枚で開放します。', '両側のボタンか、つまみで少しずつ変えます。', '走ってみて、合わなければ標準に戻します。'])}<p>値は、この車だけに保存されます。</p>`;
   else {
-    const A = tuneOf(t.k), v = car.tune[t.k] || 0, own = garage.hasPart(spec.id, 'tune', t.g);
+    const A = tuneOf(t.k), fix = !tuneStd && tuneFixed(car, t.k), v = fix ? 0 : car.tune[t.k] || 0, own = garage.hasPart(spec.id, 'tune', t.g);
     h = `<h3>${part(A[0])}${t.name}</h3><p>${A[1]}</p><div class="eff${v < 0 ? ' on' : ''}"><b>← ${A[2][0]}</b>${t.lo}</div><div class="eff${v > 0 ? ' on' : ''}"><b>${A[2][1]} →</b>${t.hi}</div>`
-      + (tuneStd ? GO : !own ? (garage.tickets < 1 ? `<p>りんごチケットが足りません。あと ${garage.nextKm.toFixed(1)}km 走ると1枚もらえます</p>` : `<button class="opt open" data-g="${t.g}">りんごチケット1枚で開放<small>「${TUNE_GROUPS[t.g]}」の項目が全部使えます</small></button>`) : v ? '<button class="opt" data-zero>標準に戻す</button>' : '<p class="std">今は標準です</p>');
+      + (tuneStd ? GO : fix ? `<p class="std">今は「外見」の${DRESSUP[fix].title}「${dressOf(fix, fit[fix]).name}」で決まっているので、ここでは変わりません。</p><p>前に決めた値は残っていて、外すとまた効きます。</p>` : !own ? (garage.tickets < 1 ? `<p>りんごチケットが足りません。あと ${garage.nextKm.toFixed(1)}km 走ると1枚もらえます</p>` : `<button class="opt open" data-g="${t.g}">りんごチケット1枚で開放<small>「${TUNE_GROUPS[t.g]}」の項目が全部使えます</small></button>`) : v ? '<button class="opt" data-zero>標準に戻す</button>' : '<p class="std">今は標準です</p>');
   }
   if (el._h !== h) el.innerHTML = el._h = h;
 }

@@ -16,6 +16,6 @@ function run(spec, q) {
 const SETS = [{}, { lift: 'down70' }, { lift: 'down70', susp: 'hard' }, { camber: 'deg6' }, { camber: 'deg10' }, { spacer: 'mm30' }, { lift: 'down70', camber: 'deg10', spacer: 'flush' }];
 const only = process.argv[3]?.split(','), P = process.argv[2]; console.log('左から: 純正 / 下げ70 / 下げ70＋練習コース用の足 / 6° / 10° / 30mm / 全部');
 for (const [i, s] of CARS.entries()) { if (only ? !only.includes(s.id) : P != null && i % 3 !== +P) continue; if (!dressFits(s, 'camber', 'deg6')) continue;
-  const R = SETS.map((q) => run(s, q)); const e = []; if (R.some((r) => !r.ok)) e.push('転倒 ' + R.map((r, k) => (r.ok ? '' : k)).join('')); if (Math.abs(R[0].h - R[1].h - 0.07) > 0.004) e.push('車高 ' + (R[0].h - R[1].h).toFixed(3)); if (R[0].h - R[2].h > 0.106) e.push('下げすぎ ' + (R[0].h - R[2].h).toFixed(3)); if (Math.abs(R[5].tr - R[0].tr - 0.06) > 1e-6) e.push('左右の間隔');
+  const R = SETS.map((q) => run(s, q)); const e = []; if (R.some((r) => !r.ok)) e.push('転倒 ' + R.map((r, k) => (r.ok ? '' : k)).join('')); if (Math.abs(R[0].h - R[1].h - 0.07) > 0.004) e.push('車高 ' + (R[0].h - R[1].h).toFixed(3)); if (Math.abs(R[0].h - R[2].h - 0.07) > 0.004) e.push('足と重なった車高 ' + (R[0].h - R[2].h).toFixed(3)); if (Math.abs(R[5].tr - R[0].tr - 0.06) > 1e-6) e.push('左右の間隔');
   if (e.length) bad++; console.log(`${s.id.padEnd(16)}横G ${R.map((r) => r.g.toFixed(2)).join(' ')} | 止まる ${R.map((r) => r.d.toFixed(1)).join(' ')}${e.length ? '  NG ' + e.join('・') : ''}`); }
 console.log(bad ? 'NG ' + bad : '全部OK');

@@ -7,6 +7,7 @@ const RAILED = ['atenza_gj', 'lancaster_bhe']; // 初めから屋根の棒があ
 const SPARED = ['jimny_jb64', 'pajero_v55w', 'fj_cruiser', 'lc76_grj', 'defender_110']; // 初めから背面タイヤがある車
 // 後ろが立っていて、はしごや背面タイヤを付けられる車
 const UPRIGHT = ['sg9', 'forester_sh5', 'cx5_kf', 'vezel_rv5', 'probox_ncp160v', 'alphard_agh40w', 'cx60_kh3p', 'pajero_v55w', 'jimny_jb64', 'tocot_la550s', 'defender_110', 'fj_cruiser', 'lc76_grj', 'sequoia_xk60', 'elysion_rr5', 'voxy_zrr80', 'esse_l235s', 'none_rs_jg3', 'zrv_rz4', 'cx7_er3p', 'crosstrek_tb'];
+const NARROW = { a45_amg: 0, beat_pp1: 0, brera_939: 0, cx5_kf: ['apple', 'snow'] }; // 後ろの窓が狭い車。0 = どのステッカーも貼れない、並び = 小さくなりすぎる物
 // 部品の一覧。id は開放の記録に残るので変えない。g = 絵（paintshop.js が車の横向きの絵に重ねる線）
 export const DRESSUP = {
   lift: { title: '車高', none: '純正の車高', L: [
@@ -21,7 +22,7 @@ export const DRESSUP = {
   spacer: { title: 'ハブスペーサー', none: 'なし', L: [
     { id: 'mm15', name: 'ハブスペーサー 15mm', m: 0.015, text: 'ホイールを、片側15mmずつ外へ出します。左右のタイヤの間が広がり、少しふんばりが増えます。', g: 'M12 40H4M7 37l-3 3 3 3M60 40h8M65 37l3 3-3 3' },
     { id: 'mm30', name: 'ハブスペーサー 30mm', m: 0.03, text: 'ホイールを、片側30mmずつ外へ出します。車によっては、フェンダーから少しはみ出します。', g: 'M12 40H2M5 37l-3 3 3 3M60 40h10M67 37l3 3-3 3' },
-    { id: 'flush', name: 'ツライチ', flush: true, text: 'タイヤの外側の面が、フェンダーの縁とそろう所までホイールを外へ出します。出す量は、車とタイヤの幅に合わせて決まります。', g: 'M10 30v17M62 30v17' }] },
+    { id: 'flush', name: 'ツライチ', flush: true, text: 'ホイールの上側が、フェンダーの面とそろう所まで外へ出します。出す量は、車・タイヤの幅・車高・キャンバーに合わせて決まります。', g: 'M10 30v17M62 30v17' }] },
   roof: { title: '屋根の上', none: 'なし', L: [
     { id: 'rail', name: 'ルーフレール', text: '屋根の左右に付く、前後に長い棒です。', g: 'M29 17h25M31 17v3M52 17v3' },
     { id: 'bars', name: 'ベースキャリア', text: '荷物を載せる土台になる、2本の横棒です。', g: 'M32 16h4M47 16h4M34 16v4M49 16v4' },
@@ -58,8 +59,11 @@ export const DRESSUP = {
   two: { title: '塗り分け', none: '純正のまま', L: [
     { id: 'white', name: '白い屋根', hex: 0xf0f0ea, text: '屋根だけを白くします。' }, { id: 'black', name: '黒い屋根', hex: 0x1b1d20, text: '屋根だけを黒くします。' },
     { id: 'hood', name: '黒いボンネット', hex: 0x1b1d20, hood: true, text: 'ボンネットだけを黒くします。' }] },
+  rear: { title: 'リアウインドウ', none: 'なし', L: [ // 絵は rearart.js（v0.188）
+    { id: 'dcd', name: 'DCD', text: '後ろの窓に、白い文字「DCD」を貼ります。' }, { id: 'shinshu', name: 'SHINSHU', text: '後ろの窓に、白い文字「SHINSHU」を貼ります。' }, { id: 'ringo', name: 'RINGO', text: '後ろの窓に、白い文字「RINGO」を貼ります。' },
+    { id: 'club', name: 'SHINSHU DRIVE CLUB', text: '後ろの窓に、2段の白い文字「SHINSHU DRIVE CLUB」を貼ります。' }, { id: 'yama', name: '山並み', text: '後ろの窓に、雪の残る山並みの白い線画を貼ります。' }, { id: 'apple', name: '白いりんご', text: '後ろの窓に、白いりんごを1つ貼ります。' },
+    { id: 'family', name: 'りんごの家族', text: '後ろの窓に、大きさの違う4つのりんごを並べて貼ります。' }, { id: 'paw', name: '足あと', text: '後ろの窓に、動物の足あとを3つ貼ります。' }, { id: 'snow', name: '雪の結晶', text: '後ろの窓に、白い雪の結晶を貼ります。' }] },
   deco: { title: 'ステッカー', none: 'なし', L: [
-    { id: 'glitter', name: 'キラキラの文字', text: '後ろの窓に、きらきら光る粒の文字「DCD」を貼ります。' },
     { id: 'apple', name: '大きなりんご', text: '左右のドアに、大きなりんごを貼ります。' },
     { id: 'center-w', name: '白い2本ライン', hex: 0xf0f0ea, text: '前から後ろまで続く、2本の白いラインです。' }, { id: 'center-k', name: '黒い2本ライン', hex: 0x1b1d20, text: '前から後ろまで続く、2本の黒いラインです。' },
     { id: 'side-w', name: '白いサイドライン', hex: 0xf0f0ea, text: '車体の横に、白いラインと文字「SHINSHU」を貼ります。' }, { id: 'side-k', name: '黒いサイドライン', hex: 0x1b1d20, text: '車体の横に、黒いラインと文字「SHINSHU」を貼ります。' }, { id: 'side-r', name: '赤いサイドライン', hex: 0xb31c22, text: '車体の横に、赤いラインと文字「SHINSHU」を貼ります。' }] },
@@ -80,8 +84,8 @@ export function dressFits(spec, kind, id) {
   if (kind === 'nose') return id === 'guard' ? mudFits(c) : id === 'bar' ? !soft && !truck : true;
   if (kind === 'back') return UPRIGHT.includes(c) && !(id === 'spare' && SPARED.includes(c));
   if (kind === 'two') return id === 'hood' ? !truck : !soft && !truck;
-  if (id === 'glitter' && ['a45_amg', 'beat_pp1', 'brera_939'].includes(c)) return false; // 後ろの窓に、字が乗る広さが無い
-  if (kind === 'deco') return !truck || id !== 'glitter' && !id.startsWith('center');
+  if (kind === 'rear') return !truck && !(c in NARROW && (!NARROW[c] || NARROW[c].includes(id))); // 後ろの窓に、絵が乗る広さが無い車
+  if (kind === 'deco') return !truck || !id.startsWith('center');
   return true;
 }
 // 今付けている物のうち、この車に付けられる物だけ

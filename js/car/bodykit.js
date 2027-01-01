@@ -37,6 +37,10 @@ export function buildKit(g, spec, p, mats) {
       // 縁の位置は、走りの計算（driveparts.js）と同じ表を使う。表は tools/make_widefit.mjs がここの raw から作る
       const raw = Math.max(...xs, W / 2 - 0.05) + over, lip = (WIDE_LIP[spec.id]?.[z0 < 0 ? 0 : 1] ?? raw * 1000) / 1000;
       (out.userData.lipRaw ||= []).push(raw);
+      // 純正のフェンダーの縁：車輪の真上で、開いた口のすぐ上の面（横の位置）と、口の高さ（地面から）。ホイールの「ツライチ」が使う
+      let rim = null; for (let y = R * 1.3; y < 2 * R + 0.25 && !rim; y += 0.005) { const h = hit([W, y, z0], [-1, 0, 0]); if (h && h.x > W / 2 - 0.13) rim = [h.x, y]; }
+      if (rim) for (let y = rim[1]; y < rim[1] + 0.05; y += 0.01) for (const d of [-0.05, 0, 0.05]) rim[0] = Math.max(rim[0], Math.min(W / 2 + 0.03, hit([W, y, z0 + d], [-1, 0, 0])?.x ?? 0));
+      (out.userData.face ||= []).push(rim);
       for (const s of [-1, 1]) add(loft(A.map((a, i) => { const q = (r, x) => [s * x, Math.min(R + Math.sin(a) * r, Math.max(cap[i], R + Math.sin(a) * (R + 0.02))), z0 - Math.cos(a) * r]; return [q(R + gapOut, xs[i] - 0.015), q(R + gapOut - 0.022, Math.max(lip - 0.012, xs[i] + 0.012)), q(R + gapIn, lip), q(R + gapIn, xs[i] - 0.07)]; })), mats.paint);
     }
   }

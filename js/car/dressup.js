@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLYPH } from './wheel.js';
 import { dressOf } from './dressparts.js';
+import { rearArt } from './rearart.js';
 
 // 車体の面。軸に沿った線だけを当てるので、面を 8cm のマスに分けておくと速い（iPhone でも待たせない）
 export class Surf {
@@ -52,7 +53,7 @@ const strokes = (word) => [...word].flatMap((ch, i) => GLYPH[ch].map(([a, b, c, 
 
 // g = glb、p = dressNow の結果、mats = { paint, dark, lamp }、wheel() = 今の後輪の部品（背面タイヤ用）。戻り値の userData.glow = 灯として光る物（別に描く）
 export function buildDress(g, spec, p, mats, wheel) {
-  const out = new THREE.Group(); if (!['roof', 'nose', 'back', 'snorkel', 'flap', 'deco', 'pin', 'hook'].some((k) => p[k] && p[k] !== 'stock')) return out;
+  const out = new THREE.Group(); if (!['roof', 'nose', 'back', 'snorkel', 'flap', 'deco', 'rear', 'pin', 'hook'].some((k) => p[k] && p[k] !== 'stock')) return out;
   const S = new Surf(g), B = new Bag(), W = spec.width, L = spec.length, wb = spec.wheelbase / 2, front = -(wb + (spec.frontOverhang ?? 0.86)), rear = front + L;
   const top = (x, z) => S.top(x, z)?.[0] ?? 0, H = Math.max(...Array.from({ length: 24 }, (_, i) => top(0.2, front + L * (0.35 + i * 0.022))));
   // 屋根の範囲：中央寄りの線が、いちばん高い所から 9cm 以内
@@ -175,21 +176,26 @@ export function buildDress(g, spec, p, mats, wheel) {
   if (D?.id === 'apple') for (const s of [-1, 1]) { const z0 = 0.02, R = 0.19, y0 = Math.max(0.55, H * 0.43), at = (t, k) => { const c = Math.cos(t), q = Math.sin(t), r = R * k * (1 - 0.2 * Math.exp(-((c / 0.28) ** 2)) * (q > 0 ? 1 : 0.45)); return [z0 + r * c * (1 + 0.08 * q), y0 + r * q]; }, N = 28, K = [0, 0.4, 0.7, 1];
     for (let k = 0; k < 3; k++) for (let i = 0; i < N; i++) { const q = [at(i / N * 2 * Math.PI, K[k]), at((i + 1) / N * 2 * Math.PI, K[k]), at((i + 1) / N * 2 * Math.PI, K[k + 1]), at(i / N * 2 * Math.PI, K[k + 1])].map(([z, y]) => sideAt(s, z, y)); patch('red', q, [s, 0, 0], 0.12); }
     const leaf = (L0, mat) => { for (let i = 1; i < L0.length - 1; i++) { const q = [L0[0], L0[i], L0[i + 1]].map(([z, y]) => { const e = sideAt(s, z0 - s * z, y0 + y); return e && [e[0] + s * 0.002, e[1], e[2]]; }); if (q.every(Boolean)) B.tri(mat, ...q, [s, 0, 0]); } }; leaf([[-0.01, 0.13], [0.012, 0.13], [0.03, 0.235], [0.012, 0.24]], 'bark'); leaf([[0.02, 0.17], [0.06, 0.165], [0.12, 0.19], [0.155, 0.235], [0.1, 0.235], [0.05, 0.215]], 'leaf'); leaf([[-0.125, 0.05], [-0.1, 0.025], [-0.075, 0.07], [-0.08, 0.105], [-0.105, 0.1]], 'shine'); }
-  if (D?.id === 'glitter') { // 後ろの窓。寝た窓でも字がつぶれないよう、窓の面に沿った長さで大きさを決める
+  if (p.rear && p.rear !== 'stock') { const art = rearArt(p.rear, GLYPH); // 後ろの窓の白いステッカー（rearart.js、v0.188）。寝た窓でも形がつぶれないよう、窓の面に沿った長さで大きさを決める
     const G = []; for (let z = zm; z < rear; z += 0.02) { const h = S.top(0.1, z); if (h && h[1] === 'glass') G.push([h[0], z]); } for (let y = H; y > H * 0.45; y -= 0.02) { const h = S.back(0.1, y); if (h && h[1] === 'glass' && h[0] > zm) G.push([y, h[0]]); }
     G.sort((p, q) => p[0] - q[0]); const A = G.length ? [G[0]] : []; for (const q of G) if (Math.hypot(q[0] - A.at(-1)[0], q[1] - A.at(-1)[1]) > 0.025) A.push(q); // 下から上へ
     const len = [0]; for (let i = 1; i < A.length; i++) len.push(len[i - 1] + Math.hypot(A[i][0] - A[i - 1][0], A[i][1] - A[i - 1][1])); const T = len.at(-1) || 0;
     const on = (x, t) => { let i = 1; while (i < A.length - 1 && len[i] < t) i++; const k = (t - len[i - 1]) / (len[i] - len[i - 1]), y = A[i - 1][0] + k * (A[i][0] - A[i - 1][0]), z = A[i - 1][1] + k * (A[i][1] - A[i - 1][1]), dy = A.at(-1)[0] - A[0][0], flat = Math.abs(A.at(-1)[1] - A[0][1]) > dy, q = flat ? S.top(x, z) : S.back(x, y); return q && q[1] === 'glass' ? (flat ? [x, q[0] + 0.006, z] : [x, y, q[0] + 0.006]) : null; };
-    // 字の全体が窓に乗る、いちばん大きい所を探す（羽やワイパーで欠けないように）
-    const fits = (h, m) => { for (let i = -6; i <= 6; i++) for (const j of [-0.62, -0.25, 0.25, 0.62]) if (!on(i / 6 * 1.33 * h, m + j * h)) return false; return true; };
-    find: for (let h = Math.min(0.22, T * 0.62); h > 0.06; h -= 0.01) for (const f of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65]) { const m = T * f; if (m - h / 2 < 0.01 || m + h / 2 > T - 0.01 || !fits(h, m)) continue; write('DCD', (u, v) => on(-2.66 * h / 2 + u, m - h / 2 + v), h, 0.1, (i) => (i % 2 ? 'gem' : 'chrome'), [0, 0.3, 1]); break find; }
+    // 絵の全体が窓に乗る、いちばん大きい所を探す（羽やワイパーで欠けないように）
+    const fits = (h, m) => { for (let i = -6; i <= 6; i++) for (const j of [-0.52, -0.2, 0.2, 0.52]) if (!on(i / 6 * (art.w / 2 + 0.06) * h, m + j * h)) return false; return true; }; let done = false;
+    find: for (let h = Math.min(art.max, T * 0.66); h > 0.05; h -= 0.005) for (const f of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65]) { const m = T * f; if (m - h / 2 < 0.01 || m + h / 2 > T - 0.01 || !fits(h, m)) continue;
+      const at = (x, y) => on(x * h, m + (y - 0.5) * h), O = [0, 0.3, 1]; done = true;
+      for (const [x0, y0, x1, y1, th] of art.S) { const l = Math.hypot(x1 - x0, y1 - y0), dx = (x1 - x0) / l, dy = (y1 - y0) / l, n = Math.max(1, Math.round(l * h / 0.03)), e = th * 0.95, q = (t, k) => { const u = -e + (l + 2 * e) * t; return at(x0 + dx * u - dy * k * th, y0 + dy * u + dx * k * th); }; for (let i = 0; i < n; i++) patch('decal', [q(i / n, -1), q((i + 1) / n, -1), q((i + 1) / n, 1), q(i / n, 1)], O, 0.09); }
+      for (const [x, y, r] of art.B) { const N = 24, K = [0, 0.5, 1], q = (i, k) => { const t = i / N * 2 * Math.PI, d = r(t) * k; return at(x + d * Math.cos(t), y + d * Math.sin(t)); }; for (let k = 0; k < 2; k++) for (let i = 0; i < N; i++) patch('decal', [q(i, K[k]), q(i + 1, K[k]), q(i + 1, K[k + 1]), q(i, K[k + 1])], O, 0.12); }
+      break find; }
+    out.userData.rear = done; // 貼る広さがあったか（shot_dress.mjs が調べる）
   }
 
-  const col = { metal: 0xb4b9be, chrome: 0xdfe4e8, gloss: 0x2b2e33, resin: 0x222426, mint: 0x52c9a4, red: 0xc0222a, leaf: 0x3f9a45, bark: 0x5a3b26, shine: 0xf0a9a4, gem: 0xffffff, flap: dressOf('flap', p.flap)?.hex, pin: dressOf('pin', p.pin)?.hex, hook: dressOf('hook', p.hook)?.hex, deco: D?.hex }, glow = [];
+  const col = { metal: 0xb4b9be, chrome: 0xdfe4e8, gloss: 0x2b2e33, resin: 0x222426, mint: 0x52c9a4, red: 0xc0222a, leaf: 0x3f9a45, bark: 0x5a3b26, shine: 0xf0a9a4, decal: 0xf4f4f0, flap: dressOf('flap', p.flap)?.hex, pin: dressOf('pin', p.pin)?.hex, hook: dressOf('hook', p.hook)?.hex, deco: D?.hex }, glow = [];
   for (const [k, T] of Object.entries(B.T)) {
     const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); e.computeVertexNormals();
-    const m = new THREE.Mesh(e, k === 'lamp' ? mats.lamp : mats[k] || (mats[k] = new THREE.MeshLambertMaterial({ color: col[k], flatShading: true, ...(k === 'gem' && { emissive: 0x55585c }) }))); if (col[k] !== undefined && ['flap', 'deco', 'pin', 'hook'].includes(k)) m.material.color.set(col[k]);
-    m.castShadow = !['lamp', 'deco', 'red', 'leaf', 'bark', 'shine', 'gem'].includes(k); out.add(m); if (k === 'lamp') glow.push(m);
+    const m = new THREE.Mesh(e, k === 'lamp' ? mats.lamp : mats[k] || (mats[k] = new THREE.MeshLambertMaterial({ color: col[k], flatShading: true }))); if (col[k] !== undefined && ['flap', 'deco', 'pin', 'hook'].includes(k)) m.material.color.set(col[k]);
+    m.castShadow = !['lamp', 'deco', 'red', 'leaf', 'bark', 'shine', 'decal'].includes(k); out.add(m); if (k === 'lamp') glow.push(m);
   }
   out.userData.glow = glow; return out;
 }
