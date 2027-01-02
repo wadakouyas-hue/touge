@@ -42,6 +42,7 @@ const CARS_V = {
   swift_zc31s: ['hatch', { intake: 1.05, sharp: 1.05, quiet: 0.2 }],
   march_ak12: ['hatch', { quiet: 0.4, sharp: 0.85, intake: 0.7 }],
   porsche_968: ['gt', { sharp: 0.95 }], // 1気筒が約750cc の大きな4気筒：太く低い
+  peugeot_106: ['hatch', { sharp: 1.12, intake: 1.25, mech: 1.2, inLen: 0.4, tick: 3500, quiet: 0.25, cab: { hz: 3200, boom: 110, db: 5 } }],
   fit_rs_gk5: ['hatch', { intake: 1, quiet: 0.3 }], crz_zf2: ['coupe', { quiet: 0.45, intake: 0.85 }],
   comfort_gtz: ['sedan', { quiet: 0.4, mech: 1 }],
   // 過給の4気筒
@@ -61,6 +62,7 @@ const CARS_V = {
   er34: ['coupe', { sharp: 0.88 }], supra_db02: ['coupe', { sharp: 0.92 }],
   m3_e36: ['coupe', { sharp: 1.15, intake: 1.6, inLen: 0.3, mech: 1.2 }], // 気筒ごとの吸気の弁：踏むと吸気が大きい
   z3m_coupe: ['coupe', { sharp: 1.22, intake: 1.5, inLen: 0.28, mech: 1.3, cab: { hz: 3500, boom: 112, db: 6 } }],
+  peugeot_406c: ['gt', { quiet: 0.6, intake: 0.9, sharp: 0.9, inLen: 0.44, cab: { hz: 2600, boom: 82, db: 4 } }], z32_300zx: ['coupe', { quiet: 0.3, sharp: 0.84, intake: 0.85, inLen: 0.5, mech: 1.05, cab: { hz: 2900, boom: 90, db: 4 } }],
   m635csi_e24: ['gt', { sharp: 1.05, intake: 1.55, inLen: 0.34, mech: 1.25, quiet: 0.25 }],
   cresta_jzx100: ['lux', { quiet: 0.8, intake: 0.5 }], mark2_jzx100: ['lux', { quiet: 0.75, intake: 0.55 }], aristo_jzs161: ['lux', { quiet: 0.65, sharp: 0.78 }],
   skyline_rv37: ['gt', { quiet: 0.35, sharp: 0.88 }], pajero_v55w: ['rally', { quiet: 0.45, sharp: 0.8, inLen: 0.55, cab: { hz: 2500, boom: 86, db: 5 } }],

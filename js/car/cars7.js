@@ -879,4 +879,47 @@ const NONE_RS = make({ // ホンダ N-ONE RS（JG3、2020年、6MT、FF）。寸
   meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 140, face: '#101114', num: '#ffffff', needle: '#ff4a3a', light: '#ff7a5a' },
   frontOverhang: 0.455, color: 0xf3f3f0, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS];
+// 106 S16（E-S2S、1998年ごろ、5MT、v0.193、yas 2027-01-02）: 出典と推定は 車両諸元_3台_v0.193.csv。重さの配分・重心・ばね・ハンドルの比・cdA は [推]
+const P106 = make({
+  id: 'peugeot_106', name: 'Peugeot 106 S16 (S2S, 1998, 5MT)', engineLayout: 'i4', cc: 1587,
+  exhaust: { spread: 0.3, merge: '4-2-1', pipeLen: 2.3, pipeDia: 45, center: 0.7, rear: 'chamber', tips: 1, side: 'left' },
+  length: 3.69, width: 1.62, height: 1.37, wheelbase: 2.385, trackF: 1.40, trackR: 1.355,
+  mass: 960, frontWeight: 0.62, cgHeight: 0.50, wheelMass: 14, tireSize: [185, 55, 14],
+  hz: [1.6, 1.75], turnR: 5.25, steerRatio: 17.0,
+  idleRpm: 850, redline: 7200, limiter: 7300, engineInertia: 0.10,
+  power: { ps: 118, psRpm: 6600, nm: 142, nmRpm: 5200 },
+  gears: [3.584, 0, 3.417, 1.950, 1.357, 1.054, 0.854], finalDrive: 3.939, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.60,
+  meter: { tachMax: 8, red: 7200, sweep: 230, speed: 'needle', speedMax: 220, face: '#111214', num: '#ffffff', needle: '#ff5a2a', light: '#ffb060' },
+  frontOverhang: 0.73, color: 0xf5b800, spoiler: null,
+});
+// 406 クーペ 3.0 V6（D9CPV、4AT、v0.193）: 出力・寸法・重さは日本の型録値、変速比は同じ年代の 406 V6 セダン（日本・4AT）の値。重さの配分・重心・ばね・cdA は [推]
+const P406C = make({
+  id: 'peugeot_406c', name: 'Peugeot 406 Coupe 3.0 V6 (D9CPV, 4AT)', engineLayout: 'v6', cc: 2946,
+  exhaust: { spread: 0.35, merge: 'dual', pipeLen: 3.0, pipeDia: 55, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.615, width: 1.78, height: 1.365, wheelbase: 2.70, trackF: 1.511, trackR: 1.525,
+  mass: 1500, frontWeight: 0.63, cgHeight: 0.51, wheelMass: 19, tireSize: [215, 55, 16],
+  hz: [1.35, 1.4], turnR: 5.7, steerRatio: 16.0,
+  idleRpm: 700, redline: 6300, limiter: 6500, engineInertia: 0.18,
+  power: { ps: 206, psRpm: 6000, nm: 285, nmRpm: 3750 },
+  gears: [3.166, 0, 2.940, 1.602, 1.082, 0.778], finalDrive: 3.450, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.64, automatic: true, drivetrainEff: 0.69,
+  meter: { tachMax: 7, red: 6300, sweep: 230, speed: 'needle', speedMax: 260, face: '#101114', num: '#ffffff', needle: '#ff5a2a', light: '#ffb060' },
+  frontOverhang: 0.99, color: 0x2c2f35, spoiler: null,
+});
+// フェアレディZ 300ZX ツインターボ 2by2 Tバールーフ（GCZ32、1997年、5MT、v0.193）: タイヤは日本の型録で前後とも 225/50R16。重さの配分・重心・ばね・cdA・過給の回り方は [推]
+const Z32 = make({
+  id: 'z32_300zx', name: 'Nissan Fairlady Z 300ZX Twin Turbo 2by2 (GCZ32, 1997, 5MT)', engineLayout: 'v6', cc: 2960,
+  exhaust: { spread: 0.35, merge: 'dual', pipeLen: 2.9, pipeDia: 60, center: 0.8, rear: 'chamber', tips: 4, side: 'both' },
+  length: 4.525, width: 1.80, height: 1.255, wheelbase: 2.57, trackF: 1.495, trackR: 1.535,
+  mass: 1570, frontWeight: 0.55, cgHeight: 0.47, wheelMass: 20, tireSize: [225, 50, 16],
+  hz: [1.45, 1.5], turnR: 5.6, steerRatio: 15.5,
+  idleRpm: 750, redline: 7000, limiter: 7200, engineInertia: 0.19,
+  power: { ps: 280, psRpm: 6400, nm: 388, nmRpm: 3600 },
+  turbo: { naFrac: 0.62, spoolStart: 1700, spoolFull: 2900, lag: 0.35 },
+  gears: [3.369, 0, 3.214, 1.925, 1.302, 1.000, 0.752], finalDrive: 3.692, drive: 'FR',
+  lsd: { type: 'viscous', bias: 1.3, visc: 25 }, cdA: 0.60,
+  meter: { tachMax: 9, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#0e0f12', num: '#ffffff', needle: '#ff5a2a', light: '#ff9a50' },
+  frontOverhang: 0.91, color: 0xb9bcc0, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32];

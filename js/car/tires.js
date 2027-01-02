@@ -71,6 +71,6 @@ export function camberGripX(gammaDeg) { return 1 - 0.012 * Math.abs(gammaDeg); }
 // はじめに付いているタイヤ（yas 2027-01-01「普通の車はコンフォート、スポーツカーはスポーツラジアル」）。ここに無い車はコンフォート。分け方は Claude が決めた
 const SPORT_CARS = new Set(`ep3 ek9 sg9 zn8 giulia er34 nsx_na1 supra_db02 roadster_ncec a45_amg swift_zc31s m3_e36 alto_ha36s skyline_rv37 prelude_bf1 elise_111r crx_ef8 beat_pp1 march_ak12
   alfa156_gta svx_cxw brera_939 accord_cl1 comfort_gtz s2000_ap1 alfa_8c m635csi_e24 gtv_916 evo6_tme rx7_fd3s az1_pg6sa cosmo_jcese delta_evo2 fortis_cx4a crz_zf2 levorg_vmg vivio_kk4 altezza_sxe10 alfa156_sw
-  fit_rs_gk5 mini_jcw_f56 ferrari_roma porsche_993t porsche_968 cayman_987 impreza_22b roadster_na6 evo7_ct9a z3m_coupe none_rs_jg3`.split(/\s+/));
+  fit_rs_gk5 mini_jcw_f56 ferrari_roma porsche_993t porsche_968 cayman_987 impreza_22b roadster_na6 evo7_ct9a z3m_coupe none_rs_jg3 peugeot_106 z32_300zx`.split(/\s+/));
 export const mudFits = (id) => !SPORT_CARS.has(id); // マッドテレーンは、スポーツカー以外（yas）
 export const stockTire = (id) => (SPORT_CARS.has(id) ? 'sportRadial' : 'comfort');
