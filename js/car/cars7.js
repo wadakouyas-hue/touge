@@ -922,4 +922,47 @@ const Z32 = make({
   meter: { tachMax: 9, red: 7000, sweep: 240, speed: 'needle', speedMax: 180, face: '#0e0f12', num: '#ffffff', needle: '#ff5a2a', light: '#ff9a50' },
   frontOverhang: 0.91, color: 0xb9bcc0, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32];
+// --- v0.194（yas 2027-01-02「86、F40、360モデナF1」）。出典と推定は 車両諸元_3台_v0.194.csv ---
+const AE86 = make({
+  id: 'ae86_trueno', name: 'Toyota Sprinter Trueno GT-APEX (AE86, 1986, 5MT)', engineLayout: 'i4', cc: 1587,
+  exhaust: { spread: 0.45, merge: '4-2-1', pipeLen: 2.4, pipeDia: 48, center: 0.6, rear: 'chamber', tips: 1, side: 'left' },
+  length: 4.215, width: 1.625, height: 1.335, wheelbase: 2.40, trackF: 1.355, trackR: 1.345,
+  mass: 940, frontWeight: 0.53, cgHeight: 0.49, wheelMass: 15, tireSize: [185, 60, 14],
+  hz: [1.45, 1.55], turnR: 4.8, steerRatio: 15.5,
+  idleRpm: 850, redline: 7600, limiter: 7700, engineInertia: 0.10,
+  power: { ps: 130, psRpm: 6600, nm: 149, nmRpm: 5200 },
+  gears: [3.484, 0, 3.587, 2.022, 1.384, 1.000, 0.861], finalDrive: 4.300, drive: 'FR',
+  lsd: { type: 'mechanical', bias: 1.8 }, cdA: 0.66,
+  meter: { tachMax: 8, red: 7600, sweep: 230, speed: 'needle', speedMax: 180, face: '#0e0e10', num: '#f4f4f0', needle: '#ff6a2a', light: '#ffa050' },
+  frontOverhang: 0.86, color: 0xf0f0ea, spoiler: null,
+});
+const F40 = make({
+  id: 'ferrari_f40', name: 'Ferrari F40 (1990, 5MT)', engineLayout: 'v8', cc: 2936,
+  exhaust: { spread: 0.25, merge: 'dual', pipeLen: 2.3, pipeDia: 72, center: 0.4, rear: 'straight', tips: 3, side: 'center', popStock: 0.25 },
+  length: 4.358, width: 1.970, height: 1.124, wheelbase: 2.45, trackF: 1.594, trackR: 1.606,
+  mass: 1254, frontWeight: 0.41, cgHeight: 0.43, wheelMass: 22, tireSize: [245, 40, 17], tireSizeR: [335, 35, 17],
+  hz: [2.06, 1.87], turnR: 5.7, steerRatio: 15,
+  idleRpm: 1000, redline: 7750, limiter: 7800, engineInertia: 0.13,
+  torqueCurve: [[800, 240], [1500, 310], [2200, 370], [3000, 470], [3600, 560], [4000, 577], [4600, 574], [5400, 560], [6200, 526], [7000, 479], [7400, 448], [7800, 408], [8100, 370]],
+  power: { ps: 478, psRpm: 7000, nm: 577, nmRpm: 4000 },
+  turbo: { naFrac: 0.46, spoolStart: 2500, spoolFull: 4000, lag: 0.7 },
+  gears: [2.50, 0, 2.77, 1.71, 1.23, 0.96, 0.77], finalDrive: 2.90, drive: 'MR',
+  lsd: { type: 'mechanical', bias: 1.8 }, cdA: 0.63, drivetrainEff: 0.83,
+  meter: { tachMax: 10, red: 7750, sweep: 250, speed: 'needle', speedMax: 360, face: '#0c0c0e', num: '#ff8a3a', needle: '#ff6a2a', light: '#ff8a3a', boost: true },
+  frontOverhang: 1.06, color: 0xc81a1c, spoiler: null,
+});
+const F360 = make({
+  id: 'ferrari_360', name: 'Ferrari 360 Modena F1 (1999, 6AMT)', engineLayout: 'v8', cc: 3586,
+  // F1 = クラッチと変速を機械が動かす 6MT。変速の間に駆動が途切れる（shiftTime は [推]）
+  exhaust: { spread: 0.25, merge: 'dual', pipeLen: 1.6, pipeDia: 60, center: 0.35, rear: 'chamber', tips: 4, side: 'both', popStock: 0.15 },
+  length: 4.477, width: 1.922, height: 1.214, wheelbase: 2.60, trackF: 1.669, trackR: 1.617,
+  mass: 1400, frontWeight: 0.43, cgHeight: 0.45, wheelMass: 21, tireSize: [215, 45, 18], tireSizeR: [275, 40, 18],
+  hz: [1.75, 1.8], turnR: 5.4, steerRatio: 13,
+  idleRpm: 950, redline: 8500, limiter: 8650, engineInertia: 0.12,
+  power: { ps: 400, psRpm: 8500, nm: 373, nmRpm: 4750 },
+  gears: [2.90, 0, 3.29, 2.16, 1.61, 1.27, 1.03, 0.85], finalDrive: 4.44, drive: 'MR', automatic: true, shiftTime: 0.2,
+  lsd: { type: 'mechanical', bias: 2.0 }, cdA: 0.64, tcs: true, drivetrainEff: 0.85,
+  meter: { tachMax: 10, red: 8500, sweep: 250, speed: 'needle', speedMax: 340, face: '#0e0f12', num: '#ffffff', needle: '#ff3a2a', light: '#ff6a4a' },
+  frontOverhang: 1.07, color: 0xcc1a1a, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32, AE86, F40, F360];

@@ -9,7 +9,7 @@ const RAILED = ['atenza_gj', 'lancaster_bhe']; // 初めから屋根の棒があ
 const SPARED = ['jimny_jb64', 'pajero_v55w', 'fj_cruiser', 'lc76_grj', 'defender_110']; // 初めから背面タイヤがある車
 // 後ろが立っていて、はしごや背面タイヤを付けられる車
 const UPRIGHT = ['sg9', 'forester_sh5', 'cx5_kf', 'vezel_rv5', 'probox_ncp160v', 'alphard_agh40w', 'cx60_kh3p', 'pajero_v55w', 'jimny_jb64', 'tocot_la550s', 'defender_110', 'fj_cruiser', 'lc76_grj', 'sequoia_xk60', 'elysion_rr5', 'voxy_zrr80', 'esse_l235s', 'none_rs_jg3', 'zrv_rz4', 'cx7_er3p', 'crosstrek_tb'];
-const NARROW = { a45_amg: 0, beat_pp1: 0, brera_939: 0, cx5_kf: ['apple', 'snow'] }; // 後ろの窓が狭い車。0 = どのステッカーも貼れない、並び = 小さくなりすぎる物
+const NARROW = { a45_amg: 0, beat_pp1: 0, brera_939: 0, ferrari_f40: 0, cx5_kf: ['apple', 'snow'] }; // 後ろの窓が狭い車。0 = どのステッカーも貼れない、並び = 小さくなりすぎる物
 // 部品の一覧。id は開放の記録に残るので変えない。g = 絵（paintshop.js が車の横向きの絵に重ねる線）
 export const DRESSUP = {
   lift: { title: '車高', none: '純正の車高', L: [

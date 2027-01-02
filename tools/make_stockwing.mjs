@@ -18,15 +18,15 @@ function parts(id) {
   return out;
 }
 // 羽が車体の色でない車の、羽の材質と面の数。LEG = 自動では見つからない脚など
-const DARK = { supra_db02: ['dark', 160], brera_939: ['dark', 48], comfort_gtz: ['dark', 64], crz_zf2: ['dark', 32], beetle_rline: ['dark', 48], mini_jcw_f56: ['dark', 32, 'taupe', 64], porsche_968: ['trim', 80], z3m_coupe: ['dark', 32], none_rs_jg3: ['dark', 48] };
-const LEG = { evo6_tme: ['body', 24], evo7_ct9a: ['body', 96], rx7_fd3s: ['body', 24], impreza_22b: ['body', 96], svx_cxw: ['dark', 24], porsche_993t: ['body', 160], porsche_968: ['trim', 120], beetle_rline: ['body', 24], pajero_v55w: ['body', 12] };
+const DARK = { ae86_trueno: ['dark', 96], supra_db02: ['dark', 160], brera_939: ['dark', 48], comfort_gtz: ['dark', 64], crz_zf2: ['dark', 32], beetle_rline: ['dark', 48], mini_jcw_f56: ['dark', 32, 'taupe', 64], porsche_968: ['trim', 80], z3m_coupe: ['dark', 32], none_rs_jg3: ['dark', 48] };
+const LEG = { ferrari_f40: ['body', 20], evo6_tme: ['body', 24], evo7_ct9a: ['body', 96], rx7_fd3s: ['body', 24], impreza_22b: ['body', 96], svx_cxw: ['dark', 24], porsche_993t: ['body', 160], porsche_968: ['trim', 120], beetle_rline: ['body', 24], pajero_v55w: ['body', 12] };
 const NONE = ['beat_pp1']; // 羽に似た別の部品しかない車
 const T = {};
 for (const s of CARS) {
   if (NONE.includes(s.id) || !fs.existsSync(`${root}models/${s.id}.glb`)) continue;
   const C = parts(s.id), rear = s.length - s.wheelbase / 2 - (s.frontOverhang ?? 0.86), is = (c, L = []) => L.some((m, i) => m === c.m && L[i + 1] >= c.n && L[i + 1] - 3 < c.n);
   const back = (c) => c.lo[1] > 0.65 && c.hi[2] > rear - 1 && c.lo[2] > rear - 1.35;
-  const S = C.filter((c) => back(c) && ((is(c, DARK[s.id]) || (['body', 'red'].includes(c.m) && c.n < 165 && c.lo[1] > 0.75)) && c.n >= 12 && c.x[0] < 0.03 && c.x[1] > 0.34 && c.hi[2] - c.lo[2] > 0.09 && c.hi[1] - c.lo[1] < 0.32 || (is(c, LEG[s.id]) && c.hi[1] > 0.9))); if (!S.length) continue;
+  const S = C.filter((c) => back(c) && ((is(c, DARK[s.id]) || (['body', 'red'].includes(c.m) && s.id !== 'ae86_trueno' && c.n < 165 && c.lo[1] > 0.75)) && c.n >= 12 && c.x[0] < 0.03 && c.x[1] > 0.34 && c.hi[2] - c.lo[2] > 0.09 && c.hi[1] - c.lo[1] < 0.32 || (is(c, LEG[s.id]) && c.hi[1] > 0.9))); if (!S.length) continue;
   const lim = [0, 1, 2].map((i) => [Math.min(...S.map((c) => c.lo[i])), Math.max(...S.map((c) => c.hi[i]))]), G = new Set(S);
   for (let k = 0; k < 2; k++) for (const c of C) { // 羽に触れている脚と、高い所の制動灯
     if (G.has(c) || !(c.m === 'red' ? c.x[0] === 0 && c.n > 20 && c.n < 30 : c.m === 'body' && c.n >= 12 && c.n < 32 && c.hi[1] - c.lo[1] > 0.045 && c.hi[1] > lim[1][0])) continue;

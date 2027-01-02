@@ -24,6 +24,7 @@ const KIND = {
 //     フォレスターSH型は設計上は等長とされるが、yas が乗った時の「低域が結構ドロドロ」に合わせた。量は `node tools/test_boxer.mjs` で測る
 const CARS_V = {
   // 試作の3台（yas「ok」）。値は v0.170 のまま（排気の分は外した）
+  ae86_trueno: ['coupe', { sharp: 1.02, intake: 1.35, inLen: 0.36, mech: 1.15, tick: 3900, quiet: 0.2, cab: { hz: 3300, boom: 112, db: 5.5 } }],
   ep3: ['hatch', { sharp: 1.15, inLen: 0.42, intake: 1.15, mech: 1, tick: 3600, quiet: 0.35, cab: { hz: 2900, boom: 92, db: 4 } }],
   sg9: ['wagon', { sharp: 0.75, inLen: 0.75, intake: 0.5, mech: 0.8, tick: 2500, cab: { hz: 2200, boom: 68, db: 5 }, pair: [0.78, 0.86], drum: 1.25, hush: 1.1 }],
   nsx_na1: ['exotic', { sharp: 1.05, inLen: 0.33, intake: 1.5, mech: 1.1, tick: 4300, cab: { hz: 3600, boom: 125, db: 3 } }],
@@ -70,6 +71,7 @@ const CARS_V = {
   gtv_916: ['coupe', { sharp: 1.28, intake: 1.5, inLen: 0.36, quiet: 0.1 }], alfa155: ['sedan', { sharp: 1.1, intake: 1.35, inLen: 0.42, quiet: 0.2 }],
   brera_939: ['gt', { quiet: 0.4, intake: 1.05 }], legend_ka7: ['lux', {}], elysion_rr5: ['van', { quiet: 0.7 }], fj_cruiser: ['suv', { quiet: 0.5 }], lc76_grj: ['suv', { quiet: 0.45, mech: 1.15 }], voxy_zrr80: ['van', { quiet: 0.5 }],
   // 8・12気筒
+  ferrari_f40: ['exotic', { sharp: 0.95, intake: 1.1, inLen: 0.38, mech: 1.35, quiet: 0, cab: { hz: 4200, boom: 128, db: 5 } }], ferrari_360: ['exotic', { sharp: 1.32, intake: 1.5, inLen: 0.28, mech: 1.1, tick: 4200, cab: { hz: 3500, boom: 120, db: 3 } }],
   alfa_8c: ['exotic', { sharp: 1.2 }], ferrari_roma: ['exotic', { sharp: 1.15, quiet: 0.1 }],
   celsior_ucf31: ['lux', {}], sequoia_xk60: ['suv', { quiet: 0.55 }], century_gzg50: ['lux', { quiet: 1.1, mech: 0.2, intake: 0.25, cab: { hz: 1300, boom: 58, db: 1.5 },
     // v0.173（yas「実際はV12だけど低いV8っぽい」「マフラーを替えたら甲高い音に」、値は [推]）: 純正は5つの消音器で高い音が消え、低い音だけが残る。
