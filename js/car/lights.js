@@ -51,9 +51,10 @@ export function lampMaterials(spec) {
   for (const k of ['tail', 'lens', 'stop']) { M[k].emissive.setRGB(1, 0.035, 0.02); M[k].emissiveIntensity = 0; }
   return M;
 }
-// 材質を光らせる。on = 灯の点き具合 0〜1、stop = 制動灯 0〜1
-export function lightMats(mats, on, stop) {
-  for (const m of mats) { const k = m.userData.lamp; if (!k) continue;
+// 材質を光らせる。on = 灯の点き具合 0〜1、stop = 制動灯 0〜1、day = 昼の明るさ 0〜1
+//   黒・透明のテールランプ（userData.dark）は、昼に灯が点くと（雪・雨・もや）レンズ全体が赤く見えて純正と区別がつかなかった → 昼は尾灯の光を弱くする（v0.192.1）
+export function lightMats(mats, on0, stop, day = 0) {
+  for (const m of mats) { const k = m.userData.lamp; if (!k) continue; const on = m.userData.dark ? on0 * (1 - 0.94 * day) : on0;
     m.emissiveIntensity = k === 'front' ? on * 1.2 : k === 'stop' ? stop * 1.3 : k === 'tail' ? Math.max(on * 0.17, stop * 1.5) : Math.max(on * 0.07, stop * 0.6); }
 }
 

@@ -117,11 +117,11 @@ export function buildCarModel(spec, color, light = false) {
   const makeRims = () => {
     const own = spec.rim, K = spec.rimFrontK || 1, Ro = own.radius || spec.tireRadius * 0.7 / K, [RF, R0] = look.inch ? rimRadius(spec, look.inch) : [Ro * K, Ro], z = R0 / Ro, rim = look.shape ? shapeRim({ color: own.color, ...look.shape }, R0) : z === 1 ? own : { ...own, radius: R0, holes: own.holes?.map((v, i) => (i ? v * z : v)), gaps: own.gaps?.map((v) => v * z), width: (own.width || [0.05, 0.034]).map((v) => v * z), ...(own.double && { double: own.double * z }) }; // spec.rim の大きさは後輪の物。前のホイールの径が小さい車は K 倍に縮める
     tw0 = look.width; const S0 = { ...spec, rim, tireWidth: tw0, rimJ: look.rimw }, W = (s) => buildWheel(s, { side: look.side?.kind, mud: look.mud });
-    tireMat.color.set(look.mud ? 0x2c2c2e : 0x1a1a1a); // マッドテレーンは横と山を薄く、溝を黒く（yas）
+    tireMat.color.set(look.mud ? 0x222224 : 0x1a1a1a); // マッドテレーンは横と山を薄く、溝を黒く（yas）
     const mk = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.castShadow = mat === tireMat; return q; };
     const set = (g) => { const S = [mk(g.tire, tireMat), mk(g.rim, new THREE.MeshLambertMaterial({ color: look.rim ?? rim.color, flatShading: true })), mk(g.back, new THREE.MeshLambertMaterial({ color: 0x232428, flatShading: true, side: THREE.DoubleSide }))];
       if (g.lip) S.push(mk(g.lip, new THREE.MeshLambertMaterial({ color: rim.lip, flatShading: true })));
-      if (g.lugs) S.push(mk(g.lugs, new THREE.MeshLambertMaterial({ color: 0x464648, flatShading: true })), mk(g.groove, new THREE.MeshLambertMaterial({ color: 0x050505, flatShading: true }))); if (g.side) S.push(mk(g.side, new THREE.MeshLambertMaterial({ color: look.side.hex, flatShading: true })));
+      if (g.lugs) S.push(mk(g.lugs, new THREE.MeshLambertMaterial({ color: 0x343436, flatShading: true })), mk(g.groove, new THREE.MeshLambertMaterial({ color: 0x050505, flatShading: true }))); if (g.side) S.push(mk(g.side, new THREE.MeshLambertMaterial({ color: look.side.hex, flatShading: true })));
       return S; };
     const f = set(W(K === 1 ? S0 : { ...S0, rim: { ...rim, radius: RF, holes: rim.holes?.map((v, i) => (i ? v * RF / R0 : v)) } }));
     // 後ろのタイヤの大きさが違う車は、後輪だけ別の形にする
@@ -170,7 +170,7 @@ export function buildCarModel(spec, color, light = false) {
       if (dr.children.length) { const G = dr.userData.glow; if (G.length) { glowG = new THREE.Group(); glowG.add(...G); glowG.position.copy(body3d.position); body.add(glowG); } (kit ||= new THREE.Group()).add(...dr.children); }
       if (kit) { kit.position.copy(body3d.position); if (!light) body.add(kit); }
       // 尾灯のレンズ。光り方は lights.js のまま、消えている時の色だけを変える
-      const T = p.tail && dressOf('tail', p.tail), set = (q, c, k = 1) => q.color.set(c).multiplyScalar(k); set(tail, T ? T.hex : 0xb01818); set(lampM.lens, T ? T.hex : 0x8f1414, T ? 0.9 : 1); set(lampM.stop, T ? T.hex : 0x7a1010, T ? 0.8 : 1); for (const o of rearLens) o.material.color.set(T ? T.hex : o.userData.was);
+      const T = p.tail && dressOf('tail', p.tail), set = (q, c, k = 1) => q.color.set(c).multiplyScalar(k); set(tail, T ? T.hex : 0xb01818); set(lampM.lens, T ? T.hex : 0x8f1414, T ? 0.9 : 1); set(lampM.stop, T ? T.hex : 0x7a1010, T ? 0.8 : 1); for (const q of [tail, lampM.lens, lampM.stop]) q.userData.dark = T && T.id !== 'red'; for (const o of rearLens) o.material.color.set(T ? T.hex : o.userData.was);
       if (p.two && p.two !== 'stock') tone = splitTone(body3d, spec, p.two);
       if (light) { if (slim) { body.remove(slim); slim.traverse((o) => o.geometry?.dispose()); } slim = slimBody([body3d, kit], paint, live); body.add(slim); }
     },

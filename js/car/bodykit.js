@@ -38,7 +38,9 @@ export function buildKit(g, spec, p, mats) {
       let rim = null; for (let y = R * 1.3; y < 2 * R + 0.25 && !rim; y += 0.005) { const h = hit([W, y, z0], [-1, 0, 0]); if (h && h.x > W / 2 - 0.13) rim = [h.x, y]; }
       if (rim) for (let y = rim[1]; y < rim[1] + 0.05; y += 0.01) for (const d of [-0.05, 0, 0.05]) rim[0] = Math.max(rim[0], Math.min(W / 2 + 0.03, hit([W, y, z0 + d], [-1, 0, 0])?.x ?? 0));
       (out.userData.face ||= []).push(rim);
-      for (const s of [-1, 1]) add(loft(A.map((a, i) => { const q = (r, x) => [s * x, Math.min(R + Math.sin(a) * r, Math.max(cap[i], R + Math.sin(a) * (R + 0.02))), z0 - Math.cos(a) * r]; return [q(R + gapOut, xs[i] - 0.015), q(R + gapOut - 0.022, Math.max(lip - 0.012, xs[i] + 0.012)), q(R + gapIn, lip), q(R + gapIn, xs[i] - 0.07)]; })), mats.paint);
+      // 張り出しは車輪の上でいちばん大きく、前後の足もとへ細くする。同じ幅のままだと、前から見た時に足もとの板がタイヤより外に見え、ツライチでも引っ込んで見えた（v0.192.1）
+      const wideAt = A.map((a, i) => { const t = Math.min(1, Math.max(0, Math.sin(a) / 0.8)), b = xs[i] + 0.01; return Math.min(lip, b + (lip - b) * (0.25 + 0.75 * t * t * (3 - 2 * t))); });
+      for (const s of [-1, 1]) add(loft(A.map((a, i) => { const lip = wideAt[i], q = (r, x) => [s * x, Math.min(R + Math.sin(a) * r, Math.max(cap[i], R + Math.sin(a) * (R + 0.02))), z0 - Math.cos(a) * r]; return [q(R + gapOut, xs[i] - 0.015), q(R + gapOut - 0.022, Math.max(lip - 0.012, xs[i] + 0.012)), q(R + gapIn, lip), q(R + gapIn, xs[i] - 0.07)]; })), mats.paint);
     }
   }
   for (const [m, v] of sides) m.side = v;

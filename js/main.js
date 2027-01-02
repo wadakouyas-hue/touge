@@ -67,7 +67,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.192.0';
+export const VERSION = '0.192.1';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -225,7 +225,7 @@ function updateLights(dt, roofed) {
   headL.intensity = HEAD_POWER * lampK.power * lit.on * night;
   B.x = F[0]; B.y = lampK.sharp; B.z = lit.hi; B.w = R[2] - F[2];
   const back = Math.max(lit.on * 0.16, lit.stop) * night * 5; Object.assign(BEAM.beamR.value, { x: back, y: back * 0.03, z: back * 0.02 });
-  lightMats(Object.values(model.lampM), lit.on, lit.stop);
+  lightMats(Object.values(model.lampM), lit.on, lit.stop, day);
   // 白線・反射板が返す光
   const w = retroV.set(0, F[1], F[2]).applyQuaternion(car.quat).add(car.pos), I = headL.intensity * 0.055, set = (u, v) => { u.value.x = v.x; u.value.y = v.y; u.value.z = v.z; };
   set(RETRO.retroP, w); RETRO.retroP.value.w = 1 - 0.93 * sky.darkness;
