@@ -966,7 +966,7 @@ const F360 = make({
   frontOverhang: 1.07, color: 0xcc1a1a, spoiler: null,
 });
 // --- v0.195（yas 2027-01-02「S15シルビアとF355ベルリネッタと550マラネロ」）。出典と推定は 車両諸元_3台_v0.195.csv ---
-const S15 = make({
+const CAR_A95 = make({
   id: 'silvia_s15', name: 'Nissan Silvia Spec R (S15, 1999, 6MT)', engineLayout: 'i4', cc: 1998,
   exhaust: { spread: 0.35, merge: '4-1', pipeLen: 2.6, pipeDia: 62, center: 0.6, rear: 'chamber', tips: 2, side: 'left' },
   length: 4.445, width: 1.695, height: 1.285, wheelbase: 2.525, trackF: 1.470, trackR: 1.460,
@@ -981,7 +981,7 @@ const S15 = make({
   meter: { tachMax: 9, red: 7200, sweep: 240, speed: 'needle', speedMax: 180, face: '#0e0f12', num: '#f4f4f4', needle: '#ff5a2a', light: '#ff8a5a', boost: true },
   frontOverhang: 0.90, color: 0xeef0f0, spoiler: null,
 });
-const F355 = make({
+const CAR_B95 = make({
   id: 'ferrari_f355', name: 'Ferrari F355 Berlinetta (1995, 6MT)', engineLayout: 'v8', cc: 3495,
   exhaust: { spread: 0.25, merge: 'dual', pipeLen: 1.5, pipeDia: 58, center: 0.3, rear: 'chamber', tips: 4, side: 'both', popStock: 0.15 },
   length: 4.250, width: 1.900, height: 1.170, wheelbase: 2.45, trackF: 1.514, trackR: 1.615,
@@ -994,7 +994,7 @@ const F355 = make({
   meter: { tachMax: 10, red: 8500, sweep: 250, speed: 'needle', speedMax: 320, face: '#0c0c0e', num: '#ffffff', needle: '#ff4a2a', light: '#ffa050' },
   frontOverhang: 1.01, color: 0xc4181c, spoiler: null,
 });
-const F550 = make({
+const CAR_C95 = make({
   id: 'ferrari_550', name: 'Ferrari 550 Maranello (1997, 6MT)', engineLayout: 'v12', cc: 5474,
   exhaust: { spread: 0.2, merge: 'dual', pipeLen: 2.9, pipeDia: 64, center: 0.45, rear: 'chamber', tips: 4, side: 'both', popStock: 0.1 },
   length: 4.550, width: 1.935, height: 1.277, wheelbase: 2.50, trackF: 1.632, trackR: 1.586,
@@ -1007,4 +1007,4 @@ const F550 = make({
   meter: { tachMax: 10, red: 7600, sweep: 250, speed: 'needle', speedMax: 340, face: '#0e0f12', num: '#ffffff', needle: '#ff3a2a', light: '#ff8a50' },
   frontOverhang: 1.00, color: 0xb4b9bd, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32, TRUENO, F40, F360, S15, F355, F550];
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32, TRUENO, F40, F360, CAR_A95, CAR_B95, CAR_C95];
