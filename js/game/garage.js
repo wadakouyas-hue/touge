@@ -16,6 +16,9 @@ export const PARTS = {
   width: { free: ['auto'] }, // タイヤの幅（car/tires.js の WIDTHS）。v0.191 から1つにつき1枚（yas。前は無料）
   paint: { free: ['stock'] }, // ボディカラー（car/paints.js、v0.143）。1色につき1枚
 };
+// 「外見」のタブにある物（ほかは「パーツ」）。カスタムのリセットで、分けて戻すために使う
+export const LOOKS = ['paint', 'shape', 'rim', 'side', 'width', ...DRESS_KINDS];
+export const SLOTS = 5; // カスタムの保存の数（車ごと）[Claude が決めた]
 const KEY = 'touge.garage';
 // デベロッパーモード（yas が試す用、2026-12-23）：入っている間は、りんごチケットなしで全部の車・コース・パーツを使える。
 //   開放の記録とチケットの枚数は変えないので、終わると元の状態に戻る。ここにあるのはパスワードそのものではなくハッシュ（SHA-256）
@@ -75,5 +78,15 @@ export class Garage {
     return o;
   }
   rawTune(car) { return this.d.fit[car]?.tune || {}; } // 開放していない所も含めた、保存してある値
+  // カスタムの保存（v0.192、yas 2027-01-02）：d.kits[車] = 5つの置き場 { n: 名前, at: 日時, f: 付けている物 }。無料。開放とチケットには触らない
+  //   **付けている物 d.fit の中身を引き継ぐ直しをする時は、d.kits と d.undo の f にも同じ事をする**
+  whole(car) { return { ...this.fit(car), tune: { ...this.rawTune(car) } }; } // 今のカスタムの写し（効いていない調整の値も残す）
+  kits(car) { return Array.from({ length: SLOTS }, (_, i) => this.d.kits?.[car]?.[i] || null); }
+  setKit(car, i, o) { const L = this.kits(car); L[i] = o; (this.d.kits ||= {})[car] = L; this.save(); }
+  keepKit(car, i, at = Date.now()) { this.setKit(car, i, { n: this.kits(car)[i]?.n || '', at, f: this.whole(car) }); }
+  nameKit(car, i, n) { const q = this.kits(car)[i]; if (q) this.setKit(car, i, { ...q, n: n.replace(/[<>&]/g, '').trim().slice(0, 12) }); }
+  // まるごと付け替える。直前の物は undo に1つだけ残り、もう一度呼ぶと行き来できる
+  putFit(car, f) { const old = this.whole(car); this.d.fit[car] = structuredClone(f); (this.d.undo ||= {})[car] = old; this.save(); }
+  clear(car, what) { const f = this.whole(car); for (const k of Object.keys(PARTS)) if (what === 'all' || LOOKS.includes(k) === (what === 'looks')) delete f[k]; if (what !== 'looks') f.tune = {}; this.putFit(car, f); } // what = all・looks・parts
   setFit(car, k, v) { (this.d.fit[car] ||= {})[k] = v; this.save(); }
 }

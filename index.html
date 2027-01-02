@@ -95,7 +95,7 @@
 </div>
 <div id="menu" class="layer">
   <div class="mnH"><button id="mClose" data-first></button><h2>設定</h2><div class="mnA"><button id="mRestart">やり直す</button><button id="mReplayNow">ここまでの1分</button><button id="mReplayLast">直前のリプレイ</button><button id="mReplayBest">ベストのリプレイ</button><button id="mTitle">開始画面</button></div><span id="mTicket" aria-label="りんごチケット"></span></div>
-  <div class="mnL"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="looks">外見</button><button data-tab="parts">パーツ</button><button data-tab="tune">調整</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div><p class="ver" id="mVersion"></p></div>
+  <div class="mnL"><div class="tabs"><button data-tab="car" class=on>車</button><button data-tab="looks">外見</button><button data-tab="parts">パーツ</button><button data-tab="tune">調整</button><button data-tab="kit">カスタム</button><button data-tab="view">画面</button><button data-tab="snd">音</button><button data-tab="ctl">操作</button><button data-tab="save">記録</button></div><p class="ver" id="mVersion"></p></div>
   <div class="mnR">
     <section data-sec="car" class=on>
       <div class="row"><label>車</label><button id="mCar"></button></div>
@@ -170,6 +170,7 @@
       <div class="row"><label>この車の調整</label><span id="mTuneN"></span><button id="mTuneGo">サスペンションを選ぶ</button><button id="mTuneReset">すべて標準に戻す</button></div>
       <div id="mTuneList"></div>
     </section>
+    <section data-sec="kit" id="mKit"></section>
     <section data-sec="view">
       <div class="row"><label>視点</label><select id="mView"><option value="bonnet">ボンネット</option><option value="chase">後ろから</option></select></div>
       <div class="row"><label>中央の案内</label><select id="mLensGuide"><option value="both">両方（上にペースノート、下にマップ）</option><option value="map">車の周りマップ（道の形が見える）</option><option value="pace">ペースノート（中央には出会った生きもの）</option></select></div>

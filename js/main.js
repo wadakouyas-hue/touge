@@ -14,7 +14,8 @@ import { widthFor, widthFits, WIDTHS, TIRE_TYPES, stockTire } from './car/tires.
 import { SUSPENSIONS, weightCut } from './car/suspension.js';
 import { partFits, downforceAt150, brakeGrip, BODY } from './car/driveparts.js';
 import { KIT, applyEngineParts, enginePower, popAmount } from './car/engineparts.js';
-import { Garage, FREE, checkDevPassword } from './game/garage.js';
+import { Garage, FREE, LOOKS, checkDevPassword } from './game/garage.js';
+import { Customs, ROWS } from './ui/customs.js';
 import { FFB } from './ffb.js';
 import { buildCarModel, recordLift } from './car/model.js';
 import { Course } from './world/course.js';
@@ -57,7 +58,7 @@ import { TrackCams } from './game/replaycam.js';
 import { Director, RIGS } from './game/director.js';
 import { Ridge, icon, planIcon } from './ui/ridge.js';
 import { showTicket } from './ui/ticket.js';
-import { SettingsView, NOTE, pic } from './ui/settings.js';
+import { SettingsView, NOTE, pic, cut } from './ui/settings.js';
 import { Scenery } from './ui/scenery.js';
 import { ResultRidge } from './ui/result.js';
 import { LEVELS, pace as paceOf, Trophies, runKey, allKeys, cupSvg, CAR_IMG } from './game/cry.js';
@@ -66,7 +67,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.191.0';
+export const VERSION = '0.192.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -486,7 +487,8 @@ for (const [k, [id]] of Object.entries(PART_UI)) {
 $('mTuneList').innerHTML = TUNE.map((t) => `${t.group ? `<h3 data-g="${t.g}">${t.group}<button class="buy"></button></h3>` : ''}<div class="row" data-t="${t.k}">${part(tuneOf(t.k)[0])}<label>${t.name}</label><button class="st" data-d="-1" tabindex="-1">${tuneOf(t.k)[2][0]}</button><input type="range" min="${t.min}" max="${t.max}" step="${t.step}" data-step="${t.step}" aria-label="${t.name}"><button class="st" data-d="1" tabindex="-1">${tuneOf(t.k)[2][1]}</button><output title="押すと標準に戻る"></output></div>`).join('');
 const tuneRows = Object.fromEntries([...$('mTuneList').querySelectorAll('.row')].map((r) => [r.dataset.t, { row: r, inp: r.querySelector('input'), out: r.querySelector('output') }]));
 const tuneBuy = [...$('mTuneList').querySelectorAll('h3')];
-const setView = new SettingsView(menu, { ticket: () => [garage.tickets, garage.nextKm], fitted: (id) => fit[Object.keys(PART_UI).find((k) => PART_UI[k][0] === id)], onPick: (e) => nav.focus(e, false, false) }); // 目次・項目・選択肢の並び（ui/settings.js）
+$('mKit').innerHTML = ROWS;
+const setView = new SettingsView(menu, { kit: () => customs, ticket: () => [garage.tickets, garage.nextKm], fitted: (id) => fit[Object.keys(PART_UI).find((k) => PART_UI[k][0] === id)], onPick: (e) => nav.focus(e, false, false) }); // 目次・項目・選択肢の並び（ui/settings.js）
 function syncTune() {
   const std = fit.susp === 'stock'; // 調整は、サスペンションが純正以外の時だけ使える（yas 2026-12-29）
   for (const h of tuneBuy) buyButton(h.querySelector('.buy'), std || h.dataset.g === 'ride' && !!tuneFixed(car, 'rideF') || garage.hasPart(spec.id, 'tune', h.dataset.g));
@@ -533,7 +535,7 @@ const devGo = async () => {
     saveSettings(); again(); return;
   }
   if (!await checkDevPassword($('mDevPw').value)) { showDev('パスワードが違います'); return; }
-  garage.setDev(true); fit = garage.fit(spec.id); input.steerK = 1; FIT.tune(); for (const k of [...Object.keys(PART_UI), 'paint', 'shape', 'rim', 'side', ...DRESS_KINDS]) FIT[k](); syncParts(); syncPaint(); showDev();
+  garage.setDev(true); refit(); showDev();
 };
 $('mDevBtn').onclick = devGo;
 $('mDevPw').onkeydown = (e) => { if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter') devGo(); }; // 打った数字がゲームの操作にならないように
@@ -589,6 +591,12 @@ const DRESS = { paint: ['mPaint', (id) => paintById(id)?.name || '純正の色']
 const syncPaint = () => { for (const [k, [id, name]] of Object.entries(DRESS)) { $(id).textContent = name(fit[k]); $(id + 'Row').style.display = LESSON || (DRESSUP[k] && !DRESSUP[k].L.some((p) => partFits(spec, k, p.id))) ? 'none' : ''; } menu.querySelector('[data-tab=looks]').style.display = LESSON ? 'none' : ''; }; syncPaint();
 for (const [k, [id]] of Object.entries(DRESS)) $(id).onclick = () => picker.open(paintShop.screen(k, { current: DRESSUP[k] ? dressNow(spec, fit)[k] : fit[k] || 'stock', now: () => ({ kit: kitNow(), paint: fit.paint, wheels: wheelsNow() }), onPick: (v) => { setPart(k, v); syncPaint(); syncTitleCar(); },
   lock: { ...lockOf('paint'), has: (v) => garage.hasPart(spec.id, k, v), open: (v) => { const ok = garage.openPart(spec.id, k, v); syncParts(); return ok; } } }));
+// 付けている物を、まるごと入れ直す（デベロッパーモードに入った時・カスタムを付け替えた時）。同じ処理は1回だけ
+function refit() { fit = garage.fit(spec.id); input.steerK = 1; FIT.tune(); for (const f of new Set([...Object.keys(PART_UI), 'paint', 'shape', 'rim', 'side', ...DRESS_KINDS].map((k) => FIT[k]))) f(); syncParts(); syncPaint(); syncTitleCar(); }
+// 設定の「カスタム」（ui/customs.js）：車ごとの保存と、純正に戻す
+const customs = new Customs($('mKit'), { garage, id: spec.id, looks: LOOKS, fits: (k, v) => partFits(spec, k, v), tunes: (t) => Object.values(t).filter(Boolean).length, apply: refit,
+  name: (k, v) => { const [id, x] = PART_UI[k] || DRESS[k], row = $(id).closest('.row'); return [row.querySelector('label').firstChild.textContent, PART_UI[k] ? cut(x.find(([q]) => q === v)?.[1] || v)[0] : x(v)]; } });
+if (LESSON) menu.querySelector('[data-tab=kit]').style.display = 'none';
 let coursesInfo = null, aiTimes = [];
 async function loadInfo() {
   const get = (f) => fetch(f, { cache: 'no-cache' }).then((r) => r.json());

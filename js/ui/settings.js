@@ -8,6 +8,7 @@ const TAB = {
   parts: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/>', tune: ICONS.set,
   view: '<rect x="3" y="5" width="18" height="13" rx="2"/><path d="M9 21h6"/>',
   snd: '<path d="M4 10v4h3.500L12 18V6L7.500 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', ctl: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2"/><path d="M3.500 11h6.500M14 11h6.500M12 14v6.500"/>',
+  kit: '<path d="M6.500 3.500h11v17L12 16.500l-5.500 4z"/><path d="M9.500 8.500h5"/>',
   save: '<path d="M12 4v10M8 10.500l4 4 4-4M4 16v4h16v-4"/>',
 };
 export const UI = { back10: ICONS.back10, back: '<path d="M14.500 5L8 12l6.500 7"/>', again: '<path d="M5 12a7 7 0 1 0 2.400-5.300M5 4.500V8h3.600"/>', replay: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M10.500 9.500v5l4-2.500z"/>', home: '<path d="M4 11l8-7 8 7M6.500 9.500V20h11V9.500"/>', eye: '<path d="M2.500 12c5-7.500 14-7.500 19 0-5 7.500-14 7.500-19 0z"/><circle cx="12" cy="12" r="2.800"/>', set: ICONS.set, book: ICONS.zukan };
@@ -46,7 +47,11 @@ export class SettingsView {
       row.addEventListener('focusin', () => this.pick(q)); row.addEventListener('pointerdown', (e) => { if (e.target === rng) this.pick(q); });
       return q;
     });
+    const nm = (e) => e.target.dataset.name; // カスタムの名前。打った字がゲームの操作にならないように
+    this.pane.addEventListener('keydown', (e) => { if (!nm(e)) return; if (e.key !== 'Escape') e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });
+    this.pane.addEventListener('change', (e) => { if (nm(e)) this.o.kit().rename(nm(e), e.target.value); });
     this.pane.onclick = (e) => {
+      const x = e.target.closest('[data-del]'); if (x) { this.o.kit().act('del', x.dataset.del); this.sync(); return; }
       const b = e.target.closest('[data-o]'), c = this.cur; if (e.target.closest('[data-buy]')) { c?.row.querySelector('.buy').click(); this.sync(); return; }
       if (!b || !c?.sel || c.sel.disabled) return; const k = +b.dataset.o; if (k !== c.sel.selectedIndex) { c.sel.selectedIndex = k; c.sel.dispatchEvent(new Event('change')); } this.sync();
     };
@@ -56,7 +61,7 @@ export class SettingsView {
   get open() { return this.el.classList.contains('open'); }
   pick(q) { if (this.cur === q) return; this.cur?.row.classList.remove('cur'); this.cur = q; q?.row.classList.add('cur'); if (q?.tune) q.rng.onpointerdown?.(); this.sync(); }
   // 画面を開いた時・見出しを変えた時：初めに選んでおく項目
-  tab(k) { this.pick(this.rows.find((q) => (q.sel || q.rng) && !q.tune && q.row.closest('[data-sec]').dataset.sec === k && q.row.style.display !== 'none' && !q.sel?.disabled) || null); this.el.querySelector('#mTuneNote').style.display = k === 'tune' ? '' : 'none'; if (!this.cur) this.sync(); this.pane.parentNode.scrollTop = 0; }
+  tab(k) { if (k === 'kit') this.o.kit().sync(); this.pick(this.rows.find((q) => (q.sel || q.rng || q.row.dataset.c) && !q.tune && q.row.closest('[data-sec]').dataset.sec === k && q.row.style.display !== 'none' && !q.sel?.disabled) || null); this.el.querySelector('#mTuneNote').style.display = k === 'tune' ? '' : 'none'; if (!this.cur) this.sync(); this.pane.parentNode.scrollTop = 0; }
   start() { fitBox(this.el); clearInterval(this.t); this.t = setInterval(() => (this.open ? this.sync() : clearInterval(this.t)), 300); this.sync(); } // 後から変わる値（保存の状態など）に合わせる
   sync() {
     if (!this.open) return;
@@ -70,7 +75,8 @@ export class SettingsView {
   }
   draw() {
     const q = this.cur; let s = '';
-    if (q && !q.tune) {
+    if (q?.row.dataset.c) s = this.o.kit().pane(q.row.dataset.c); // カスタム（ui/customs.js）
+    else if (q && !q.tune) {
       const note = NOTE[q.ctl.id] || '', d = (t) => (t ? `<p>${esc(t)}</p>` : '');
       const A = q.about; s = `<h3>${A ? part(A[0]) : ''}${esc(q.name)}</h3>` + (A ? d(A[2]) : '');
       if (q.sel) s += [...q.sel.options].map((o, i) => { if (o.hidden && i !== q.sel.selectedIndex) return ''; const [a, b, lk] = optOf(q.sel, i), on = i === q.sel.selectedIndex; const tag = !A || lk ? '' : o.value === this.o.fitted(q.sel.id) ? '使用中' : '付ける', ds = b || (A && !i ? '出荷時のままです' : '');
