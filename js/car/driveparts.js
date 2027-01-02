@@ -22,7 +22,7 @@ const STOCK_CLA = {
   esse_l235s: [-0.10, -0.10], atenza_gj: [-0.07, -0.06], cx7_er3p: [-0.12, -0.10],
   fortis_cx4a: [-0.06, -0.03], zrv_rz4: [-0.10, -0.10], crz_zf2: [-0.05, -0.05],
   az1_pg6sa: [-0.05, -0.05], cosmo_jcese: [-0.06, -0.06], delta_evo2: [-0.09, -0.05],
-  ae86_trueno: [-0.10, -0.03], ferrari_f40: [0.06, 0.22], ferrari_360: [0.05, 0.10], peugeot_106: [-0.08, -0.05], peugeot_406c: [-0.07, -0.05], z32_300zx: [-0.04, 0.00], forester_sh5: [-0.12, -0.10], none_rs_jg3: [-0.09, -0.08], evo6_tme: [0.00, 0.10], evo7_ct9a: [0.00, 0.10], roadster_na6: [-0.09, -0.09], z3m_coupe: [-0.05, -0.05], rx7_fd3s: [-0.02, 0.06], arteon_3h: [-0.06, -0.05],
+  silvia_s15: [-0.08, 0.02], ferrari_f355: [0.03, 0.08], ferrari_550: [0.00, 0.04], ae86_trueno: [-0.10, -0.03], ferrari_f40: [0.06, 0.22], ferrari_360: [0.05, 0.10], peugeot_106: [-0.08, -0.05], peugeot_406c: [-0.07, -0.05], z32_300zx: [-0.04, 0.00], forester_sh5: [-0.12, -0.10], none_rs_jg3: [-0.09, -0.08], evo6_tme: [0.00, 0.10], evo7_ct9a: [0.00, 0.10], roadster_na6: [-0.09, -0.09], z3m_coupe: [-0.05, -0.05], rx7_fd3s: [-0.02, 0.06], arteon_3h: [-0.06, -0.05],
   ep3: [-0.06, -0.02], ek9: [-0.06, -0.02], crx_ef8: [-0.09, -0.06], swift_zc31s: [-0.08, -0.06], yaris_mxpa10: [-0.09, -0.07], alto_ha36s: [-0.10, -0.08], a45_amg: [-0.05, -0.02],
   zn8: [-0.03, -0.03], supra_db02: [-0.02, 0.00], nsx_na1: [-0.05, -0.02], elise_111r: [-0.02, 0.02], roadster_ncec: [-0.08, -0.10], m3_e36: [-0.04, -0.05], prelude_bf1: [-0.04, -0.05],
   er34: [-0.08, -0.08], giulia: [-0.06, -0.06], skyline_rv37: [-0.05, -0.05], legacy_bpe: [-0.07, -0.09], kizashi_re91s: [-0.07, -0.08],
@@ -31,7 +31,7 @@ const STOCK_CLA = {
   tocot_la550s: [-0.12, -0.12], alphard_agh40w: [-0.18, -0.16], sambar_tt2: [-0.15, -0.12], canter_dump: [-0.20, -0.15],
 };
 // 純正の羽が後ろを押さえている分 [推]。外した時・ほかの羽に替えた時に、上の表の値から引く。表に無い車は 0.03
-const WING_CLA = { ferrari_f40: 0.16, evo6_tme: 0.09, evo7_ct9a: 0.09, impreza_22b: 0.08, rx7_fd3s: 0.06, er34: 0.05, pajero_v55w: 0.05, delta_evo2: 0.05, accord_cl1: 0.04, altezza_sxe10: 0.04 };
+const WING_CLA = { silvia_s15: 0.05, ferrari_f40: 0.16, evo6_tme: 0.09, evo7_ct9a: 0.09, impreza_22b: 0.08, rx7_fd3s: 0.06, er34: 0.05, pajero_v55w: 0.05, delta_evo2: 0.05, accord_cl1: 0.04, altezza_sxe10: 0.04 };
 // オーバーフェンダー（v0.189 から、見た目と空気抵抗だけ。タイヤの幅は変えない、yas 2027-01-02）とツライチ（v0.188 から、オーバーフェンダーだけでは車輪を外へ出さない、yas 2027-01-02）：gap = フェンダーの面からタイヤの面までの引っ込み、max = 片側に出す上限
 export const STEER_K = 1.3, WIDE = { cd: 0.015, gap: 0.003, max: 0.16 }, FLYWHEEL = 0.72, FINAL = 1.1;
 const MAX_STEER = 0.9; // 切れ角の上限 rad（約52°）

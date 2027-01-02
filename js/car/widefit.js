@@ -93,6 +93,9 @@ export const WIDE_LIP = {
   ae86_trueno: [861,861],
   ferrari_f40: [997,1020],
   ferrari_360: [990,1002],
+  silvia_s15: [887,894],
+  ferrari_f355: [969,989],
+  ferrari_550: [992,1007],
 };
 // 純正のフェンダーの面：車輪の真上で、車の中心から mm [前, 後]、口の上のふちの高さ（地面から mm）[前, 後]
 export const FACE = {
@@ -189,4 +192,7 @@ export const FACE = {
   ae86_trueno: [811,823,625,625],
   ferrari_f40: [909,987,663,703],
   ferrari_360: [935,968,688,705],
+  silvia_s15: [842,856,681,681],
+  ferrari_f355: [888,922,704,710],
+  ferrari_550: [952,971,695,711],
 };

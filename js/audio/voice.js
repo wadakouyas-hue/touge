@@ -59,6 +59,7 @@ const CARS_V = {
   porsche_993t: ['exotic', { sharp: 0.85, mech: 1.7, tick: 2900, quiet: 0.15, cab: { hz: 3000, boom: 122, db: 4 } }], // 空冷：エンジンのまわりに水が無く、機械の音がよく聞こえる
   cayman_987: ['exotic', { sharp: 1.05, intake: 1.6, mech: 1.15, quiet: 0.15, inLen: 0.36, cab: { hz: 3400, boom: 128, db: 4 } }],
   impreza_22b: ['rally', { sharp: 0.82, inLen: 0.6, intake: 0.9, cab: { hz: 3000, boom: 98, db: 5 }, pair: [0.78, 0.86], drum: 1.2, hush: 1.1 }],
+  silvia_s15: ['coupe', { quiet: 0.25, sharp: 0.9, intake: 0.9, inLen: 0.55, mech: 1.1, tick: 3300, cab: { hz: 3000, boom: 96, db: 5 } }],
   // 6気筒
   er34: ['coupe', { sharp: 0.88 }], supra_db02: ['coupe', { sharp: 0.92 }],
   m3_e36: ['coupe', { sharp: 1.15, intake: 1.6, inLen: 0.3, mech: 1.2 }], // 気筒ごとの吸気の弁：踏むと吸気が大きい
@@ -71,6 +72,8 @@ const CARS_V = {
   gtv_916: ['coupe', { sharp: 1.28, intake: 1.5, inLen: 0.36, quiet: 0.1 }], alfa155: ['sedan', { sharp: 1.1, intake: 1.35, inLen: 0.42, quiet: 0.2 }],
   brera_939: ['gt', { quiet: 0.4, intake: 1.05 }], legend_ka7: ['lux', {}], elysion_rr5: ['van', { quiet: 0.7 }], fj_cruiser: ['suv', { quiet: 0.5 }], lc76_grj: ['suv', { quiet: 0.45, mech: 1.15 }], voxy_zrr80: ['van', { quiet: 0.5 }],
   // 8・12気筒
+  ferrari_f355: ['exotic', { sharp: 1.42, intake: 1.7, inLen: 0.25, mech: 1.2, tick: 4500, quiet: 0.05, cab: { hz: 4000, boom: 126, db: 4 } }],
+  ferrari_550: ['gt', { sharp: 1.1, intake: 1.25, inLen: 0.34, mech: 1.0, tick: 3800, quiet: 0.25, cab: { hz: 3000, boom: 88, db: 3.5 } }],
   ferrari_f40: ['exotic', { sharp: 0.95, intake: 1.1, inLen: 0.38, mech: 1.35, quiet: 0, cab: { hz: 4200, boom: 128, db: 5 } }], ferrari_360: ['exotic', { sharp: 1.32, intake: 1.5, inLen: 0.28, mech: 1.1, tick: 4200, cab: { hz: 3500, boom: 120, db: 3 } }],
   alfa_8c: ['exotic', { sharp: 1.2 }], ferrari_roma: ['exotic', { sharp: 1.15, quiet: 0.1 }],
   celsior_ucf31: ['lux', {}], sequoia_xk60: ['suv', { quiet: 0.55 }], century_gzg50: ['lux', { quiet: 1.1, mech: 0.2, intake: 0.25, cab: { hz: 1300, boom: 58, db: 1.5 },
