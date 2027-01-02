@@ -66,7 +66,7 @@ import { Recorder, Player, snapCar, ghostOfReplay, saveReplay, loadReplay } from
 
 import { initSave, keepSafe, attachGhost, snapshot, snapList, restore, makeFile, readFile, summary, AutoFile, FILE } from './game/save.js';
 
-export const VERSION = '0.190.0';
+export const VERSION = '0.191.0';
 
 const $ = (id) => document.getElementById(id);
 const PHYS_HZ = 500;
@@ -183,7 +183,7 @@ const driveOf = () => (settings.drive === 'auto' || !LAYOUTS[settings.drive] ? s
 spec.stockTireWidth = spec.tireWidth; // 純正の幅（setTire が tireWidth を書き換えるので取っておく）
 // チケットと開放、車ごとに付けているパーツ（game/garage.js）
 const garage = new Garage({ car: spec.id, course: curCourse.id }, LESSON ? { getItem: (k) => localStorage.getItem(k), setItem() {}, removeItem() {} } : undefined);
-if (['down', 'up'].includes(settings.tireWidth)) garage.setFit(spec.id, 'width', settings.tireWidth); // v0.39 の幅の設定を引き継ぐ
+if (['down', 'up'].includes(settings.tireWidth)) { garage.keepWidth(spec.id, settings.tireWidth); garage.setFit(spec.id, 'width', settings.tireWidth); } // v0.39 の幅の設定を引き継ぐ
 for (const k of ['tireType', 'tireWidth', 'susp', 'muffler', 'camberF', 'camberR', 'muffle', 'exPitch']) delete settings[k];
 saveSettings();
 let fit = lessonRep ? { ...lessonRep.fit } : garage.fit(spec.id);
@@ -394,7 +394,7 @@ for (const [id, k] of [['mClose', 'back'], ['mRestart', 'again'], ['mReplayNow',
 function syncMenu() {
   $('mView').value = view; syncS();
   $('mShift').value = car.autoShift ? 'at' : settings.hShifter ? 'h' : 'mt';
-  $('mWidth').value = fit.width; syncParts();
+  syncParts();
   $('mFfbStr').value = ffb.strength; $('mFfbRoad').value = ffb.road; $('mFfbSlip').value = ffb.slip; $('mFfbInv').value = ffb.invert ? 'on' : 'off'; $('mFfbOn').value = ffb.enabled ? 'on' : 'off';
   $('mFfbStatus').textContent = ffb.describe();
   $('mClutch').value = settings.autoClutch ? 'auto' : 'pedal';
@@ -439,10 +439,10 @@ FIT.wide = () => { car.setParts(fit); showKit(); };
 // 細かい調整（car/tuning.js）：つまみを動かすたびに、パーツ → タイヤ → 足回りの順に入れ直す
 FIT.tune = () => { car.setTune(fit.tune); car.setParts(fit); car.setTire(fit.tire, widthOf()); FIT.susp(); };
 const setPart = (k, v) => { garage.setFit(spec.id, k, v); fit = garage.fit(spec.id); FIT[k](); if (k === 'susp') FIT.tune(); }; // 調整は、純正の足では効かない（garage.fit）
-$('mWidth').onchange = (e) => setPart('width', e.target.value);
 // 開放が要るパーツ：選ぶと右に「チケット1枚で開放」のボタンが出て、押すまでは付かない
 const deg = (r) => Math.round(r * 180 / Math.PI);
 const PART_UI = {
+  width: ['mWidth', Object.entries(WIDTHS).filter(([k]) => widthFits(spec, k)).map(([k, d]) => { const w = widthFor(spec, k); return [k, `${spec.tireStagger ? `前${w}・後${w + spec.tireStagger}` : w}mm（${d ? `純正より${Math.abs(d)}mm${d > 0 ? '太い' : '細い'}` : '純正の幅'}）`]; })],
   tire: ['mTire', Object.entries(TIRE_TYPES).map(([k, t]) => [k, k === stockTire(spec.id) ? t.label.replace('）', '・この車の標準）') : t.label])], susp: ['mSusp', Object.entries(SUSPENSIONS).map(([k, t]) => [k, t.label])],
   muffler: ['mMuffler', [['stock', '純正'], ['sport', 'スポーツ（低めの音・高回転が少し伸びる）'], ['straight', '直管（大きい音・高回転が伸び、低回転は細い）']]],
   ecu: ['mEcu', [['stock', '純正'], ['sport', spec.stockEngine.turbo ? 'スポーツ（過給アップ）' : 'スポーツ（全体に少しアップ）']]], intake: ['mIntake', [['stock', '純正'], ['sport', 'スポーツ（高回転と反応・吸気音）']]],
@@ -486,7 +486,7 @@ for (const [k, [id]] of Object.entries(PART_UI)) {
 $('mTuneList').innerHTML = TUNE.map((t) => `${t.group ? `<h3 data-g="${t.g}">${t.group}<button class="buy"></button></h3>` : ''}<div class="row" data-t="${t.k}">${part(tuneOf(t.k)[0])}<label>${t.name}</label><button class="st" data-d="-1" tabindex="-1">${tuneOf(t.k)[2][0]}</button><input type="range" min="${t.min}" max="${t.max}" step="${t.step}" data-step="${t.step}" aria-label="${t.name}"><button class="st" data-d="1" tabindex="-1">${tuneOf(t.k)[2][1]}</button><output title="押すと標準に戻る"></output></div>`).join('');
 const tuneRows = Object.fromEntries([...$('mTuneList').querySelectorAll('.row')].map((r) => [r.dataset.t, { row: r, inp: r.querySelector('input'), out: r.querySelector('output') }]));
 const tuneBuy = [...$('mTuneList').querySelectorAll('h3')];
-const setView = new SettingsView(menu, { ticket: () => [garage.tickets, garage.nextKm], fitted: (id) => fit[id === 'mWidth' ? 'width' : Object.keys(PART_UI).find((k) => PART_UI[k][0] === id)], onPick: (e) => nav.focus(e, false, false) }); // 目次・項目・選択肢の並び（ui/settings.js）
+const setView = new SettingsView(menu, { ticket: () => [garage.tickets, garage.nextKm], fitted: (id) => fit[Object.keys(PART_UI).find((k) => PART_UI[k][0] === id)], onPick: (e) => nav.focus(e, false, false) }); // 目次・項目・選択肢の並び（ui/settings.js）
 function syncTune() {
   const std = fit.susp === 'stock'; // 調整は、サスペンションが純正以外の時だけ使える（yas 2026-12-29）
   for (const h of tuneBuy) buyButton(h.querySelector('.buy'), std || h.dataset.g === 'ride' && !!tuneFixed(car, 'rideF') || garage.hasPart(spec.id, 'tune', h.dataset.g));
@@ -579,7 +579,6 @@ const backup = () => { if (!LESSON) { garage.save(); snapshot().catch(console.wa
 // 車とコースの選択画面で使う鍵
 const lockOf = (kind) => ({ has: (id) => garage.has(kind, id), tickets: () => garage.tickets, nextKm: () => garage.nextKm, open: (id) => garage.open(kind, id) });
 addEventListener('pagehide', () => garage.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) garage.save(); sound.rest(document.hidden); }); // 隠れている間は、音も休む
-$('mWidth').innerHTML = Object.entries(WIDTHS).filter(([k]) => widthFits(spec, k)).map(([k, d]) => { const w = widthFor(spec, k); return `<option value="${k}">${spec.tireStagger ? `前${w}・後${w + spec.tireStagger}` : w}mm（${d ? `純正より${Math.abs(d)}mm${d > 0 ? '太い' : '細い'}` : '純正の幅'}）</option>`; }).join('');
 // 車とコースの選択画面（選ぶとページを読み直す）
 const picker = new Picker($('picker')); let pickCam = false;
 const pickCar = () => { const items = carItems(CARS.filter((c) => garage.dev || !HIDDEN.includes(c.id)).map((c) => ({ ...carCard(c), paint: paintById(garage.fit(c.id).paint) }))); picker.open({ kind: 'car', title: '車', items, tools: carTools(items), current: spec.id, lock: lockOf('cars'), okLabel: 'この車にする', onPick: (id) => { settings.car = id; saveSettings(); again(); } }); };
@@ -656,10 +655,10 @@ const tellGet = (html, lv) => {
   zukanT = setTimeout(() => { el.classList.remove('on'); getLv = -1; const n = getQ.shift(); if (n) zukanT = setTimeout(() => tellGet(...n), 500); }, lv ? 4600 : 3600);
 };
 const onMeet = (id, where) => {
-  const g = zukan.meet(id, curCourse.name), m = runMet.get(id); if (m) m[0]++; else runMet.set(id, [1, !!g, metF]);
+  const won = zukan.bonus(id), g = zukan.meet(id, curCourse.name), m = runMet.get(id); if (m) m[0]++; else runMet.set(id, [1, !!g, metF]);
   const S = zukanById[id]; if (S) { metNow.id = id; if (!m) metNow.list.push(S.r); } const lv = levelOf(S); if (lv) { rareFx.start(lv, where); sound.rare(lv); } if (!g && !lv) return; if (g) syncZukan();
   tellGet(`<span><small>${g ? `信州図鑑に登録（${zukan.count} / ${ALL.length}）` : `また出会いました（${zukan.d.seen[id][0]}回目）`}</small>${S.name}<i>${lv === 3 ? '超激レア' : lv === 2 ? '極まれ' : '★'.repeat(S.r)}</i></span>`, lv);
-  if (g?.tickets) { garage.give(g.tickets); showTicket($('ticketGet'), g.tickets, garage.tickets); sound.chime(); }
+  const n = won + (g?.tickets || 0); if (n) { garage.give(n); showTicket($('ticketGet'), n, garage.tickets, won ? 'めずらしい出会い' : '図鑑が増えました'); sound.chime(); }
 };
 if (wild) { wild.onMeet = onMeet; wild.has = (id) => !!zukan.d.seen[id]; }
 $('titleVer').textContent = 'v' + VERSION;

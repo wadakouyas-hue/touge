@@ -2,7 +2,7 @@
 import { specimen } from '../world/flora.js';
 import { shapeOf } from '../world/critters.js';
 import { drawSight } from './sightart.js';
-import { ALL, STEP, FULL } from '../game/zukan.js';
+import { ALL, STEP, FULL, BONUS, BONUS2 } from '../game/zukan.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const star = (r) => (r > 4 ? '超激レア' : r > 3 ? '極まれ' : '★'.repeat(r) + '☆'.repeat(3 - r)), day = (d) => { const t = new Date(d); return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; };
 // 形を斜め前から描く。奥の面から順に塗る。known = false は影だけ
@@ -24,7 +24,7 @@ export function paint(cv, sp, known, winter = false, back = '#7d8f84') {
 export function zukanScreen(zk, run = null, start = null) {
   const seen = zk.d.seen, items = ALL.map((s, i) => { const e = seen[s.id], nm = e ? s.name : '？？？';
     return { id: s.id, s, e, card: `<canvas data-z="${i}" width="208" height="128"></canvas><span class="pkName"><small>No.${i + 1}　${star(s.r)}</small>${esc(nm)}<small>${e ? `${e[0]}回` : 'まだ見ていない'}</small></span>`,
-      detail: () => `<canvas class="pkBig" data-z="${i}" width="760" height="440"></canvas><h3><small>No.${i + 1}　めずらしさ ${star(s.r)}</small>${esc(nm)}</h3><p class="pkText">${e ? esc(s.t) : s.scene ? '走っていて画面の中に見えると、ここに載ります。' : '走っていて近くで出会うと、ここに載ります。'}</p>${s.food ? '<p class="pkText"><small>※ 本物の見分けや、食べられるかの判断には使わないでください。</small></p>' : ''}<table><tr><th>${s.scene ? '見える時' : '出る所'}</th><td>${esc(s.at)}</td></tr>${e ? `<tr><th>出会った回数</th><td>${e[0]}回</td></tr><tr><th>初めて見た日</th><td>${day(e[1])}</td></tr><tr><th>初めて見た場所</th><td>${esc(e[2])}</td></tr>` : ''}</table>` }; }).filter((it) => !run || run.includes(it.id));
+      detail: () => `<canvas class="pkBig" data-z="${i}" width="760" height="440"></canvas><h3><small>No.${i + 1}　めずらしさ ${star(s.r)}</small>${esc(nm)}</h3><p class="pkText">${e ? esc(s.t) : s.scene ? '走っていて画面の中に見えると、ここに載ります。' : '走っていて近くで出会うと、ここに載ります。'}</p>${s.food ? '<p class="pkText"><small>※ 本物の見分けや、食べられるかの判断には使わないでください。</small></p>' : ''}<table><tr><th>${s.scene ? '見える時' : '出る所'}</th><td>${esc(s.at)}</td></tr>${e ? `<tr><th>出会った回数</th><td>${e[0]}回</td></tr><tr><th>初めて見た日</th><td>${day(e[1])}</td></tr><tr><th>初めて見た場所</th><td>${esc(e[2])}</td></tr>` : ''}</table>${s.r > 1 ? `<p class="pkText"><small>${s.r > 2 ? `出会うたびに りんごチケット${BONUS[s.r]}枚（同じ種類は1日1回）` : `初めて出会うと りんごチケット${BONUS2}枚`}</small></p>` : ''}` }; }).filter((it) => !run || run.includes(it.id));
   const kind = (s) => { if (s.odd) return s.odd; if (s.scene) return 'scene'; if (s.plant) return 'plant'; const S = shapeOf(s.k, s.v); return S.bug ? 'bug' : S.fly && !S.fur ? 'bird' : 'beast'; }, only = (k) => (it) => kind(it.s) === k;
   const n = zk.count, next = STEP - n % STEP;
   return { title: run ? `この走行で出会ったもの　${items.length}種類` : `信州図鑑　${n} / ${ALL.length}`, items, unit: '種類', current: null, start, okLabel: '閉じる', onPick() {},

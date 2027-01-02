@@ -1,10 +1,10 @@
-// チケットと開放（yas 2026-12-23）：5km 走るごとにチケットが1枚（v0.54、yas。前は10km）。車・コース・パーツは1つにつき1枚で開放する。チケットは全車種共通
+// チケットと開放（yas 2026-12-23）：3km 走るごとにチケットが1枚（v0.191、yas 2027-01-02。前は5km）。めずらしい出会いでも、もらえる（zukan.js の BONUS）。車・コース・パーツは1つにつき1枚で開放する。チケットは全車種共通
 //   パーツの開放と、いま付けているパーツは車ごと。保存は localStorage 'touge.garage'（ブラウザごと）
 import { TUNE } from '../car/tuning.js';
 import { stockTire, mudFits } from '../car/tires.js';
 import { DRESS_KINDS } from '../car/dressparts.js';
 import { HIDDEN } from '../car/info.js';
-export const TICKET_M = 5000;
+export const TICKET_M = 3000;
 export const FREE = { car: 'ep3', course: 'asakawa' }; // 初めから使える車とコース [Claude が決めた]
 // パーツの種類。free = 開放しなくても選べるもの（1つ目が純正）
 export const PARTS = {
@@ -13,6 +13,7 @@ export const PARTS = {
   charger: { free: ['stock'] }, disp: { free: ['stock'] }, rev: { free: ['stock'] }, body: { free: ['stock'] }, wheel: { free: ['stock'] }, shift: { free: ['stock'] }, // v0.110
   shape: { free: ['stock'] }, rim: { free: ['stock'] }, side: { free: ['stock'] }, // ホイールの形・色と、タイヤの横の飾り（car/paints.js、v0.185）。1つにつき1枚
   ...Object.fromEntries(DRESS_KINDS.map((k) => [k, { free: ['stock'] }])), // ドレスアップ（car/dressup.js、v0.186）
+  width: { free: ['auto'] }, // タイヤの幅（car/tires.js の WIDTHS）。v0.191 から1つにつき1枚（yas。前は無料）
   paint: { free: ['stock'] }, // ボディカラー（car/paints.js、v0.143）。1色につき1枚
 };
 const KEY = 'touge.garage';
@@ -42,10 +43,13 @@ export class Garage {
     const TO = { sport: 'small', gt: 'big' };
     for (const [c, L] of Object.entries(this.d.parts || {})) this.d.parts[c] = [...new Set(L.flatMap((q) => (q.startsWith('aero:') ? (TO[q.slice(5)] ? ['lip:' + TO[q.slice(5)], 'wing:' + TO[q.slice(5)]] : []) : [q])))];
     for (const f of Object.values(this.d.fit || {})) if (f.aero) { const v = TO[f.aero]; if (v) { f.lip ??= v; f.wing ??= v; } delete f.aero; }
-    this.saved = this.d.m; if (!d || old >= 0 || gone.length) this.save();
+    // v0.191：タイヤの幅もチケットが要るようになった。無料だった時に付けていた幅は、開放済みにする
+    const fresh = !this.d.wt; if (fresh) { this.d.wt = 1; for (const [c, f] of Object.entries(this.d.fit || {})) this.keepWidth(c, f.width); }
+    this.saved = this.d.m; if (fresh || !d || old >= 0 || gone.length) this.save();
   }
+  keepWidth(car, w) { if (w && w !== 'auto' && !(this.d.parts[car] || []).includes('width:' + w)) (this.d.parts[car] ||= []).push('width:' + w); }
   save() { if (this.frozen) return; /* セーブデータを戻した直後（save.js）は、古い中身で上書きしない */ this.saved = this.d.m; try { this.store.setItem(KEY, JSON.stringify(this.d)); } catch (e) { console.warn(e); } }
-  get tickets() { return Math.floor(this.d.m / TICKET_M) + (this.d.bonus || 0) - this.d.used; } // bonus = 動物図鑑でもらった分（v0.102）
+  get tickets() { return Math.floor(this.d.m / TICKET_M) + (this.d.bonus || 0) - this.d.used; } // bonus = 図鑑の種類の数と、めずらしい出会いでもらった分
   give(n) { this.d.bonus = (this.d.bonus || 0) + n; this.save(); }
   get nextKm() { return (TICKET_M - this.d.m % TICKET_M) / 1000; } // 次のチケットまで
   // 走った距離を足す。戻り値 = 新しくもらったチケットの数
@@ -62,7 +66,7 @@ export class Garage {
   openPart(car, kind, id) { return !this.hasPart(car, kind, id) && this.spend(() => (this.d.parts[car] ||= []).push(`${kind}:${id}`)); }
   // いま付けているパーツ。開放していない物は純正に戻す
   fit(car) {
-    const f = this.d.fit[car] || {}, o = { width: f.width || 'auto' };
+    const f = this.d.fit[car] || {}, o = {};
     // 細かい調整（car/tuning.js、v0.109）：まとまりごとに開放（'tune:ride' など、v0.110、yas）。開放していない所の値は、消さずに効かせないだけ
     o.tune = Object.fromEntries(Object.entries(f.tune || {}).filter(([k]) => this.hasPart(car, 'tune', TUNE.find((q) => q.k === k)?.g)));
     for (const k of Object.keys(PARTS)) o[k] = f[k] && this.hasPart(car, k, f[k]) ? f[k] : k === 'tire' ? stockTire(car) : PARTS[k].free[0]; // タイヤだけは、はじめの物が車で違う（v0.184）
