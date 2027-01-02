@@ -59,6 +59,7 @@ const CARS_V = {
   porsche_993t: ['exotic', { sharp: 0.85, mech: 1.7, tick: 2900, quiet: 0.15, cab: { hz: 3000, boom: 122, db: 4 } }], // 空冷：エンジンのまわりに水が無く、機械の音がよく聞こえる
   cayman_987: ['exotic', { sharp: 1.05, intake: 1.6, mech: 1.15, quiet: 0.15, inLen: 0.36, cab: { hz: 3400, boom: 128, db: 4 } }],
   impreza_22b: ['rally', { sharp: 0.82, inLen: 0.6, intake: 0.9, cab: { hz: 3000, boom: 98, db: 5 }, pair: [0.78, 0.86], drum: 1.2, hush: 1.1 }],
+  gino_l700: ['kei', { quiet: 0.3, sharp: 0.9, intake: 1.05, mech: 1.15, cab: { hz: 3300, boom: 126, db: 4.5 } }], hijet_s321: ['van', { quiet: 0.45, sharp: 0.85, mech: 1.45, intake: 1.05, cab: { hz: 3100, boom: 138, db: 5.5 } }], spacia_base: ['kei', { quiet: 0.6, mech: 0.85, sharp: 0.82, cab: { hz: 2500, boom: 112, db: 5 } }],
   silvia_s15: ['coupe', { quiet: 0.25, sharp: 0.9, intake: 0.9, inLen: 0.55, mech: 1.1, tick: 3300, cab: { hz: 3000, boom: 96, db: 5 } }],
   // 6気筒
   er34: ['coupe', { sharp: 0.88 }], supra_db02: ['coupe', { sharp: 0.92 }],
@@ -100,7 +101,7 @@ export function voiceOf(spec) {
   const [kind, own] = CARS_V[spec.id] || ['hatch', {}], K = KIND[kind], X = spec.exhaust || {}, red = spec.redline || 7000;
   const turbo = !!spec.turbo && !spec.turbo.sc, size = (spec.cc || 2000) / (N[spec.engineLayout] || 6) / 500, q = own.quiet ?? K.quiet;
   return {
-    at: spec.layout === 'MR' || spec.layout === 'RR' || spec.id === 'sambar_tt2' || spec.id === 'porsche_993t' ? 'mid' : 'front', turbo,
+    at: spec.layout === 'MR' || spec.layout === 'RR' || spec.id === 'sambar_tt2' || spec.id === 'hijet_s321' || spec.id === 'porsche_993t' ? 'mid' : 'front', turbo,
     sharp: (0.92 + Math.max(-0.25, Math.min(0.3, (red - 6800) / 5500))) * (turbo ? 0.86 : 1) * (1 - 0.35 * (X.diesel || 0)) * (1 - 0.12 * q),
     inLen: turbo ? 0.75 : Math.max(0.3, 0.45 * (6800 / red) ** 1.4), tick: Math.round(3500 * size ** -0.3), // 小さなエンジンほど、機械の音が高い
     intake: K.intake, mech: K.mech, cab: K.cab, ...own,

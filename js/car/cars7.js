@@ -1007,4 +1007,47 @@ const CAR_C95 = make({
   meter: { tachMax: 10, red: 7600, sweep: 250, speed: 'needle', speedMax: 340, face: '#0e0f12', num: '#ffffff', needle: '#ff3a2a', light: '#ff8a50' },
   frontOverhang: 1.00, color: 0xb4b9bd, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32, TRUENO, F40, F360, CAR_A95, CAR_B95, CAR_C95];
+// 軽自動車3台（v0.196、yas 2027-01-02）: 出典と推定は 車両諸元_3台_v0.196.csv。重さの配分・重心・ばね・ハンドルの比・cdA・過給の回り方は [推]
+const CAR_A96 = make({
+  id: 'gino_l700', name: 'Daihatsu Mira Gino Minilite Special Turbo (L700S, 2001, 5MT)', engineLayout: 'i3', cc: 659,
+  exhaust: { spread: 0.4, merge: '3-1', pipeLen: 2.0, pipeDia: 40, center: 0.9, rear: 'chamber', tips: 1, side: 'right' },
+  length: 3.395, width: 1.475, height: 1.425, wheelbase: 2.36, trackF: 1.30, trackR: 1.28,
+  mass: 770, frontWeight: 0.63, cgHeight: 0.50, wheelMass: 12, tireSize: [165, 55, 14],
+  hz: [1.5, 1.65], turnR: 4.5, steerRatio: 17.0,
+  idleRpm: 900, redline: 7500, limiter: 7700, engineInertia: 0.055,
+  power: { ps: 64, psRpm: 6400, nm: 107, nmRpm: 3600 },
+  torqueCurve: [[500, 34], [1000, 54], [1500, 70], [2000, 84], [2800, 101], [3600, 107], [4400, 101], [5000, 89], [5600, 79.5], [6000, 74.5], [6400, 70.2], [7000, 62], [7700, 50]], // 公表の最高出力を越えないよう直接書く [推]
+  turbo: { naFrac: 0.58, spoolStart: 1900, spoolFull: 3000, lag: 0.35 },
+  gears: [3.142, 0, 3.416, 1.947, 1.250, 0.916, 0.750], finalDrive: 5.545, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.66,
+  meter: { tachMax: 9, red: 7500, sweep: 230, speed: 'needle', speedMax: 140, face: '#efe9d6', num: '#1c1a16', needle: '#d8382a', light: '#ffb060' },
+  frontOverhang: 0.56, color: 0xefece0, spoiler: null,
+});
+const CAR_B96 = make({
+  id: 'hijet_s321', name: 'Daihatsu Hijet Cargo Deluxe High Roof (S321V, 2008, 5MT, 2WD)', engineLayout: 'i3', cc: 658,
+  exhaust: { spread: 0.5, merge: '3-1', pipeLen: 2.2, pipeDia: 36, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
+  length: 3.395, width: 1.475, height: 1.875, wheelbase: 2.45, trackF: 1.305, trackR: 1.30,
+  mass: 880, frontWeight: 0.54, cgHeight: 0.62, wheelMass: 11, tireSize: [145, 80, 12],
+  hz: [1.5, 1.8], turnR: 4.2, steerRatio: 18.0,
+  idleRpm: 850, redline: 7000, limiter: 7200, engineInertia: 0.055,
+  power: { ps: 50, psRpm: 5700, nm: 64, nmRpm: 4000 },
+  torqueCurve: [[500, 30], [800, 41], [1200, 47], [1600, 52], [2000, 56], [3000, 61.5], [4000, 64], [5000, 63], [5700, 61.6], [6200, 56], [7000, 46], [7300, 41]], // 公表の最高出力を越えないよう直接書く [推]
+  gears: [4.128, 0, 3.769, 2.389, 1.636, 1.000, 0.838], finalDrive: 5.571, drive: 'FR',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.92, drivetrainEff: 0.86,
+  meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 140, face: '#17181b', num: '#f2f2f2', needle: '#ff6a2a', light: '#ffb060' },
+  frontOverhang: 0.405, color: 0xf0f1ef, spoiler: null,
+});
+const CAR_C96 = make({
+  id: 'spacia_base', name: 'Suzuki Spacia Base XF (MK33V, 2022, CVT, 2WD)', engineLayout: 'i3', cc: 658,
+  exhaust: { spread: 0.3, merge: '3-1', pipeLen: 2.3, pipeDia: 38, center: 1.0, rear: 'chamber', tips: 1, side: 'left' },
+  length: 3.395, width: 1.475, height: 1.80, wheelbase: 2.46, trackF: 1.295, trackR: 1.30,
+  mass: 870, frontWeight: 0.60, cgHeight: 0.60, wheelMass: 13, tireSize: [155, 65, 14],
+  hz: [1.45, 1.65], turnR: 4.4, steerRatio: 17.0,
+  idleRpm: 800, redline: 7000, limiter: 7200, engineInertia: 0.055,
+  power: { ps: 52, psRpm: 6500, nm: 60, nmRpm: 4000 },
+  cvt: { ratio: [2.562, 0.392] }, drivetrainEff: 0.85, gears: [3.116, 0, 2.562], finalDrive: 5.643, drive: 'FF',
+  lsd: { type: 'open', bias: 1 }, cdA: 0.84, automatic: true, tcs: true,
+  meter: { tachMax: 8, red: 7000, sweep: 230, speed: 'needle', speedMax: 140, face: '#101217', num: '#ffffff', needle: '#ff8a2a', light: '#ffc070' },
+  frontOverhang: 0.518, color: 0x8b8c82, spoiler: null,
+});
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32, TRUENO, F40, F360, CAR_A95, CAR_B95, CAR_C95, CAR_A96, CAR_B96, CAR_C96];
