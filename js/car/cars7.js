@@ -923,7 +923,7 @@ const Z32 = make({
   frontOverhang: 0.91, color: 0xb9bcc0, spoiler: null,
 });
 // --- v0.194（yas 2027-01-02「86、F40、360モデナF1」）。出典と推定は 車両諸元_3台_v0.194.csv ---
-const AE86 = make({
+const TRUENO = make({
   id: 'ae86_trueno', name: 'Toyota Sprinter Trueno GT-APEX (AE86, 1986, 5MT)', engineLayout: 'i4', cc: 1587,
   exhaust: { spread: 0.45, merge: '4-2-1', pipeLen: 2.4, pipeDia: 48, center: 0.6, rear: 'chamber', tips: 1, side: 'left' },
   length: 4.215, width: 1.625, height: 1.335, wheelbase: 2.40, trackF: 1.355, trackR: 1.345,
@@ -965,4 +965,4 @@ const F360 = make({
   meter: { tachMax: 10, red: 8500, sweep: 250, speed: 'needle', speedMax: 340, face: '#0e0f12', num: '#ffffff', needle: '#ff3a2a', light: '#ff6a4a' },
   frontOverhang: 1.07, color: 0xcc1a1a, spoiler: null,
 });
-export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32, AE86, F40, F360];
+export const CARS7 = [BEAT, MARCH12SR, ALFA156GTA, SVX, BRERA, ACCORD_CL1, COMFORT_GTZ, FIELDER, S2000, ALFA8C, PRIMERA_P10, M635CSI, GTV916, CROSSTREK_TB, CENTURY, JIMNY, EVO6, RX7, ARTEON, AZ1, COSMO, DELTA, FORTIS, ZRV, CRZ, ESSE, ATENZA, CX7, LEVORG, VIVIO, LANCASTER, ALTEZZA, ARISTO, CRESTA, CELSIOR, MARK2, BEETLE, ALFA155, ALFA156SW, DEFENDER, SEQUOIA, FIT_RS, ELYSION, MINI_JCW, ROMA, P993T, P968, LEGEND, CAYMAN, FJ_CRUISER, LC76, VOXY, IMPREZA_22B, ROADSTER_NA, EVO7, Z3M, FORESTER_SH5, NONE_RS, P106, P406C, Z32, TRUENO, F40, F360];
